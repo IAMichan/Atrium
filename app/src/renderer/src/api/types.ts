@@ -8,6 +8,7 @@ export type NetworkID =
   | 'messenger'
   | 'linkedin'
   | 'slack'
+  | 'teams'
   | 'discord'
   | 'gmessages'
   | 'twitter'

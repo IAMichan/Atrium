@@ -85,6 +85,7 @@ You also get snooze, reminders, labels, scheduled send, undo send, voice notes, 
 | <img alt="" src="docs/images/networks/instagram.svg" width="24"> | **Instagram** | Browser, or username and password |
 | <img alt="" src="docs/images/networks/messenger.svg" width="24"> | **Messenger** | Facebook or Messenger sign-in page |
 | <img alt="" src="docs/images/networks/slack.svg" width="24"> | **Slack** | Email code, or the workspace sign-in page |
+| <img alt="" src="docs/images/networks/teams.svg" width="24"> | **Microsoft Teams** | Microsoft sign-in page, or a code in your browser. Chats and channels, [no calls](docs/faq.md#what-works-with-microsoft-teams) |
 | <img alt="" src="docs/images/networks/linkedin.svg" width="24"> | **LinkedIn** | Browser, or username and password |
 | <img alt="" src="docs/images/networks/google-messages.svg" width="24"> | **Google Messages** | QR code, or Google sign-in with emoji check |
 | <img alt="" src="docs/images/networks/x.svg" width="24"> | **X** | Browser, or username and password |
@@ -120,7 +121,7 @@ flowchart LR
   core <-->|"direct connection"| nets["WhatsApp, Telegram,<br>Slack, ..."]
 ```
 
-The app talks to a small core on your own computer, and the core talks directly to each network. There is no Atrium server in between. The connectors come from the open-source [mautrix](https://github.com/mautrix) project and run inside the core, without a Matrix server. More in [docs/architecture.md](docs/architecture.md).
+The app talks to a small core on your own computer, and the core talks directly to each network. There is no Atrium server in between. The connectors come from the open-source [mautrix](https://github.com/mautrix) project, and for Teams from [a community project](https://github.com/YourSandwich/mautrix-teams) built on it. They run inside the core, without a Matrix server. More in [docs/architecture.md](docs/architecture.md).
 
 ## Privacy and security
 

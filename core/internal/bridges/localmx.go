@@ -715,11 +715,15 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		}
 	case database.RoomTypeSpace:
 		meta.Kind = "space"
+		mx.resolveTeamChannels(ctx, portal)
 	default:
 		meta.Kind = "group"
 		// A server can have dozens of channels: they start out under low priority, and the
 		// user brings the interesting ones to the inbox.
 		meta.StartLow = hasSpaces(mx.network) && portal.ParentKey.ID != ""
+		if mx.network == "teams" && isTeamsChannel(portal.ID) {
+			meta.StartLow, meta.Title = true, teamsChannelTitle(portal)
+		}
 	}
 	if portal.ID == statusPortals[mx.network] {
 		meta.Kind, meta.Title = model.KindStatus, "Status updates"
