@@ -955,7 +955,7 @@ func (w *worker) file(ctx context.Context, m Message, a Attachment) ([]byte, err
 	return decodePart(raw, encoding)
 }
 
-// older gets the next batch before the oldest message that is stored.
+// older gets the newest batch of what is on the server and not here.
 func (w *worker) older(ctx context.Context, f Folder) (int, error) {
 	if _, ok := w.synced[f.ID]; !ok {
 		if err := w.syncFolder(ctx, f, true); err != nil {
@@ -969,17 +969,18 @@ func (w *worker) older(ctx context.Context, f Folder) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var lowest sql.NullInt64
-	if err = w.s.db.r.QueryRowContext(ctx, `SELECT MIN(uid) FROM messages WHERE folder_id = ?`, f.ID).Scan(&lowest); err != nil {
+	// Not "before the oldest that is stored": a search on the server brings in single old messages,
+	// and what lies between would never come.
+	var top sql.NullInt64
+	if err = w.s.db.r.QueryRowContext(ctx, `SELECT MAX(uid) FROM messages WHERE folder_id = ?`, f.ID).Scan(&top); err != nil {
 		return 0, err
 	}
-	if lowest.Int64 <= 1 {
+	if top.Int64 < 1 {
 		return 0, nil
 	}
-	// UIDs have gaps, so ask which ones there are.
-	var before imap.UIDSet
-	before.AddRange(1, imap.UID(lowest.Int64-1))
-	found, err := w.c.UIDSearch(&imap.SearchCriteria{UID: []imap.UIDSet{before}}, nil).Wait()
+	var all imap.UIDSet
+	all.AddRange(1, imap.UID(top.Int64))
+	found, err := w.c.UIDSearch(&imap.SearchCriteria{UID: []imap.UIDSet{all}, NotFlag: []imap.Flag{imap.FlagDeleted}}, nil).Wait()
 	if err != nil {
 		return 0, err
 	}
