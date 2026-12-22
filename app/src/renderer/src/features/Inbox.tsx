@@ -24,6 +24,7 @@ import {
   Reply,
   Search,
   Smile,
+  SquarePen,
   UserPlus,
   Users,
   Video,
@@ -49,6 +50,7 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
 import { useJumpHints } from '@/hooks/useJumpHints'
+import { usePhone } from '@/hooks/useNarrow'
 import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
@@ -57,6 +59,7 @@ import { formatShortcut, hasMod } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
 import type { Conversation, InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
+import { isTouch } from '@/lib/screen'
 import { formatRelative, formatWake } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -111,6 +114,15 @@ const EMPTY: Record<InboxTab, { title: string; text: string }> = {
   archived: { title: 'No archived chats', text: 'Press E on a chat to archive it.' },
 }
 
+/** The same without a keyboard. */
+const EMPTY_TOUCH: Partial<typeof EMPTY> = {
+  later: {
+    title: 'Nothing for later',
+    text: 'Hold a chat and pick “Remind me later” to bring it back at a better time.',
+  },
+  archived: { title: 'No archived chats', text: 'Hold a chat and pick “Archive”.' },
+}
+
 type Item =
   | { type: 'quiet'; id: 'requests' | 'low'; count: number }
   | { type: 'chat'; id: string; conversation: Conversation }
@@ -142,6 +154,7 @@ export function Inbox() {
   const list = useRef<VListHandle>(null)
   const selecting = useStore((s) => s.selected.length > 0)
   const hints = useJumpHints()
+  const phone = usePhone()
   const [menu, setMenu] = useState<MenuState | null>(null)
 
   const counts = useMemo(() => {
@@ -226,7 +239,7 @@ export function Inbox() {
     setLabelFilter(null)
   }
 
-  let empty = EMPTY[tab]
+  let empty = (isTouch() && EMPTY_TOUCH[tab]) || EMPTY[tab]
   if (label) {
     empty = {
       title: `No chats with ${label.name}`,
@@ -257,11 +270,22 @@ export function Inbox() {
           {!label && network && <NetworkBadge id={network.id} size={20} />}
           <h1 className="truncate">{title}</h1>
           <span className="inbox-count">{unread > 0 ? `${unread} unread` : ''}</span>
+          {phone && (
+            <button
+              className="inbox-new"
+              aria-label="New chat"
+              onClick={() => useStore.getState().openDialog({ type: 'new-chat' })}
+            >
+              <span className="rail-new">
+                <SquarePen size={16} />
+              </span>
+            </button>
+          )}
         </div>
         <button className="inbox-search" onClick={() => setPaletteOpen(true)}>
           <Search size={15} aria-hidden="true" />
           <span>Search or run…</span>
-          <span className="kbd">{formatShortcut(['mod', 'K'])}</span>
+          {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
         </button>
         {selecting ? (
           <SelectionBar visible={visible} />

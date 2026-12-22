@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { isTouch } from '@/lib/screen'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -20,8 +21,11 @@ export function Sheet({
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const first = root.current?.querySelector<HTMLElement>('input, textarea')
-    // A search or reply field takes focus; otherwise the sheet itself does.
+    // A search or reply field takes focus; otherwise the sheet itself does. With an on-screen
+    // keyboard only the field that the sheet is for, or the keyboard would cover the rest.
+    const first = root.current?.querySelector<HTMLElement>(
+      isTouch() ? '[data-autofocus]' : 'input, textarea',
+    )
     ;(first ?? root.current)?.focus({ preventScroll: true })
     return () => {
       if (before && document.contains(before)) before.focus({ preventScroll: true })

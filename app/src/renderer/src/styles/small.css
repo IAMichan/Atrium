@@ -1,0 +1,670 @@
+/*
+ * Small windows and touch screens, last so it wins from the themes. The web version and the
+ * desktop app share all of it. The width of 720px is also in lib/screen.ts.
+ */
+
+:root {
+  --rail-bar: 56px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* --app-height is set while an on-screen keyboard lies over the page (web/viewport.ts). */
+#root {
+  height: var(--app-height, 100dvh);
+}
+
+.app {
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+}
+
+/* ===== Two columns, but tight ===== */
+@media (max-width: 980px) {
+  .thread .chat-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+  }
+
+  .chat-who {
+    min-height: 63px;
+  }
+
+  /* The networks of a merged chat get a line of their own, or no name would fit. */
+  .chat-head .lanes {
+    order: 9;
+    width: calc(100% - 12px);
+    margin: 0 4px 8px 8px;
+  }
+
+  .segmented button {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .lanes button {
+    flex: 1;
+    min-height: 32px;
+  }
+}
+
+/* ===== One thing at a time: the chats, or one chat, or a page ===== */
+@media (max-width: 720px) {
+  .shell:not(.solo) {
+    flex-direction: column;
+  }
+
+  /* ---- The rail lies along the bottom ---- */
+  :root .shell > .rail,
+  :root[data-chrome='desktop'] .shell > .rail {
+    flex-direction: row;
+    order: 9;
+    gap: 2px;
+    width: 100%;
+    height: calc(var(--rail-bar) + var(--safe-bottom));
+    padding: 0 8px var(--safe-bottom);
+    border-top: 1px solid var(--border);
+    border-right: 0;
+  }
+
+  .shell.chat-open > .rail,
+  .rail-logo {
+    display: none;
+  }
+
+  .rail-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .rail-scroll {
+    flex-direction: row;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0 4px 0 0;
+    overflow: auto hidden;
+  }
+
+  .rail-scroll.fade-top {
+    mask-image: linear-gradient(to right, transparent 0, #000 22px);
+  }
+
+  .rail-scroll.fade-bottom {
+    mask-image: linear-gradient(to left, transparent 0, #000 22px);
+  }
+
+  .rail-scroll.fade-top.fade-bottom {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 22px,
+      #000 calc(100% - 22px),
+      transparent 100%
+    );
+  }
+
+  .rail-sep {
+    width: 1px;
+    height: 24px;
+    margin: 0 6px;
+  }
+
+  .rail-foot {
+    flex-direction: row;
+    padding: 0 0 0 8px;
+    border-left: 1px solid var(--border);
+  }
+
+  /* ---- The chats ---- */
+  .shell > .inbox,
+  .shell.find-open > .inbox,
+  :root[data-inbox-width='custom'] .shell > .inbox {
+    display: flex;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border-right: 0;
+  }
+
+  /* Still laid out behind an open chat, so the list is where you left it. */
+  .shell.chat-open > .inbox {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+
+  .shell:not(.chat-open, .first-run, .solo) > .thread,
+  .shell.first-run > .inbox:not(:only-child) {
+    display: none;
+  }
+
+  .inbox-new {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -6px -8px 0;
+  }
+
+  /* ---- One chat ---- */
+  .shell > .thread {
+    min-height: 0;
+  }
+
+  .thread .chat-head {
+    flex-wrap: wrap;
+    gap: 0 4px;
+    min-height: 56px;
+    padding: 0 6px 0 4px;
+  }
+
+  .shell.solo .chat-head {
+    padding-left: 12px;
+  }
+
+  .chat-who {
+    gap: 10px;
+    min-height: 55px;
+  }
+
+  .chat-back + .chat-who {
+    padding-left: 2px;
+  }
+
+  .tip::after {
+    display: none;
+  }
+
+  .timeline .msg,
+  .timeline .separator,
+  .timeline-foot,
+  .composer-wrap {
+    padding-inline: 12px;
+  }
+
+  .composer-wrap {
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+
+  .drop-hint {
+    inset: 0 12px 10px;
+  }
+
+  .composer-file {
+    width: 100%;
+  }
+
+  .gate {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .gate-actions > .btn {
+    flex: 1;
+  }
+
+  .notice-bar {
+    padding: 6px 14px;
+  }
+
+  /* Above the message and inside the window, whatever its width. */
+  .msg .msg-actions {
+    top: -32px;
+  }
+
+  .msg.them .msg-actions {
+    right: auto;
+    left: 0;
+  }
+
+  .msg.me .msg-actions {
+    right: 0;
+    left: auto;
+  }
+
+  /* ---- Panels fill the window ---- */
+  .sheet-scrim {
+    display: none;
+  }
+
+  .thread > .sheet {
+    top: 0;
+    flex-direction: column;
+    width: 100%;
+    background: var(--bg);
+    box-shadow: none;
+  }
+
+  .sheet > :is(.panel, .side-panel) {
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .sheet .side-head {
+    height: 56px;
+    padding: 0 10px 0 16px;
+  }
+
+  /* Find: only the bar with the arrows stays, over the message you picked. */
+  .sheet:has(> .side-panel.aside) {
+    bottom: auto;
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .sheet > .side-panel.aside {
+    padding-bottom: 0;
+  }
+
+  /* ---- Settings: the list of pages, then one page ---- */
+  .settings {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .settings nav {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    padding: 10px 16px 24px;
+    border-right: 0;
+  }
+
+  :root .settings nav,
+  :root[data-variant] .settings nav {
+    background: var(--bg);
+  }
+
+  .settings nav > header {
+    min-height: 40px;
+    margin-left: -8px;
+  }
+
+  .settings nav h1 {
+    font-size: var(--fs-xl);
+  }
+
+  .settings-search {
+    height: 40px;
+  }
+
+  .settings-group {
+    margin-top: 18px;
+  }
+
+  .settings-tab {
+    min-height: 46px;
+    gap: 14px;
+    font-size: var(--fs-md);
+  }
+
+  .settings-tab > .truncate {
+    flex: 1;
+  }
+
+  .settings:not(.page-open, .searching) .settings-body,
+  .settings.page-open nav,
+  .settings.searching .settings-group,
+  .settings.searching .settings-body header {
+    display: none;
+  }
+
+  .settings.searching nav {
+    flex: none;
+    padding-bottom: 6px;
+  }
+
+  .settings-body {
+    min-height: 0;
+    padding: 0 16px 16px;
+    scrollbar-gutter: auto;
+  }
+
+  .settings.page-open .settings-body > div > header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    margin: 0 -16px -8px;
+    padding: 8px 16px 8px 6px;
+    background: var(--bg);
+  }
+
+  .settings-body > div > header p {
+    grid-column: 1 / -1;
+    padding-left: 10px;
+  }
+
+  /* What you can do with an account goes under its name. */
+  .srow.account:has(> .avatar) {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .srow.account:has(> .avatar) > .srow-text {
+    flex: 1 1 calc(100% - 64px);
+  }
+
+  .srow.account:has(> .avatar) > .srow-text > .truncate {
+    white-space: normal;
+  }
+
+  .srow.account:has(> .avatar) > .srow-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .srow.account:has(> .avatar) > .srow-actions > .select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-results li {
+    min-height: 46px;
+  }
+
+  .ap-preview-wrap {
+    position: static;
+  }
+
+  .ap-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-list {
+    display: none;
+  }
+
+  /* ---- Pages ---- */
+  .page {
+    min-height: 0;
+  }
+
+  .page-back {
+    top: 10px;
+    left: 8px;
+    z-index: 2;
+  }
+
+  .connect {
+    padding: 60px 16px 32px;
+  }
+
+  .btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .networks button {
+    width: 108px;
+  }
+
+  .status-body {
+    gap: var(--space-6);
+    padding: var(--space-5) var(--space-4) 32px;
+  }
+
+  .status-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  }
+
+  .stage {
+    padding: 24px 16px;
+  }
+
+  /* ---- Dialogs and menus ---- */
+  .scrim {
+    padding: calc(var(--titlebar) + var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px);
+  }
+
+  .dialog {
+    max-height: 100%;
+  }
+
+  .menu {
+    max-width: calc(100vw - 16px);
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+  .float {
+    max-width: calc(100vw - 16px);
+  }
+
+  .toast,
+  .update-notice {
+    right: 12px;
+    bottom: calc(var(--rail-bar) + var(--safe-bottom) + 12px);
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Over the messages, not over the field you write in. */
+  .app:has(.shell:is(.chat-open, .solo)) > .toast,
+  .app:has(.shell:is(.chat-open, .solo)) > .update-notice {
+    bottom: calc(var(--safe-bottom) + 76px);
+  }
+
+  /* ---- Photos, videos and status updates ---- */
+  .lightbox-bar {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .lightbox-tools {
+    gap: 0;
+  }
+
+  .lightbox-stage {
+    padding: 0;
+  }
+
+  .lightbox-nav.prev {
+    left: 8px;
+  }
+
+  .lightbox-nav.next {
+    right: 8px;
+  }
+
+  .lightbox-thumbs {
+    padding-bottom: calc(14px + var(--safe-bottom));
+  }
+
+  .status-frame {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+
+  /* ---- Numbers and selecting ---- */
+  .stats-body {
+    gap: var(--space-6);
+    padding: var(--space-5) 16px 32px;
+  }
+
+  .stat-tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+  }
+
+  .timeline .msg.selecting {
+    padding-left: 32px;
+  }
+
+  .selection-bar {
+    flex-wrap: wrap;
+    margin: 0 8px calc(8px + var(--safe-bottom));
+    padding: 8px;
+  }
+
+  .selection-bar b {
+    flex: 1 0 calc(100% - 52px);
+    order: -2;
+    padding-left: 8px;
+  }
+
+  .selection-bar > .icon-btn {
+    order: -1;
+  }
+
+  .selection-bar .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* ===== Without a mouse nothing can wait for one to come near ===== */
+@media (hover: none) {
+  .identities .link-btn,
+  .members .member-remove {
+    opacity: 1;
+  }
+
+  /* The menu of a chat is under a long press. */
+  .row-wrap .row-more {
+    display: none;
+  }
+
+  /* Inherit, not visible: behind an open chat the whole list is hidden. */
+  .row-wrap .row-time {
+    visibility: inherit;
+  }
+
+  .tip::after {
+    display: none;
+  }
+}
+
+/* ===== Fingers ===== */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overscroll-behavior: none;
+  }
+
+  button,
+  a,
+  label,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Safari zooms in on a field with smaller text, and never zooms back. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: max(16px, var(--fs-md)) !important;
+  }
+
+  /* Holding a finger here opens the menu; Copy is in it. */
+  .row-wrap,
+  .msg {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  .icon-btn,
+  .icon-btn.incognito,
+  .icon-btn.incognito:not(.on) {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .icon-btn.small {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .tool-btn,
+  .send,
+  .via {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .composer textarea {
+    padding-block: 9px;
+    line-height: 22px;
+  }
+
+  .mini-btn {
+    min-width: 38px;
+    height: 36px;
+  }
+
+  .msg .msg-actions {
+    top: -42px;
+  }
+
+  /* The menu that a long press opens has the same in it. */
+  .msg.menu-open .msg-actions {
+    opacity: 0;
+  }
+
+  .menu-item {
+    min-height: 44px;
+  }
+
+  /* No keyboard, so no keys. */
+  .menu-item .keys,
+  .palette-key,
+  .palette-foot {
+    display: none;
+  }
+
+  .palette-row {
+    min-height: 44px;
+  }
+
+  .tabs button,
+  .tab-more {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+
+  @media (min-width: 721px) and (max-width: 860px) {
+    .shell > .inbox {
+      width: 284px;
+    }
+  }
+
+  @media (min-width: 721px) and (max-width: 1100px) {
+    .tabs button,
+    .tab-more {
+      padding-inline: 7px;
+    }
+  }
+
+  .inbox-search {
+    height: 42px;
+  }
+
+  .btn {
+    min-height: 40px;
+  }
+
+  .reactions button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+}

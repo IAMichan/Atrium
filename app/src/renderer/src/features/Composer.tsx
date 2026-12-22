@@ -31,6 +31,7 @@ import { loadEmoji, shortcodesFor, type EmojiData } from '@/lib/emoji'
 import { imageSize } from '@/lib/files'
 import { comboOf, keysOf } from '@/lib/hotkeys'
 import { openedByKeyboard } from '@/lib/navIntent'
+import { isTouch } from '@/lib/screen'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
@@ -243,9 +244,11 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
-  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does not.
+  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does
+  // not, and with a finger the on-screen keyboard would cover what you came to read.
   useEffect(() => {
-    if (!lastWasKeyboard && !openedByKeyboard()) input.current?.focus({ preventScroll: true })
+    if (!lastWasKeyboard && !openedByKeyboard() && !isTouch())
+      input.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
     if (replyTo || editing) input.current?.focus({ preventScroll: true })
@@ -488,7 +491,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
         return
       }
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
+    // An on-screen keyboard has no Shift+Enter, so there Enter starts a line and the button sends.
+    if (event.key === 'Enter' && !event.shiftKey && (mod || !isTouch())) {
       event.preventDefault()
       submit()
     } else if (event.key === 'ArrowUp' && text === '' && !editing) {

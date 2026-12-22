@@ -2,6 +2,7 @@ import { AccountTag } from '@/components/AccountTag'
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   Clock,
   Eye,
   EyeOff,
@@ -9,6 +10,7 @@ import {
   PanelRight,
   Plus,
   Search,
+  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -26,7 +28,7 @@ import { joinNames, networkInfo } from '@/lib/networks'
 import { privacyOf } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { mergeTimeline } from '@/store/selectors'
-import { useNarrow } from '@/hooks/useNarrow'
+import { useNarrow, usePhone } from '@/hooks/useNarrow'
 import { Composer } from './Composer'
 import { SelectionBar } from './thread-parts/SelectionBar'
 import { ContactPanel } from './ContactPanel'
@@ -46,6 +48,7 @@ export function Conversation() {
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useStore((s) => s.side)
   const narrow = useNarrow()
+  const phone = usePhone()
   const noAccounts = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
   const key = conversation?.key
 
@@ -64,8 +67,9 @@ export function Conversation() {
   ) : (
     panelOpen && <ContactPanel key={`panel:${conversation.key}`} conversation={conversation} />
   )
-  // Find stays next to the messages (the inbox steps aside); everything else becomes a sheet.
-  const sheet = narrow && panel && side?.type !== 'find'
+  // Find stays next to the messages (the inbox steps aside); everything else becomes a sheet. On a
+  // phone nothing fits next to them.
+  const sheet = narrow && panel && (phone || side?.type !== 'find')
   const closeSheet = (): void => {
     if (side) useStore.getState().setSide(null)
     else useStore.setState({ panelOpen: false })
@@ -75,6 +79,16 @@ export function Conversation() {
       <Thread key={conversation.key} conversation={conversation}>
         {sheet && (
           <Sheet label={side ? 'Panel' : 'Details'} onClose={closeSheet}>
+            {phone && !side && (
+              <header className="side-head">
+                <div className="side-title">
+                  <h2>Details</h2>
+                </div>
+                <button className="icon-btn small" aria-label="Close" onClick={closeSheet}>
+                  <X size={16} />
+                </button>
+              </header>
+            )}
             {panel}
           </Sheet>
         )}
@@ -100,14 +114,21 @@ function FirstRun() {
 }
 
 function NothingOpen() {
+  const phone = usePhone()
   return (
     <main className="thread">
       <div className="empty">
         <Logo size={44} />
         <h2>Pick a conversation</h2>
-        <p>
-          Or press <span className="kbd">{formatShortcut(['mod', 'K'])}</span> to jump to anyone.
-        </p>
+        {phone ? (
+          <button className="btn" onClick={() => useStore.getState().closeConversation()}>
+            Back to all chats
+          </button>
+        ) : (
+          <p>
+            Or press <span className="kbd">{formatShortcut(['mod', 'K'])}</span> to jump to anyone.
+          </p>
+        )}
       </div>
     </main>
   )
@@ -256,6 +277,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const incognito = useStore((s) => !privacyOf(s.prefs, conversation.key).receipts)
   const subtitle = useSubtitle(conversation)
+  const phone = usePhone()
   const { archive, unarchive, setPanelOpen, setSide, toggleIncognito, openDialog } =
     useStore.getState()
   const title = conversation.title || 'Unnamed chat'
@@ -264,6 +286,15 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
 
   return (
     <header className="chat-head">
+      {phone && !solo && (
+        <button
+          className="icon-btn chat-back"
+          aria-label="Back to all chats"
+          onClick={() => useStore.getState().closeConversation()}
+        >
+          <ArrowLeft size={20} />
+        </button>
+      )}
       <button className="chat-who" onClick={showDetails} aria-label={`Details of ${title}`}>
         <Avatar
           name={title}
@@ -298,23 +329,25 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
         </div>
       )}
       <div className="chat-actions">
-        <Tip
-          text={
-            incognito
-              ? 'Reading privately: others do not see that you read this. Click to turn off.'
-              : 'Read privately: others do not see that you read this'
-          }
-        >
-          <button
-            className={`icon-btn incognito ${incognito ? 'on' : ''}`}
-            aria-label="Read privately"
-            aria-pressed={incognito}
-            onClick={() => toggleIncognito(conversation.key)}
+        {(!phone || incognito) && (
+          <Tip
+            text={
+              incognito
+                ? 'Reading privately: others do not see that you read this. Click to turn off.'
+                : 'Read privately: others do not see that you read this'
+            }
           >
-            {incognito ? <EyeOff size={18} /> : <Eye size={18} />}
-            {incognito && <span className="incognito-label">Private</span>}
-          </button>
-        </Tip>
+            <button
+              className={`icon-btn incognito ${incognito ? 'on' : ''}`}
+              aria-label="Read privately"
+              aria-pressed={incognito}
+              onClick={() => toggleIncognito(conversation.key)}
+            >
+              {incognito ? <EyeOff size={18} /> : <Eye size={18} />}
+              {incognito && <span className="incognito-label">Private</span>}
+            </button>
+          </Tip>
+        )}
         <Tip text={`Search in chat${keyHint('find', hotkeys)}`}>
           <button
             className="icon-btn"
@@ -325,46 +358,52 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
             <Search size={18} />
           </button>
         </Tip>
-        <Tip text={`Remind me later${keyHint('later', hotkeys)}`}>
-          <button
-            className="icon-btn"
-            aria-label="Remind me later"
-            onClick={() => openDialog({ type: 'snooze', key: conversation.key })}
-          >
-            <Clock size={18} />
-          </button>
-        </Tip>
-        <Tip
-          text={conversation.archived ? 'Move to inbox' : `Archive${keyHint('archive', hotkeys)}`}
-        >
-          {conversation.archived ? (
+        {!phone && (
+          <Tip text={`Remind me later${keyHint('later', hotkeys)}`}>
             <button
               className="icon-btn"
-              aria-label="Move to inbox"
-              onClick={() => unarchive(conversation.key)}
+              aria-label="Remind me later"
+              onClick={() => openDialog({ type: 'snooze', key: conversation.key })}
             >
-              <ArchiveRestore size={18} />
+              <Clock size={18} />
             </button>
-          ) : (
+          </Tip>
+        )}
+        {!phone && (
+          <Tip
+            text={conversation.archived ? 'Move to inbox' : `Archive${keyHint('archive', hotkeys)}`}
+          >
+            {conversation.archived ? (
+              <button
+                className="icon-btn"
+                aria-label="Move to inbox"
+                onClick={() => unarchive(conversation.key)}
+              >
+                <ArchiveRestore size={18} />
+              </button>
+            ) : (
+              <button
+                className="icon-btn"
+                aria-label="Archive"
+                onClick={() => archive(conversation.key)}
+              >
+                <Archive size={18} />
+              </button>
+            )}
+          </Tip>
+        )}
+        {!phone && (
+          <Tip text={`${details ? 'Hide' : 'Show'} details${keyHint('panel', hotkeys)}`}>
             <button
               className="icon-btn"
-              aria-label="Archive"
-              onClick={() => archive(conversation.key)}
+              aria-label="Details"
+              aria-pressed={details}
+              onClick={() => (details ? setPanelOpen(false) : showDetails())}
             >
-              <Archive size={18} />
+              <PanelRight size={18} />
             </button>
-          )}
-        </Tip>
-        <Tip text={`${details ? 'Hide' : 'Show'} details${keyHint('panel', hotkeys)}`}>
-          <button
-            className="icon-btn"
-            aria-label="Details"
-            aria-pressed={details}
-            onClick={() => (details ? setPanelOpen(false) : showDetails())}
-          >
-            <PanelRight size={18} />
-          </button>
-        </Tip>
+          </Tip>
+        )}
         <Popover
           label="More actions"
           align="end"

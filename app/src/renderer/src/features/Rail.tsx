@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Account } from '@/api/types'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
+import { usePhone } from '@/hooks/useNarrow'
 import { useNow } from '@/hooks/useNow'
 import { accountLabel, accountMark } from '@/lib/accounts'
 import { isMuted, isSnoozed } from '@/lib/chats'
@@ -119,6 +120,7 @@ export function Rail() {
   const { setNetworkFilter, setLabelFilter, toggleTheme, openSettings, setView, openDialog } =
     useStore.getState()
   const now = useNow()
+  const phone = usePhone()
   const [tip, setTip] = useState<Tip | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ top: false, bottom: false })
@@ -126,8 +128,11 @@ export function Rail() {
   const measure = useCallback(() => {
     const el = scroller.current
     if (!el) return
-    const top = el.scrollTop > 2
-    const bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 2
+    // On a phone the rail lies along the bottom and scrolls sideways.
+    const top = el.scrollTop > 2 || el.scrollLeft > 2
+    const bottom =
+      el.scrollHeight - el.clientHeight - el.scrollTop > 2 ||
+      el.scrollWidth - el.clientWidth - el.scrollLeft > 2
     setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }))
   }, [])
 
@@ -190,7 +195,7 @@ export function Rail() {
 
   const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
 
-  useEffect(measure, [measure, networkList.length, labelList.length])
+  useEffect(measure, [measure, phone, networkList.length, labelList.length])
   useEffect(() => {
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
@@ -208,16 +213,18 @@ export function Rail() {
       <span className="rail-logo">
         <Logo />
       </span>
-      <RailButton
-        label="New chat"
-        tip={`New chat  ${showCombo(keysOf('newChat', hotkeys))}`}
-        onClick={() => openDialog({ type: 'new-chat' })}
-        onTip={setTip}
-      >
-        <span className="rail-new">
-          <SquarePen size={16} />
-        </span>
-      </RailButton>
+      {!phone && (
+        <RailButton
+          label="New chat"
+          tip={`New chat  ${showCombo(keysOf('newChat', hotkeys))}`}
+          onClick={() => openDialog({ type: 'new-chat' })}
+          onTip={setTip}
+        >
+          <span className="rail-new">
+            <SquarePen size={16} />
+          </span>
+        </RailButton>
+      )}
       <div
         ref={scroller}
         className={`rail-scroll scroll ${edges.top ? 'fade-top' : ''} ${edges.bottom ? 'fade-bottom' : ''}`}
@@ -294,13 +301,15 @@ export function Rail() {
         >
           <Plus size={18} />
         </RailButton>
-        <RailButton
-          label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-          onClick={toggleTheme}
-          onTip={setTip}
-        >
-          {dark ? <Sun size={18} /> : <Moon size={18} />}
-        </RailButton>
+        {!phone && (
+          <RailButton
+            label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+            onTip={setTip}
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </RailButton>
+        )}
         <RailButton
           label="Settings"
           tip={`Settings  ${showCombo(keysOf('settings', hotkeys))}`}
@@ -311,7 +320,7 @@ export function Rail() {
           <Settings size={18} />
         </RailButton>
       </div>
-      {tip && (
+      {tip && !phone && (
         <span className="rail-tip" role="tooltip" style={{ top: tip.top }}>
           {tip.text}
         </span>

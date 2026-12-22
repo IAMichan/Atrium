@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { isTouch } from '@/lib/screen'
 import { clamp } from './format'
 
 export type Anchor = { el: HTMLElement } | { x: number; y: number }
@@ -34,6 +35,7 @@ export function Floating({
 }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
+  const [resized, setResized] = useState(0)
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -64,7 +66,7 @@ export function Floating({
       left: clamp(left, EDGE, Math.max(EDGE, vw - width - EDGE)),
       top: clamp(top, EDGE, Math.max(EDGE, vh - height - EDGE)),
     })
-  }, [anchor, align, side])
+  }, [anchor, align, side, resized])
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -83,16 +85,18 @@ export function Floating({
       if (!panel.current?.contains(event.target as Node)) close.current()
     }
     const onBlur = (): void => close.current()
+    // On a phone the size also changes when its keyboard comes up, for a field in here.
+    const onResize = (): void => (isTouch() ? setResized((n) => n + 1) : close.current())
     document.addEventListener('pointerdown', onPointer, true)
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', onBlur)
+    window.addEventListener('resize', onResize)
     window.addEventListener('blur', onBlur)
     return () => {
       document.removeEventListener('pointerdown', onPointer, true)
       document.removeEventListener('keydown', onKey, true)
       document.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', onBlur)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('blur', onBlur)
       if (before?.isConnected) before.focus({ preventScroll: true })
     }
@@ -103,9 +107,11 @@ export function Floating({
   useEffect(() => {
     if (!place) return
     const el = panel.current
-    if (!el || el.contains(document.activeElement)) return
-    ;(
-      el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>(FOCUSABLE)
+    if (!el || el.contains(document.activeElement)) return // Not into a field with an on-screen keyboard: that would cover the panel itself.
+    ;(isTouch()
+      ? el.querySelector<HTMLElement>('button:not(:disabled)')
+      : (el.querySelector<HTMLElement>('[data-autofocus]') ??
+        el.querySelector<HTMLElement>(FOCUSABLE))
     )?.focus({ preventScroll: true })
   }, [place])
 

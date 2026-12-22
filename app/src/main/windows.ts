@@ -161,8 +161,9 @@ export class Windows {
       width,
       height,
       ...position,
-      minWidth: kind === 'main' ? 860 : 380,
-      minHeight: kind === 'main' ? 560 : 420,
+      // Below 720 the app shows one thing at a time, so a narrow window is fine.
+      minWidth: 380,
+      minHeight: kind === 'main' ? 480 : 420,
       show: false,
       title: 'Atrium',
       icon: isMac ? undefined : loadImage('icon.png'),
