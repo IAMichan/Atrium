@@ -279,13 +279,16 @@ func (c *client) userInfo(u *pageUser) *bridgev2.UserInfo {
 	return info
 }
 
+const bitmoji = "https://sdk.bitmoji.com/"
+
 func download(ctx context.Context, link string) ([]byte, error) {
-	if !strings.HasPrefix(link, "https://sdk.bitmoji.com/") {
+	path, ok := strings.CutPrefix(link, bitmoji)
+	if !ok {
 		return nil, errors.New("not an address of a Bitmoji")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, bitmoji+path, http.NoBody)
 	if err != nil {
 		return nil, err
 	}

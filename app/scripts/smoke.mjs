@@ -4,7 +4,9 @@
 //   node scripts/smoke.mjs            ATRIUM_OUT=out-x for a build in another folder,
 //   ATRIUM_EXE=release/win-unpacked/Atrium.exe to test a packaged app instead of the build,
 //   ATRIUM_VERSION=1.2.3 to check that the app says it is that version
+import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { launch } from './drive.mjs'
 
 const started = Date.now()
@@ -21,6 +23,38 @@ const step = async (name, fn) => {
 }
 const assert = (condition, message) => {
   if (!condition) throw new Error(message)
+}
+
+/** Starts the MCP server like an AI agent does. */
+function startAgent({ command, args }) {
+  const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] })
+  const waiting = new Map()
+  let id = 0
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const message = JSON.parse(line)
+    waiting.get(message.id)?.(message)
+    waiting.delete(message.id)
+  })
+  const call = async (method, params) => {
+    id += 1
+    const answer = new Promise((done, fail) => {
+      waiting.set(id, done)
+      setTimeout(() => fail(new Error(`no answer to ${method}`)), 30_000).unref()
+    })
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    const { result, error } = await answer
+    if (error) throw new Error(error.message)
+    return result
+  }
+  return {
+    call,
+    async tool(name, args = {}) {
+      const { content, isError } = await call('tools/call', { name, arguments: args })
+      if (isError) throw new Error(content[0].text)
+      return JSON.parse(content[0].text)
+    },
+    stop: () => child.stdin.end(),
+  }
 }
 
 // A hung app must not hang CI.
@@ -93,6 +127,105 @@ try {
     )
     await page.key('Escape')
   })
+
+  let agent
+  await step('an AI agent connects and lists the accounts', async () => {
+    await page.click('button', 'Settings')
+    await page.waitFor(`document.querySelector('#s-agents input:not(:disabled)')`)
+    await page.click('#s-agents')
+    await page.waitFor(`document.querySelector('.agent-setup')`, 20_000)
+    await page.click('.segmented button', 'Other')
+    await page.waitFor(`document.querySelector('.agent-setup').textContent.includes('mcpServers')`)
+    const setup = await page.evaluate(`document.querySelector('.agent-setup').textContent`)
+    agent = startAgent(JSON.parse(setup).mcpServers.atrium)
+    const hello = await agent.call('initialize', { protocolVersion: '2025-06-18' })
+    assert(hello.serverInfo.name === 'atrium', 'odd MCP server')
+    const accounts = await agent.tool('list_accounts')
+    assert(accounts.length >= 3, `only ${accounts.length} accounts`)
+    agent.account = accounts.at(-1)
+  })
+
+  // The demo core cannot sign in, so the page gets the answers of a sign-in with a code.
+  await page.evaluate(`(() => {
+    const real = window.fetch
+    let n = 0
+    let finish = () => {}
+    window.finishSignIn = () => finish()
+    const json = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+    window.fetch = async (url, options) => {
+      const path = new URL(url).pathname
+      if (!path.startsWith('/v1/logins')) return real(url, options)
+      if (options.method === 'DELETE') return new Response(null, { status: 204 })
+      if (path === '/v1/logins') {
+        n += 1
+        return json({ login_id: 'l' + n, step_id: 's', type: 'display_and_wait', instructions: 'Sign-in ' + n, display: { type: 'code', data: 'ABCD' } })
+      }
+      await new Promise((done, fail) => {
+        finish = done
+        options.signal?.addEventListener('abort', () => fail(new DOMException('', 'AbortError')))
+      })
+      return json({ login_id: 'l' + n, step_id: 'end', type: 'complete', instructions: '', complete: { account_id: 'new' } })
+    }
+  })()`)
+
+  await step('the agent asks to add an account and the sign-in page opens', async () => {
+    const asked = await agent.tool('add_account', { network: 'whatsapp' })
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('Add a WhatsApp account?')`,
+    )
+    await page.click('[role="dialog"] button', 'Continue')
+    await page.waitFor(`document.querySelector('.connect h1')?.innerText === 'Connect WhatsApp'`)
+    await page.waitFor(`document.querySelector('.connect').innerText.includes('Sign-in 1')`)
+    // Leaving the page without signing in is a "no".
+    await page.click('.rail button', 'Settings')
+    const { status } = await agent.tool('check_request', { request_id: asked.id })
+    assert(status === 'declined', `the request is ${status}`)
+  })
+
+  await step('the agent asks to move accounts and the sign-ins follow each other', async () => {
+    const asked = await agent.tool('move_accounts', {
+      accounts: [
+        { network: 'whatsapp', label: 'Private' },
+        { network: 'telegram' },
+        { network: 'whatsapp', label: 'Work' },
+      ],
+    })
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('connect 3 accounts')`,
+    )
+    await page.click('[role="dialog"] button', 'Continue')
+    await page.waitFor(`document.querySelectorAll('.move-list li').length === 2`)
+    // The demo has no Telegram.
+    await page.waitFor(
+      `document.querySelector('.connect').innerText.includes('Not in Atrium yet: Telegram')`,
+    )
+    await page.click('.connect button', 'Start with 2 accounts')
+    await page.waitFor(`document.querySelector('.connect').innerText.includes('1 of 2')`)
+    await page.waitFor(`document.querySelector('.connect').innerText.includes('Sign-in 2')`)
+    await page.evaluate('window.finishSignIn()')
+    await page.waitFor(`document.querySelector('.connect').innerText.includes('2 of 2')`)
+    await page.waitFor(`document.querySelector('.connect').innerText.includes('Sign-in 3')`)
+    await page.click('.connect button', 'Skip this account')
+    await page.waitFor(`document.querySelector('.connect h1')?.innerText === '1 account connected'`)
+    const { status } = await agent.tool('check_request', { request_id: asked.id })
+    assert(status === 'done', `the request is ${status}`)
+    await page.click('.connect button', 'Open inbox')
+  })
+
+  await step('the agent can only remove an account after a confirmation', async () => {
+    const id = agent.account.id
+    const has = async () => (await agent.tool('list_accounts')).some((a) => a.id === id)
+    const asked = await agent.tool('remove_account', { account_id: id })
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('Remove this')`,
+    )
+    assert(await has(), 'the account went without a confirmation')
+    await page.click('[role="dialog"] button', 'Remove account')
+    const { status } = await agent.tool('check_request', { request_id: asked.id })
+    assert(status === 'done', `the request is ${status}`)
+    assert(!(await has()), 'the account is still there')
+  })
+  agent?.stop()
 
   await step('no errors in the console', async () => {
     assert(page.problems.length === 0, page.problems.slice(0, 3).join(' | '))

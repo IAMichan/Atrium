@@ -481,6 +481,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       run: () => s.setView('add-account'),
     },
     {
+      id: 'move-accounts',
+      label: 'Bring accounts over from Beeper or another app…',
+      keywords: 'import switch migrate transfer move texts franz ferdium',
+      run: () => s.setView('move-accounts'),
+    },
+    {
       id: 'settings',
       label: 'Settings',
       shortcut: hk('settings'),

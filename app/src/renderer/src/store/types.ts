@@ -1,5 +1,6 @@
 import type { ThemeMode } from '@shared/ipc'
 import type {
+  AgentRequest,
   Attachment,
   Chat,
   ChatPatch,
@@ -20,7 +21,7 @@ import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
 import type { DataState } from './reducers'
 
 export type CoreUiStatus = 'connecting' | 'ready' | 'restarting' | 'failed'
-export type View = 'inbox' | 'status' | 'add-account' | 'settings'
+export type View = 'inbox' | 'status' | 'add-account' | 'move-accounts' | 'settings'
 export type SettingsSection =
   | 'accounts'
   | 'sync'
@@ -148,6 +149,10 @@ export interface UiState {
   /** Chats of which the network has nothing older than what is here. */
   historyEnd: Record<string, true>
   login: LoginState
+  /** What AI agents asked and is not finished yet, oldest first. */
+  agentRequests: AgentRequest[]
+  /** The request whose sign-in page is open. */
+  agentLogin: AgentRequest | null
   prefs: Prefs
 }
 
@@ -270,6 +275,16 @@ export interface Actions {
   followLogin(signal: AbortSignal): Promise<void>
   cancelLogin(): Promise<void>
   finishLogin(): Promise<void>
+
+  loadAgentRequests(): Promise<void>
+  agentRequestChanged(request: AgentRequest): void
+  acceptAgentLogin(request: AgentRequest): Promise<void>
+  answerAgent(
+    request: AgentRequest,
+    status: 'accepted' | 'done' | 'declined',
+    accountId?: string,
+  ): Promise<void>
+  endAgentLogin(request: AgentRequest): void
 }
 
 export type AppState = DataState & UiState & Actions

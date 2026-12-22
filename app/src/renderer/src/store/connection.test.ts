@@ -28,6 +28,7 @@ function fakeClient(onPage: (offset: number) => void = () => {}): AtriumClient {
     labels: none,
     reminders: none,
     scheduled: none,
+    agentRequests: none,
     health: async () => ({}),
     chats: async ({ filter, cursor }: { filter: ChatFilter; cursor?: string }) => {
       if (filter !== 'inbox') return { chats: [] }

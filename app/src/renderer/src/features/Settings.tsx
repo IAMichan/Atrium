@@ -52,6 +52,18 @@ const INDEX: SettingEntry[] = [
     title: 'Add account',
     words: 'connect sign in whatsapp telegram network',
   },
+  {
+    id: 'move-accounts',
+    section: 'accounts',
+    title: 'Bring accounts over from another app',
+    words: 'beeper import switch migrate transfer move texts',
+  },
+  {
+    id: 'agents',
+    section: 'accounts',
+    title: 'Let AI agents manage accounts',
+    words: 'mcp claude code codex assistant connect automate',
+  },
   ...appearanceEntries,
   {
     id: 'sync',

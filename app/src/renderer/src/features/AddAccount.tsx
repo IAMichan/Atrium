@@ -23,10 +23,11 @@ export function AddAccount() {
   const networks = useStore((s) => s.networks)
   const accounts = useStore((s) => s.accounts)
   const first = Object.keys(accounts).length === 0
+  // Set when an AI agent asked for this account: start on that network.
+  const [asked] = useState(() => useStore.getState().agentLogin)
   const signInTo = useStore((s) => s.signInTo)
-  const [choosing, setChoosing] = useState<Network | null>(
-    signInTo ? (networks[signInTo] ?? null) : null,
-  )
+  const start = asked?.network ?? signInTo
+  const [choosing, setChoosing] = useState<Network | null>(start ? (networks[start] ?? null) : null)
   const flow = useRef<{ network: string; flowId: string } | null>(null)
   const { startLogin, cancelLogin } = useStore.getState()
 
@@ -37,6 +38,35 @@ export function AddAccount() {
     flow.current = { network, flowId }
     void startLogin(network, flowId)
   }
+  const mounted = useRef(false)
+  useEffect(() => {
+    if (!asked) return
+    mounted.current = true
+    const flows = useStore.getState().networks[asked.network]?.login_flows ?? []
+    const only = asked.flow_id ?? (flows.length === 1 ? flows[0]?.id : undefined)
+    const timer = setTimeout(() => {
+      if (only) begin(asked.network, only)
+    })
+    return () => {
+      clearTimeout(timer)
+      mounted.current = false
+      // After this page has really closed; development mounts every page twice.
+      setTimeout(() => {
+        if (!mounted.current) useStore.getState().endAgentLogin(asked)
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [asked])
+
+  const added = login.step?.type === 'complete' ? login.step.complete?.account_id : undefined
+  useEffect(() => {
+    if (!asked || !added || login.network !== asked.network) return
+    void useStore
+      .getState()
+      .answerAgent(asked, 'done', added)
+      .catch(() => undefined)
+  }, [asked, added, login.network])
+
   const restart = (): void => {
     const f = flow.current
     if (!f) return
@@ -132,6 +162,9 @@ function Overview({
           </button>
         ))}
       </div>
+      <button className="btn" onClick={() => useStore.getState().setView('move-accounts')}>
+        Bring all accounts over from Beeper or another app
+      </button>
       {planned.length > 0 && (
         <div className="planned">
           <h2 className="section-label">Coming later</h2>
@@ -148,11 +181,13 @@ function Overview({
   )
 }
 
-function Page({
+export function Page({
+  stages = STAGES,
   stage,
   onBack,
   children,
 }: {
+  stages?: string[]
   stage: number
   onBack?: () => void
   children: React.ReactNode
@@ -166,7 +201,7 @@ function Page({
       )}
       <div className="connect">
         <ol className="stages" aria-label="Progress">
-          {STAGES.map((label, i) => (
+          {stages.map((label, i) => (
             <li key={label} aria-current={i === stage ? 'step' : undefined} data-done={i < stage}>
               <span>{i < stage ? <Check size={11} /> : i + 1}</span>
               {label}
@@ -179,16 +214,18 @@ function Page({
   )
 }
 
-function Step({
+export function Step({
   name,
   network,
   onBack,
   onRestart,
+  backLabel,
 }: {
   name: string
   network: string
   onBack: () => void
   onRestart: () => void
+  backLabel?: string
 }) {
   const { step, busy, error } = useStore((s) => s.login)
   const { followLogin } = useStore.getState()
@@ -216,7 +253,7 @@ function Step({
             Try again
           </button>
           <button className="btn" onClick={onBack}>
-            Go back
+            {backLabel ?? 'Go back'}
           </button>
         </div>
       </>
@@ -255,7 +292,7 @@ function Step({
       {step.type === 'complete' && <Done accountId={step.complete?.account_id} name={name} />}
       {step.type !== 'complete' && (
         <button className="link-btn fine" onClick={onBack}>
-          Cancel and go back
+          {backLabel ?? 'Cancel and go back'}
         </button>
       )}
     </>
