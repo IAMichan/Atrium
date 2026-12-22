@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
 - Status updates have their own page, with a full-window viewer, instead of a chat in the inbox. Looking at one tells nobody.
 - Read privately by default: one switch in Settings, Privacy hides that you read and type in every chat, also new ones. You can still choose differently for one chat.
@@ -51,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- "Copy text" and the other copy buttons work again in the desktop app. They always said "Could not copy".
 - A photo or video that did not load once no longer stays on "Not available". Atrium loads it again by itself, and after a few tries a click does it.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.

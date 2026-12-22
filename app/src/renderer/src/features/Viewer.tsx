@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Forward,
   MessageSquare,
@@ -24,7 +25,7 @@ import { Avatar } from '@/components/Avatar'
 import { formatClock, formatDayLabel } from '@/lib/time'
 import { useStore } from '@/store'
 import { clamp } from './thread-parts/format'
-import { saveAttachments, srcOf } from './thread-parts/save'
+import { copyPicture, isPicture, saveAttachments, srcOf } from './thread-parts/save'
 
 const MIN_ZOOM = 1
 const MAX_ZOOM = 6
@@ -145,6 +146,17 @@ export function Viewer() {
           </span>
         </div>
         <div className="lightbox-tools">
+          {isPicture(attachment) && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Copy image"
+              title="Copy image"
+              onClick={() => void copyPicture(attachment)}
+            >
+              <Copy size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"

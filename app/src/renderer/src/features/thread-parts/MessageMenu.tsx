@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Forward,
+  Image as ImageIcon,
   Info,
   Languages,
   MessagesSquare,
@@ -24,7 +25,7 @@ import { QUICK_REACTIONS } from '@/lib/app'
 import { useStore } from '@/store'
 import { Floating, type Anchor } from './Floating'
 import { useSecret } from './hooks'
-import { saveAttachments } from './save'
+import { copyPicture, isPicture, saveAttachments } from './save'
 import { isViewOnce } from './ViewOnce'
 
 export type MenuMode = 'menu' | 'react'
@@ -34,6 +35,8 @@ export interface MenuState {
   mode: MenuMode
   /** Text that was selected inside the message when the menu opened. */
   selection: string
+  /** The attachment under the mouse when the menu opened. */
+  attachmentId?: string
 }
 
 interface Props {
@@ -93,6 +96,9 @@ export function MessageMenu({
   const live = !message.deleted
   const hasText = message.text !== '' && !isViewOnce(message)
   const media = message.attachments.filter((a) => !a.state && !a.url.startsWith('blob:'))
+  // With more than one, only the picture that was clicked: "copy" cannot mean all of them.
+  const target = media.length === 1 ? media[0] : media.find((a) => a.id === state.attachmentId)
+  const picture = target && isPicture(target) ? target : undefined
 
   const run = (action: () => void) => (): void => {
     onClose()
@@ -164,7 +170,11 @@ export function MessageMenu({
   if (live && hasText && aiReady) {
     add('translate', <Languages size={15} />, 'Translate', onTranslate)
   }
-  if (live && media.length > 0) {
+  if (live && picture) {
+    add('copyimage', <ImageIcon size={15} />, 'Copy image', () => void copyPicture(picture))
+    add('saveimage', <Download size={15} />, 'Save image', () => void saveAttachments([picture]))
+  }
+  if (live && media.length > (picture ? 1 : 0)) {
     add(
       'save',
       <Download size={15} />,

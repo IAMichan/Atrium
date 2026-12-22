@@ -99,8 +99,11 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     if (!sel || sel.isCollapsed || !row.current?.contains(sel.anchorNode)) return ''
     return sel.toString().trim()
   }
-  const openMenu = (anchor: MenuState['anchor'], mode: MenuMode = 'menu'): void =>
-    setMenu({ anchor, mode, selection: selectionText() })
+  const openMenu = (
+    anchor: MenuState['anchor'],
+    mode: MenuMode = 'menu',
+    attachmentId?: string,
+  ): void => setMenu({ anchor, mode, selection: selectionText(), attachmentId })
 
   const onContextMenu = (event: ReactMouseEvent): void => {
     const target = event.target as HTMLElement
@@ -108,7 +111,8 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     if (!row.current?.contains(target) || target.closest('a, input, audio, video')) return
     if (m.deleted && m.status !== 'failed') return
     event.preventDefault()
-    openMenu({ x: event.clientX, y: event.clientY })
+    const attachment = target.closest<HTMLElement>('[data-attachment]')?.dataset.attachment
+    openMenu({ x: event.clientX, y: event.clientY }, 'menu', attachment)
   }
 
   // The middle mouse button hands the message to T3 Code. On a link it keeps its own meaning.
