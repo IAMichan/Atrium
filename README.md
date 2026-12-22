@@ -26,8 +26,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/IAMichan/atrium/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/IAMichan/atrium/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/IAMichan/atrium/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/IAMichan/atrium/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/IAMichan/atrium/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/IAMichan/atrium/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/IAMichan/atrium"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/IAMichan/atrium/badge"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg"></a>
+  <br>
+  <a href="https://github.com/IAMichan/atrium/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/IAMichan/atrium?include_prereleases&amp;label=release"></a>
+  <a href="https://github.com/IAMichan/atrium/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/IAMichan/atrium/total"></a>
+  <a href="https://github.com/IAMichan/atrium/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/IAMichan/atrium/main"></a>
+  <a href="https://github.com/IAMichan/atrium/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/IAMichan/atrium"></a>
+  <a href="https://github.com/IAMichan/atrium/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/IAMichan/atrium?style=flat"></a>
+  <br>
+  <a href="core/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/IAMichan/atrium?filename=core%2Fgo.mod&amp;logo=go&amp;logoColor=white"></a>
+  <a href="app/package.json"><img alt="Electron version" src="https://img.shields.io/github/package-json/dependency-version/IAMichan/atrium/dev/electron?filename=app%2Fpackage.json&amp;label=Electron&amp;logo=electron&amp;logoColor=white"></a>
+  <a href="app/package.json"><img alt="React version" src="https://img.shields.io/github/package-json/dependency-version/IAMichan/atrium/react?filename=app%2Fpackage.json&amp;label=React&amp;logo=react&amp;logoColor=white"></a>
+  <a href="app/package.json"><img alt="TypeScript version" src="https://img.shields.io/github/package-json/dependency-version/IAMichan/atrium/dev/typescript?filename=app%2Fpackage.json&amp;label=TypeScript&amp;logo=typescript&amp;logoColor=white"></a>
 </p>
 
 <picture>
