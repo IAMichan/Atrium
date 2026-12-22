@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 )
@@ -41,6 +40,7 @@ type Planned struct {
 
 	tryAt     int64
 	tries     int
+	firstTry  int64
 	messageID string
 }
 
@@ -79,12 +79,12 @@ func (o Outgoing) stored() string {
 	return asJSON(storedMail{o, o.thread})
 }
 
-const outboxCols = `id, mailbox_id, state, send_at, try_at, tries, rev, error, message_id, mail, created`
+const outboxCols = `id, mailbox_id, state, send_at, try_at, tries, first_try, rev, error, message_id, mail, created`
 
 func scanPlanned(row scanner) (Planned, error) {
 	var p Planned
 	var raw string
-	if err := row.Scan(&p.ID, &p.MailboxID, &p.State, &p.SendAt, &p.tryAt, &p.tries, &p.Rev, &p.Error, &p.messageID, &raw, &p.CreatedAt); err != nil {
+	if err := row.Scan(&p.ID, &p.MailboxID, &p.State, &p.SendAt, &p.tryAt, &p.tries, &p.firstTry, &p.Rev, &p.Error, &p.messageID, &raw, &p.CreatedAt); err != nil {
 		return p, missing(err)
 	}
 	var m storedMail
@@ -92,6 +92,7 @@ func scanPlanned(row scanner) (Planned, error) {
 		return p, err
 	}
 	p.Mail, p.Mail.thread = m.Outgoing, m.Thread
+	p.Mail.MailboxID = p.MailboxID // the mailbox can have been made again, see AddSynced
 	return p, nil
 }
 
@@ -335,7 +336,7 @@ func (s *Service) ChangePlanned(ctx context.Context, id string, patch PlannedPat
 		return nil, err
 	}
 	if err = s.db.tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE outbox SET mailbox_id = ?, state = ?, send_at = ?, try_at = 0, tries = 0, error = CASE ? WHEN state THEN error ELSE '' END, rev = rev + 1, mail = ? WHERE id = ? AND rev = ? AND state != ?`,
+		res, err := tx.ExecContext(ctx, `UPDATE outbox SET mailbox_id = ?, state = ?, send_at = ?, try_at = 0, tries = 0, first_try = 0, error = CASE ? WHEN state THEN error ELSE '' END, rev = rev + 1, mail = ? WHERE id = ? AND rev = ? AND state != ?`,
 			out.MailboxID, p.State, p.SendAt, p.State, out.stored(), id, p.Rev, OutSending)
 		if err != nil {
 			return err
@@ -402,7 +403,7 @@ func (s *Service) SendPlanned(ctx context.Context, id string, rev int64) error {
 	if rev != 0 && rev != p.Rev {
 		return invalid("This mail was changed in the meantime")
 	}
-	if _, err = s.db.w.ExecContext(ctx, `UPDATE outbox SET state = ?, send_at = ?, try_at = 0, tries = 0, error = '' WHERE id = ?`, OutWaiting, time.Now().UnixMilli(), id); err != nil {
+	if _, err = s.db.w.ExecContext(ctx, `UPDATE outbox SET state = ?, send_at = ?, try_at = 0, tries = 0, first_try = 0, error = '' WHERE id = ?`, OutWaiting, time.Now().UnixMilli(), id); err != nil {
 		return err
 	}
 	return s.sendPlanned(context.WithoutCancel(ctx), id)
@@ -449,6 +450,10 @@ func (s *Service) sendDue(ctx context.Context, now time.Time) (next int64, err e
 		}
 		s.background(func(ctx context.Context) {
 			defer s.letGo(i.id)
+			// Between the list and the hold somebody can have given it another time.
+			if p, err := s.OutboxItem(ctx, i.id); err != nil || p.SendAt > time.Now().UnixMilli() {
+				return
+			}
 			if err := s.sendPlanned(ctx, i.id); err != nil {
 				s.log.Warn().Str("mail", i.id).Msg("A planned mail did not go out")
 			}
@@ -543,9 +548,7 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 			if err = s.claim(ctx, p, ""); err != nil {
 				return err
 			}
-			if _, err = s.jobs.Run(ctx, Job{MailboxID: box.ID, Action: JobSend, Mail: &out}); errors.Is(err, ErrNoApp) {
-				return fmt.Errorf("%w: %w", errUnsure, err)
-			}
+			_, err = s.jobs.Run(ctx, Job{MailboxID: box.ID, Action: JobSend, Mail: &out})
 			return err
 		}
 		c, err := s.compose(ctx, out, false)
@@ -575,8 +578,11 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 	case errors.As(err, &wrong), errors.Is(err, ErrPassword), errors.Is(err, ErrNotFound):
 		state = OutFailed
 	}
+	if p.firstTry == 0 {
+		p.firstTry = now.UnixMilli() // not the time it had: the computer can have been off for days
+	}
 	if state == OutWaiting {
-		if now.Sub(time.UnixMilli(p.SendAt)) > keepTrying {
+		if now.Sub(time.UnixMilli(p.firstTry)) > keepTrying {
 			state = OutFailed
 		}
 		pause := []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
@@ -585,7 +591,7 @@ func (s *Service) sendPlanned(ctx context.Context, id string) error {
 	if ctx.Err() != nil && state != OutUnsure {
 		state, tryAt = OutWaiting, 0 // the program stops before anything was sent
 	}
-	if _, dbErr := s.db.w.ExecContext(keep, `UPDATE outbox SET state = ?, try_at = ?, tries = tries + 1, error = ? WHERE id = ?`, state, tryAt, sentence(err), id); dbErr != nil {
+	if _, dbErr := s.db.w.ExecContext(keep, `UPDATE outbox SET state = ?, try_at = ?, tries = tries + 1, first_try = ?, error = ? WHERE id = ?`, state, tryAt, p.firstTry, sentence(err), id); dbErr != nil {
 		return errors.Join(err, dbErr)
 	}
 	_, _ = s.publishPlanned(keep, id)

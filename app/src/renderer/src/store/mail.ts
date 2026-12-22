@@ -1,5 +1,5 @@
 import { isWebVersion } from '@/lib/web'
-import type { MailWebJob, MailWebSettings, MailWebState } from '@shared/ipc'
+import type { MailWebJob, MailWebSettings, MailWebState, MailWebDoubt } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import type {
   Mailbox,
@@ -219,6 +219,9 @@ const DONE: Record<MailRole, [string, (n: number) => string]> = {
   sent: ['Moved', (n) => `Moved ${n} mails`],
   drafts: ['Moved', (n) => `Moved ${n} mails`],
 }
+
+const isDoubt = (data: unknown): data is MailWebDoubt =>
+  typeof data === 'object' && data !== null && 'maybeSent' in data
 
 export function createMailActions(set: SetState, get: Get): MailActions {
   const mail = (): MailState => get().mail
@@ -517,7 +520,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       : !run
         ? { error: 'This version of Atrium cannot work in web mailboxes.' }
         : await run(job).then(
-            (data) => ({ data: data ?? null }),
+            (data) =>
+              isDoubt(data) ? { error: data.error, maybe_sent: true } : { data: data ?? null },
             (e: unknown) => ({ error: reason(e, 'The page did not do what was asked.') }),
           )
     await getClient()

@@ -307,3 +307,55 @@ func TestMailOnTheCommandLine(t *testing.T) {
 		}
 	}
 }
+
+// Send was pressed in the page of a web mailbox, and nobody saw what came of it. An agent may not
+// press it again by itself, at no level.
+func TestAnAgentDoesNotRepeatADoubtfulSend(t *testing.T) {
+	ts, dir, hub := serveMail(t)
+	setAgent(t, ts, "full")
+	var box mail.Mailbox
+	call(t, ts, "POST", "/v1/mail/mailboxes", map[string]string{"provider": "outlook", "email": "a@org.example", "name": "Org"}, &box)
+	_, _, ch, stop := hub.Subscribe(0)
+	defer stop()
+	presses, states := make(chan string, 10), make(chan string, 20)
+	go func() {
+		for e := range ch {
+			switch v := e.Data.(type) {
+			case mail.Job:
+				presses <- v.ID
+				call(t, ts, "POST", "/v1/mail/jobs/"+v.ID, map[string]any{"error": "Org did not show that the mail was sent.", "maybe_sent": true}, nil)
+			case *mail.Planned:
+				states <- v.State
+			}
+		}
+	}()
+	var o mail.Planned
+	call(t, ts, "POST", "/v1/mail/outbox", map[string]any{"mailbox_id": box.ID, "to": []map[string]string{{"email": "x@example.com"}}, "subject": "Hi", "text": "a"}, &o)
+	for state := range states {
+		if state == mail.OutUnsure {
+			break
+		}
+	}
+	c := startMCP(t, dir)
+	var ask agent.Request
+	if text, failed := c.mail("change_planned_mail", map[string]any{"id": o.ID, "action": "send_now"}, &ask); failed || ask.Status != "waiting" {
+		t.Errorf("send_now: %q", text)
+	}
+	if len(presses) != 1 {
+		t.Errorf("Send was pressed %d times without a question", len(presses))
+	}
+	var problem struct{ Error struct{ Code string } }
+	if code := call(t, ts, "POST", "/v1/mail/send", map[string]any{"mailbox_id": "mdemo-work", "to": []map[string]string{{"email": "x@example.com"}}, "text": "a", "forward_id": "edemo-mdemo-work-inbox-1"}, nil); code != 204 {
+		t.Errorf("a person forwards: %d", code)
+	}
+	req, _ := http.NewRequest("POST", ts.URL+"/v1/agent/mail/send", strings.NewReader(`{"mailbox_id":"mdemo-work","to":[{"email":"x@example.com"}],"text":"a","forward_id":"edemo-mdemo-work-inbox-1"}`))
+	req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if _ = json.NewDecoder(res.Body).Decode(&problem); res.StatusCode != 400 {
+		t.Errorf("an agent forwards files: %d", res.StatusCode)
+	}
+}

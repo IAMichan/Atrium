@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	gosync "sync"
 	"time"
 
@@ -299,7 +300,8 @@ func (a *answer) end() error {
 	return a.s.send(a.ctx, kindEnd, a.id, nil)
 }
 
-// hidden are events about things that are only done on the computer itself.
+// hidden are events about things that are only done on the computer itself. Mail is one of those: the
+// browser has no routes for it, so what is in it may not come along with the events either.
 var hidden = map[string]bool{"agent.app": true, "agent.request": true, "login.updated": true}
 
 // listen sends every change, the way GET /v1/stream of the local API does.
@@ -307,7 +309,7 @@ func (s *session) listen(ctx context.Context, id uint32, since uint64) {
 	backlog, ok, ch, cancel := s.h.Hub.Subscribe(since)
 	defer cancel()
 	event := func(e events.Event) error {
-		if hidden[e.Type] {
+		if hidden[e.Type] || strings.HasPrefix(e.Type, "mail.") {
 			return nil
 		}
 		raw, err := json.Marshal(e)

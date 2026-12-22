@@ -2509,5 +2509,8 @@
   "Use a signature of at most {0} characters": "Gebruik een handtekening van hoogstens {0} tekens",
   "The connection was lost while sending; look in your sent mail before you try again": "De verbinding viel weg tijdens het versturen; kijk in je verstuurde mail voordat je het nog eens probeert",
   "You have chats with somebody of this name. Is it the same person?": "Je hebt chats met iemand met deze naam. Is het dezelfde persoon?",
-  "Yes, on {0}": "Ja, op {0}"
+  "Yes, on {0}": "Ja, op {0}",
+  "This mail may have been sent already. Look in your sent mail before you send it again.": "Deze mail is misschien al verstuurd. Kijk bij je verzonden mail voordat je hem opnieuw verstuurt.",
+  "Your mail may have been sent": "Je mail is misschien al verstuurd",
+  "This folder changed on the mail server, so nothing was done. Look again and try once more": "Deze map is op de mailserver gewijzigd, dus er is niets gedaan. Kijk opnieuw en probeer het nog eens"
 }

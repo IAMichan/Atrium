@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	firstSync   = 500       // messages of a folder that come in the first time
-	olderBatch  = 200       // and with every "older"
+	firstSync   = 500 // messages of a folder that come in the first time
+	olderBatch  = 200 // and with every "older"
+	flagBatch   = 500
 	flagWindow  = 1000      // how far back changes made elsewhere are looked for while connected
 	prefetch    = 100       // of the inbox: these open at once
 	prefetchMax = 256 << 10 // larger ones are fetched when they are opened
@@ -60,9 +61,10 @@ type worker struct {
 }
 
 type job struct {
-	ctx context.Context
-	fn  func() error
-	res chan error
+	ctx   context.Context
+	limit time.Duration
+	fn    func() error
+	res   chan error
 }
 
 func (s *Service) newWorker(box Mailbox) *worker {
@@ -94,9 +96,14 @@ func (w *worker) do(ctx context.Context, fn func() error) error {
 	if state, _ := w.status(); state == StateNeedsPassword {
 		return ErrPassword
 	}
-	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	return w.doFor(ctx, opTimeout, fn)
+}
+
+// doFor is do for work that can take longer, such as a large upload.
+func (w *worker) doFor(ctx context.Context, limit time.Duration, fn func() error) error {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	j := job{ctx, fn, make(chan error, 1)}
+	j := job{ctx, limit, fn, make(chan error, 1)}
 	// While it is not connected nobody takes jobs. A short wait covers a reconnect.
 	wait := time.NewTimer(20 * time.Second)
 	defer wait.Stop()
@@ -257,7 +264,7 @@ func (w *worker) runJob(ctx context.Context, j job) error {
 	if j.ctx.Err() != nil {
 		return nil // nobody waits for it any more
 	}
-	err := guarded(ctx, opTimeout, w.c.Close, j.fn)
+	err := guarded(ctx, j.limit, w.c.Close, j.fn)
 	j.res <- err
 	// A refusal by the server is an answer. Anything else can mean that the connection is broken.
 	select {
@@ -280,7 +287,13 @@ func (w *worker) runJobs(ctx context.Context) (bool, error) {
 // idle waits until the server or the app has something. A server without IDLE is asked every so
 // often.
 func (w *worker) idle(ctx context.Context, inbox Folder, wait time.Duration) error {
-	if err := guarded(ctx, opTimeout, w.c.Close, func() error { _, err := w.open(inbox); return err }); err != nil {
+	if err := guarded(ctx, opTimeout, w.c.Close, func() error {
+		_, err := w.open(inbox)
+		if errors.Is(err, errRenumbered) {
+			return nil // it is up to date again
+		}
+		return err
+	}); err != nil {
 		return err
 	}
 	var stop func() error
@@ -334,8 +347,22 @@ func (w *worker) pokeAgain() {
 // that opens the inbox again. So whoever does that also looks whether something came in meanwhile.
 func (w *worker) open(f Folder) (*imap.SelectData, error) {
 	data, err := w.enter(f)
-	if err != nil || data == nil || f.Role != RoleInbox || data.UIDNext <= w.inboxNext {
+	if err != nil || data == nil {
 		return data, err
+	}
+	var validity uint32
+	if err = w.s.db.r.QueryRow(`SELECT uid_validity FROM folders WHERE id = ?`, f.ID).Scan(&validity); err != nil {
+		return nil, missing(err)
+	}
+	if validity != 0 && validity != data.UIDValidity {
+		// Somebody made this folder again: the numbers that are stored now belong to other messages.
+		if err = w.syncFolder(context.Background(), f, true); err != nil {
+			return nil, err
+		}
+		return nil, errRenumbered
+	}
+	if f.Role != RoleInbox || data.UIDNext <= w.inboxNext {
+		return data, nil
 	}
 	w.inboxNext = data.UIDNext
 	var top sql.NullInt64
@@ -343,6 +370,26 @@ func (w *worker) open(f Folder) (*imap.SelectData, error) {
 		w.pokeAgain()
 	}
 	return data, nil
+}
+
+var errRenumbered = &Invalid{"This folder changed on the mail server, so nothing was done. Look again and try once more"}
+
+// openFor is open for work on these messages. It refuses when one of them has a number from before
+// the server numbered the folder anew: the same number can be another mail now.
+func (w *worker) openFor(ctx context.Context, f Folder, list ...Message) error {
+	if _, err := w.open(f); err != nil {
+		return err
+	}
+	now, err := w.s.db.folder(ctx, f.ID)
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		if m.ID != messageID(now, now.uidValidity, imap.UID(m.uid)) {
+			return errRenumbered
+		}
+	}
+	return nil
 }
 
 // enter is open for syncFolder, which looks for new mail by itself.
@@ -503,7 +550,9 @@ func hash(parts ...any) string {
 	return hex.EncodeToString(sum[:10])
 }
 
-func (w *worker) folderID(path string) string { return "f" + hash(w.box.ID, path) }
+func (w *worker) folderID(path string) string { return folderID(w.box.ID, path) }
+
+func folderID(mailboxID, path string) string { return "f" + hash(mailboxID, path) }
 
 // The id of a message is the same after everything is fetched again.
 func messageID(f Folder, validity uint32, uid imap.UID) string {
@@ -536,7 +585,9 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id = ?`, f.ID); err != nil {
 				return err
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE folders SET uid_validity = ? WHERE id = ?`, data.UIDValidity, f.ID)
+			// The new one is stored when the messages are in. Until then this is still the first time,
+			// and rules may not run on what was there already.
+			_, err := tx.ExecContext(ctx, `UPDATE folders SET uid_validity = 0 WHERE id = ?`, f.ID)
 			return err
 		}); err != nil {
 			return err
@@ -562,7 +613,6 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 	case top == 0 && data != nil:
 		var set imap.SeqSet
 		set.AddRange(max(1, data.NumMessages-min(data.NumMessages, firstSync)+1), data.NumMessages)
-		first = true
 		if fresh, err = w.fetch(ctx, f, set); err != nil {
 			return err
 		}
@@ -581,6 +631,11 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 		return err
 	}
 	changed = changed || len(added) > 0
+	if first {
+		if _, err = w.s.db.w.ExecContext(ctx, `UPDATE folders SET uid_validity = ? WHERE id = ?`, f.uidValidity, f.ID); err != nil {
+			return err
+		}
+	}
 
 	if len(known) > 0 {
 		did, err := w.syncFlags(ctx, f, known, full, total == 0)
@@ -645,9 +700,17 @@ func (w *worker) syncFlags(ctx context.Context, f Folder, known map[imap.UID]fla
 		uids = uids[len(uids)-flagWindow:]
 	}
 	here := map[imap.UID]flags{}
-	if !empty {
+	for batch := range slices.Chunk(uids, flagBatch) {
+		if empty {
+			break
+		}
 		var set imap.UIDSet
-		set.AddRange(uids[0], uids[len(uids)-1])
+		if first, last := batch[0], batch[len(batch)-1]; int(last-first) < 4*flagBatch {
+			set.AddRange(first, last)
+		} else {
+			// One old message that a search brought in may not ask for everything in between.
+			set.AddNum(batch...)
+		}
 		list, err := w.c.Fetch(set, &imap.FetchOptions{UID: true, Flags: true}).Collect()
 		if err != nil {
 			return false, err
@@ -843,7 +906,7 @@ func (w *worker) fetchSome(ctx context.Context, inbox Folder) (more bool, err er
 
 // fetchBodies downloads whole messages and stores what is in them.
 func (w *worker) fetchBodies(ctx context.Context, f Folder, list []Message) (int, error) {
-	if _, err := w.open(f); err != nil {
+	if err := w.openFor(ctx, f, list...); err != nil {
 		return 0, err
 	}
 	ids := map[imap.UID]string{}
@@ -903,7 +966,7 @@ func (w *worker) load(ctx context.Context, m Message) error {
 		}
 		return err
 	}
-	if _, err = w.open(f); err != nil {
+	if err = w.openFor(ctx, f, m); err != nil {
 		return err
 	}
 	refs := &imap.FetchItemBodySection{Peek: true, Specifier: imap.PartSpecifierHeader, HeaderFields: []string{"References"}}
@@ -963,7 +1026,7 @@ func (w *worker) file(ctx context.Context, m Message, a Attachment) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	if _, err = w.open(f); err != nil {
+	if err = w.openFor(ctx, f, m); err != nil {
 		return nil, err
 	}
 	at := partPath(a.Part)
@@ -1092,7 +1155,7 @@ func (w *worker) search(ctx context.Context, f Folder, text string, limit int) e
 }
 
 func (w *worker) setFlags(ctx context.Context, f Folder, list []Message, flag imap.Flag, on bool) error {
-	if _, err := w.open(f); err != nil {
+	if err := w.openFor(ctx, f, list...); err != nil {
 		return err
 	}
 	op := imap.StoreFlagsAdd
@@ -1113,7 +1176,7 @@ func uidsOf(list []Message) imap.UIDSet {
 // move puts messages in another folder. Without MOVE it is a copy first, and only when the server
 // says that worked the originals go.
 func (w *worker) move(ctx context.Context, f, to Folder, list []Message) error {
-	if _, err := w.open(f); err != nil {
+	if err := w.openFor(ctx, f, list...); err != nil {
 		return err
 	}
 	set := uidsOf(list)
@@ -1148,6 +1211,12 @@ func (w *worker) move(ctx context.Context, f, to Folder, list []Message) error {
 }
 
 func (w *worker) create(ctx context.Context, path, role string) (Folder, error) {
+	// Some servers only take folders below the inbox, and say so in their namespace.
+	if w.c.Caps().Has(imap.CapNamespace) || w.c.Caps().Has(imap.CapIMAP4rev2) {
+		if ns, err := w.c.Namespace().Wait(); err == nil && len(ns.Personal) > 0 {
+			path = ns.Personal[0].Prefix + path
+		}
+	}
 	if err := w.c.Create(path, nil).Wait(); err != nil {
 		return Folder{}, err
 	}

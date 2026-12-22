@@ -268,6 +268,9 @@ func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bo
 	if len(out.Files) > 0 {
 		return out, mail.Mailbox{}, badRequest("An agent cannot attach files. Make a draft and ask the user to add them")
 	}
+	if out.Forward != "" {
+		return out, mail.Mailbox{}, badRequest("An agent cannot forward the files of a mail. Make a draft with the text, or ask the user to forward it")
+	}
 	if box, _, ok := splitWebID(out.ReplyTo); ok {
 		return out, mail.Mailbox{}, badRequest("A reply in the web mailbox " + box + " is not possible from here. Send a new mail to the sender, or ask the user to answer it")
 	}

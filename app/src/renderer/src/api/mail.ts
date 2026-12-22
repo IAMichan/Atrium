@@ -471,7 +471,7 @@ export function mailClient(http: Http) {
         body,
       ),
 
-    finishJob: (id: string, answer: { data: unknown } | { error: string }) =>
+    finishJob: (id: string, answer: { data: unknown } | { error: string; maybe_sent?: boolean }) =>
       post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }
 }

@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { MailBody, OutgoingMail, PlannedMail } from '@/api/mail'
 import {
@@ -150,6 +151,10 @@ export function takeBack(id: string): void {
   s.resumeMail(id)
 }
 
+/** Whether it can have gone out all the same: the core says so, or the core was lost meanwhile. */
+const maybeSent = (error: unknown): boolean =>
+  error instanceof ApiError ? error.code === 'maybe_sent' : error instanceof TypeError
+
 async function deliver(id: string): Promise<void> {
   const s = useStore.getState()
   const d = draftOf(id)
@@ -159,11 +164,14 @@ async function deliver(id: string): Promise<void> {
   try {
     await getClient().mail.send(await outgoing(d))
   } catch (error) {
+    const doubt = maybeSent(error)
     s.patchDraft(id, {
       state: 'writing',
-      problem: errorMessage(error, 'The mail could not be sent. Try again.'),
+      problem: doubt
+        ? 'This mail may have been sent already. Look in your sent mail before you send it again.'
+        : errorMessage(error, 'The mail could not be sent. Try again.'),
     })
-    s.showToast('Your mail was not sent', {
+    s.showToast(doubt ? 'Your mail may have been sent' : 'Your mail was not sent', {
       tone: 'error',
       action: { label: 'Open', run: () => useStore.getState().resumeMail(id) },
     })

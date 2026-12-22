@@ -38,7 +38,16 @@ func (r *refusal) Unwrap() error { return &r.Invalid }
 
 // errUnsure is for a connection that broke while sending. Nobody knows then whether the mail went
 // out, so it never says that it did not.
-var errUnsure = errors.New("the connection was lost while sending; look in your sent mail before you try again")
+var errUnsure error = &doubt{"the connection was lost while sending; look in your sent mail before you try again"}
+
+// doubt is errUnsure in other words.
+type doubt struct{ message string }
+
+func (d *doubt) Error() string        { return d.message }
+func (d *doubt) Is(target error) bool { return target == errUnsure }
+
+// MaybeSent says whether an error leaves open that the mail went out.
+func MaybeSent(err error) bool { return errors.Is(err, errUnsure) }
 
 // Validate checks a mail and gives it with clean addresses, without sending anything.
 func (s *Service) Validate(ctx context.Context, out Outgoing, draft bool) (Outgoing, error) {
@@ -217,6 +226,8 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 	_ = sc.Quit()
 
 	// It is sent. What follows is housekeeping, and must not make it look as if it failed.
+	s.keepSent(context.WithoutCancel(ctx), c)
+	s.nudge()
 	s.followSent(context.WithoutCancel(ctx), c)
 	s.background(func(ctx context.Context) { s.afterSend(ctx, c) })
 	return nil
@@ -236,22 +247,13 @@ func (s *Service) followSent(ctx context.Context, c *composed) {
 	}
 }
 
+// afterSend marks the mail that was answered, and gets the copy that Gmail makes.
 func (s *Service) afterSend(ctx context.Context, c *composed) {
 	w := s.worker(c.box.ID)
 	if w == nil {
 		return
 	}
 	err := w.do(ctx, func() error {
-		f, err := s.db.folderByRole(ctx, c.box.ID, RoleSent)
-		if err != nil {
-			return err
-		}
-		// Gmail puts it there by itself.
-		if c.box.Provider != ProviderGmail {
-			if err = w.append(f, c.raw, imap.FlagSeen); err != nil {
-				return err
-			}
-		}
 		if c.orig != nil {
 			from, err := s.db.folder(ctx, c.orig.FolderID)
 			if err != nil {
@@ -265,10 +267,17 @@ func (s *Service) afterSend(ctx context.Context, c *composed) {
 			}
 			s.publishChanged(from.MailboxID, from.ID)
 		}
+		if c.box.Provider != ProviderGmail {
+			return nil
+		}
+		f, err := s.db.folderByRole(ctx, c.box.ID, RoleSent)
+		if err != nil {
+			return err
+		}
 		return w.syncFolder(ctx, f, true)
 	})
 	if err != nil {
-		s.log.Warn().Err(err).Msg("The copy of a sent mail could not be kept")
+		s.log.Warn().Err(err).Msg("Something after sending a mail did not work")
 	}
 }
 

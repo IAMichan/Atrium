@@ -1,5 +1,11 @@
 import { BrowserWindow, WebContentsView, net } from 'electron'
-import type { MailWebBounds, MailWebBox, MailWebSettings, MailWebState } from '../shared/ipc'
+import type {
+  MailWebBounds,
+  MailWebBox,
+  MailWebDoubt,
+  MailWebSettings,
+  MailWebState,
+} from '../shared/ipc'
 import { MailJob, type JobPage } from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
 import {
@@ -213,6 +219,11 @@ export class MailWeb {
         const result = await new MailJob(box, helper, until).run(job)
         ok = true
         return result
+      } catch (error) {
+        // An error loses everything but its text on the way to the window, and this must not get lost.
+        if (!helper.pressedSend) throw error
+        const message = error instanceof Error ? error.message : String(error)
+        return { maybeSent: true, error: message } satisfies MailWebDoubt
       } finally {
         this.restHelper(helper, ok)
       }

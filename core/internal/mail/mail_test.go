@@ -629,7 +629,7 @@ func TestWebMailboxes(t *testing.T) {
 	go func() {
 		for e := range ch {
 			if j, ok := e.Data.(Job); ok {
-				_ = s.Jobs().Finish(j.ID, []byte(`{"text":"hi"}`), "")
+				_ = s.Jobs().Finish(j.ID, []byte(`{"text":"hi"}`), "", false)
 			}
 		}
 	}()
@@ -725,4 +725,20 @@ func TestStrangeMailNeverBreaksTheParser(t *testing.T) {
 	if got := htmlText(`<style>x</style><p>One <b>wo</b>rd</p><p>Two <a href="https://e.example/x">link</a></p>`); got != "One word\n\nTwo link (https://e.example/x)" {
 		t.Errorf("%q", got)
 	}
+}
+
+var probeFetch struct {
+	sync.Mutex
+	sets []string
+}
+
+func (s pollingSession) Fetch(w *imapserver.FetchWriter, set imap.NumSet, o *imap.FetchOptions) error {
+	probeFetch.Lock()
+	kind := "flags"
+	if o.Envelope || len(o.BodySection) > 0 {
+		kind = "mail"
+	}
+	probeFetch.sets = append(probeFetch.sets, kind+" "+set.String())
+	probeFetch.Unlock()
+	return s.SessionIMAP4rev2.Fetch(w, set, o)
 }

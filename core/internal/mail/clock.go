@@ -32,7 +32,7 @@ func (s *Service) runClock(ctx context.Context) {
 
 // tick does what is due and gives the time of the next thing, or 0.
 func (s *Service) tick(ctx context.Context, now time.Time) (next int64) {
-	for _, fn := range []func(context.Context, time.Time) (int64, error){s.sendDue, s.wake, s.remind} {
+	for _, fn := range []func(context.Context, time.Time) (int64, error){s.sendDue, s.copyDue, s.wake, s.remind} {
 		at, err := fn(ctx, now)
 		if err != nil && ctx.Err() == nil {
 			s.log.Warn().Err(err).Msg("Something with a time could not be done")

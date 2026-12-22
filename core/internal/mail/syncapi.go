@@ -153,18 +153,28 @@ func (s *Service) AddSynced(ctx context.Context, n Synced, replace string) (*Mai
 	if old != nil {
 		s.stopWorker(old.ID)
 	}
+	var folders []Folder
+	if old != nil {
+		if folders, err = s.db.folders(ctx, old.ID); err != nil {
+			return nil, err
+		}
+	}
 	err = s.db.tx(ctx, func(tx *sql.Tx) error {
 		if old != nil {
 			m.Position = old.Position
-			if _, err := tx.ExecContext(ctx, `DELETE FROM mailboxes WHERE id = ?`, old.ID); err != nil {
-				return err
-			}
 		} else if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(position), 0) + 1 FROM mailboxes`).Scan(&m.Position); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO mailboxes (id, kind, provider, name, email, color, position, username, imap, smtp, url, session_of, notify, secret_in)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			m.ID, m.Kind, m.Provider, m.Name, m.Email, m.Color, m.Position, m.Username, serverJSON(m.IMAP), serverJSON(m.SMTP), m.URL, m.SessionOf, m.Notify, m.SecretIn)
+		if err != nil || old == nil {
+			return err
+		}
+		if err = moveOwn(ctx, tx, old.ID, m.ID, folders); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM mailboxes WHERE id = ?`, old.ID)
 		return err
 	})
 	if err != nil {
@@ -185,6 +195,26 @@ func (s *Service) AddSynced(ctx context.Context, n Synced, replace string) (*Mai
 	s.withState(&m)
 	s.publishMailbox(m.ID)
 	return &m, nil
+}
+
+// moveOwn gives what the person made for a mailbox to the one that takes its place: planned mail,
+// rules, what is snoozed. The mail itself comes from the server again.
+func moveOwn(ctx context.Context, tx *sql.Tx, from, to string, folders []Folder) error {
+	for _, table := range []string{"outbox", "sent_copies", "snoozes", "followups", "rules", "rule_log", "rule_kept", "unsubscribed", "signatures"} {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET mailbox_id = ? WHERE mailbox_id = ?`, to, from); err != nil {
+			return err
+		}
+	}
+	names := []string{from, to}
+	for _, f := range folders {
+		names = append(names, f.ID, folderID(to, f.path))
+	}
+	for i := 0; i < len(names); i += 2 {
+		if _, err := tx.ExecContext(ctx, `UPDATE rules SET rule = replace(rule, ?, ?) WHERE mailbox_id = ?`, names[i], names[i+1], to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // canShare says whether a web mailbox can use the sign-in of another one.

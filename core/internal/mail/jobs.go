@@ -71,12 +71,17 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 	case a := <-ch:
 		return a.data, a.err
 	case <-ctx.Done():
+		if j.Action == JobSend {
+			// It may have pressed Send and never got to say so.
+			return nil, &doubt{ErrNoApp.Error() + ". Look in your sent mail before you try again"}
+		}
 		return nil, ErrNoApp
 	}
 }
 
 // Finish passes on the answer of the app. A job that nobody waits for any more is not found.
-func (q *Jobs) Finish(id string, data json.RawMessage, problem string) error {
+// With maybeSent the app pressed Send and did not see what came of it.
+func (q *Jobs) Finish(id string, data json.RawMessage, problem string, maybeSent bool) error {
 	q.mu.Lock()
 	ch := q.open[id]
 	delete(q.open, id)
@@ -87,6 +92,9 @@ func (q *Jobs) Finish(id string, data json.RawMessage, problem string) error {
 	a := answer{data: data}
 	if problem != "" {
 		a.err = &Invalid{clip(oneLine(problem), 300)}
+		if maybeSent {
+			a.err = &doubt{clip(oneLine(problem), 300)}
+		}
 	}
 	ch <- a
 	return nil

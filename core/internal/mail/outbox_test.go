@@ -168,9 +168,14 @@ func TestSendingThatDoesNotWork(t *testing.T) {
 	if _, err := s.db.w.Exec(`UPDATE mailboxes SET smtp = '{"host":"localhost","port":1,"security":"tls"}'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SendPlanned(t.Context(), o.ID, 0); err == nil {
-		t.Fatal("it was sent to nowhere")
-	}
+	// Right after the first try the outbox can still be holding it.
+	eventually(t, "a second try", func() bool {
+		err := s.SendPlanned(t.Context(), o.ID, 0)
+		if err == nil {
+			t.Fatal("it was sent to nowhere")
+		}
+		return !errors.Is(err, errBusy)
+	})
 	if o = s.mustOutbox(t)[0]; o.State != OutWaiting || o.Error == "" {
 		t.Errorf("while the server is away: %+v", o)
 	}
@@ -213,7 +218,7 @@ func TestPlannedMailOfAWebMailbox(t *testing.T) {
 		for e := range ch {
 			if j, ok := e.Data.(Job); ok {
 				got <- j
-				_ = s.Jobs().Finish(j.ID, nil, "")
+				_ = s.Jobs().Finish(j.ID, nil, "", false)
 			}
 		}
 	}()
