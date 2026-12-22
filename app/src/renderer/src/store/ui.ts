@@ -1,5 +1,5 @@
 import { getClient } from '@/api/session'
-import { privacyOf, saveDrafts, savePrefs } from '@/lib/prefs'
+import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { conversationByKey, visibleConversations } from './selectors'
 import type { Get, Set } from './slice'
@@ -23,6 +23,7 @@ type UiActions = Pick<
   | 'openNextUnread'
   | 'setChatPref'
   | 'toggleIncognito'
+  | 'setPrivateByDefault'
   | 'setDraft'
   | 'setLightbox'
   | 'setReplyTo'
@@ -143,8 +144,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
     },
 
     setChatPref(key, patch) {
-      const { chats } = get().prefs
-      get().setPref('chats', { ...chats, [key]: { ...chats[key], ...patch } })
+      get().setPref('chats', withChatPref(get().prefs, key, patch))
     },
 
     toggleIncognito(key) {
@@ -152,12 +152,17 @@ export function createUiActions(set: Set, get: Get): UiActions {
       const conversation = target ? conversationByKey(get(), target, Date.now()) : null
       if (!target || !conversation) return
       const hidden = !privacyOf(get().prefs, target).receipts
-      get().setChatPref(target, { incognito: !hidden })
+      get().setPref('chats', withIncognito(get().prefs, target, !hidden))
       get().showToast(
         hidden
           ? `${conversation.title} can see when you read and type`
           : `Reading ${conversation.title} privately: no read receipts, no typing`,
       )
+    },
+
+    setPrivateByDefault(on) {
+      get().setPref('hideReceipts', on)
+      get().setPref('hideTyping', on)
     },
 
     setDraft(key, text) {

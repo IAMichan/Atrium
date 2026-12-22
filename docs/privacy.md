@@ -57,7 +57,7 @@ Some networks sign you in on their own website. Atrium opens that page in a sepa
 
 ## "Read privately" and typing
 
-Settings, Privacy lets you stop Atrium from telling a network that you read a message or are typing, for everything or per chat. Some networks only show these when both sides share them, and some cannot hide them: Atrium only changes what it sends.
+Settings, Privacy lets you stop Atrium from telling a network that you read a message or are typing, for everything or per chat. "Read privately by default" does both for every chat, also new ones; a chat with its own choice keeps it. Some networks only show these when both sides share them, and some cannot hide them: Atrium only changes what it sends.
 
 ## Removing your data
 

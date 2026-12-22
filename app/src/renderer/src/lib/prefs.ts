@@ -134,6 +134,24 @@ export function privacyOf(prefs: Prefs, key: string): Privacy {
   return { receipts: !prefs.hideReceipts, typing: !prefs.hideTyping }
 }
 
+/** Every chat is read privately, except those with their own choice. */
+export const privateByDefault = (prefs: Prefs): boolean => prefs.hideReceipts && prefs.hideTyping
+
+/** Changes the choices for one chat. Undefined goes back to the general setting. */
+export function withChatPref(prefs: Prefs, key: string, patch: ChatPrefs): Prefs['chats'] {
+  const { [key]: old, ...rest } = prefs.chats
+  const own = Object.fromEntries(
+    Object.entries({ ...old, ...patch }).filter(([, value]) => value !== undefined),
+  )
+  return Object.keys(own).length > 0 ? { ...rest, [key]: own } : rest
+}
+
+/** Hides or shows reading and typing in one chat; only a difference with the general setting is kept. */
+export function withIncognito(prefs: Prefs, key: string, incognito: boolean): Prefs['chats'] {
+  const general = prefs.hideReceipts === incognito && prefs.hideTyping === incognito
+  return withChatPref(prefs, key, { incognito: general ? undefined : incognito })
+}
+
 export function isQuiet(prefs: Prefs, now: number): boolean {
   return prefs.quietUntil === -1 || prefs.quietUntil > now
 }

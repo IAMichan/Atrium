@@ -187,6 +187,8 @@ export interface Actions {
   setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void
   setChatPref(key: string, patch: ChatPrefs): void
   toggleIncognito(key?: string): void
+  /** Read privately in every chat that has no choice of its own. */
+  setPrivateByDefault(on: boolean): void
   setDraft(key: string, text: string): void
 
   openConversation(key: string, how?: 'history'): void

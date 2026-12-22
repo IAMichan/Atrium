@@ -66,6 +66,12 @@ const INDEX: SettingEntry[] = [
     words: 'sync phone whatsapp pin mute',
   },
   {
+    id: 'read-privately',
+    section: 'privacy',
+    title: 'Read privately by default',
+    words: 'incognito private always every chat receipts typing',
+  },
+  {
     id: 'hide-receipts',
     section: 'privacy',
     title: 'Hide read receipts',

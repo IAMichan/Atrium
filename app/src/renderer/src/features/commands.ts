@@ -4,6 +4,7 @@ import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
+import { privateByDefault } from '@/lib/prefs'
 import { resolveTheme } from '@/lib/theme'
 import { snoozePresets } from '@/lib/time'
 import type { AppState } from '@/store'
@@ -345,6 +346,7 @@ const SHOW: [string, string, Parameters<AppState['setTab']>[0]][] = [
 
 export function appCommands(s: AppState, now = Date.now()): Command[] {
   const dark = resolveTheme(s.prefs.theme) === 'dark'
+  const hidden = privateByDefault(s.prefs)
   const hk = (id: HotkeyId): string => shortcutOf(s, id)
   const commands: Command[] = [
     {
@@ -423,6 +425,19 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
             }
           },
         }),
+    },
+    {
+      id: 'private-default',
+      label: hidden ? 'Stop reading privately by default' : 'Read privately by default',
+      keywords: 'incognito private every chat receipts typing hidden',
+      run: () => {
+        s.setPrivateByDefault(!hidden)
+        s.showToast(
+          hidden
+            ? 'Others can see when you read and type, except in chats you read privately'
+            : 'Reading privately by default: no read receipts, no typing',
+        )
+      },
     },
     {
       id: 'theme',

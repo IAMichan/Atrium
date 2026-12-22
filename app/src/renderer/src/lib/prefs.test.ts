@@ -5,8 +5,11 @@ import {
   loadDrafts,
   loadPrefs,
   privacyOf,
+  privateByDefault,
   saveDrafts,
   savePrefs,
+  withChatPref,
+  withIncognito,
   type Prefs,
 } from './prefs'
 
@@ -148,6 +151,33 @@ describe('privacyOf', () => {
   it('a chat entry without incognito follows the general setting', () => {
     const p = prefs({ hideReceipts: true, chats: { k: { sound: 'pop' } } })
     expect(privacyOf(p, 'k')).toEqual({ receipts: false, typing: true })
+  })
+})
+
+describe('reading privately by default', () => {
+  const all = { hideReceipts: true, hideTyping: true }
+
+  it('is on only when both reading and typing are hidden', () => {
+    expect(privateByDefault(prefs(all))).toBe(true)
+    expect(privateByDefault(prefs({ hideReceipts: true }))).toBe(false)
+    expect(privateByDefault(prefs())).toBe(false)
+  })
+
+  it('keeps a choice for one chat only while it differs from the default', () => {
+    const chats = withIncognito(prefs(all), 'k', false)
+    expect(chats).toEqual({ k: { incognito: false } })
+    expect(withIncognito(prefs({ ...all, chats }), 'k', true)).toEqual({})
+    expect(withIncognito(prefs({ hideReceipts: true }), 'k', true)).toEqual({
+      k: { incognito: true },
+    })
+  })
+
+  it('going back to the general setting keeps the sound of the chat', () => {
+    const p = prefs({ chats: { k: { incognito: true, sound: 'pop' }, other: { sound: 'soft' } } })
+    expect(withChatPref(p, 'k', { incognito: undefined })).toEqual({
+      k: { sound: 'pop' },
+      other: { sound: 'soft' },
+    })
   })
 })
 
