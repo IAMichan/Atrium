@@ -482,3 +482,18 @@
   aspect-ratio: 1;
   object-fit: contain;
 }
+
+/* The text on top and the tools below it. Compact keeps everything on one line. */
+:root:not([data-density='compact']) .composer-row:not(.recording) {
+  flex-wrap: wrap;
+}
+
+:root:not([data-density='compact']) .composer-row > textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding-bottom: 8px;
+}
+
+:root:not([data-density='compact']) .composer-row > textarea + * {
+  margin-left: auto;
+}

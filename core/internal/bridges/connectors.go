@@ -56,8 +56,9 @@ history_sync: {dispatch_wait: 5s}
 	})
 	Register(Connector{
 		Network: "slack",
-		Flows:   []string{slack.LoginFlowIDEmail, slack.LoginFlowIDAuthToken},
-		New:     configured(func() bridgev2.NetworkConnector { return &slack.SlackConnector{} }, ""),
+		// The website first: with only an email address Slack often asks for a captcha.
+		Flows: []string{slack.LoginFlowIDAuthToken, slack.LoginFlowIDEmail},
+		New:   configured(func() bridgev2.NetworkConnector { return &slack.SlackConnector{} }, ""),
 	})
 	Register(Connector{
 		Network: "discord",

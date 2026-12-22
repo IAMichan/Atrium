@@ -113,6 +113,14 @@ export function Composer(props: Props) {
   const network = useNetwork(chat.network)
   const account = useStore((s) => s.accounts[chat.account_id])
   const { changeChat, removeChat, openSettings, archive } = useStore.getState()
+  const signedOut = account?.state === 'logged_out' || account?.state === 'bad_credentials'
+  const closed = !!chat.request || !!chat.read_only || !!chat.blocked || !account || signedOut
+  const refused = useStore((s) => closed && s.dropped?.key === conversation.key)
+  useEffect(() => {
+    if (!refused) return
+    useStore.setState({ dropped: null })
+    useStore.getState().showToast('You cannot send files in this chat now', { tone: 'error' })
+  }, [refused])
 
   if (chat.request) {
     const decline = (): void => {
@@ -167,7 +175,7 @@ export function Composer(props: Props) {
       />
     )
   }
-  if (account.state === 'logged_out' || account.state === 'bad_credentials') {
+  if (signedOut) {
     return (
       <GateBar
         text={`You are signed out of ${network.name}, so you cannot reply here.`}
@@ -375,6 +383,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     input.current?.focus()
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
+
+  // Files dropped on this chat in the inbox.
+  const dropped = useStore((s) => (s.dropped?.key === key ? s.dropped : null))
+  const takeFiles = useRef(addFiles)
+  useEffect(() => {
+    takeFiles.current = addFiles
+  })
+  useEffect(() => {
+    if (!dropped || useStore.getState().dropped !== dropped) return
+    useStore.setState({ dropped: null })
+    takeFiles.current(dropped.files)
+  }, [dropped])
 
   const removeFile = (item: PendingFile): void => {
     if (item.preview) URL.revokeObjectURL(item.preview)

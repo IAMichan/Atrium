@@ -38,6 +38,7 @@ type ConversationActions = Pick<
   | 'toggleMute'
   | 'toggleLowPriority'
   | 'archiveRead'
+  | 'changeSelected'
   | 'setLabels'
   | 'changeChat'
   | 'removeChat'
@@ -58,6 +59,23 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
   const target = (key?: string): Conversation | null => {
     const k = targetKey(key)
     return k ? conversationByKey(get(), k, Date.now()) : null
+  }
+
+  /** One change of the list for all of them, however many there are. */
+  function markRead(conversations: Conversation[]): void {
+    const unread = conversations.flatMap(({ key, chats }) =>
+      chats.filter((c) => c.unread_count > 0 || c.mentions > 0).map((chat) => ({ key, chat })),
+    )
+    if (unread.length === 0) return
+    set((s) => {
+      const chats = { ...s.chats }
+      for (const { chat } of unread) chats[chat.id] = { ...chat, unread_count: 0, mentions: 0 }
+      return { chats }
+    })
+    for (const { key, chat } of unread)
+      void getClient()
+        .markRead(chat.id, privacyOf(get().prefs, key).receipts)
+        .catch(() => undefined)
   }
 
   /** After a conversation leaves the current list, open the neighbouring one. */
@@ -85,6 +103,7 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
         openedUnread: reopened && unread === 0 ? get().openedUnread : unread,
         highlightId: null,
         cursorKey: key,
+        selected: [],
         view: 'inbox',
         replyTo: null,
         editing: null,
@@ -299,18 +318,7 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
 
     markConversationRead(key) {
       const conversation = conversationByKey(get(), key, Date.now())
-      if (!conversation) return
-      const unread = conversation.chats.filter((c) => c.unread_count > 0 || c.mentions > 0)
-      if (unread.length === 0) return
-      set((s) => {
-        const chats = { ...s.chats }
-        for (const chat of unread) chats[chat.id] = { ...chat, unread_count: 0, mentions: 0 }
-        return { chats }
-      })
-      for (const chat of unread)
-        void getClient()
-          .markRead(chat.id, privacyOf(get().prefs, key).receipts)
-          .catch(() => undefined)
+      if (conversation) markRead([conversation])
     },
 
     async patchChats(chatIds, patch) {
@@ -447,6 +455,45 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
       get().showToast(`Archived ${read.length} ${read.length === 1 ? 'chat' : 'chats'}`, {
         undo: () => void get().patchChats(ids, { archived: false }),
       })
+    },
+
+    changeSelected(change) {
+      const { selected, activeKey, patchChats, showToast } = get()
+      const list = visibleConversations(get(), Date.now())
+      const picked = list.filter((c) => selected.includes(c.key))
+      set({ selected: [] })
+      if (picked.length === 0) return
+      if (change === 'read') {
+        markRead(picked)
+        return
+      }
+      const count = (n: number): string => `${n} ${n === 1 ? 'chat' : 'chats'}`
+      if (change === 'mute') {
+        const loud = picked.filter((c) => !c.muted)
+        const on = loud.length > 0
+        const ids = (on ? loud : picked).flatMap((c) => c.chatIds)
+        void patchChats(ids, { muted_until: on ? -1 : null })
+        showToast(on ? `Muted ${count(loud.length)}` : `Unmuted ${count(picked.length)}`, {
+          undo: on ? () => void patchChats(ids, { muted_until: null }) : undefined,
+        })
+        return
+      }
+      const inside = picked.filter((c) => !c.archived)
+      const archived = inside.length > 0
+      const moved = archived ? inside : picked
+      const ids = moved.flatMap((c) => c.chatIds)
+      void patchChats(ids, { archived })
+      const gone = new Set(moved.map((c) => c.key))
+      const at = list.findIndex((c) => gone.has(c.key))
+      const next = [...list.slice(at), ...list.slice(0, at).reverse()].find((c) => !gone.has(c.key))
+      set({
+        cursorKey: next?.key ?? null,
+        ...(activeKey && gone.has(activeKey) && { activeKey: null, side: null }),
+      })
+      showToast(
+        archived ? `Archived ${count(moved.length)}` : `Moved ${count(moved.length)} to the inbox`,
+        { undo: () => void patchChats(ids, { archived: !archived }) },
+      )
     },
 
     async setLabels(key, labels) {

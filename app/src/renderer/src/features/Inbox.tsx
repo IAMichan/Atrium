@@ -2,6 +2,7 @@ import { AccountTag } from '@/components/AccountTag'
 import { viaName } from '@/lib/accounts'
 import {
   Archive,
+  ArchiveRestore,
   ArrowDownToLine,
   ArrowLeft,
   BarChart3,
@@ -14,6 +15,7 @@ import {
   CircleAlert,
   File as FileIcon,
   ListFilter,
+  MailOpen,
   MapPin,
   Mic,
   MoreHorizontal,
@@ -25,6 +27,7 @@ import {
   UserPlus,
   Users,
   Video,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { displayName } from '@/lib/files'
@@ -35,6 +38,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
@@ -44,11 +48,12 @@ import { Avatar } from '@/components/Avatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
+import { useJumpHints } from '@/hooks/useJumpHints'
 import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
 import { healthLines } from '@/lib/health'
-import { formatShortcut } from '@/lib/keys'
+import { formatShortcut, hasMod } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
 import type { Conversation, InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
@@ -134,6 +139,8 @@ export function Inbox() {
   const all = useAllConversations()
   const visible = useVisibleConversations(all)
   const list = useRef<VListHandle>(null)
+  const selecting = useStore((s) => s.selected.length > 0)
+  const hints = useJumpHints()
   const [menu, setMenu] = useState<MenuState | null>(null)
 
   const counts = useMemo(() => {
@@ -165,6 +172,9 @@ export function Inbox() {
     for (const c of visible) out.push({ type: 'chat', id: c.key, conversation: c })
     return out
   }, [visible, tab, labelFilter, counts])
+
+  // The lines for requests and low priority come before the first chat.
+  const before = items.length - visible.length
 
   const focusKey = useMemo(() => {
     const shown = (key: string | null): boolean => !!key && visible.some((c) => c.key === key)
@@ -252,14 +262,18 @@ export function Inbox() {
           <span>Search or run…</span>
           <span className="kbd">{formatShortcut(['mod', 'K'])}</span>
         </button>
-        <div className="tabs" role="group" aria-label="Show">
-          {TABS.map((t) => (
-            <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-          <FilterMenu counts={counts} />
-        </div>
+        {selecting ? (
+          <SelectionBar visible={visible} />
+        ) : (
+          <div className="tabs" role="group" aria-label="Show">
+            {TABS.map((t) => (
+              <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+            <FilterMenu counts={counts} />
+          </div>
+        )}
       </div>
       {!loaded && !loadError && <Skeleton />}
       {!loaded && loadError && (
@@ -290,7 +304,7 @@ export function Inbox() {
           itemSize={62}
           onKeyDown={onListKey}
         >
-          {(item) =>
+          {(item, index) =>
             item.type === 'quiet' ? (
               <QuietRow key={item.id} id={item.id} count={item.count} />
             ) : (
@@ -298,6 +312,7 @@ export function Inbox() {
                 key={item.id}
                 conversation={item.conversation}
                 tabbable={item.id === focusKey}
+                jump={hints ? jumpNumber(index - before) : 0}
                 onMenu={openMenu}
               />
             )
@@ -312,10 +327,62 @@ export function Inbox() {
           label={`Actions for ${menu.conversation.title}`}
           onClose={() => setMenu(null)}
         >
-          <ChatMenu conversation={menu.conversation} close={() => setMenu(null)} />
+          <ChatMenu inList conversation={menu.conversation} close={() => setMenu(null)} />
         </ContextMenu>
       )}
     </section>
+  )
+}
+
+/** 1 to 9 for the chats that Ctrl or Cmd with that number opens, otherwise 0. */
+const jumpNumber = (index: number): number => (index < 9 ? index + 1 : 0)
+
+/** Takes the place of the tabs while chats are selected. */
+function SelectionBar({ visible }: { visible: Conversation[] }) {
+  const selected = useStore((s) => s.selected)
+  const { changeSelected, clearSelection } = useStore.getState()
+  const picked = visible.filter((c) => selected.includes(c.key))
+  const archived = picked.length > 0 && picked.every((c) => c.archived)
+  const muted = picked.length > 0 && picked.every((c) => c.muted)
+  const archiveLabel = archived ? 'Move to inbox' : 'Archive'
+  const muteLabel = muted ? 'Unmute' : 'Mute'
+  return (
+    <div className="select-bar" role="toolbar" aria-label="Selected chats">
+      <span role="status">{picked.length} selected</span>
+      <button
+        className="icon-btn small"
+        aria-label="Mark as read"
+        title="Mark as read"
+        disabled={picked.every((c) => c.unread === 0)}
+        onClick={() => changeSelected('read')}
+      >
+        <MailOpen size={16} />
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label={muteLabel}
+        title={muteLabel}
+        onClick={() => changeSelected('mute')}
+      >
+        <BellOff size={16} />
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label={archiveLabel}
+        title={archiveLabel}
+        onClick={() => changeSelected('archive')}
+      >
+        {archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label="Clear selection"
+        title="Clear selection (Esc)"
+        onClick={clearSelection}
+      >
+        <X size={16} />
+      </button>
+    </div>
   )
 }
 
@@ -473,12 +540,16 @@ function SentMark({ state }: { state: keyof typeof SENT }) {
 interface RowProps {
   conversation: Conversation
   tabbable: boolean
+  /** The number that opens this chat, shown while Ctrl or Cmd is held. 0 for none. */
+  jump: number
   onMenu: (c: Conversation, x: number, y: number) => void
 }
 
-const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
+const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowProps) {
   const active = useStore((s) => s.activeKey === c.key && s.view === 'inbox')
   const cursor = useStore((s) => s.cursorKey === c.key)
+  const selected = useStore((s) => s.selected.includes(c.key))
+  const [dropping, setDropping] = useState(false)
   const compact = useStore((s) => s.prefs.compact)
   const draft = useStore((s) => s.drafts[c.key]?.text)
   const labelsById = useStore((s) => s.labels)
@@ -508,27 +579,61 @@ const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
     openMenuAt(box.left + 48, box.top + box.height / 2)
   }
 
+  const onClick = (event: MouseEvent): void => {
+    const s = useStore.getState()
+    // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
+    if (event.shiftKey || hasMod(event) || s.selected.length > 0) s.select(c.key, event.shiftKey)
+    else s.openConversation(c.key)
+  }
+  const hasFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes('Files')
+
   return (
-    <div className={`row-wrap ${compact ? 'compact' : ''}`} onContextMenu={onContext}>
+    <div
+      className={`row-wrap ${compact ? 'compact' : ''} ${dropping ? 'dropping' : ''}`}
+      onContextMenu={onContext}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+        setDropping(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false)
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
+        setDropping(false)
+        useStore.getState().dropFiles(c.key, [...event.dataTransfer.files])
+      }}
+    >
       <button
-        className={`row ${active ? 'active' : ''} ${cursor ? 'cursor' : ''} ${c.unread > 0 ? 'unread' : ''}`}
+        className={`row ${active ? 'active' : ''} ${cursor ? 'cursor' : ''} ${c.unread > 0 ? 'unread' : ''} ${selected ? 'selected' : ''}`}
         data-key={c.key}
         tabIndex={tabbable ? 0 : -1}
         aria-current={active || undefined}
+        aria-pressed={selected || undefined}
         // Half a click ahead: the messages are there when the button comes up.
         onPointerDown={(event) => {
-          if (event.button === 0) useStore.getState().preloadTimeline(c.key)
+          if (event.button === 0 && !event.shiftKey && !hasMod(event))
+            useStore.getState().preloadTimeline(c.key)
         }}
-        onClick={() => useStore.getState().openConversation(c.key)}
+        onClick={onClick}
         onKeyDown={onKeyDown}
       >
-        <Avatar
-          name={title}
-          seed={c.contactId ?? c.key}
-          url={c.avatarUrl}
-          size={compact ? 28 : 40}
-          networks={compact ? undefined : c.networks}
-        />
+        {selected ? (
+          <span className="row-check" aria-hidden="true">
+            <Check size={compact ? 16 : 20} />
+          </span>
+        ) : (
+          <Avatar
+            name={title}
+            seed={c.contactId ?? c.key}
+            url={c.avatarUrl}
+            size={compact ? 28 : 40}
+            networks={compact ? undefined : c.networks}
+          />
+        )}
         <span className="row-text">
           <span className="row-line">
             <span className="row-name truncate">
@@ -554,13 +659,21 @@ const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
             {compact && <LabelDots labels={labels} />}
             {compact && <Marks c={c} reminded={reminded} />}
             <span className="row-time">
-              {c.pinned && <Pin size={11} aria-label="Pinned" />}
-              {c.snoozedUntil !== null ? (
-                <>
-                  <Clock size={11} aria-hidden="true" /> {formatWake(c.snoozedUntil, now)}
-                </>
+              {jump > 0 ? (
+                <span className="kbd" aria-hidden="true">
+                  {formatShortcut(['mod', String(jump)])}
+                </span>
               ) : (
-                formatRelative(c.lastActivityAt, now)
+                <>
+                  {c.pinned && <Pin size={11} aria-label="Pinned" />}
+                  {c.snoozedUntil !== null ? (
+                    <>
+                      <Clock size={11} aria-hidden="true" /> {formatWake(c.snoozedUntil, now)}
+                    </>
+                  ) : (
+                    formatRelative(c.lastActivityAt, now)
+                  )}
+                </>
               )}
             </span>
           </span>

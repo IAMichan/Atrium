@@ -72,7 +72,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
   voice: composerEvent('atrium:voice'),
+  select: (s) => {
+    const key = targetKey(s)
+    if (key) s.select(key)
+  },
   archive: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('archive')
     const key = targetKey(s)
     const c = key ? conversationByKey(s, key, Date.now()) : null
     if (!c) return
@@ -87,11 +92,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     s.openDialog({ type: 'snooze', key })
   },
   unread: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('read')
     markKeyboardNav()
     s.markUnread()
   },
   pin: (s) => s.togglePin(),
-  mute: (s) => s.toggleMute(),
+  mute: (s) => (s.selected.length > 0 ? s.changeSelected('mute') : s.toggleMute()),
   low: (s) => {
     markKeyboardNav()
     s.toggleLowPriority()

@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
+- Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
+- Hold Ctrl or Cmd to see which number opens which of the first nine chats.
+- Drop files on a chat in the inbox: it opens with the files in the message field. Nothing is sent until you do.
+- Long messages are folded, with Show more for the rest. A search hit opens them by itself.
+- Chats you have read are quieter in the inbox, and the message field has its text on top and its buttons below. Compact keeps it on one line.
 - Esc closes the open chat, also from the message field. What you typed stays as a draft.
 - Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
@@ -55,8 +61,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- "Copy text" and the other copy buttons work again in the desktop app. They always said "Could not copy".
+- Slack: signing in on the website comes first now, and a captcha that expired or failed in the sign-in window makes room for a new one instead of staying stuck.
 - With two accounts on one network in the same group, a message from the one no longer shows up as your own in the chat of the other. It counts as unread and sends a notification again, and the member list shows the other account as a member.
 - The sync server answers health checks on its bare address too, so an uptime monitor no longer reports a working server as down.
+- The emoji list opens right away. The first time after a start it could freeze the window for seconds, because every emoji was drawn at once; now only the rows in view are. A category button also jumps to the start of its category.
 - A photo or video that did not load once no longer stays on "Not available". Atrium loads it again by itself, and after a few tries a click does it.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
