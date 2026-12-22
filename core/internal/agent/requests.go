@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/mail"
 )
 
 // What an agent can ask for. The person answers in the app.
@@ -14,6 +17,10 @@ const (
 	ActionAdd    = "add"
 	ActionRemove = "remove"
 	ActionMove   = "move" // several accounts at once, from another app
+
+	ActionMailAdd    = "mail_add"
+	ActionMailRemove = "mail_remove"
+	ActionMailSend   = "mail_send"
 )
 
 // The states of a Request.
@@ -23,6 +30,7 @@ const (
 	StatusDone     = "done"
 	StatusDeclined = "declined"
 	StatusExpired  = "expired"
+	StatusFailed   = "failed" // the person said yes, but it did not work
 )
 
 const (
@@ -47,10 +55,15 @@ type Request struct {
 	FlowID    string `json:"flow_id,omitempty"`
 	AccountID string `json:"account_id,omitempty"`
 	// Source is the app to read the accounts from ("beeper"), Accounts the ones the agent names.
-	Source    string        `json:"source,omitempty"`
-	Accounts  []MoveAccount `json:"accounts,omitempty"`
-	Status    string        `json:"status"`
-	CreatedAt int64         `json:"created_at"`
+	Source   string        `json:"source,omitempty"`
+	Accounts []MoveAccount `json:"accounts,omitempty"`
+	// Mail is what the agent wants to send, Mailboxes what it wants to add, MailboxID which one it is about.
+	Mail      *mail.Outgoing `json:"mail,omitempty"`
+	Mailboxes []mail.New     `json:"mailboxes,omitempty"`
+	MailboxID string         `json:"mailbox_id,omitempty"`
+	Error     string         `json:"error,omitempty"`
+	Status    string         `json:"status"`
+	CreatedAt int64          `json:"created_at"`
 }
 
 // MoveAccount is one account to connect. Label says whose it is, for the person.
@@ -58,6 +71,9 @@ type MoveAccount struct {
 	Network string `json:"network"`
 	Label   string `json:"label,omitempty"`
 }
+
+// IsMail says whether the core itself does what is asked once the person agrees.
+func (r Request) IsMail() bool { return strings.HasPrefix(r.Action, "mail_") }
 
 func (r Request) open() bool { return r.Status == StatusWaiting || r.Status == StatusAccepted }
 
@@ -87,7 +103,7 @@ func (q *Requests) Add(r Request) (Request, error) {
 		if !e.open() {
 			continue
 		}
-		if e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
+		if !r.IsMail() && e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
 			return e.Request, nil
 		}
 		open++
@@ -127,6 +143,46 @@ func (q *Requests) find(id string) *entry {
 		}
 	}
 	return nil
+}
+
+// Get gives an open request.
+func (q *Requests) Get(id string) (Request, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	e := q.find(id)
+	if e == nil {
+		return Request{}, ErrNoRequest
+	}
+	if !e.open() {
+		return e.Request, ErrFinished
+	}
+	return e.Request, nil
+}
+
+// Take marks a waiting request as accepted, for one caller only: a double click sends one mail.
+func (q *Requests) Take(id string) (Request, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	e := q.find(id)
+	if e == nil {
+		return Request{}, ErrNoRequest
+	}
+	if e.Status != StatusWaiting {
+		return e.Request, ErrFinished
+	}
+	e.Status = StatusAccepted
+	e.timer.Stop()
+	return e.Request, nil
+}
+
+// Fail closes a request that was accepted but did not work.
+func (q *Requests) Fail(id, problem string) (Request, error) {
+	q.mu.Lock()
+	if e := q.find(id); e != nil {
+		e.Error = problem
+	}
+	q.mu.Unlock()
+	return q.Set(id, StatusFailed, "")
 }
 
 // Set changes the status. accountID is the account that was added, if any.

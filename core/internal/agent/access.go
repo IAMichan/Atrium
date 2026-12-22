@@ -15,10 +15,26 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 )
 
-const accessFile = "access.json"
+const (
+	accessFile = "access.json"
+	levelFile  = "mail-level"
+)
+
+// How far agents may go with mail. Managing mailboxes is part of access itself.
+const (
+	MailOff  = "off"  // no mail at all
+	MailRead = "read" // list, search and read
+	MailAsk  = "ask"  // also archive, mark and make drafts; sending waits for a yes in the app
+	MailFull = "full" // also send without asking
+)
+
+// MailLevels are all of them, from little to much.
+var MailLevels = []string{MailOff, MailRead, MailAsk, MailFull}
 
 // Access is the switch for agents. It is on while its file exists. The key in the file is not the
 // API token: it opens the agent routes only, and it is new after every start and every switch.
@@ -68,6 +84,34 @@ func (a *Access) Set(on bool) error {
 		return err
 	}
 	return nil
+}
+
+// MailLevel is what the person allows. Without a choice, and without access, it is nothing.
+func (a *Access) MailLevel() string {
+	if !a.Enabled() {
+		return MailOff
+	}
+	return a.ChosenMailLevel()
+}
+
+// ChosenMailLevel is the choice, also while access is off.
+func (a *Access) ChosenMailLevel() string {
+	raw, err := os.ReadFile(filepath.Join(a.dir, levelFile))
+	if level := strings.TrimSpace(string(raw)); err == nil && slices.Contains(MailLevels, level) {
+		return level
+	}
+	return MailOff
+}
+
+// SetMailLevel stores the choice.
+func (a *Access) SetMailLevel(level string) error {
+	if !slices.Contains(MailLevels, level) {
+		return errors.New("unknown level")
+	}
+	if err := os.MkdirAll(a.dir, 0o700); err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(a.dir, levelFile), []byte(level))
 }
 
 func (a *Access) enable() error {

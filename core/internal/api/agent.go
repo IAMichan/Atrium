@@ -30,6 +30,7 @@ func (s *Server) agentHandler() http.Handler {
 	route("POST /v1/agent/accounts/{id}/reconnect", s.reconnect)
 	route("POST /v1/agent/requests", s.agentAsk)
 	route("GET /v1/agent/requests/{id}", s.agentCheck)
+	s.agentMailRoutes(route)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden", "An AI agent may not use this part of Atrium")
 	})
@@ -50,18 +51,32 @@ func (s *Server) agentRoutes(route func(string, handlerFunc)) {
 }
 
 func (s *Server) agentAccess(http.ResponseWriter, *http.Request) (any, error) {
-	return map[string]any{"enabled": s.Agent.Enabled(), "command": s.Agent.Command(), "args": []string{"mcp"}}, nil
+	return map[string]any{
+		"enabled": s.Agent.Enabled(), "command": s.Agent.Command(), "args": []string{"mcp"}, "mail": s.Agent.ChosenMailLevel(),
+	}, nil
 }
 
 func (s *Server) setAgentAccess(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
-		Enabled *bool `json:"enabled"`
+		Enabled *bool   `json:"enabled"`
+		Mail    *string `json:"mail"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.Enabled == nil {
+	if in.Enabled == nil && in.Mail == nil {
 		return nil, badRequest("Say whether access is enabled")
+	}
+	if in.Mail != nil {
+		if !slices.Contains(agent.MailLevels, *in.Mail) {
+			return nil, badRequest("The level for mail is off, read, ask or full")
+		}
+		if err := s.Agent.SetMailLevel(*in.Mail); err != nil {
+			return nil, err
+		}
+	}
+	if in.Enabled == nil {
+		return s.agentAccess(w, r)
 	}
 	if err := s.Agent.Set(*in.Enabled); err != nil {
 		return nil, err
@@ -142,7 +157,11 @@ func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error
 	default:
 		return nil, badRequest("The status is accepted, done or declined")
 	}
-	return agentResult(s.agentRequests.Set(r.PathValue("id"), in.Status, in.AccountID))
+	id := r.PathValue("id")
+	if ask, err := s.agentRequests.Get(id); err == nil && ask.IsMail() && in.Status == agent.StatusAccepted {
+		return s.acceptAgentMail(r.Context(), id)
+	}
+	return agentResult(s.agentRequests.Set(id, in.Status, in.AccountID))
 }
 
 func agentResult(out agent.Request, err error) (any, error) {

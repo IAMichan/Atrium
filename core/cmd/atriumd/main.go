@@ -30,6 +30,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/demo"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/schedule"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -50,6 +51,13 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		if err := runMCP(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "atriumd mcp:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "mail" {
+		if err := agent.MailCLI(context.Background(), os.Args[2:], agentDirs(), os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "atriumd mail:", err)
 			os.Exit(1)
 		}
 		return
@@ -84,6 +92,19 @@ func runMCP(args []string) error {
 		return err
 	}
 	return agent.ServeMCP(context.Background(), filepath.Dir(exe), os.Stdin, os.Stdout)
+}
+
+// agentDirs are the places of the access file: next to this program (Atrium puts a copy of it
+// there), or in the data folder of the app.
+func agentDirs() []string {
+	var dirs []string
+	if exe, err := os.Executable(); err == nil {
+		dirs = append(dirs, filepath.Dir(exe))
+	}
+	if base, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(base, "Atrium", "core", "agent"))
+	}
+	return dirs
 }
 
 func run(o options) error {
@@ -180,6 +201,17 @@ func run(o options) error {
 	syncer.Start(ctx)
 	go sched.Run(ctx)
 
+	// Mail is an extra too: when its database cannot open, the chats still work.
+	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo})
+	if err != nil {
+		log.Error().Err(err).Msg("Mail is not available")
+	} else {
+		defer func() { _ = mails.Close() }()
+		if err = mails.Start(ctx); err != nil {
+			log.Error().Err(err).Msg("Mail could not start")
+		}
+	}
+
 	token, err := newToken()
 	if err != nil {
 		return err
@@ -190,7 +222,7 @@ func run(o options) error {
 	}
 	agents := agent.NewAccess(filepath.Join(o.dataDir, "agent"), exe)
 	srv, err := api.New(api.Options{
-		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Mail: mails, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
 	if err != nil {

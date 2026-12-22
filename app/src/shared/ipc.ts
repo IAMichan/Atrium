@@ -116,6 +116,56 @@ export type UpdateState = { auto: boolean } & (
   | { status: 'error'; message: string; version?: string }
 )
 
+/** A mailbox that runs in the web page of its provider. */
+export interface MailWebBox {
+  id: string
+  name: string
+  provider: 'outlook' | 'outlook-live' | 'gmail-web' | 'owa'
+  url: string
+  /** The mailbox whose sign-in this one uses: its own id, or that of another for a shared mailbox. */
+  session: string
+}
+
+/** Where the page goes in the window, in CSS pixels of the renderer. */
+export interface MailWebBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Something to do in the page of a web mailbox, from the core ("mail.job"). */
+export interface MailWebJob {
+  id: string
+  mailbox_id: string
+  action: 'list' | 'search' | 'read' | 'send' | 'draft' | 'archive' | 'trash' | 'unread' | 'seen'
+  text?: string
+  key?: string
+  limit?: number
+  mail?: {
+    to: { name?: string; email: string }[]
+    cc: { name?: string; email: string }[]
+    bcc: { name?: string; email: string }[]
+    subject: string
+    text: string
+  }
+}
+
+export interface MailWebState {
+  id: string
+  /** asleep: no page in memory. signed_out: the sign-in page shows. */
+  status: 'asleep' | 'loading' | 'ready' | 'signed_out' | 'failed'
+  /** null when the page does not show it (yet). */
+  unread: number | null
+}
+
+export interface MailWebSettings {
+  /** How many pages stay in memory at the same time, 1 to 10. */
+  awake: number
+  /** Look for new mail in sleeping mailboxes every so many minutes; 0 is never. */
+  checkMinutes: number
+}
+
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface AtriumBridge {
@@ -171,6 +221,21 @@ export interface AtriumBridge {
   /** Opens the download of the newer version in the browser. */
   openUpdateDownload(): Promise<void>
   onNotificationClick(listener: (chatId: string) => void): () => void
+
+  /** The web mailboxes there are. One that is gone loses its page and its sign-in. */
+  mailWebSync(boxes: MailWebBox[], settings: MailWebSettings): Promise<void>
+  /** Puts the page of a mailbox in the window at this place, above the renderer. */
+  mailWebShow(id: string, bounds: MailWebBounds): void
+  /** Takes the page out of the window; it stays in memory. */
+  mailWebHide(): void
+  mailWebAction(id: string, action: 'reload' | 'home' | 'back'): void
+  /** Forgets the sign-in of a mailbox on this computer. */
+  mailWebSignOut(id: string): Promise<void>
+  /** Does a job in the page and gives what came out. Rejects with a readable reason. */
+  mailWebRun(job: MailWebJob): Promise<unknown>
+  onMailWebState(listener: (state: MailWebState) => void): () => void
+  /** Someone clicked an email address in another program: the mailto: address. */
+  onMailto(listener: (url: string) => void): () => void
 }
 
 export const IPC = {
@@ -205,4 +270,12 @@ export const IPC = {
   checkForUpdate: 'atrium:check-for-update',
   installUpdate: 'atrium:install-update',
   openUpdateDownload: 'atrium:open-update-download',
+  mailWebSync: 'atrium:mail-web-sync',
+  mailWebShow: 'atrium:mail-web-show',
+  mailWebHide: 'atrium:mail-web-hide',
+  mailWebAction: 'atrium:mail-web-action',
+  mailWebSignOut: 'atrium:mail-web-sign-out',
+  mailWebRun: 'atrium:mail-web-run',
+  mailWebState: 'atrium:mail-web-state',
+  mailto: 'atrium:mailto',
 } as const

@@ -19,6 +19,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/beeper"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -104,7 +105,9 @@ type Options struct {
 	// Sync is the optional account and sync engine; nil when not available.
 	Sync *sync.Engine
 	// Agent is the switch for AI agents; nil when not available.
-	Agent          *agent.Access
+	Agent *agent.Access
+	// Mail is the part for mailboxes; nil when not available.
+	Mail           *mail.Service
 	Token          string
 	AllowedOrigins []string
 	Demo           bool
@@ -120,6 +123,7 @@ type Server struct {
 
 	agentRequests *agent.Requests
 	beeper        *beeper.Importer
+	mailSent      sendLimit
 }
 
 // New creates a Server; an empty token is refused so the API can never be
@@ -230,6 +234,7 @@ func (s *Server) Handler() http.Handler {
 	s.syncRoutes(route)
 	s.agentRoutes(route)
 	s.importRoutes(route)
+	s.mailRoutes(mux, route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)
 	return s.guard(mux)
@@ -295,7 +300,7 @@ func (s *Server) authorized(r *http.Request) bool {
 	case r.URL.Path == "/v1/stream":
 		// A single-use ticket, never the API token itself.
 		return s.tickets.take(r.URL.Query().Get("ticket"), time.Now())
-	case strings.HasPrefix(r.URL.Path, "/v1/media/"):
+	case strings.HasPrefix(r.URL.Path, "/v1/media/"), mailMediaPath.MatchString(r.URL.Path):
 		// Only the media token: the API token in a media URL is refused.
 		return tokensEqual(r.URL.Query().Get("token"), MediaToken(s.Token))
 	}
@@ -315,6 +320,7 @@ func badRequest(msg string) error { return &apiError{http.StatusBadRequest, "bad
 func (s *Server) respond(w http.ResponseWriter, r *http.Request, fn handlerFunc) {
 	out, err := fn(w, r)
 	if err != nil {
+		err = mailError(err)
 		var ae *apiError
 		switch {
 		case errors.As(err, &ae):
