@@ -891,6 +891,10 @@
   font-size: var(--fs-base);
 }
 
+.update-notice > a {
+  align-self: flex-start;
+}
+
 .update-notice-actions {
   display: flex;
   justify-content: flex-end;

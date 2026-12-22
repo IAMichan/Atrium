@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noticeVersion, updateText } from './update'
+import { noticeVersion, releaseUrl, updateText } from './update'
 
 describe('update texts', () => {
   it('says where the download stands', () => {
@@ -12,6 +12,12 @@ describe('update texts', () => {
     const text = updateText({ auto: true, status: 'available', version: '1.2.0', reason: 'msi' })
     expect(text).toContain('Version 1.2.0 is available.')
     expect(text).toContain('cannot update itself')
+  })
+
+  it('links to the changes of a version', () => {
+    expect(releaseUrl('1.2.0-beta.1')).toMatch(
+      /\/IAMichan\/atrium\/releases\/tag\/v1\.2\.0-beta\.1$/,
+    )
   })
 
   it('only shows a notice when a person can act', () => {

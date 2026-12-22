@@ -153,6 +153,12 @@ const INDEX: SettingEntry[] = [
   { id: 'update', section: 'about', title: 'Check for updates', words: 'version new release' },
   { id: 'auto-update', section: 'about', title: 'Update automatically', words: 'download version' },
   { id: 'beta-updates', section: 'about', title: 'Get betas', words: 'beta stable version early' },
+  {
+    id: 'whats-new',
+    section: 'about',
+    title: 'What’s new',
+    words: 'changelog changes release notes',
+  },
   { id: 'licence', section: 'about', title: 'Licence', words: 'agpl open source' },
   {
     id: 'notices',
