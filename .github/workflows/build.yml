@@ -121,9 +121,12 @@ jobs:
         run: npm version --no-git-tag-version --allow-same-version "$VERSION"
       - run: npm ci
       - run: npm run build
+      # The Mac app is signed ad hoc, without a key. electron-builder would skip even that for a
+      # pull request, and macOS does not accept the app then.
       - name: Package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_FOR_PULL_REQUEST: "true"
           TARGET: ${{ matrix.os == 'mac' && '--mac' || matrix.os == 'win' && '--win' || '--linux' }}
           ARCH: ${{ matrix.arch }}
           TARGETS: ${{ matrix.targets }}
@@ -152,6 +155,7 @@ jobs:
         if: matrix.part != 'extra'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_FOR_PULL_REQUEST: "true"
           VERSION: ${{ inputs.version }}
           TARGET: ${{ matrix.os == 'mac' && '--mac zip' || matrix.os == 'win' && '--win nsis' || '--linux AppImage' }}
           ARCH: ${{ matrix.arch }}
