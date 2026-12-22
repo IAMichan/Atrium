@@ -24,6 +24,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/api"
 	"github.com/IAMichan/atrium/core/internal/backup"
 	"github.com/IAMichan/atrium/core/internal/bridges"
@@ -46,6 +47,13 @@ type options struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		if err := runMCP(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "atriumd mcp:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	var o options
 	flag.StringVar(&o.dataDir, "data-dir", "", "where to keep all data (default: the OS config directory)")
 	flag.StringVar(&o.addr, "addr", "127.0.0.1:0", "loopback address to listen on")
@@ -63,6 +71,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, "atriumd:", err)
 		os.Exit(1)
 	}
+}
+
+// runMCP serves the tools for AI agents on stdin and stdout. The access file is in the folder of
+// this program (Atrium puts a copy there), or in the folder given as the argument.
+func runMCP(args []string) error {
+	if len(args) > 0 {
+		return agent.ServeMCP(context.Background(), args[0], os.Stdin, os.Stdout)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return agent.ServeMCP(context.Background(), filepath.Dir(exe), os.Stdin, os.Stdout)
 }
 
 func run(o options) error {
@@ -163,8 +184,13 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	agents := agent.NewAccess(filepath.Join(o.dataDir, "agent"), exe)
 	srv, err := api.New(api.Options{
-		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
 	if err != nil {
@@ -173,6 +199,10 @@ func run(o options) error {
 	ln, err := net.Listen("tcp", o.addr)
 	if err != nil {
 		return err
+	}
+	// Agents are an extra: a problem with their files must not stop the app.
+	if err = agents.Start("http://" + ln.Addr().String()); err != nil {
+		log.Warn().Err(err).Msg("AI agents cannot connect")
 	}
 	hs := &http.Server{
 		Handler:           srv.Handler(),

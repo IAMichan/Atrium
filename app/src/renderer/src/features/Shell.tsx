@@ -4,6 +4,7 @@ import { useStore } from '@/store'
 import { AddAccount } from './AddAccount'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
+import { MoveAccounts } from './MoveAccounts'
 import { Rail } from './Rail'
 import { Settings } from './Settings'
 import { StatusPage } from './Status'
@@ -26,6 +27,7 @@ export function TitleBar() {
 export function Shell() {
   const view = useStore((s) => s.view)
   const status = useStore((s) => s.coreStatus)
+  const agentLogin = useStore((s) => s.agentLogin?.id)
   const finding = useStore((s) => s.side?.type === 'find')
   return (
     <>
@@ -38,7 +40,9 @@ export function Shell() {
       <div className={finding ? 'shell find-open' : 'shell'}>
         <Rail />
         {view === 'add-account' ? (
-          <AddAccount />
+          <AddAccount key={agentLogin} />
+        ) : view === 'move-accounts' ? (
+          <MoveAccounts key={agentLogin} />
         ) : view === 'settings' ? (
           <Settings />
         ) : view === 'status' ? (

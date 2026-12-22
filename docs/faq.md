@@ -56,6 +56,14 @@ One codebase for Windows, macOS and Linux with the same behaviour. The speed com
 
 Yes. The core has a documented local API: [api.md](api.md). Start `atriumd`, read the port and token it prints, and use any HTTP client.
 
+## I use Beeper or another app. Can I switch quickly?
+
+Yes. Choose **Bring accounts over from another app** in Settings, Accounts. You sign in to each network once more, one after another. See [switching.md](switching.md).
+
+## Can my AI agent set up my accounts?
+
+Yes, once you turn on **Let AI agents manage accounts** in Settings, Accounts. You still sign in and confirm in Atrium. See [ai-agents.md](ai-agents.md).
+
 ## Is there a phone app?
 
 No. See the [roadmap](../ROADMAP.md).

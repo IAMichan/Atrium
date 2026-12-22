@@ -7,6 +7,7 @@ import { unreadBadgeTotal } from '@/lib/chats'
 import { watchPrefs, type TextSize } from '@/lib/prefs'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
+import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
 import { Overlays } from './features/Overlays'
 import { SyncBridge } from './features/sync'
@@ -35,6 +36,7 @@ export function App() {
         <Shell />
       )}
       {!solo && <UpdateNotice />}
+      {!solo && <AgentRequests />}
       <Overlays />
       <SyncBridge />
       <SystemHooks />

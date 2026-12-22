@@ -2,7 +2,15 @@ import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { createHttpClient, type AtriumClient } from '@/api/http'
 import { getClient, setClient } from '@/api/session'
-import type { Chat, ChatFilter, LoginStep, Message, Reminder, StreamEvent } from '@/api/types'
+import type {
+  AgentRequest,
+  Chat,
+  ChatFilter,
+  LoginStep,
+  Message,
+  Reminder,
+  StreamEvent,
+} from '@/api/types'
 import { shouldNotify } from '@/lib/chats'
 import { isQuiet } from '@/lib/prefs'
 import { playSound } from '@/lib/sound'
@@ -231,6 +239,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     async loadAll() {
       const client = getClient()
       loadsInFlight += 1
+      if (!get().soloKey) void get().loadAgentRequests()
       try {
         if (!get().loaded) {
           await firstLoad(client)
@@ -293,6 +302,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         if (state.login.step?.login_id === step.login_id) {
           set({ login: { ...state.login, step } })
         }
+        return
+      }
+      if (event.type === 'agent.request') {
+        if (!state.soloKey) state.agentRequestChanged(event.data as AgentRequest)
         return
       }
       if (event.type === 'reminder.fired' && !state.soloKey) {

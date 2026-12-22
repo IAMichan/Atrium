@@ -9,6 +9,7 @@ import { td } from '@/lib/i18n'
 import { accountLevel, accountStatusText } from '@/lib/health'
 import { useStore } from '@/store'
 import { hasSpaces } from '../dialogs/SpacesDialog'
+import { AgentSettings } from './Agents'
 import { Group, Problem, Switch } from './kit'
 
 export function AccountsSettings() {
@@ -48,7 +49,16 @@ export function AccountsSettings() {
         onClick={() => useStore.getState().setView('add-account')}
       >
         <Plus size={15} /> Add account
+      </button>{' '}
+      <button
+        className="btn"
+        type="button"
+        id="s-move-accounts"
+        onClick={() => useStore.getState().setView('move-accounts')}
+      >
+        Bring accounts over from another app
       </button>
+      <AgentSettings />
     </>
   )
 }
