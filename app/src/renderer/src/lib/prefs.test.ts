@@ -57,6 +57,15 @@ describe('loadPrefs', () => {
     expect(loadPrefs().accent).toBe('rose')
     savePrefs(prefs({ accent: 'indigo' }))
     expect(loadPrefs().accent).toBe('indigo')
+    data['atrium.prefs'] = JSON.stringify({ accent: 'indigo', defaultsVersion: 2 })
+    expect(loadPrefs().accent).toBe('indigo')
+  })
+
+  it('moves the old quiet logos to colour, but keeps quiet chosen later', () => {
+    data['atrium.prefs'] = JSON.stringify({ logoTone: 'quiet', defaultsVersion: 2 })
+    expect(loadPrefs().logoTone).toBe('color')
+    savePrefs(prefs({ logoTone: 'quiet' }))
+    expect(loadPrefs().logoTone).toBe('quiet')
   })
 
   it.each(['{', 'not json', '', 'null', '[]', '5', '"text"', 'true'])(

@@ -17,6 +17,7 @@ describe('lookOf', () => {
       messageStyle: 'bubbles',
       corners: 'soft',
       avatars: true,
+      logoTone: 'color',
       inboxWidth: INBOX_WIDTH.normal,
     })
   })

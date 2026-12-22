@@ -81,8 +81,11 @@ export interface Prefs {
 }
 
 const KEY = 'atrium.prefs'
-/** Stored next to the settings. Before 2 the default accent was indigo and was saved as if chosen. */
-const DEFAULTS_VERSION = 2
+/**
+ * Stored next to the settings, because defaults are saved as if chosen. Before 2 the default accent
+ * was indigo; before 3 the network logos were quiet by default.
+ */
+const DEFAULTS_VERSION = 3
 
 export const defaultPrefs: Prefs = {
   theme: 'system',
@@ -99,7 +102,7 @@ export const defaultPrefs: Prefs = {
   font: 'inter',
   showAvatars: true,
   logoSize: 'normal',
-  logoTone: 'quiet',
+  logoTone: 'color',
   clock: 'system',
   inboxWidth: 340,
   panelSide: 'right',
@@ -189,9 +192,9 @@ export function loadPrefs(): Prefs {
   for (const [name, fallback] of Object.entries(defaultPrefs)) {
     if (sameKind(fallback, stored[name])) prefs[name] = stored[name]
   }
-  if (stored.defaultsVersion !== DEFAULTS_VERSION && prefs.accent === 'indigo') {
-    prefs.accent = DEFAULT_ACCENT
-  }
+  const version = typeof stored.defaultsVersion === 'number' ? stored.defaultsVersion : 1
+  if (version < 2 && prefs.accent === 'indigo') prefs.accent = DEFAULT_ACCENT
+  if (version < 3) prefs.logoTone = defaultPrefs.logoTone
   return prefs as unknown as Prefs
 }
 export const savePrefs = (prefs: Prefs): void =>
