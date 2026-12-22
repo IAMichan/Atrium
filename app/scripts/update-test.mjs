@@ -141,6 +141,40 @@ function running() {
     })
 }
 
+/**
+ * Waits for the chats. The list only draws rows in a window that is on screen, and macOS stops
+ * drawing a window that is behind another one, so only then the window is brought to the front.
+ */
+async function chatsShow(page) {
+  const rows = `document.querySelector('.inbox-list .row-name')`
+  const look = () =>
+    page.evaluate(`(async () => ({
+      visible: document.visibilityState,
+      focus: document.hasFocus(),
+      size: [innerWidth, innerHeight],
+      drawing: await new Promise((done) => {
+        requestAnimationFrame(() => done(true))
+        setTimeout(() => done(false), 2000)
+      }),
+      list: document.querySelector('.inbox-list')?.getBoundingClientRect().height ?? null,
+      text: document.body.innerText.slice(0, 300),
+    }))()`)
+  try {
+    await page.waitFor(rows, 40_000)
+  } catch (error) {
+    const state = await look()
+    console.log(`      no chats yet: ${JSON.stringify(state)}`)
+    if (state.visible === 'visible' && state.drawing) {
+      throw new Error(`${error.message}; ${page.problems.join(' | ') || 'no errors'}`)
+    }
+    await page.send('Page.bringToFront')
+    await page.waitFor(rows, 20_000).catch(async (again) => {
+      throw new Error(`${again.message}; ${JSON.stringify(await look())}`)
+    })
+    console.log('      the window was not drawn; in front it is')
+  }
+}
+
 const text = `update ${Date.now()}`
 const settingsFile = join(profile, 'desktop-settings.json')
 // A beta remembers by itself that this person gets betas; for a stable version it is a choice.
@@ -152,7 +186,7 @@ try {
   let page = await launch({ exe, profile, env, port: 9340, timeout: 60_000 })
   const before = await page.evaluate(`window.atrium.getAppVersion()`)
   assert(before !== next, `already at ${next}`)
-  await page.waitFor(`document.querySelector('.inbox-list .row-name')`, 40_000)
+  await chatsShow(page)
   await page.evaluate(`localStorage.setItem('atrium-update-test', ${JSON.stringify(text)})`)
   ok(`version ${before} runs`)
 
@@ -208,7 +242,7 @@ try {
   const kept = JSON.parse(readFileSync(settingsFile, 'utf8'))
   assert(kept.betaUpdates === true, 'the choice for betas is gone')
   // The demo core starts with fresh messages every time, so those say nothing about the update.
-  await page.waitFor(`document.querySelector('.inbox-list .row-name')`, 40_000)
+  await chatsShow(page)
   ok(`version ${after} with the same settings`)
   await page.close()
 
