@@ -12,6 +12,7 @@ export type NetworkID =
   | 'gmessages'
   | 'twitter'
   | 'bluesky'
+  | 'snapchat'
   | (string & {})
 
 export interface LoginFlowInfo {

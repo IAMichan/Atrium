@@ -28,6 +28,7 @@ The app keeps its files in its data folder: `%APPDATA%\Atrium` on Windows, `~/Li
 | Accounts, chats, messages, contacts, labels, reminders, scheduled messages, search index        | `core/atrium.db` (SQLite)                    | Text of messages and names are stored in clear.                                                                                                                                                                         |
 | Pictures, files, voice messages, avatars                                                        | `core/media/`, named by content hash         | Served only to the local app.                                                                                                                                                                                           |
 | Network sessions and keys (what keeps you logged in)                                            | `core/bridges/<network>.db`                  | Kept by the connectors. Anyone who can read this folder can act as you on that network.                                                                                                                                 |
+| Snapchat for Web, if you connected Snapchat                                                     | `Partitions/snapchat-<random>`               | Cookies and storage of the Snapchat website, like in a browser. Anyone who can read this folder can act as you on Snapchat. Not part of a backup: sign in again after restoring one.                                    |
 | Telegram API keys, if you entered them                                                          | `core/bridges/telegram-app.json`             | Readable only by your user account.                                                                                                                                                                                     |
 | AI and GIF keys                                                                                 | `secrets.json`                               | Encrypted by your system keychain. If the system has none, the app refuses to save them.                                                                                                                                |
 | Settings, drafts, snippets, shortcuts                                                           | The web storage of the app window            | No message history. Drafts are the text you started typing. With a sync account, most of these (not the address of an AI service, not keys) also go to your sync server, encrypted.                                     |
@@ -54,6 +55,8 @@ Atrium has no lock of its own. Whoever can use the app on an unlocked computer, 
 ## Signing in
 
 Some networks sign you in on their own website. Atrium opens that page in a separate window with a throw away session, waits for the sign-in to finish, takes only the values the connector asked for (for example two cookies) and closes the window, which drops the session. Passwords you type in Atrium go to the network and are not stored.
+
+Snapchat is different: its website keeps running in the background after you signed in, so that session stays on your computer until you remove the account. The page loads what Snapchat puts on it, as it would in your browser.
 
 ## "Read privately" and typing
 

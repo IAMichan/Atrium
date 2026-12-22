@@ -18,6 +18,7 @@ const FALLBACKS: Record<string, NetworkInfo> = {
   messenger: { id: 'messenger', name: 'Messenger', letter: 'M', color: '#0084FF' },
   gmessages: { id: 'gmessages', name: 'Google Messages', letter: 'G', color: '#1A73E8' },
   twitter: { id: 'twitter', name: 'X', letter: 'X', color: '#000000' },
+  snapchat: { id: 'snapchat', name: 'Snapchat', letter: 'C', color: '#FFFC00' },
   bluesky: { id: 'bluesky', name: 'Bluesky', letter: 'B', color: '#1185FE' },
 }
 

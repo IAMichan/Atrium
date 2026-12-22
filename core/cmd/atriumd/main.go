@@ -165,6 +165,7 @@ func run(o options) error {
 	}
 	srv, err := api.New(api.Options{
 		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		WebHost:        bridges.WebHost,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
 	if err != nil {

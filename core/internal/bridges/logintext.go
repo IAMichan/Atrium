@@ -12,6 +12,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/IAMichan/atrium/core/internal/networks"
+	"github.com/IAMichan/atrium/core/internal/snapchat"
 )
 
 // The connectors describe their login methods for people who run a bridge.
@@ -43,6 +44,7 @@ var (
 		"discord/" + discord.LoginFlowIDRemoteAuth:      {"Scan a QR code", "The quickest way: scan it with the Discord app on your phone."},
 		"discord/" + discord.LoginFlowIDBrowser:         {"Sign in on the website", "Opens the normal Discord sign-in page. Discord does not allow unofficial apps and can restrict an account for it."},
 		"discord/" + discord.LoginFlowIDMachine:         inAtrium,
+		"snapchat/" + snapchat.FlowIDBrowser:            {"Sign in on the website", "Opens the normal Snapchat sign-in page. Atrium then keeps Snapchat for Web running in the background. Snapchat does not allow unofficial apps and can restrict an account for it."},
 		"gmessages/google":                              {"Sign in with Google", "Then tap the matching emoji on your phone."},
 		"gmessages/qr":                                  {"Scan a QR code", "In Google Messages, open Device pairing on your phone."},
 		"bluesky/password":                              {"Use an app password", "Make one in Bluesky under Settings, Privacy and security, App passwords, and allow direct messages."},

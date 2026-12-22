@@ -98,6 +98,16 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 A step can also carry `error` (the network rejected the last answer, the same step can be retried) and `help_url`. Some networks need one-time setup before the first login (for example personal API keys for Telegram). That arrives as an ordinary `user_input` step. Every step change is also published as a `login.updated` event.
 
+### Web clients in the app
+
+For the desktop app only. Snapchat has no way in for other apps, so the desktop app runs its official web client and the core talks to that page through these routes. Without an app that asks for requests, the account reports that it needs one.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/webhost/poll` | | `{commands: [{id, network, session, op, args?}]}`. Long poll, up to 25 seconds. A request is handed out once. |
+| `POST /v1/webhost/results/{id}` | `{data?, error?}` | `204`. The answer to a request. |
+| `POST /v1/webhost/events` | `{events: [{session, type, data?}]}` | `204`. What happened on a page, in order. |
+
 ### People and new chats
 
 | Route | Body | Answer |

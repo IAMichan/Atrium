@@ -22,11 +22,22 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky and Discord are built in. Signal works in a build you make yourself ([signal.md](signal.md)). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord and Snapchat are built in. Signal works in a build you make yourself ([signal.md](signal.md)). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can my account be banned?
 
 It can. Atrium is not an official app of any network. Networks may limit, lock or ban accounts that use unofficial clients, and some do. Start with an account you can afford to lose, do not send in bulk, and keep the official app on your phone. Atrium cannot remove this risk.
+
+## How does Snapchat work?
+
+Snapchat only lets its own apps in. So Atrium runs the official [Snapchat for Web](https://www.snapchat.com/web) in the background, signed in as you, and reads your chats from it. That has some limits:
+
+- You can read, send, answer and delete text messages, and react with the reactions that Snapchat has. Photos, videos and voice messages that stay in a chat show in Atrium, but you cannot send them. Text drawn on a video is missing. Stickers and shared stories show as a line that says to open Snapchat.
+- A Snap shows as a card. Atrium never opens it, so the sender does not hear that you did.
+- Messages go away when Snapchat removes them after reading (a day, by default). In a chat that deletes after viewing, they stay five minutes. Saving a message in Snapchat after it came in does not keep it in Atrium.
+- It needs the Atrium desktop app; the core alone cannot do it.
+- When Snapchat changes its website, it can stop working until Atrium has an update.
+- Snapchat does not allow unofficial apps and can restrict an account for it.
 
 ## Is Atrium made by, or approved by, any of these networks?
 
