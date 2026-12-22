@@ -6,7 +6,7 @@ import { AuthCard, Field, Problem } from './authKit'
 import { EmailFlow } from './EmailFlow'
 import { syncError, useServerAddress } from './forms'
 import { PasswordFlow } from './PasswordFlow'
-import { SERVER_EXPLANATION, serverName } from './server'
+import { DEFAULT_SYNC_SERVER, SERVER_EXPLANATION, serverName } from './server'
 
 interface Props {
   onRecoveryKey: (key: string, intro: string) => void
@@ -127,6 +127,13 @@ function ServerForm({
           Continue
         </button>
       </form>
+      {DEFAULT_SYNC_SERVER && address !== DEFAULT_SYNC_SERVER && (
+        <div className="auth-links">
+          <button type="button" onClick={() => onUse(DEFAULT_SYNC_SERVER)}>
+            Use the standard server ({serverName(DEFAULT_SYNC_SERVER)})
+          </button>
+        </div>
+      )}
     </AuthCard>
   )
 }

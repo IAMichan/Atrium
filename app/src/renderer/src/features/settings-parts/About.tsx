@@ -44,7 +44,7 @@ export function AboutSettings() {
         <Row
           id="licence"
           title="Licence"
-          hint={`Free software under the ${LICENSE_NAME} license. No account, no servers, no tracking: your messages go straight between this computer and each network.`}
+          hint={`Free software under the ${LICENSE_NAME} license. No account needed and no tracking: your messages go straight between this computer and each network.`}
         />
         <Row id="source" title="Source code" hint="Read it, change it, share it.">
           <a className="btn" href={REPO_URL} target="_blank" rel="noreferrer">

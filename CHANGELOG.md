@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Documented local API ([docs/api.md](docs/api.md)).
 - Updating from inside the app: the Windows installer version, the Mac app and the Linux AppImage download a new version by themselves and install it with "Restart to update" or when you quit. The .msi, portable and .deb versions say that a version is available and open the download. Turn it off in Settings, About.
 - "Get betas" in Settings, About. It is on when you installed a beta and stays on after an update to a stable version; turn it off to get stable versions only.
-- Optional end-to-end encrypted sync through a server you choose ([docs/sync.md](docs/sync.md)).
+- Optional end-to-end encrypted sync, through a server run by Infaris or one you host yourself ([docs/sync.md](docs/sync.md)).
 - Sign in to sync with a code by email, on servers that use Infaris Auth: no password, and the recovery key or another computer unlocks your data.
 - Tests for the shared app logic (Vitest) and the core (Go).
 - CI, release, CodeQL and Scorecard workflows, issue forms and a pull request template.

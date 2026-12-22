@@ -9,6 +9,15 @@ of networks you use.
 Everything is encrypted on your computer before it is sent. The sync server
 stores sealed blobs and cannot read a name, a setting or a message.
 
+## Which server
+
+Atrium uses `https://atrium-sync.infaris.app` unless you name another one. Infaris runs
+it, anyone can make an account on it, and you sign in with a code by email. To use your
+own (see [Running the server](#running-the-server)), press **Change** below the sign-in
+form in Settings, Account and sync. The encryption is the same either way: whoever runs
+the server cannot read your data. Opening that page while signed out asks the server
+which way of signing in it uses; nothing else is sent until you sign in.
+
 ## Two different accounts
 
 - The **Atrium account** is only for sync. Depending on the server you sign in with a

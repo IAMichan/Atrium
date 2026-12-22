@@ -57,7 +57,7 @@ You also get snooze, reminders, labels, scheduled send, undo send, voice notes, 
 
 - **AI assistance** through an OpenAI-compatible URL that you choose.
 - **GIF search** with your own GIPHY key.
-- **Sync between your computers**, end-to-end encrypted, through a server you choose or host yourself. It does not sync network sessions or message history. See [docs/sync.md](docs/sync.md).
+- **Sync between your computers**, end-to-end encrypted, through a server run by Infaris or one you host yourself. It does not sync network sessions or message history. See [docs/sync.md](docs/sync.md).
 
 </details>
 

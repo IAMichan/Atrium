@@ -24,7 +24,7 @@ Atrium runs on your device. It needs no account and no server of ours. The main 
 - **Secrets at rest.** Network sessions are stored by the core in its database on your device, which is not encrypted at rest yet (planned, see the [roadmap](ROADMAP.md)). Use full-disk encryption. Optional keys you enter in the app (GIF search, AI) are encrypted with the operating system keychain through Electron safeStorage, and the app refuses to save them when no keychain is available.
 - **Isolated login sessions.** Browser-based logins run in a separate, non-persistent Electron session that is wiped after login.
 - **Process isolation.** The core is a separate process. A crash or compromise of one connector must not take down the app.
-- **No telemetry.** Atrium sends nothing to us. Network traffic goes to the messaging networks you connect, plus the optional services you set up yourself: GIF search, an AI endpoint, and a sync server you choose, which only sees encrypted records ([docs/sync.md](docs/sync.md)).
+- **No telemetry.** There are no analytics or crash reports. Network traffic goes to the messaging networks you connect, plus the optional services you set up yourself: GIF search, an AI endpoint, and sync, through a server run by Infaris or your own, which cannot read your records ([docs/sync.md](docs/sync.md)).
 - **Supply chain.** Releases are built in CI, ship with `SHA256SUMS` and a build provenance attestation, and dependencies are tracked by Dependabot and CodeQL.
 
 Out of scope: an attacker with full control of your user account or device, and the security of the messaging networks themselves.

@@ -2,7 +2,7 @@
 
 ## What is Atrium?
 
-A desktop app that puts your chats from several networks in one calm inbox. It runs on your computer, keeps your messages there and has no server of its own. See the [README](../README.md).
+A desktop app that puts your chats from several networks in one calm inbox. It runs on your computer, keeps your messages there and needs no server. Only the optional sync uses one. See the [README](../README.md).
 
 ## Is it free?
 
@@ -10,7 +10,7 @@ Yes, and open source under the AGPL-3.0. No paywall, no limit on accounts.
 
 ## Do I need an Atrium account?
 
-No. You add your accounts of the networks and that is it. There is an optional sync account for people who want their settings on more than one computer. It is off until you make one, goes through a server you choose and only sees encrypted records. Network sessions and message history are not synced. See [sync.md](sync.md).
+No. You add your accounts of the networks and that is it. There is an optional sync account for people who want their settings on more than one computer. It is off until you make one, goes through a server run by Infaris, or one you host yourself, and that server only sees encrypted records. Network sessions and message history are not synced. See [sync.md](sync.md).
 
 ## Where are my messages?
 
@@ -18,7 +18,7 @@ In a database on your computer. [privacy.md](privacy.md) lists every file and ev
 
 ## Does Atrium send anything to you?
 
-No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, to GitHub to look for a new version (you can turn that off in Settings, About), and, if you choose to use them, to an AI service of your choice and a GIF service.
+No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, to GitHub to look for a new version (you can turn that off in Settings, About), and, if you choose to use them, to an AI service of your choice, a GIF service and a sync server (which only gets encrypted records and what is needed to sign you in, see [privacy.md](privacy.md)).
 
 ## Which networks work?
 
