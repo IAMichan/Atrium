@@ -185,6 +185,7 @@ export function Rail() {
             onTip={setTip}
           />
         )}
+        {networkList.length > 0 && <div className="rail-sep" role="separator" />}
         {networkList.map(({ id, problem }) => {
           const { name } = networkInfo(networks, id)
           return (

@@ -22,6 +22,7 @@ import { srcOf } from './thread-parts/save'
 
 const SHOW_MS = 5000
 const RING = 26
+const GHOSTS = 12
 
 /** Everyone's updates of the last day, newest state of the store. */
 export function useStatusGroups(): StatusGroup[] {
@@ -81,17 +82,23 @@ export function StatusPage() {
     <main className="page status-page scroll">
       <div className="status-body">
         <header>
-          <h1>Status</h1>
+          <div className="status-title">
+            <h1>Status</h1>
+            <div role="status">
+              {busy && (
+                <span className="status-search">
+                  <SearchRing />
+                  Looking for new stories…
+                </span>
+              )}
+            </div>
+          </div>
           <p>
             WhatsApp updates and Instagram stories from the last 24 hours. Nobody is told that you
             looked at theirs.
           </p>
-          {busy && (
-            <p role="status">
-              <span className="spinner" /> Looking for new stories…
-            </p>
-          )}
         </header>
+        {groups.length === 0 && busy && <GhostTiles />}
         {groups.length === 0 && !busy && (
           <div className="empty">
             <h2>No updates right now</h2>
@@ -115,6 +122,32 @@ export function StatusPage() {
         />
       )}
     </main>
+  )
+}
+
+/** The ring around a photo, turning while there is nothing to put in it yet. */
+function SearchRing() {
+  return (
+    <svg className="search-ring" viewBox={`0 0 ${RING * 2} ${RING * 2}`} aria-hidden="true">
+      <circle cx={RING} cy={RING} r={RING - 3} pathLength={100} />
+    </svg>
+  )
+}
+
+/** The page as it will look, while the first updates are on their way. */
+function GhostTiles() {
+  return (
+    <ul className="status-tiles ghosts" aria-hidden="true">
+      {Array.from({ length: GHOSTS }, (_, i) => (
+        <li key={i} className="status-ghost" style={{ '--i': i } as CSSProperties}>
+          <span className="status-ring">
+            <SearchRing />
+          </span>
+          <span className="ghost-name" />
+          <span className="ghost-time" />
+        </li>
+      ))}
+    </ul>
   )
 }
 

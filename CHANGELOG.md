@@ -32,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Send to T3 Code, when it is on your computer: puts messages, with your question and their files, in the message box of the thread you had open last, another one or a new one. The middle mouse button on a message, or the button next to it, does it at once for the thread you had open last. Nothing is sent until you do that there.
 - Dutch. The interface follows the language of your computer, or pick one under Settings, System. Times you type for a reminder work in Dutch too ("vrijdag 9 uur"). Account and sync is still in English.
 - WhatsApp files over 25 MB wait until you click Download, also after a restart, and Atrium asks your phone for them when they left the servers. Smaller ones still come in by themselves, now after the message instead of before it.
-- Instagram stories on the Status page, next to the WhatsApp updates. Atrium asks for them now and then and when you open the page, does not tell anyone that you looked, and removes them after a day.
+- Instagram stories on the Status page, next to the WhatsApp updates. Atrium asks for them now and then and when you open the page, does not tell anyone that you looked, and removes them after a day. While it looks, the page shows where they will appear.
 - Encrypted backups and restore (Settings, System): one file, one password, nothing leaves your computer.
 - "Get older messages" at the top of a chat asks the network for messages from before the first import.
 - A view-once message is a small card ("Open it on your phone") instead of a long grey line. Its content is not kept.
