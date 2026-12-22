@@ -60,9 +60,9 @@ Yes. The core has a documented local API: [api.md](api.md). Start `atriumd`, rea
 
 Yes. Choose **Bring accounts over from another app** in Settings, Accounts. You sign in to each network once more, one after another. See [switching.md](switching.md).
 
-## Can my AI agent set up my accounts?
+## Can my AI agent use Atrium?
 
-Yes, once you turn on **Let AI agents manage accounts** in Settings, Accounts. You still sign in and confirm in Atrium. See [ai-agents.md](ai-agents.md).
+Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, Accounts. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
 
 ## Is there a phone app?
 

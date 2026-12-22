@@ -44,9 +44,11 @@ export function createAgentActions(set: Set, get: Get): AgentActions {
     },
 
     async answerAgent(request, status, accountId) {
-      get().agentRequestChanged(
-        await getClient().answerAgent(request.id, { status, account_id: accountId }),
-      )
+      const now = await getClient().answerAgent(request.id, { status, account_id: accountId })
+      get().agentRequestChanged(now)
+      // A yes to an action does it at once; the question is gone, so a problem is told here.
+      if (now.status === 'failed')
+        get().showToast(now.error || 'That did not work', { tone: 'error' })
     },
 
     /** The sign-in page closed. Without a new account that is a "no". */

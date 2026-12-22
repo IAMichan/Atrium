@@ -18,18 +18,22 @@ import (
 const agentWait = 25 * time.Second
 
 // agentHandler holds the only routes the agent key opens. It is a mux of its own, so a new route
-// of the API is never open to agents by accident.
-func (s *Server) agentHandler() http.Handler {
+// of the API is never open to agents by accident: it has to be in agentCalls.
+func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	mux := http.NewServeMux()
 	route := func(pattern string, fn handlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { s.respond(w, r, fn) })
 	}
-	route("GET /v1/agent/networks", s.listNetworks)
-	route("GET /v1/agent/accounts", s.listAccounts)
-	route("PATCH /v1/agent/accounts/{id}", s.patchAccount)
-	route("POST /v1/agent/accounts/{id}/reconnect", s.reconnect)
+	route("GET /v1/agent/status", s.agentStatus)
 	route("POST /v1/agent/requests", s.agentAsk)
 	route("GET /v1/agent/requests/{id}", s.agentCheck)
+	route("POST /v1/agent/files", s.agentFile)
+	mux.HandleFunc("POST /v1/agent/app", s.agentApp)
+	for _, call := range agentCalls {
+		mux.HandleFunc(strings.Replace(call.pattern, "/v1/", "/v1/agent/", 1), func(w http.ResponseWriter, r *http.Request) {
+			s.agentServe(w, r, api, call)
+		})
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden", "An AI agent may not use this part of Atrium")
 	})
@@ -47,15 +51,30 @@ func (s *Server) agentRoutes(route func(string, handlerFunc)) {
 		return s.agentRequests.Open(), nil
 	})
 	route("POST /v1/agent-requests/{id}", s.answerAgent)
+	route("POST /v1/agent-app/{id}", s.answerApp)
+}
+
+// agentStatus tells an agent what it may do, before it tries.
+func (s *Server) agentStatus(w http.ResponseWriter, r *http.Request) (any, error) {
+	health, err := s.health(w, r)
+	if err != nil {
+		return nil, err
+	}
+	out := health.(map[string]any)
+	out["level"] = s.Agent.Level()
+	return out, nil
 }
 
 func (s *Server) agentAccess(http.ResponseWriter, *http.Request) (any, error) {
-	return map[string]any{"enabled": s.Agent.Enabled(), "command": s.Agent.Command(), "args": []string{"mcp"}}, nil
+	return map[string]any{
+		"enabled": s.Agent.Enabled(), "level": s.Agent.Level(), "command": s.Agent.Command(), "args": []string{"mcp"},
+	}, nil
 }
 
 func (s *Server) setAgentAccess(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
-		Enabled *bool `json:"enabled"`
+		Enabled *bool       `json:"enabled"`
+		Level   agent.Level `json:"level"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -63,11 +82,16 @@ func (s *Server) setAgentAccess(w http.ResponseWriter, r *http.Request) (any, er
 	if in.Enabled == nil {
 		return nil, badRequest("Say whether access is enabled")
 	}
-	if err := s.Agent.Set(*in.Enabled); err != nil {
+	if in.Level != "" && !in.Level.Valid() {
+		return nil, badRequest("The level is accounts, read, ask or full")
+	}
+	if err := s.Agent.Set(*in.Enabled, in.Level); err != nil {
 		return nil, err
 	}
 	if !*in.Enabled {
 		s.agentRequests.DeclineAll()
+	} else if !s.Agent.Level().Includes(agent.LevelAsk) {
+		s.agentRequests.DeclineActs()
 	}
 	return s.agentAccess(w, r)
 }
@@ -142,7 +166,11 @@ func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error
 	default:
 		return nil, badRequest("The status is accepted, done or declined")
 	}
-	return agentResult(s.agentRequests.Set(r.PathValue("id"), in.Status, in.AccountID))
+	id := r.PathValue("id")
+	if s.agentRequests.IsAct(id) && in.Status != agent.StatusDeclined {
+		return agentResult(s.doAct(r)) // the core does these itself
+	}
+	return agentResult(s.agentRequests.Set(id, in.Status, in.AccountID))
 }
 
 func agentResult(out agent.Request, err error) (any, error) {

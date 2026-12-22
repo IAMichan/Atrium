@@ -4,6 +4,7 @@ import { openReconnectingStream } from './stream'
 import type {
   Account,
   AgentAccess,
+  AgentLevel,
   AgentRequest,
   Chat,
   ChatFilter,
@@ -159,15 +160,20 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
-    setAgentAccess: (enabled: boolean) => put<AgentAccess>('/v1/agent-access', { enabled }),
+    setAgentAccess: (enabled: boolean, level?: AgentLevel) =>
+      put<AgentAccess>('/v1/agent-access', { enabled, level }),
     agentRequests: () => get<AgentRequest[]>('/v1/agent-requests'),
     answerAgent: (
       id: string,
       body: { status: 'accepted' | 'done' | 'declined'; account_id?: string },
     ) => post<AgentRequest>(`/v1/agent-requests/${enc(id)}`, body),
+    /** Tells how something went that an agent asked of this window. */
+    answerAgentApp: (id: string, body: { result?: unknown; error?: string }) =>
+      post<void>(`/v1/agent-app/${enc(id)}`, body),
 
     chats: (query: { filter: ChatFilter; cursor?: string; limit?: number }) =>
       get<{ chats: Chat[]; next_cursor?: string }>('/v1/chats', { ...query }),
+    chat: (id: string) => get<Chat>(chat(id)),
     /** `mirror` repeats a pin or mute on the network itself. */
     patchChat: (id: string, body: ChatPatch, mirror = false) =>
       patch<Chat>(chat(id), mirror ? { ...body, mirror } : body),

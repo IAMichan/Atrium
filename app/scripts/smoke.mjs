@@ -4,7 +4,7 @@
 //   node scripts/smoke.mjs            ATRIUM_OUT=out-x for a build in another folder,
 //   ATRIUM_EXE=release/win-unpacked/Atrium.exe to test a packaged app instead of the build,
 //   ATRIUM_VERSION=1.2.3 to check that the app says it is that version
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { launch } from './drive.mjs'
@@ -143,11 +143,14 @@ try {
     await page.click('button', 'Settings')
     await page.waitFor(`document.querySelector('#s-agents input:not(:disabled)')`)
     await page.click('#s-agents')
-    await page.waitFor(`document.querySelector('.agent-setup')`, 20_000)
+    // Turning it on copies the whole core, which takes a while on a busy computer.
+    await page.waitFor(`document.querySelector('.agent-setup')`, 60_000)
     await page.click('.segmented button', 'Other')
     await page.waitFor(`document.querySelector('.agent-setup').textContent.includes('mcpServers')`)
     const setup = await page.evaluate(`document.querySelector('.agent-setup').textContent`)
-    agent = startAgent(JSON.parse(setup).mcpServers.atrium)
+    const server = JSON.parse(setup).mcpServers.atrium
+    agent = startAgent(server)
+    agent.setup = server
     const hello = await agent.call('initialize', { protocolVersion: '2025-06-18' })
     assert(hello.serverInfo.name === 'atrium', 'odd MCP server')
     const accounts = await agent.tool('list_accounts')
@@ -234,6 +237,76 @@ try {
     const { status } = await agent.tool('check_request', { request_id: asked.id })
     assert(status === 'done', `the request is ${status}`)
     assert(!(await has()), 'the account is still there')
+  })
+
+  const dialogSays = (words) =>
+    page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes(${JSON.stringify(words)})`,
+    )
+
+  await step('an agent cannot read chats until the user allows it', async () => {
+    const refused = await agent.tool('list_chats').then(
+      () => false,
+      (error) => error.message.includes('What agents may do'),
+    )
+    assert(refused, 'the chats were open')
+    await page.click('.rail button', 'Settings')
+    await page.waitFor(`document.querySelector('#s-agent-level')`)
+    await page.click('#s-agent-level button', 'Ask me first')
+    await page.waitFor(
+      `document.querySelector('#s-agent-level [aria-pressed="true"]').innerText === 'Ask me first'`,
+    )
+    const { chats } = await agent.tool('list_chats', { limit: 100 })
+    agent.chat = chats.find((c) => c.title.includes('Sanne'))
+    assert(agent.chat, 'the chat with Sanne is not in the list')
+  })
+
+  await step('a message of the agent goes out after a yes, exactly as shown', async () => {
+    const words = `agent ${text}`
+    const sending = agent.tool('send_message', { chat_id: agent.chat.id, text: words })
+    await dialogSays(words)
+    await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
+    await page.click('[role="dialog"] button', 'Send')
+    agent.message = await sending
+    assert(agent.message.text === words, `sent ${JSON.stringify(agent.message)}`)
+  })
+
+  await step('the agent stops when the user says no', async () => {
+    const deleting = agent.tool('delete_message', { message_id: agent.message.id }).then(
+      () => 'deleted',
+      (error) => error.message,
+    )
+    await dialogSays('Delete this message')
+    await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
+    await page.click('[role="dialog"] button', 'Not now')
+    assert((await deleting).includes('said no'), `the answer was ${await deleting}`)
+    const { deleted } = await agent.tool('get_message', { message_id: agent.message.id })
+    assert(!deleted, 'it was deleted after a no')
+  })
+
+  await step('the agent changes settings and writes a draft', async () => {
+    const now = await agent.tool('change_settings', { settings: { theme: 'dark', compact: true } })
+    assert(now.theme === 'dark' && now.compact === true, JSON.stringify(now))
+    await page.waitFor(`document.documentElement.dataset.theme === 'dark'`)
+    // The user left a draft in this chat above. The agent may only replace it on purpose.
+    const draft = { chat_id: agent.chat.id, text: 'from the agent' }
+    const refused = await agent.tool('save_draft', draft).catch((err) => String(err))
+    assert(String(refused).includes('half a thought'), JSON.stringify(refused))
+    await agent.tool('save_draft', { ...draft, replace: true })
+    await agent.tool('open_chat', { chat_id: agent.chat.id })
+    await page.waitFor(
+      `document.querySelector('textarea[aria-label="Message"]')?.value === 'from the agent'`,
+    )
+    await agent.tool('save_draft', { chat_id: agent.chat.id, text: '', replace: true })
+  })
+
+  await step('the same tools work as commands', async () => {
+    const { command } = agent.setup
+    const out = execFileSync(command, ['cli', 'list-chats', '--limit', '3', '--compact'], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    })
+    assert(JSON.parse(out).chats.length === 3, out.slice(0, 200))
   })
   agent?.stop()
 

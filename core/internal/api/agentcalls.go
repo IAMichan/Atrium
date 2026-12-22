@@ -1,0 +1,480 @@
+package api
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/IAMichan/atrium/core/internal/agent"
+	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
+)
+
+// actTimeout is how long an action may take after the person said yes.
+const actTimeout = 2 * time.Minute
+
+// agentCall is a route of the API that agents may use, as /v1/agent/... instead of /v1/... .
+type agentCall struct {
+	pattern string
+	level   agent.Level
+	// notice names an action that other people can notice, or that cannot be undone on a network.
+	// The person says yes to it first, unless agents have full access.
+	notice string
+}
+
+// agentCalls is everything agents can reach. What is not in it is closed: signing in, backups,
+// the sync account and the switch for agents itself.
+var agentCalls = []agentCall{
+	{"GET /v1/networks", agent.LevelAccounts, ""},
+	{"GET /v1/accounts", agent.LevelAccounts, ""},
+	{"PATCH /v1/accounts/{id}", agent.LevelAccounts, ""},
+	{"POST /v1/accounts/{id}/reconnect", agent.LevelAccounts, ""},
+
+	{"GET /v1/chats", agent.LevelRead, ""},
+	{"GET /v1/chats/{id}", agent.LevelRead, ""},
+	{"GET /v1/chats/{id}/members", agent.LevelRead, ""},
+	{"GET /v1/chats/{id}/receipts", agent.LevelRead, ""},
+	{"GET /v1/chats/{id}/export", agent.LevelRead, ""},
+	{"POST /v1/chats/{id}/history", agent.LevelRead, ""},
+	{"GET /v1/messages", agent.LevelRead, ""},
+	{"GET /v1/messages/{id}", agent.LevelRead, ""},
+	{"GET /v1/messages/{id}/thread", agent.LevelRead, ""},
+	{"GET /v1/messages/{id}/edits", agent.LevelRead, ""},
+	{"GET /v1/messages/{id}/reads", agent.LevelRead, ""},
+	{"POST /v1/messages/{id}/refresh", agent.LevelRead, ""},
+	{"POST /v1/messages/{id}/retry-media", agent.LevelRead, ""},
+	{"POST /v1/statuses/refresh", agent.LevelRead, ""},
+	{"GET /v1/media/{id}", agent.LevelRead, ""},
+	{"GET /v1/search", agent.LevelRead, ""},
+	{"GET /v1/bookmarks", agent.LevelRead, ""},
+	{"GET /v1/contacts", agent.LevelRead, ""},
+	{"GET /v1/contacts/{id}", agent.LevelRead, ""},
+	{"GET /v1/contacts/suggestions", agent.LevelRead, ""},
+	{"GET /v1/accounts/{id}/people", agent.LevelRead, ""},
+	{"GET /v1/accounts/{id}/people/search", agent.LevelRead, ""},
+	{"POST /v1/accounts/{id}/people/find", agent.LevelRead, ""},
+	{"GET /v1/accounts/{id}/spaces", agent.LevelRead, ""},
+	{"GET /v1/accounts/{id}/groups", agent.LevelRead, ""},
+	{"GET /v1/labels", agent.LevelRead, ""},
+	{"GET /v1/reminders", agent.LevelRead, ""},
+	{"GET /v1/scheduled", agent.LevelRead, ""},
+	{"GET /v1/storage", agent.LevelRead, ""},
+	{"GET /v1/sync/status", agent.LevelRead, ""},
+
+	{"PATCH /v1/chats", agent.LevelAsk, ""},
+	{"PATCH /v1/chats/{id}", agent.LevelAsk, ""},
+	{"POST /v1/chats/{id}/unread", agent.LevelAsk, ""},
+	{"PUT /v1/chats/{id}/labels", agent.LevelAsk, ""},
+	{"PUT /v1/messages/{id}/bookmark", agent.LevelAsk, ""},
+	{"DELETE /v1/messages/{id}/bookmark", agent.LevelAsk, ""},
+	{"PATCH /v1/contacts/{id}", agent.LevelAsk, ""},
+	{"POST /v1/contacts/merge", agent.LevelAsk, ""},
+	{"POST /v1/contacts/{id}/unmerge", agent.LevelAsk, ""},
+	{"POST /v1/contacts/suggestions/{id}/dismiss", agent.LevelAsk, ""},
+	{"PUT /v1/labels/{id}", agent.LevelAsk, ""},
+	{"DELETE /v1/labels/{id}", agent.LevelAsk, ""},
+	{"PUT /v1/reminders/{id}", agent.LevelAsk, ""},
+	{"DELETE /v1/reminders/{id}", agent.LevelAsk, ""},
+	{"DELETE /v1/scheduled/{id}", agent.LevelAsk, ""},
+	{"PUT /v1/accounts/{id}/spaces/{space}", agent.LevelAsk, ""},
+	{"POST /v1/storage/clean", agent.LevelAsk, ""},
+	{"POST /v1/sync/now", agent.LevelAsk, ""},
+
+	{"POST /v1/chats/{id}/read", agent.LevelAsk, "read_receipt"},
+	{"POST /v1/chats/{id}/messages", agent.LevelAsk, "send"},
+	{"POST /v1/chats/{id}/polls", agent.LevelAsk, "poll"},
+	{"POST /v1/chats/{id}/location", agent.LevelAsk, "location"},
+	{"POST /v1/chats/{id}/scheduled", agent.LevelAsk, "schedule"},
+	{"PATCH /v1/scheduled/{id}", agent.LevelAsk, "reschedule"},
+	{"POST /v1/scheduled/{id}/send", agent.LevelAsk, "send"},
+	{"POST /v1/messages/{id}/forward", agent.LevelAsk, "forward"},
+	{"POST /v1/messages/{id}/vote", agent.LevelAsk, "vote"},
+	{"PATCH /v1/messages/{id}", agent.LevelAsk, "edit"},
+	{"DELETE /v1/messages/{id}", agent.LevelAsk, "delete"},
+	{"POST /v1/messages/{id}/reactions", agent.LevelAsk, "react"},
+	{"DELETE /v1/messages/{id}/reactions/{key}", agent.LevelAsk, "unreact"},
+	{"POST /v1/accounts/{id}/chats", agent.LevelAsk, "start_chat"},
+	{"POST /v1/accounts/{id}/groups", agent.LevelAsk, "create_group"},
+	{"POST /v1/chats/{id}/rename", agent.LevelAsk, "rename_group"},
+	{"PUT /v1/chats/{id}/avatar", agent.LevelAsk, "group_photo"},
+	{"DELETE /v1/chats/{id}/avatar", agent.LevelAsk, "remove_group_photo"},
+	{"POST /v1/chats/{id}/members", agent.LevelAsk, "add_member"},
+	{"DELETE /v1/chats/{id}/members/{person}", agent.LevelAsk, "remove_member"},
+	{"POST /v1/chats/{id}/leave", agent.LevelAsk, "leave"},
+	{"POST /v1/chats/{id}/accept", agent.LevelAsk, "accept"},
+	{"POST /v1/chats/{id}/block", agent.LevelAsk, "block"},
+	{"POST /v1/chats/{id}/disappearing", agent.LevelAsk, "disappearing"},
+	{"DELETE /v1/chats/{id}", agent.LevelAsk, "delete_chat"},
+}
+
+// levelError tells an agent, and through it the person, which setting is in the way.
+func levelError(have, need agent.Level) error {
+	if have.Includes(need) {
+		return nil
+	}
+	want := `"Read" or higher`
+	if need != agent.LevelRead {
+		want = `"Ask me first" or "Everything"`
+	}
+	return &apiError{http.StatusForbidden, "not_allowed", "The user has not allowed AI agents to do this. " +
+		"They can change it in Atrium: Settings, Accounts, What agents may do: " + want}
+}
+
+// agentServe passes a call of an agent on to the API, or asks the person first.
+func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.ServeMux, call agentCall) {
+	fail := func(err error) {
+		s.respond(w, r, func(http.ResponseWriter, *http.Request) (any, error) { return nil, err })
+	}
+	level := s.Agent.Level()
+	if err := levelError(level, call.level); err != nil {
+		fail(err)
+		return
+	}
+	limit := int64(maxJSONBody)
+	if call.notice == "group_photo" {
+		limit = maxAvatar
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil {
+		fail(badRequest("The request is too large"))
+		return
+	}
+	target := "/v1/" + strings.TrimPrefix(r.URL.EscapedPath(), "/v1/agent/")
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	// Only the method, the address and the body go on: a header could change what a body means.
+	forward := func(ctx context.Context) (*http.Request, error) {
+		return http.NewRequestWithContext(ctx, r.Method, target, bytes.NewReader(body))
+	}
+	inner, err := forward(r.Context())
+	if err != nil {
+		fail(badRequest("Invalid address"))
+		return
+	}
+	// The path must lead to the route that was checked and not to a neighbour.
+	if _, pattern := api.Handler(inner); pattern != call.pattern {
+		fail(&apiError{http.StatusNotFound, "not_found", "Not found"})
+		return
+	}
+	if call.notice == "" || level != agent.LevelAsk || quietRead(call, body) {
+		api.ServeHTTP(w, inner)
+		return
+	}
+	act, err := s.describe(r, call, body)
+	if err != nil {
+		fail(err)
+		return
+	}
+	s.askFirst(w, r, act, func(ctx context.Context) (json.RawMessage, error) {
+		req, err := forward(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var rec recorder
+		api.ServeHTTP(&rec, req)
+		return rec.result()
+	})
+}
+
+// quietRead says whether a chat is marked as read without telling the other side.
+func quietRead(call agentCall, body []byte) bool {
+	var in struct {
+		Receipt *bool `json:"receipt"`
+	}
+	return call.notice == "read_receipt" && json.Unmarshal(body, &in) == nil && in.Receipt != nil && !*in.Receipt
+}
+
+// askFirst puts an action to the person and waits a while for the answer. The agent gets the
+// request (202), finished or not.
+func (s *Server) askFirst(w http.ResponseWriter, r *http.Request, act agent.Act, run func(context.Context) (json.RawMessage, error)) {
+	req, err := s.agentRequests.AddAct(act, run)
+	if err == nil {
+		ctx, cancel := context.WithTimeout(r.Context(), agentWait)
+		defer cancel()
+		req, err = s.agentRequests.Wait(ctx, req.ID)
+	}
+	if err != nil {
+		if errors.Is(err, agent.ErrTooMany) {
+			err = badRequest(sentence(err.Error()))
+		}
+		s.respond(w, r, func(http.ResponseWriter, *http.Request) (any, error) { return nil, err })
+		return
+	}
+	writeJSON(w, http.StatusAccepted, req)
+}
+
+// recorder keeps the answer of a route in memory.
+type recorder struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (rec *recorder) Header() http.Header {
+	if rec.header == nil {
+		rec.header = http.Header{}
+	}
+	return rec.header
+}
+
+func (rec *recorder) WriteHeader(status int) {
+	if rec.status == 0 {
+		rec.status = status
+	}
+}
+
+func (rec *recorder) Write(b []byte) (int, error) {
+	rec.WriteHeader(http.StatusOK)
+	return rec.body.Write(b)
+}
+
+func (rec *recorder) result() (json.RawMessage, error) {
+	if rec.status >= 400 {
+		var failure struct {
+			Error struct{ Message string }
+		}
+		_ = json.Unmarshal(rec.body.Bytes(), &failure)
+		return nil, errors.New(cmp.Or(failure.Error.Message, "That did not work"))
+	}
+	if rec.body.Len() == 0 {
+		return nil, nil
+	}
+	return bytes.TrimSpace(rec.body.Bytes()), nil
+}
+
+// describe says in the terms of the person what a call will do. It reads the same body the route
+// will read.
+func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.Act, error) {
+	act := agent.Act{Kind: call.notice}
+	var in struct {
+		outgoing
+		Text     *string  `json:"text"`
+		MediaID  string   `json:"media_id"`
+		Question string   `json:"question"`
+		Options  []string `json:"options"`
+		Lat      float64  `json:"lat"`
+		Lng      float64  `json:"lng"`
+		Name     string   `json:"name"`
+		ChatID   string   `json:"chat_id"`
+		Key      string   `json:"key"`
+		Answers  []string `json:"answers"`
+		SendAt   *int64   `json:"send_at"`
+		PersonID string   `json:"person_id"`
+		People   []string `json:"people"`
+		Block    bool     `json:"block"`
+		Report   bool     `json:"report"`
+		Seconds  int64    `json:"seconds"`
+	}
+	if len(body) > 0 && call.notice != "group_photo" {
+		if err := json.Unmarshal(body, &in); err != nil {
+			return act, badRequest("Invalid JSON body")
+		}
+	}
+	ctx, id := r.Context(), r.PathValue("id")
+	text := func() string {
+		if in.Text == nil {
+			return ""
+		}
+		return *in.Text
+	}
+	inChat := func(chatID string) (*model.Chat, error) {
+		chat, err := s.Store.GetChat(ctx, chatID)
+		if err == nil {
+			act.Chat, act.Network = chat.Title, chat.Network
+		}
+		return chat, err
+	}
+
+	var chat *model.Chat
+	var msg *model.Message
+	var err error
+	switch _, path, _ := strings.Cut(call.pattern, " /v1/"); {
+	case strings.HasPrefix(path, "chats/"):
+		if chat, err = inChat(id); err != nil {
+			return act, err
+		}
+		if ref := cmp.Or(in.ReplyTo, in.ThreadRoot); ref != "" {
+			if to, err := s.Store.GetMessage(ctx, ref); err == nil {
+				act.Was = messageText(to)
+			}
+		}
+	case strings.HasPrefix(path, "messages/"):
+		if msg, err = s.Store.GetMessage(ctx, id); err != nil {
+			return act, err
+		}
+		if chat, err = inChat(msg.ChatID); err != nil {
+			return act, err
+		}
+		act.Was = messageText(msg)
+	case strings.HasPrefix(path, "accounts/"):
+		acc, err := s.Store.GetAccount(ctx, id)
+		if err != nil {
+			return act, err
+		}
+		act.Network = acc.Network
+	case strings.HasPrefix(path, "scheduled/"):
+		planned, err := s.Store.GetScheduled(ctx, id)
+		if err != nil {
+			return act, err
+		}
+		if _, err = inChat(planned.ChatID); err != nil {
+			return act, err
+		}
+		act.Text = planned.Text
+		if call.notice == "reschedule" {
+			act.At = planned.SendAt
+			if in.SendAt != nil {
+				act.At = *in.SendAt
+			}
+			if in.Text != nil {
+				act.Text, act.Was = *in.Text, planned.Text
+			}
+		}
+		return act, nil
+	}
+
+	switch call.notice {
+	case "send":
+		act.Text = text()
+		if in.MediaID != "" {
+			meta, err := s.Store.GetMediaMeta(ctx, in.MediaID)
+			if err != nil {
+				return act, badRequest("That file is not in Atrium")
+			}
+			act.File = cmp.Or(meta.Name, "file")
+		}
+	case "schedule":
+		act.Text = text()
+		if in.SendAt != nil {
+			act.At = *in.SendAt
+		}
+	case "poll":
+		act.Text = in.Question + "\n- " + strings.Join(in.Options, "\n- ")
+	case "location":
+		act.Name, act.Text = in.Name, fmt.Sprintf("%f, %f", in.Lat, in.Lng)
+	case "forward":
+		act.Text, act.Was, act.From = act.Was, "", act.Chat
+		if _, err = inChat(in.ChatID); err != nil {
+			return act, err
+		}
+	case "vote":
+		if msg.Poll == nil {
+			return act, badRequest("This is not a poll")
+		}
+		var picked []string
+		for _, o := range msg.Poll.Options {
+			if slices.Contains(in.Answers, o.ID) {
+				picked = append(picked, o.Text)
+			}
+		}
+		act.Text = strings.Join(picked, "\n")
+	case "edit":
+		act.Text = text()
+	case "react":
+		act.Text = in.Key
+	case "unreact":
+		act.Text = r.PathValue("key")
+	case "start_chat":
+		act.People = s.names(ctx, id, nil, in.PersonID)
+	case "create_group":
+		act.Name, act.People = in.Name, s.names(ctx, id, nil, in.People...)
+	case "rename_group":
+		act.Name = in.Name
+	case "add_member":
+		act.People = s.names(ctx, chat.AccountID, nil, in.PersonID)
+	case "remove_member":
+		act.People = s.names(ctx, chat.AccountID, chat, r.PathValue("person"))
+	case "block":
+		act.Report = in.Report
+		if !in.Block {
+			act.Kind = "unblock"
+		}
+	case "disappearing":
+		act.Seconds = in.Seconds
+	}
+	return act, nil
+}
+
+// messageText is a message in one line or more, also when it has no text of its own.
+func messageText(m *model.Message) string {
+	parts := []string{}
+	for _, a := range m.Attachments {
+		parts = append(parts, cmp.Or(a.Name, a.Kind))
+	}
+	if m.Text != "" {
+		parts = append(parts, m.Text)
+	}
+	return strings.Join(parts, "\n")
+}
+
+// names looks people up by their id, in a chat or in what the account knows. Someone who is in
+// neither keeps the id.
+func (s *Server) names(ctx context.Context, accountID string, chat *model.Chat, ids ...string) []string {
+	var people []model.Person
+	if chat != nil {
+		people, _ = s.Backend.Members(ctx, chat)
+	} else {
+		people, _ = s.Backend.AccountPeople(ctx, accountID)
+	}
+	out := []string{}
+	for _, id := range ids {
+		name := id
+		if i := slices.IndexFunc(people, func(p model.Person) bool { return p.ID == id }); i >= 0 {
+			name = cmp.Or(people[i].Name, people[i].Handle, id)
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
+// agentFile stores the file in the body, for a message that an agent sends next.
+func (s *Server) agentFile(w http.ResponseWriter, r *http.Request) (any, error) {
+	if err := levelError(s.Agent.Level(), agent.LevelAsk); err != nil {
+		return nil, err
+	}
+	limit := s.Media.MaxFile()
+	if err := s.Media.CheckSize(r.ContentLength, limit); err != nil {
+		return nil, tooLarge(err, limit)
+	}
+	if err := s.Media.CheckRoom(r.ContentLength); err != nil {
+		return nil, tooLarge(err, limit)
+	}
+	name := model.CleanFileName(filepath.Base(r.URL.Query().Get("name")))
+	tmp, err := s.Media.TempFile()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	size, err := io.Copy(s.Media.LimitWriter(tmp, limit), http.MaxBytesReader(w, r.Body, limit+1))
+	_ = tmp.Close()
+	if err != nil {
+		return nil, tooLarge(err, limit)
+	}
+	if size == 0 {
+		return nil, badRequest("The file is empty")
+	}
+	id, size, err := s.Media.PutFile(tmp.Name())
+	if err != nil {
+		return nil, err
+	}
+	meta := store.MediaMeta{ID: id, Name: name, Size: size, Mime: mime.TypeByExtension(strings.ToLower(filepath.Ext(name)))}
+	if meta.Mime == "" {
+		meta.Mime = "application/octet-stream"
+	}
+	if err = s.Store.PutMediaMeta(r.Context(), meta); err != nil {
+		return nil, err
+	}
+	return map[string]any{"media_id": id, "name": name, "mime": meta.Mime, "size": size}, nil
+}

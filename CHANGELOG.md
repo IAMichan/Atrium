@@ -28,7 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.
 - Documented local API ([docs/api.md](docs/api.md)).
 - Bring all accounts over from Beeper or another app: one list, then the sign-ins one after another ([docs/switching.md](docs/switching.md)).
-- AI agents such as Claude Code and Codex can list, add, rename, reconnect and remove accounts, after you turn it on in Settings, Accounts. You sign in and confirm in Atrium; the agent cannot read or send messages ([docs/ai-agents.md](docs/ai-agents.md)).
+- AI agents such as Claude Code and Codex can work in Atrium after you turn it on in Settings, Accounts: read and search chats, send, edit and delete messages, react, schedule, manage groups, labels, reminders, contacts, accounts and settings. You choose what they may do: accounts only, read, ask you first, or everything. You always sign in yourself ([docs/ai-agents.md](docs/ai-agents.md)).
+- Every agent tool is also a command: `atriumd cli help`.
 - Updating from inside the app: the Windows installer version, the Mac app and the Linux AppImage download a new version by themselves and install it with "Restart to update" or when you quit. The .msi, portable and .deb versions say that a version is available and open the download. Turn it off in Settings, About.
 - "Get betas" in Settings, About. It is on when you installed a beta and stays on after an update to a stable version; turn it off to get stable versions only.
 - Optional end-to-end encrypted sync, through a server run by Infaris or one you host yourself ([docs/sync.md](docs/sync.md)).

@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { AgentAccess } from '@/api/types'
+import type { AgentAccess, AgentLevel } from '@/api/types'
 import { agentSetup, type AgentApp } from '@/lib/agents'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
@@ -9,7 +9,23 @@ const APPS: { value: AgentApp; label: string }[] = [
   { value: 'claude', label: 'Claude Code' },
   { value: 'codex', label: 'Codex' },
   { value: 'other', label: 'Other' },
+  { value: 'cli', label: 'Command line' },
 ]
+
+const LEVELS: { value: AgentLevel; label: string }[] = [
+  { value: 'accounts', label: 'Accounts only' },
+  { value: 'read', label: 'Read' },
+  { value: 'ask', label: 'Ask me first' },
+  { value: 'full', label: 'Everything' },
+]
+
+const LEVEL_HINTS: Record<AgentLevel, string> = {
+  accounts:
+    'See, rename and reconnect your accounts, and ask to add or remove one. No chats, no messages.',
+  read: 'Also read and search all your chats and files, and see your settings. It changes nothing.',
+  ask: 'Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, or does anything else that other people can notice, you see it here and decide.',
+  full: 'Also send, edit and delete messages in your name without asking. A message from someone else could mislead an agent, so only choose this when you trust it.',
+}
 
 /** The switch for AI agents, and what to paste to connect one. */
 export function AgentSettings() {
@@ -26,11 +42,11 @@ export function AgentSettings() {
       .catch(() => setError('Could not read this setting.'))
   }, [])
 
-  const change = async (enabled: boolean): Promise<void> => {
+  const change = async (enabled: boolean, level?: AgentLevel): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      setAccess(await getClient().setAgentAccess(enabled))
+      setAccess(await getClient().setAgentAccess(enabled, level))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That did not work. Try again.')
     }
@@ -52,19 +68,38 @@ export function AgentSettings() {
     <Group title="AI agents">
       <Switch
         id="agents"
-        title="Let AI agents manage accounts"
-        hint="An agent on this computer can see your accounts, rename and reconnect them, and ask to add or remove one. You always sign in and confirm here. It cannot read or send messages."
+        title="Let AI agents use Atrium"
+        hint="An agent on this computer, such as Claude Code, can then work in Atrium. You choose how much. Signing in and removing an account always happen here, by you."
         checked={access?.enabled ?? false}
         disabled={!access || busy}
         onChange={(v) => void change(v)}
       />
+      {access?.enabled && access.level && (
+        <Row
+          id="agent-level"
+          title="What agents may do"
+          hint={`${LEVEL_HINTS[access.level]} What an agent reads goes to the AI service it uses.`}
+          stacked
+        >
+          <Segmented
+            label="What agents may do"
+            value={access.level}
+            options={LEVELS}
+            onChange={(v) => {
+              if (!busy) void change(true, v)
+            }}
+          />
+        </Row>
+      )}
       {setup && (
         <Row
           title="Connect your agent"
           hint={
             app === 'other'
               ? 'Add this to the MCP settings of your agent. Then ask it: “Add my WhatsApp to Atrium”.'
-              : 'Run this once in a terminal. Then ask your agent: “Add my WhatsApp to Atrium”.'
+              : app === 'cli'
+                ? 'Every tool is also a command, for scripts and for agents that work in a terminal. This lists them all.'
+                : 'Run this once in a terminal. Then ask your agent: “Add my WhatsApp to Atrium”.'
           }
           stacked
         >

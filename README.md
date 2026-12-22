@@ -60,7 +60,7 @@
 - **Yours.** Messages, contacts and media live in a database on your computer. No Atrium account, no subscription, no telemetry.
 - **Fast.** Search runs locally: about 10 ms for a common word in a test inbox of 500,000 messages ([measurements](docs/performance.md)).
 - **Easy to switch.** Atrium reads which accounts you have in Beeper, or you tick the networks you use in another app, and takes you through the sign-ins one by one ([how it works](docs/switching.md)).
-- **Works with your AI agent.** Let Claude Code, Codex or another MCP client manage your accounts. You confirm and sign in yourself, and it cannot read or send messages ([how it works](docs/ai-agents.md)).
+- **Works with your AI agent.** Let Claude Code, Codex or another MCP client catch up on your chats, write and edit messages, tidy up and change settings, or script it all from the command line. Off by default; you choose how much it may do and approve what it sends ([how it works](docs/ai-agents.md)).
 - **Made for the keyboard.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to search or run a command.
 - **Open.** The whole stack is AGPL, and a [documented local API](docs/api.md) lets you script your own inbox.
 

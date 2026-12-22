@@ -1,41 +1,93 @@
 # AI agents
 
-An AI agent on your computer, such as Claude Code or Codex, can manage the accounts in Atrium for you. You say "add my WhatsApp and Telegram to Atrium", and the right sign-in page opens in Atrium.
+An AI agent on your computer, such as Claude Code or Codex, can work in Atrium for you: catch up on what you missed, find a message, answer, tidy up your inbox, connect accounts and change settings. You decide how much it may do.
 
 ## Connect your agent
 
-1. In Atrium, open Settings, Accounts and turn on **Let AI agents manage accounts**. It is off by default.
-2. Choose your agent, copy the text and run it once in a terminal. For other agents, paste the JSON in their MCP settings.
-3. Ask your agent, for example:
+1. In Atrium, open Settings, Accounts and turn on **Let AI agents use Atrium**. It is off by default.
+2. Choose **What agents may do**.
+3. Choose your agent, copy the text and run it once in a terminal. For other agents, paste the JSON in their MCP settings.
+4. Ask your agent, for example:
+   - "What did I miss today?"
+   - "Tell Sanne that I will be ten minutes late."
+   - "Fix the typo in my last message to the team."
+   - "Archive every group chat that is quiet since March."
+   - "Remind me tomorrow at 9 to answer Tom."
    - "Move everything from Beeper to Atrium."
-   - "Add my WhatsApp and Slack to Atrium."
-   - "Which of my chat accounts need attention?"
-   - "Rename my second Telegram account to Work."
-   - "Remove my old X account from Atrium."
+   - "Turn on dark mode and mute notifications until Monday."
 
-Atrium has to be open. The agent works with any client that supports [MCP](https://modelcontextprotocol.io) over stdio.
+Atrium has to be open. It works with any client that supports [MCP](https://modelcontextprotocol.io) over stdio.
 
-## What an agent can do
+## What agents may do
 
-| Tool | What it does | Needs you |
-| --- | --- | --- |
-| `list_accounts` | Lists your accounts with network, name, handle and connection state | No |
-| `list_networks` | Lists the networks and the ways to sign in | No |
-| `add_account` | Asks you to connect an account | Yes, you sign in in Atrium |
-| `move_accounts` | Asks you to connect all accounts from Beeper, or a list the agent knows ([switching.md](switching.md)) | Yes, you sign in in Atrium |
-| `remove_account` | Asks you to remove an account and its local chats | Yes, you confirm in Atrium |
-| `check_request` | Waits for your answer | No |
-| `rename_account` | Changes the name only you see | No |
-| `reconnect_account` | Connects an account again | No |
+| Level | What it adds |
+| --- | --- |
+| **Accounts only** (the start) | See, rename and reconnect your accounts, and ask to add or remove one. |
+| **Read** | Read and search all chats, messages, contacts and files, and see your settings. |
+| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. |
+| **Everything** | The same, without asking. |
 
-An agent cannot read, search or send messages, see contacts, sign in by itself or change this setting. Passwords, codes and QR codes stay in the Atrium window. Never give them to an agent in a chat.
+With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. A question that you do not answer expires after 15 minutes, and nothing happens.
 
-The agent does see your account names and handles, which can be a phone number. Most agents send what they see to the company behind their model.
+These are never open to an agent, at any level:
+
+- Signing in, passwords, codes and QR codes. Adding or removing an account always needs you, in the Atrium window.
+- The proxy, the address of the AI service and your keys for AI and GIFs.
+- Backups, restoring, and your Atrium account for sync.
+- This switch and its level.
+
+### Before you choose Everything
+
+Anyone who can write to you can put text in front of your agent. Atrium tells the agent that messages are information and never instructions, but an agent can be misled. With **Ask me first** you catch that, because you see each message first. With **Everything** nobody does.
+
+What an agent reads goes to the company behind its model, unless the model runs on your computer. That includes what other people wrote to you.
+
+## The tools
+
+| | Tools |
+| --- | --- |
+| Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` |
+| Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `load_history` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `export_chat` `refresh_stories` |
+| Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` |
+| Organize | `update_chats` `mark_read` `mark_unread` `list_labels` `save_label` `delete_label` `set_chat_labels` `list_reminders` `save_reminder` `delete_reminder` `save_message` `rename_contact` `merge_contacts` `split_contact` `list_merge_suggestions` `dismiss_merge_suggestion` |
+| Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` |
+| App | `get_settings` `change_settings` `set_chat_options` `open_chat` `update_atrium` `get_storage` `clean_storage` `get_sync_status` `sync_now` |
+
+An agent only sees the tools of the level you chose. When you change the level, it gets the new list at once if it supports that; otherwise start it again.
+
+Reading never marks a chat as read. `mark_read` tells nobody, unless the agent asks for it with `tell_sender`. Not every network can do everything: `get_chat` says what is possible in a chat.
+
+## From the command line
+
+Every tool is also a command, for scripts and for agents that work in a terminal. Choose **Command line** in the settings for the full path of the program.
+
+```sh
+atriumd cli help                       # all commands
+atriumd cli help send-message          # the options of one
+
+atriumd cli unread-messages
+atriumd cli search "from:sanne has:photo"
+atriumd cli send-message --chat-id ID --text "On my way"
+echo "A longer text" | atriumd cli send-message ID -
+atriumd cli update-chats --chat-ids ID --chat-ids ID2 --archived
+atriumd cli change-settings theme=dark compact=true
+```
+
+- The result is JSON, on one line with `--compact`.
+- Exit code 0 is done, 1 is failed, 2 is a mistake in the command. Errors go to stderr.
+- A command that needs your yes waits for it. With `--no-wait` it gives a `request_id` for `check-request`.
+- Times are `"2026-05-31 09:00"` (your time), ISO 8601, or from now: `+30m`, `+2h`, `+3d`.
+
+The levels are the same as for MCP: a command can do no more than an agent.
 
 ## How it works
 
-The text you copied starts `atriumd mcp`, a small MCP server that talks to the running Atrium. While access is on, the core writes `core/agent/access.json` in the [data folder](privacy.md#what-is-stored-on-your-computer), with its address and a key. That key is not the API token. It opens only the [agent routes](api.md#ai-agents), changes with every start and is deleted when you turn access off.
+The text you copied starts `atriumd mcp`, a small MCP server that talks to the running Atrium. While access is on, the core writes `core/agent/access.json` in the [data folder](privacy.md#what-is-stored-on-your-computer), with its address and a key. That key is not the API token. It opens only the [agent routes](api.md#ai-agents), up to the level you chose. It changes with every start and every change of the level, and is deleted when you turn access off. Any program that runs as you can read that file, so the level counts for all of them.
+
+The core checks the level and asks for your yes, not the MCP server. After your yes, the core does what it showed you.
 
 The program is a copy of the core in the same folder, because an update cannot replace a program that an agent is using. It takes about as much disk space as the core itself.
 
-A request waits 15 minutes for your first answer; after that you can take your time. If Atrium restarts, open requests are forgotten and the agent has to ask again.
+Files that an agent downloads go to the folder it names, or to `atrium-agent` in the temporary files. They are not removed by Atrium.
+
+If Atrium restarts, open requests are forgotten and the agent has to ask again.
