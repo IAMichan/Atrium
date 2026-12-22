@@ -89,8 +89,8 @@ func (in *intent) SendState(ctx context.Context, roomID id.RoomID, evtType event
 		}
 	}
 	switch evtType {
-	case event.StateBridge, event.StateHalfShotBridge, event.StateBeeperDisappearingTimer, event.StateBeeperRoomFeatures, event.StatePowerLevels:
-		// The portal changed: a request was accepted, a timer was set, ...
+	case event.StateRoomAvatar, event.StateBridge, event.StateHalfShotBridge, event.StateBeeperDisappearingTimer, event.StateBeeperRoomFeatures, event.StatePowerLevels:
+		// The portal changed: a request was accepted, a timer was set, a community got a photo, ...
 		in.mx.queueResolve(roomID)
 	}
 	return &mautrix.RespSendEvent{EventID: newEventID()}, nil
@@ -107,7 +107,7 @@ func (in *intent) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.Eve
 		if err != nil {
 			return nil
 		}
-		if in.mx.isSelf(ctx, in.ghost, "") {
+		if in.mx.isSelf(ctx, in.ghost, in.mx.receiverOf(ctx, roomID)) {
 			return nil
 		}
 		if err = in.mx.m.store.SetReceipt(ctx, chatID, string(in.ghost), ts, readTime(readAt)); err != nil {

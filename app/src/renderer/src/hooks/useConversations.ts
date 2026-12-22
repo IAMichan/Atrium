@@ -6,24 +6,38 @@ import { useNow } from './useNow'
 
 // Rail, Inbox, palette and the open conversation all ask for the same list; with thousands of
 // chats every hook instance building its own copy costs tens of milliseconds per change.
-let built: { chats: unknown; contacts: unknown; now: number; list: Conversation[] } | undefined
+type State = ReturnType<typeof useStore.getState>
+let built:
+  | { chats: unknown; contacts: unknown; accounts: unknown; now: number; list: Conversation[] }
+  | undefined
 
 function sharedConversations(
-  chats: ReturnType<typeof useStore.getState>['chats'],
-  contacts: ReturnType<typeof useStore.getState>['contacts'],
+  chats: State['chats'],
+  contacts: State['contacts'],
+  accounts: State['accounts'],
   now: number,
 ): Conversation[] {
-  if (built?.chats === chats && built.contacts === contacts && built.now === now) return built.list
-  const list = buildConversations(Object.values(chats), contacts, now)
-  built = { chats, contacts, now, list }
+  if (
+    built?.chats === chats &&
+    built.contacts === contacts &&
+    built.accounts === accounts &&
+    built.now === now
+  )
+    return built.list
+  const list = buildConversations(Object.values(chats), contacts, now, accounts)
+  built = { chats, contacts, accounts, now, list }
   return list
 }
 
 export function useAllConversations(): Conversation[] {
   const chats = useStore((s) => s.chats)
   const contacts = useStore((s) => s.contacts)
+  const accounts = useStore((s) => s.accounts)
   const now = useNow()
-  return useMemo(() => sharedConversations(chats, contacts, now), [chats, contacts, now])
+  return useMemo(
+    () => sharedConversations(chats, contacts, accounts, now),
+    [chats, contacts, accounts, now],
+  )
 }
 
 const NO_DRAFTS = {}
@@ -31,6 +45,7 @@ const NO_DRAFTS = {}
 export function useVisibleConversations(all: Conversation[]): Conversation[] {
   const tab = useStore((s) => s.tab)
   const networkFilter = useStore((s) => s.networkFilter)
+  const accountFilter = useStore((s) => s.accountFilter)
   const labelFilter = useStore((s) => s.labelFilter)
   const labels = useStore((s) => s.labels)
   // Only the drafts tab filters on them; a letter typed in the composer changes nothing here.
@@ -40,9 +55,9 @@ export function useVisibleConversations(all: Conversation[]): Conversation[] {
     () =>
       filterConversations(
         all,
-        inboxFilter({ tab, networkFilter, labelFilter, labels, drafts }, now),
+        inboxFilter({ tab, networkFilter, accountFilter, labelFilter, labels, drafts }, now),
       ),
-    [all, tab, networkFilter, labelFilter, labels, drafts, now],
+    [all, tab, networkFilter, accountFilter, labelFilter, labels, drafts, now],
   )
 }
 

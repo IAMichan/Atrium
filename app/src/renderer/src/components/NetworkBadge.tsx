@@ -13,8 +13,9 @@ export function useNetwork(id: NetworkID): NetworkInfo {
 const scaled = (px: number): string => `calc(${px}px * var(--logo-scale, 1))`
 
 /**
- * The mark of a network. Quiet by default (one colour, that of the text); `brand` always shows the
- * network's own colours, for where you choose a network. See data-logo-tone in tokens.css.
+ * The mark of a network, in its own colours unless Appearance asks for quiet ones (one colour, that
+ * of the text). `brand` always shows the colours, for where you choose a network. See data-logo-tone
+ * in tokens.css.
  */
 export function NetworkBadge({
   id,

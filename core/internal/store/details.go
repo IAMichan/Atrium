@@ -182,10 +182,12 @@ func (s *Store) MessagesFrom(ctx context.Context, chatID string, offset, limit i
 	return s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? ORDER BY m.ts, m.rowid LIMIT ? OFFSET ?`, chatID, limit, offset)
 }
 
-// RoomsWithoutCaps lists an account's chats that were stored while it was
-// not connected, so what is possible in them is not known yet.
-func (s *Store) RoomsWithoutCaps(ctx context.Context, accountID string) ([]string, error) {
-	rows, err := s.r.QueryContext(ctx, `SELECT room_id FROM chats WHERE account_id = ? AND caps = '' AND hidden = 0 ORDER BY last_activity_at DESC`, accountID)
+// RoomsToResolve lists an account's chats to bring up to date when it connects: those stored while it was
+// not connected, so what is possible in them is not known yet, those with a photo that was never
+// fetched, and communities, whose photo their groups may show.
+func (s *Store) RoomsToResolve(ctx context.Context, accountID string) ([]string, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT room_id FROM chats WHERE account_id = ?
+		AND ((caps = '' AND hidden = 0) OR avatar LIKE 'later-%' OR kind = 'space') ORDER BY last_activity_at DESC`, accountID)
 	if err != nil {
 		return nil, err
 	}

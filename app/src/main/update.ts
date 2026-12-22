@@ -1,8 +1,17 @@
 /** Updating the app: which release, how it gets here and how it is installed. */
-import { execFile } from 'node:child_process'
-import { accessSync, constants, createWriteStream, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFile, execFileSync } from 'node:child_process'
+import {
+  accessSync,
+  constants,
+  createWriteStream,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, net, session, shell, type Session } from 'electron'
 import { AppImageUpdater, CancellationToken, NsisUpdater, type AppUpdater } from 'electron-updater'
@@ -11,6 +20,13 @@ import type { UpdateState } from '../shared/ipc'
 import type { CoreSupervisor } from './core'
 import { httpRequest } from './http'
 import { applyProxy, proxyLogin } from './proxy'
+import {
+  NOTE_FILE,
+  installerBusy,
+  listsProcess,
+  readNote,
+  type InstallingNote,
+} from './util/installing'
 import { detectInstall, type Install } from './util/installType'
 import {
   cleanStaging,
@@ -179,6 +195,54 @@ async function download(
   })
 }
 
+const notePath = (): string => join(app.getPath('userData'), NOTE_FILE)
+
+/** Tells a copy started during the install to wait (see util/installing). Returns the note. */
+function leaveNote(version: string, installer: string): string | null {
+  const note: InstallingNote = { version, installer: basename(installer), at: Date.now() }
+  try {
+    writeFileSync(notePath(), JSON.stringify(note))
+    return notePath()
+  } catch {
+    return null
+  }
+}
+
+function installerRuns(installer: string): boolean {
+  try {
+    const output = execFileSync(
+      'tasklist',
+      ['/FI', `IMAGENAME eq ${installer}`, '/FO', 'CSV', '/NH'],
+      {
+        encoding: 'utf8',
+        timeout: 5_000,
+        windowsHide: true,
+      },
+    )
+    return listsProcess(output, installer)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Windows only: whether the installer of an update is replacing this copy right now. When not,
+ * the note of that install is removed. Synchronous, before the app takes its single instance
+ * lock: the new version must be able to start while this copy is still leaving.
+ */
+export function installerBusyNow(): boolean {
+  if (process.platform !== 'win32' || !app.isPackaged) return false
+  let note: InstallingNote | null
+  try {
+    note = readNote(readFileSync(notePath(), 'utf8'))
+  } catch {
+    return false
+  }
+  const busy = installerBusy(note, app.getVersion(), Date.now(), installerRuns)
+  if (!busy) rmSync(notePath(), { force: true })
+  return busy
+}
+
 interface Installer {
   download(release: PickedRelease, progress: (percent: number) => void): Promise<void>
   /** Installs what was downloaded and quits the app. */
@@ -189,7 +253,7 @@ interface Installer {
 /** NSIS and AppImage: electron-updater, pointed at the files of the chosen release. */
 class ElectronUpdaterInstaller implements Installer {
   private updater: AppUpdater | null = null
-  private downloaded: { file: string; sha512: string } | null = null
+  private downloaded: { file: string; sha512: string; version: string } | null = null
 
   constructor(private readonly kind: 'nsis' | 'appimage') {}
 
@@ -260,7 +324,7 @@ class ElectronUpdaterInstaller implements Installer {
     }
     const wanted = result.updateInfo.files.find((f) => file.endsWith(f.url))
     if (!file || !wanted) throw new Error('Nothing was downloaded.')
-    this.downloaded = { file, sha512: wanted.sha512 }
+    this.downloaded = { file, sha512: wanted.sha512, version: release.version }
   }
 
   async install(restart: boolean): Promise<void> {
@@ -276,10 +340,21 @@ class ElectronUpdaterInstaller implements Installer {
     const onError = (error: Error): void => {
       failed = error
     }
+    const note = this.kind === 'nsis' ? leaveNote(downloaded.version, downloaded.file) : null
     updater.on('error', onError)
-    ;(updater as NsisUpdater).quitAndInstall(true, restart)
+    if (this.kind === 'nsis') {
+      // With its window: an update takes a minute or more, and a silent one looks like the app
+      // just closed. The installer asks nothing on an update and opens the app when it is done.
+      updater.autoRunAppAfterInstall = restart
+      ;(updater as NsisUpdater).quitAndInstall(false, restart)
+    } else {
+      updater.quitAndInstall(true, restart)
+    }
     updater.removeListener('error', onError)
-    if (failed) throw failed
+    if (failed) {
+      if (note) rmSync(note, { force: true })
+      throw failed
+    }
   }
 
   async cleanUp(): Promise<void> {
@@ -334,8 +409,9 @@ class MacInstaller implements Installer {
   async install(restart: boolean): Promise<void> {
     if (!this.staged) throw new Error('Nothing to install.')
     await swapBundle(this.bundle, this.staged, tools)
-    // Starts the new bundle at the same path once this process has left, with the same arguments.
-    if (restart) app.relaunch()
+    // Starts the new bundle at the same path once this process has left, with the same arguments
+    // but in sight: an app started hidden at login would otherwise come back only in the tray.
+    if (restart) app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== '--hidden') })
     app.quit()
   }
 
@@ -412,16 +488,16 @@ export class Updates {
   }
 
   installNow(): Promise<void> {
-    return this.flow.install(true)
+    return this.flow.installNewest()
   }
 
   installsOnQuit(): boolean {
     return this.flow.installsOnQuit()
   }
 
-  /** Quitting goes on whether or not the update went in. */
+  /** Quitting goes on whether or not the update went in; after an update the app comes back. */
   async installOnQuit(): Promise<void> {
-    await this.flow.install(false).catch(() => app.quit())
+    await this.flow.install(true).catch(() => app.quit())
   }
 
   async openDownload(): Promise<void> {

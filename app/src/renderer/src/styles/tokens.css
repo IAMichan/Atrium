@@ -3,7 +3,7 @@
  *
  * APPEARANCE ATTRIBUTES (set on <html> by lib/appearance.ts, live, without rerendering):
  *   data-theme          light | dark                  the resolved scheme (System already looked up)
- *   data-variant        default | warm | dim | black  warm is a light variant, dim and black are dark
+ *   data-variant        default | warm | dim | black | infaris | zinc  warm is light, dim and black are dark, the last two are both
  *   data-density        comfortable | compact         message spacing (Inbox rows follow prefs.compact)
  *   data-text-size      small | normal | large | huge  zoom is applied by Electron; this is for CSS
  *   data-message-style  bubbles | flat                flat = no bubbles, everything left aligned
@@ -249,6 +249,54 @@
   --shadow-sm: 0 0 0 1px #e7e5e2;
   --shadow-pop: 0 0 0 1px #e7e5e2, 0 8px 20px rgba(12, 10, 8, 0.1);
   --shadow-dialog: 0 0 0 1px #e7e5e2, 0 16px 48px rgba(12, 10, 8, 0.18);
+}
+
+:root[data-theme='dark'][data-variant='zinc'] {
+  --bg: #000000;
+  --rail: #000000;
+  --rail-active: #1b1b1b;
+  --border: #1f1f1f;
+  --border-strong: #2e2e2e;
+  --text: #f5f5f5;
+  --soft: #c4c4c4;
+  --muted: #a1a1a1;
+  --field: #191a1d;
+  --hover: #131314;
+  --bubble: #1e1e1e;
+  --danger: #ff6467;
+  --danger-soft: #260e0f;
+  --ok: #00d492;
+  --warn: #ffb900;
+  --scrim: rgba(0, 0, 0, 0.64);
+  --shadow-xs: none;
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 44px -18px rgba(0, 0, 0, 0.8);
+  --shadow-dialog:
+    0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px rgba(255, 255, 255, 0.04),
+    0 24px 72px -20px rgba(0, 0, 0, 0.9);
+}
+
+:root[data-theme='light'][data-variant='zinc'] {
+  --bg: #fcfcfc;
+  --rail: #fafafa;
+  --rail-active: #ffffff;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #18181b;
+  --soft: #3f3f46;
+  --muted: #63636c;
+  --field: #f4f4f5;
+  --hover: #f4f4f5;
+  --bubble: #ebebed;
+  --danger: #c10007;
+  --danger-soft: #fdf0f0;
+  --ok: #007a55;
+  --warn: #bb4d00;
+  --scrim: rgba(252, 252, 252, 0.6);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 0 0 1px rgba(24, 24, 27, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-pop: 0 0 0 1px rgba(24, 24, 27, 0.1), 0 16px 40px -18px rgba(0, 0, 0, 0.55);
+  --shadow-dialog: 0 0 0 1px rgba(24, 24, 27, 0.1), 0 24px 64px -24px rgba(0, 0, 0, 0.65);
 }
 
 /* First paint before the script has set data-theme: follow the system, no flash. */

@@ -1,3 +1,5 @@
+import { AccountTag } from '@/components/AccountTag'
+import { viaName } from '@/lib/accounts'
 import {
   Check,
   ChevronDown,
@@ -46,6 +48,7 @@ import {
   type PendingFile,
 } from './thread-parts/ComposerParts'
 import { PickerPanel } from './thread-parts/PickerPanel'
+import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
 import {
   completeShortcode,
@@ -111,6 +114,14 @@ export function Composer(props: Props) {
   const network = useNetwork(chat.network)
   const account = useStore((s) => s.accounts[chat.account_id])
   const { changeChat, removeChat, openSettings, archive } = useStore.getState()
+  const signedOut = account?.state === 'logged_out' || account?.state === 'bad_credentials'
+  const closed = !!chat.request || !!chat.read_only || !!chat.blocked || !account || signedOut
+  const refused = useStore((s) => closed && s.dropped?.key === conversation.key)
+  useEffect(() => {
+    if (!refused) return
+    useStore.setState({ dropped: null })
+    useStore.getState().showToast('You cannot send files in this chat now', { tone: 'error' })
+  }, [refused])
 
   if (chat.request) {
     const decline = (): void => {
@@ -165,7 +176,7 @@ export function Composer(props: Props) {
       />
     )
   }
-  if (account.state === 'logged_out' || account.state === 'bad_credentials') {
+  if (signedOut) {
     return (
       <GateBar
         text={`You are signed out of ${network.name}, so you cannot reply here.`}
@@ -201,6 +212,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const mediaPicker = useRef<HTMLInputElement>(null)
   const emojiButton = useRef<HTMLButtonElement>(null)
   const network = useNetwork(chat.network)
+  // "WhatsApp · Work" when there are several WhatsApp accounts: which one this goes out from.
+  const via = useStore((s) => viaName(s.accounts, chat.account_id, network.name))
   const typing = useTypingSignal(chat, typingAllowed)
   const recorder = useRecorder()
   const {
@@ -221,8 +234,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const over = maxLength > 0 ? [...text].length - maxLength : 0
   const hasContent = text.trim() !== '' || files.length > 0
   const canSend = over <= 0 && hasContent
-  const canRecord =
-    caps.voice && caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
+  // A network without voice messages gets the recording as an audio file.
+  const canRecord = caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
   const merged = conversation.chats.length > 1 && canSwitch && !editing
 
   // A reply belongs to the network it quotes.
@@ -372,6 +385,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
 
+  // Files dropped on this chat in the inbox.
+  const dropped = useStore((s) => (s.dropped?.key === key ? s.dropped : null))
+  const takeFiles = useRef(addFiles)
+  useEffect(() => {
+    takeFiles.current = addFiles
+  })
+  useEffect(() => {
+    if (!dropped || useStore.getState().dropped !== dropped) return
+    useStore.setState({ dropped: null })
+    takeFiles.current(dropped.files)
+  }, [dropped])
+
   const removeFile = (item: PendingFile): void => {
     if (item.preview) URL.revokeObjectURL(item.preview)
     setFiles((current) => current.filter((f) => f.id !== item.id))
@@ -469,16 +494,35 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     } else if (event.key === 'ArrowUp' && text === '' && !editing) {
       if (editLast()) event.preventDefault()
     } else if (event.key === 'Escape') {
-      event.stopPropagation()
-      if (editing) setEditing(null)
-      else if (replyTo) setReplyTo(null)
-      else event.currentTarget.blur()
+      if (editing || replyTo) {
+        event.stopPropagation()
+        setReplyTo(null) // also ends editing
+      } else {
+        // The shortcut hook goes on: it closes the side panel or else the chat.
+        event.currentTarget.blur()
+      }
     }
   }
 
   const insert = (emoji: string): void => {
     const el = input.current
     if (el) insertText(el, emoji)
+  }
+
+  const sendPackSticker = async (sticker: PackSticker): Promise<void> => {
+    try {
+      const file = await stickerFile(sticker)
+      void sendFile(
+        chat.id,
+        file,
+        '',
+        { reply_to: replyTo?.id },
+        { sticker: true, width: STICKER_SIZE, height: STICKER_SIZE },
+      )
+      setReplyTo(null)
+    } catch {
+      showToast('Could not send the sticker', { tone: 'error' })
+    }
   }
 
   const sendGif = (file: File, size: { width: number; height: number }): void => {
@@ -514,7 +558,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       recording.file,
       '',
       { reply_to: replyTo?.id },
-      { voice: true, duration_ms: recording.durationMs, waveform: recording.waveform },
+      { voice: caps.voice, duration_ms: recording.durationMs, waveform: recording.waveform },
     )
     setRecording(null)
     setReplyTo(null)
@@ -564,13 +608,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const placeholder =
     files.length > 0
       ? 'Add a caption'
-      : merged
-        ? `Message ${who} via ${network.name}`
+      : merged || via !== network.name
+        ? `Message ${who} via ${via}`
         : `Message ${who}`
 
   return (
     <div className="composer-wrap" ref={root}>
-      {dragging && <div className="drop-hint">Drop to send via {network.name}</div>}
+      {dragging && <div className="drop-hint">Drop to send via {via}</div>}
       <ScheduledStrip chatIds={conversation.chatIds} />
       {incognito && <PrivateLine conversationKey={key} />}
       {note && (
@@ -588,6 +632,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       )}
       <form
         className="composer"
+        data-unsent={files.length > 0 || voiceMode || undefined}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
@@ -721,11 +766,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
                   <button
                     type="button"
                     className="via"
-                    aria-label={`Send via ${network.name}, change`}
-                    title={`Sending via ${network.name}`}
+                    aria-label={`Send via ${via}, change`}
+                    title={`Sending via ${via}`}
                     {...p}
                   >
                     <NetworkBadge id={chat.network} size={16} />
+                    <AccountTag accountId={chat.account_id} dot />
                     <ChevronDown size={13} aria-hidden="true" />
                   </button>
                 )}
@@ -813,6 +859,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               setPicker(false)
               void sendSticker(chat.id, sticker)
             }}
+            onPackSticker={(sticker) => {
+              setPicker(false)
+              void sendPackSticker(sticker)
+            }}
           />
         </Floating>
       )}
@@ -857,16 +907,15 @@ function PlusMenu(props: {
           </button>
         </>
       )}
-      {chat.capabilities.polls && (
-        <button type="button" className="menu-item" onClick={props.onPoll}>
-          <Vote size={15} /> Poll
-        </button>
-      )}
-      {chat.capabilities.location && (
-        <button type="button" className="menu-item" onClick={props.onLocation}>
-          <MapPin size={15} /> Location
-        </button>
-      )}
+      {/* A network without polls or locations gets them as text. */}
+      <button type="button" className="menu-item" onClick={props.onPoll}>
+        <Vote size={15} /> Poll
+        {!chat.capabilities.polls && <span className="hint">As text</span>}
+      </button>
+      <button type="button" className="menu-item" onClick={props.onLocation}>
+        <MapPin size={15} /> Location
+        {!chat.capabilities.location && <span className="hint">As a link</span>}
+      </button>
       <button
         type="button"
         className="menu-item"
@@ -884,6 +933,7 @@ function ViaItem(props: { chat: Chat; selected: boolean; onPick: () => void }) {
   const { chat, selected, onPick } = props
   const { name } = useNetwork(chat.network)
   const account = useStore((s) => s.accounts[chat.account_id])
+  const via = useStore((s) => viaName(s.accounts, chat.account_id, name))
   return (
     <button
       type="button"
@@ -891,7 +941,8 @@ function ViaItem(props: { chat: Chat; selected: boolean; onPick: () => void }) {
       onClick={onPick}
       aria-current={selected || undefined}
     >
-      <NetworkBadge id={chat.network} size={16} /> {name}
+      <NetworkBadge id={chat.network} size={16} /> <AccountTag accountId={chat.account_id} dot />{' '}
+      {via}
       <span className="hint">
         {selected ? <Check size={14} aria-label="Selected" /> : account?.handle}
       </span>

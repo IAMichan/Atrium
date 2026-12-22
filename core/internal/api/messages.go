@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -53,9 +54,6 @@ func (s *Server) sendPoll(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !chat.Capabilities.Polls {
-		return nil, badRequest("This network has no polls")
-	}
 	out, err := s.check(r, chat, in.outgoing, "")
 	if err != nil {
 		return nil, err
@@ -89,7 +87,25 @@ func (s *Server) sendPoll(w http.ResponseWriter, r *http.Request) (any, error) {
 	if in.Multiple || chat.Capabilities.PollMultipleOnly {
 		poll.MaxChoices = len(poll.Options)
 	}
+	if !chat.Capabilities.Polls {
+		// A network without polls gets the question and the answers as a numbered list.
+		out.Text = pollText(poll)
+		if err = checkText(chat, out.Text); err != nil {
+			return nil, err
+		}
+		return s.Backend.SendText(r.Context(), chat, out)
+	}
 	return s.Backend.SendPoll(r.Context(), chat, poll, out)
+}
+
+// pollText writes a poll as plain text, for a network that has no polls.
+func pollText(p model.Poll) string {
+	var b strings.Builder
+	b.WriteString("📊 " + p.Question)
+	for i, o := range p.Options {
+		b.WriteString("\n" + strconv.Itoa(i+1) + ". " + o.Text)
+	}
+	return b.String()
 }
 
 func (s *Server) vote(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -153,9 +169,6 @@ func (s *Server) sendLocation(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	if !chat.Capabilities.Location {
-		return nil, badRequest("You cannot share a location on this network")
-	}
 	if in.Lat < -90 || in.Lat > 90 || in.Lng < -180 || in.Lng > 180 {
 		return nil, badRequest("This is not a place on earth")
 	}
@@ -163,15 +176,27 @@ func (s *Server) sendLocation(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	if !chat.Capabilities.Location {
+		// A network without locations gets a map link, with the name above it.
+		out.Text = mapLink(&in.Location)
+		if name := strings.TrimSpace(in.Name); name != "" {
+			out.Text = name + "\n" + out.Text
+		}
+		if err = checkText(chat, out.Text); err != nil {
+			return nil, err
+		}
+		return s.Backend.SendText(r.Context(), chat, out)
+	}
 	return s.Backend.SendLocation(r.Context(), chat, in.Location, out)
 }
 
 // sendStored sends a file that Atrium already has, such as a sticker.
 func (s *Server) sendStored(r *http.Request, chat *model.Chat, mediaID string, sticker bool, out model.Outgoing) (*model.Message, error) {
-	if !chat.Capabilities.Attachments || (sticker && !chat.Capabilities.Stickers) {
-		return nil, badRequest("This network does not support this kind of file")
+	if !chat.Capabilities.Attachments {
+		return nil, badRequest("This network does not support attachments")
 	}
-	return s.Backend.SendMedia(r.Context(), chat, model.Upload{MediaID: mediaID, Sticker: sticker}, out)
+	// A network without stickers gets the sticker as a picture.
+	return s.Backend.SendMedia(r.Context(), chat, model.Upload{MediaID: mediaID, Sticker: sticker && chat.Capabilities.Stickers}, out)
 }
 
 // forward sends a copy of a message to another chat, on any network.

@@ -9,12 +9,12 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 )
 
-const accountCols = `id, network, display_name, handle, avatar, state, state_message, last_event_at, custom_name`
+const accountCols = `id, network, display_name, handle, avatar, state, state_message, last_event_at, custom_name, created_at`
 
 func scanAccount(sc interface{ Scan(...any) error }) (*model.Account, error) {
 	var a model.Account
 	var avatar string
-	if err := sc.Scan(&a.ID, &a.Network, &a.DisplayName, &a.Handle, &avatar, &a.State, &a.StateMessage, &a.LastEventAt, &a.CustomName); err != nil {
+	if err := sc.Scan(&a.ID, &a.Network, &a.DisplayName, &a.Handle, &avatar, &a.State, &a.StateMessage, &a.LastEventAt, &a.CustomName, &a.CreatedAt); err != nil {
 		return nil, err
 	}
 	a.AvatarURL = model.MediaURL(avatar)

@@ -11,7 +11,6 @@ This roadmap shows the direction, not promises. Dates are not fixed.
 
 ## Next
 
-- Signal in the downloads: it works in a build with libsignal ([docs/signal.md](docs/signal.md)), the release workflow does not make that build yet.
 - Discord is in, on a connector its authors still call work in progress. Follow it closely.
 - Optional end-to-end encrypted sync between your own devices, through a server run by Infaris or your own ([docs/sync.md](docs/sync.md)): harden it and document self-hosting.
 - Encrypted database at rest, with the key in the OS keychain.

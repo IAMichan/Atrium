@@ -426,13 +426,16 @@ func (s *Server) Handler() http.Handler {
 			return h(u, w, r)
 		})
 	}
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+	health := func(w http.ResponseWriter, r *http.Request) {
 		if err := s.db.PingContext(r.Context()); err != nil {
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		_, _ = w.Write([]byte("ok\n" + s.proxyHint()))
-	})
+	}
+	mux.HandleFunc("GET /healthz", health)
+	// Uptime monitors check the bare address. Only "/" itself: other unknown paths stay 404.
+	mux.HandleFunc("GET /{$}", health)
 	route("GET /v1/auth", 60, s.authInfo)
 	route("POST /v1/identity", 20, s.whoIs)
 	route("POST /v1/signup", 6, s.signup)

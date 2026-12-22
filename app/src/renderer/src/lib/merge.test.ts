@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Chat } from '@/api/types'
+import type { Account, Chat } from '@/api/types'
 import { chat, contact, label } from '@/testing/fixtures'
+import { accountMark, laterAccounts, viaName } from './accounts'
 import {
   buildConversations,
   conversationKey,
@@ -354,5 +355,74 @@ describe('reuse of built conversations', () => {
     expect(at(NOW + 10)).toMatchObject({ muted: false, snoozedUntil: NOW + 20 })
     expect(at(NOW + 20)).toMatchObject({ muted: false, snoozedUntil: null })
     expect(at(NOW)).toMatchObject({ muted: true, snoozedUntil: NOW + 20 })
+  })
+})
+
+describe('several accounts on one network', () => {
+  const account = (id: string, network: Account['network'], created_at: number): Account => ({
+    id,
+    network,
+    display_name: id,
+    handle: '',
+    state: 'connected',
+    created_at,
+  })
+  // a2 was added after a1, both on WhatsApp; t1 is the only Telegram account.
+  const accounts = {
+    a2: account('a2', 'whatsapp', 200),
+    a1: account('a1', 'whatsapp', 100),
+    t1: account('t1', 'telegram', 300),
+  }
+  const work = chat('work', { contact_id: 'p1', account_id: 'a1', last_activity_at: 300 })
+  const home = chat('home', { contact_id: 'p1', account_id: 'a2', last_activity_at: 200 })
+  const tg = chat('tg', {
+    contact_id: 'p1',
+    account_id: 't1',
+    network: 'telegram',
+    last_activity_at: 100,
+  })
+
+  it('keeps the chats of one person on two accounts of one network apart', () => {
+    const list = buildConversations([work, home, tg], contacts, NOW, accounts)
+    expect(list.map((c) => [c.key, c.chatIds])).toEqual([
+      ['c:p1', ['work', 'tg']],
+      ['c:p1@a2', ['home']],
+    ])
+    expect(list[1]).toMatchObject({ title: 'Sanne de Vries', accountIds: ['a2'] })
+  })
+
+  it('merges as before while a network has one account', () => {
+    const one = { a1: accounts.a1, t1: accounts.t1 }
+    const other = { ...home, account_id: 'a1' }
+    expect(buildConversations([work, other, tg], contacts, NOW, one).map((c) => c.key)).toEqual([
+      'c:p1',
+    ])
+  })
+
+  it('gives each chat the key of the conversation it is in', () => {
+    const later = laterAccounts(accounts)
+    expect(conversationKey(work, later)).toBe('c:p1')
+    expect(conversationKey(home, later)).toBe('c:p1@a2')
+    expect(conversationKey(tg, later)).toBe('c:p1')
+  })
+
+  it('filters on one account', () => {
+    const list = buildConversations([work, home, tg], contacts, NOW, accounts)
+    const keys = (account: string) =>
+      filterConversations(list, filterFor('all', { network: 'whatsapp', account })).map(
+        (c) => c.key,
+      )
+    expect(keys('a1')).toEqual(['c:p1'])
+    expect(keys('a2')).toEqual(['c:p1@a2'])
+  })
+
+  it('names and colours each account where the network has several', () => {
+    expect(viaName(accounts, 'a2', 'WhatsApp')).toBe('WhatsApp · a2')
+    expect(viaName(accounts, 't1', 'Telegram')).toBe('Telegram')
+    const first = accountMark(accounts, 'a1')
+    const second = accountMark(accounts, 'a2')
+    expect(first?.label).toBe('a1')
+    expect(second?.color).not.toBe(first?.color)
+    expect(accountMark(accounts, 't1')).toBeNull()
   })
 })

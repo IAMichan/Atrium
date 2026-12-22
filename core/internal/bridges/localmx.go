@@ -57,7 +57,7 @@ type localMX struct {
 	rooms  map[id.RoomID]*room
 	ghosts map[networkid.UserID]*intent
 
-	selfCache sync.Map // networkid.UserID -> bool
+	selfCache sync.Map // receiver + "\x00" + networkid.UserID -> bool
 
 	resolveMu  sync.Mutex
 	resolving  map[id.RoomID]bool
@@ -256,8 +256,8 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 		handle = st.RemoteProfile.Email
 	}
 	if st.StateEvent == status.StateConnected {
-		// What is possible in a chat can only be asked while connected.
-		if rooms, err := mx.m.store.RoomsWithoutCaps(ctx, AccountID(mx.network, st.RemoteID)); err == nil {
+		// What is possible in a chat, and some photos, can only be asked while connected.
+		if rooms, err := mx.m.store.RoomsToResolve(ctx, AccountID(mx.network, st.RemoteID)); err == nil {
 			for _, room := range rooms {
 				mx.queueResolve(id.RoomID(room))
 			}
@@ -537,7 +537,11 @@ func (mx *localMX) createRoom(ctx context.Context, req *mautrix.ReqCreateRoom) (
 		return "", err
 	}
 	if r.Name != "" || r.Avatar != "" {
-		_ = mx.m.store.SetChatProfile(ctx, string(roomID), r.Name, mediaIDFromURI(r.Avatar))
+		photo := mediaIDFromURI(r.Avatar)
+		if _, later := parseLater(photo); later {
+			photo = "" // resolve gets it
+		}
+		_ = mx.m.store.SetChatProfile(ctx, string(roomID), r.Name, photo)
 	}
 	mx.queueResolve(roomID)
 	return roomID, nil
@@ -673,6 +677,46 @@ func (mx *localMX) resolveStatus(ctx context.Context, receiver networkid.UserLog
 	}
 }
 
+// sharesPhoto has the networks where a group without a photo of its own shows the one of the
+// community it is in, such as the announcements of a WhatsApp community.
+var sharesPhoto = map[string]bool{"whatsapp": true}
+
+// queueChildren brings the groups of a community up to date, which may show its photo.
+func (mx *localMX) queueChildren(ctx context.Context, community *bridgev2.Portal) {
+	children, err := mx.br.GetChildPortals(ctx, community.PortalKey)
+	if err != nil {
+		mx.log.Warn().Err(err).Msg("Failed to get the groups of a community")
+		return
+	}
+	for _, child := range children {
+		if child.MXID != "" {
+			mx.queueResolve(child.MXID)
+		}
+	}
+}
+
+// portalPhoto is the stored file of a chat's own photo. A connector may only give an address for
+// later; the file is then fetched once and remembered in the room.
+func (mx *localMX) portalPhoto(ctx context.Context, portal *bridgev2.Portal) string {
+	mid := mediaIDFromURI(portal.AvatarMXC)
+	if _, later := parseLater(mid); !later {
+		return mid
+	}
+	var known string
+	mx.mu.Lock()
+	if r := mx.rooms[portal.MXID]; r != nil {
+		known = mediaIDFromURI(r.Avatar)
+	}
+	mx.mu.Unlock()
+	if _, later := parseLater(known); known != "" && !later {
+		return known
+	}
+	if mid = mx.avatarID(ctx, portal.AvatarMXC); mid != "" {
+		_ = mx.withRoom(ctx, portal.MXID, func(r *room) { r.Avatar = contentURI(mid) })
+	}
+	return mid
+}
+
 func (mx *localMX) resolve(roomID id.RoomID) bool {
 	ctx := mx.log.WithContext(context.Background())
 	portal, err := mx.br.GetPortalByMXID(ctx, roomID)
@@ -683,7 +727,7 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		AccountID: AccountID(mx.network, portal.Receiver),
 		Network:   mx.network,
 		Title:     portal.Name,
-		AvatarID:  mediaIDFromURI(portal.AvatarMXC),
+		AvatarID:  mx.portalPhoto(ctx, portal),
 		Caps:      mx.chatCaps(ctx, portal),
 		Request:   portal.MessageRequest,
 		Blocked:   portal.UserBlocked,
@@ -713,11 +757,21 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		}
 	case database.RoomTypeSpace:
 		meta.Kind = "space"
+		if sharesPhoto[mx.network] {
+			mx.queueChildren(ctx, portal)
+		}
 	default:
 		meta.Kind = "group"
 		// A server can have dozens of channels: they start out under low priority, and the
 		// user brings the interesting ones to the inbox.
 		meta.StartLow = hasSpaces(mx.network) && portal.ParentKey.ID != ""
+		if sharesPhoto[mx.network] && portal.AvatarMXC == "" {
+			if portal.Parent != nil && portal.Parent.AvatarMXC != "" {
+				meta.AvatarID = mx.portalPhoto(ctx, portal.Parent)
+			} else if err := mx.m.store.ClearChatAvatar(ctx, string(roomID)); err != nil {
+				mx.log.Warn().Err(err).Stringer("room_id", roomID).Msg("Failed to clear chat photo")
+			}
+		}
 	}
 	if portal.ID == statusPortals[mx.network] {
 		meta.Kind, meta.Title = model.KindStatus, "Status updates"
@@ -773,9 +827,12 @@ func (mx *localMX) saveGhost(ctx context.Context, ghostID networkid.UserID, name
 	}
 }
 
-// isSelf reports whether a ghost is the user themself on the network.
+// isSelf reports whether a ghost is the user themself. With a receiver it asks only that
+// account: someone with two accounts on one network is, seen from the one, another person when
+// they write from the other, say in a group both are in. Without one it asks every account.
 func (mx *localMX) isSelf(ctx context.Context, ghostID networkid.UserID, receiver networkid.UserLoginID) bool {
-	if v, ok := mx.selfCache.Load(ghostID); ok {
+	key := string(receiver) + "\x00" + string(ghostID)
+	if v, ok := mx.selfCache.Load(key); ok {
 		return v.(bool)
 	}
 	var logins []*bridgev2.UserLogin
@@ -796,8 +853,16 @@ func (mx *localMX) isSelf(ctx context.Context, ghostID networkid.UserID, receive
 			break
 		}
 	}
-	mx.selfCache.Store(ghostID, self)
+	mx.selfCache.Store(key, self)
 	return self
+}
+
+// receiverOf is the account a room belongs to, "" when that is not known (yet).
+func (mx *localMX) receiverOf(ctx context.Context, roomID id.RoomID) networkid.UserLoginID {
+	if portal, err := mx.br.GetPortalByMXID(ctx, roomID); err == nil && portal != nil {
+		return portal.Receiver
+	}
+	return ""
 }
 
 func mediaIDFromURI(uri id.ContentURIString) string {

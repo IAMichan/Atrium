@@ -5,7 +5,7 @@ Signal needs libsignal, a Rust library. This script builds it once as a DLL (abo
 and then compiles the core against it. It installs nothing: the extra tools are portable, are
 checked against a fixed SHA-256 and stay in -Work, which you can delete afterwards.
 
-You need: Go, Rust (rustup, stable), git, and Visual Studio 2022 or its Build Tools with
+You need: Go, Rust (rustup, stable), git, and Visual Studio 2022 or 2026, or its Build Tools, with
 "Desktop development with C++".
 
   powershell -ExecutionPolicy Bypass -File core\scripts\build-signal.ps1
@@ -86,9 +86,13 @@ if (-not (Test-Path $dll)) {
     Invoke-Checked 'git clone' { git -c advice.detachedHead=false clone --quiet --depth 1 --branch $tag https://github.com/signalapp/libsignal $source }
   }
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-  if (-not (Test-Path $vswhere)) { throw 'Visual Studio 2022 (or its Build Tools) is not installed' }
-  $vs = & $vswhere -products * -version '[17.0,18.0)' -latest -property installationPath
-  if (-not $vs) { throw 'Visual Studio 2022 (or its Build Tools) is not installed' }
+  $missing = 'Visual Studio 2022 or 2026 (or its Build Tools) with C++ is not installed'
+  if (-not (Test-Path $vswhere)) { throw $missing }
+  $found = & $vswhere -products * -version '[17.0,19.0)' -latest -format json `
+    -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 | Out-String | ConvertFrom-Json
+  if (-not $found) { throw $missing }
+  $vs = @($found)[0].installationPath
+  $generator = @{ '17' = 'Visual Studio 17 2022'; '18' = 'Visual Studio 18 2026' }[@($found)[0].installationVersion.Split('.')[0]]
   Write-Host "Building libsignal $tag with $Jobs jobs"
   $bat = Join-Path $Work 'build-libsignal.bat'
   @"
@@ -98,7 +102,7 @@ set "PATH=$cmake;$protoc;$nasm;%PATH%"
 set "PROTOC=$protoc\protoc.exe"
 set "LIBCLANG_PATH=$clang"
 set "CARGO_HOME=$Work\cargo"
-set "CMAKE_GENERATOR=Visual Studio 17 2022"
+set "CMAKE_GENERATOR=$generator"
 set "C_INCLUDE_PATH=%INCLUDE%"
 set "CPLUS_INCLUDE_PATH=%INCLUDE%"
 set "RUSTFLAGS=-Ctarget-feature=+crt-static"

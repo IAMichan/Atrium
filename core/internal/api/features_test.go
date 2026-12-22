@@ -112,9 +112,20 @@ func TestPolls(t *testing.T) {
 	if !msg.Poll.Options[0].Me || msg.Poll.Options[1].Me {
 		t.Errorf("the vote is missing: %+v", msg.Poll)
 	}
+	var text model.Message
 	if code := call(t, ts, "POST", "/v1/chats/"+chatNamed(t, ts, "design-review").ID+"/polls",
-		map[string]any{"question": "Q?", "options": []string{"a", "b"}}, nil); code != 400 {
-		t.Errorf("a poll on a network without polls returned %d", code)
+		map[string]any{"question": "Q?", "options": []string{"a", "b"}}, &text); code != 200 || text.Poll != nil || text.Text != "📊 Q?\n1. a\n2. b" {
+		t.Errorf("a poll on a network without polls: %d %q", code, text.Text)
+	}
+}
+
+func TestLocationAsLinkWithoutLocations(t *testing.T) {
+	ts := serve(t)
+	var msg model.Message
+	code := call(t, ts, "POST", "/v1/chats/"+chatNamed(t, ts, "design-review").ID+"/location",
+		map[string]any{"lat": 52.37, "lng": 4.89, "name": "Dam"}, &msg)
+	if code != 200 || msg.Location != nil || !strings.HasPrefix(msg.Text, "Dam\nhttps://www.openstreetmap.org/") {
+		t.Errorf("a location on a network without locations: %d %q", code, msg.Text)
 	}
 }
 
@@ -257,8 +268,8 @@ func TestUploadFields(t *testing.T) {
 	if code != 200 || msg.Attachments[0].Kind != "sticker" || msg.Attachments[0].Width != 128 {
 		t.Errorf("sticker: %d %+v", code, msg.Attachments)
 	}
-	if code, _ = upload(chatNamed(t, ts, "design-review"), fields); code != 400 {
-		t.Errorf("a sticker where the network has none returned %d", code)
+	if code, msg = upload(chatNamed(t, ts, "design-review"), fields); code != 200 || msg.Attachments[0].Kind == "sticker" {
+		t.Errorf("a sticker where the network has none: %d %+v", code, msg.Attachments)
 	}
 }
 

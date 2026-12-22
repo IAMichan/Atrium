@@ -5,6 +5,7 @@ import type { PickedRelease } from './release'
 import {
   CHECK_EVERY_MS,
   FIRST_CHECK_MS,
+  READY_CHECK_MS,
   RETRY_MS,
   UnclearAnswer,
   UpdateFlow,
@@ -179,6 +180,38 @@ describe('UpdateFlow', () => {
     await subject.install(false)
     expect(deps.apply).toHaveBeenCalledWith(expect.anything(), false)
     expect(subject.installsOnQuit()).toBe(false)
+  })
+
+  it('installs the newest release when a newer one came out after the download', async () => {
+    const find = vi.fn(async (): Promise<PickedRelease | null> => release('2.0.0'))
+    const { subject, deps } = flow({ find })
+    await subject.check()
+    find.mockResolvedValueOnce(release('2.2.0'))
+    await subject.installNewest()
+    expect(deps.download).toHaveBeenLastCalledWith(release('2.2.0'), expect.any(Function))
+    expect(deps.apply).toHaveBeenCalledTimes(1)
+    expect(deps.apply).toHaveBeenCalledWith(release('2.2.0'), true)
+  })
+
+  it('still installs the download when looking again fails', async () => {
+    const find = vi.fn(async (): Promise<PickedRelease | null> => release('2.0.0'))
+    const { subject, deps } = flow({ find })
+    await subject.check()
+    find.mockRejectedValueOnce(new Error('offline'))
+    await subject.installNewest()
+    expect(deps.download).toHaveBeenCalledTimes(1)
+    expect(deps.apply).toHaveBeenCalledWith(release('2.0.0'), true)
+  })
+
+  it('looks more often while a download waits, so it stays the newest', async () => {
+    vi.useFakeTimers()
+    const { subject, deps } = flow()
+    subject.setAuto(true)
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_MS)
+    expect(subject.getState().status).toBe('ready')
+    await vi.advanceTimersByTimeAsync(READY_CHECK_MS)
+    expect(deps.find).toHaveBeenCalledTimes(2)
+    subject.setAuto(false)
   })
 
   it('says so when installing fails', async () => {

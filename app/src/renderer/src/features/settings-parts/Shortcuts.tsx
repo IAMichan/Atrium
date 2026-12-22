@@ -154,7 +154,6 @@ export function ShortcutSettings() {
           Reset all shortcuts
         </button>
       )}
-      <p className="fine">Single letters only work when you are not typing in a field.</p>
     </>
   )
 }

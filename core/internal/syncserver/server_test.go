@@ -295,8 +295,26 @@ func TestAuthRequiredAndBadTokens(t *testing.T) {
 	if code, _ := s.call("POST", "/v1/push", "", proto.PushRequest{}); code != 401 {
 		t.Errorf("push without token: %d", code)
 	}
-	if code, b := s.call("GET", "/healthz", "", nil); code != 200 || len(b) > 64 {
-		t.Errorf("healthz: %d %q", code, b)
+	for _, p := range []string{"/healthz", "/"} {
+		if code, b := s.call("GET", p, "", nil); code != 200 || len(b) > 64 {
+			t.Errorf("GET %s: %d %q", p, code, b)
+		}
+		if code, _ := s.call("HEAD", p, "", nil); code != 200 {
+			t.Errorf("HEAD %s: %d", p, code)
+		}
+	}
+	if code, _ := s.call("GET", "/unknown", "", nil); code != 404 {
+		t.Errorf("unknown path: %d", code)
+	}
+}
+
+func TestHealthReportsDatabaseFailure(t *testing.T) {
+	s := start(t, nil)
+	_ = s.s.Close()
+	for _, p := range []string{"/healthz", "/"} {
+		if code, _ := s.call("GET", p, "", nil); code != 503 {
+			t.Errorf("GET %s without database: %d", p, code)
+		}
 	}
 }
 

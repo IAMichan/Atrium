@@ -1,4 +1,13 @@
-import type { Chat, ChatKind, Contact, Label, MessagePreview, NetworkID } from '@/api/types'
+import type {
+  Account,
+  Chat,
+  ChatKind,
+  Contact,
+  Label,
+  MessagePreview,
+  NetworkID,
+} from '@/api/types'
+import { contactGroup, laterAccounts } from './accounts'
 import { isMuted, isSnoozed } from './chats'
 import { isLabelQuiet } from './labels'
 import type { Draft } from './prefs'
@@ -15,6 +24,8 @@ export interface Conversation {
   chatIds: string[]
   /** Distinct networks, most recently active first. */
   networks: NetworkID[]
+  /** Distinct accounts, most recently active first. */
+  accountIds: string[]
   unread: number
   mentions: number
   lastMessage?: MessagePreview
@@ -46,14 +57,20 @@ export type InboxTab =
 export interface InboxFilter {
   tab: InboxTab
   network: NetworkID | null
+  /** One account of a network that has several. */
+  account?: string | null
   label: string | null
   labels: Record<string, Label>
   drafts: Record<string, Draft>
   now: number
 }
 
-export function conversationKey(chat: Chat): string {
-  return chat.kind === 'dm' && chat.contact_id ? `c:${chat.contact_id}` : `chat:${chat.id}`
+const NONE: ReadonlySet<string> = new Set()
+
+/** See laterAccounts: a direct chat of a later account of a network is a conversation of its own. */
+export function conversationKey(chat: Chat, later: ReadonlySet<string> = NONE): string {
+  const group = contactGroup(chat, later)
+  return group ? `c:${group}` : `chat:${chat.id}`
 }
 
 function build(
@@ -82,6 +99,7 @@ function build(
     chats: sorted,
     chatIds: sorted.map((c) => c.id),
     networks: [...new Set(sorted.map((c) => c.network))],
+    accountIds: [...new Set(sorted.map((c) => c.account_id))],
     unread: sorted.reduce((sum, c) => sum + c.unread_count, 0),
     mentions: sorted.reduce((sum, c) => sum + c.mentions, 0),
     lastMessage: withPreview?.last_message,
@@ -100,6 +118,7 @@ function build(
 interface Built {
   members: Chat[]
   contact: Contact | undefined
+  later: ReadonlySet<string>
   /** Mutes and snoozes end by themselves: the result holds from `from` until just before `until`. */
   from: number
   until: number
@@ -113,12 +132,18 @@ const builtFor = new WeakMap<Chat, Built>()
  * Gives back the same object as long as nothing it was made from changed. One new message then
  * rebuilds one conversation instead of thousands, and only the row it belongs to renders again.
  */
-function buildCached(members: Chat[], contact: Contact | undefined, now: number): Conversation {
+function buildCached(
+  members: Chat[],
+  contact: Contact | undefined,
+  now: number,
+  later: ReadonlySet<string>,
+): Conversation {
   const first = members[0] as Chat
   const known = builtFor.get(first)
   if (
     known &&
     known.contact === contact &&
+    known.later === later &&
     now >= known.from &&
     now < known.until &&
     known.members.length === members.length &&
@@ -134,34 +159,39 @@ function buildCached(members: Chat[], contact: Contact | undefined, now: number)
       else from = Math.max(from, at)
     }
   }
-  const conversation = build(conversationKey(first), members, contact, now)
-  builtFor.set(first, { members, contact, from, until, conversation })
+  const conversation = build(conversationKey(first, later), members, contact, now)
+  builtFor.set(first, { members, contact, later, from, until, conversation })
   return conversation
 }
 
-/** Groups DMs of the same contact into one conversation; everything else stands alone. */
+/**
+ * Groups DMs of the same contact into one conversation; everything else stands alone. With
+ * several accounts on one network, only the first one merges (see laterAccounts).
+ */
 export function buildConversations(
   chats: Iterable<Chat>,
   contacts: Record<string, Contact>,
   now: number,
+  accounts?: Record<string, Account>,
 ): Conversation[] {
+  const later = laterAccounts(accounts)
   const groups: Chat[][] = []
   const byContact = new Map<string, Chat[]>()
   for (const chat of chats) {
     if (isStatusChat(chat)) continue
-    const contactId = chat.kind === 'dm' ? chat.contact_id : undefined
-    const list = contactId ? byContact.get(contactId) : undefined
+    const key = contactGroup(chat, later)
+    const list = key ? byContact.get(key) : undefined
     if (list) {
       list.push(chat)
       continue
     }
     const group = [chat]
-    if (contactId) byContact.set(contactId, group)
+    if (key) byContact.set(key, group)
     groups.push(group)
   }
   const conversations = groups.map((members) => {
     const contactId = members[0]?.contact_id
-    return buildCached(members, contactId ? contacts[contactId] : undefined, now)
+    return buildCached(members, contactId ? contacts[contactId] : undefined, now, later)
   })
   return conversations.sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivityAt - a.lastActivityAt,
@@ -180,9 +210,10 @@ export function filterConversations(
   conversations: Conversation[],
   filter: InboxFilter,
 ): Conversation[] {
-  const { tab, network, label, drafts } = filter
+  const { tab, network, account, label, drafts } = filter
   return conversations.filter((c) => {
     if (network && !c.networks.includes(network)) return false
+    if (account && !c.accountIds.includes(account)) return false
     if (label && !c.labels.includes(label)) return false
     if (tab === 'archived') return c.archived
     if (tab === 'drafts') return !!drafts[c.key]
