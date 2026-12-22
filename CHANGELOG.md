@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A photo or video that did not load once no longer stays on "Not available". Atrium loads it again by itself, and after a few tries a click does it.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
 - On a Mac, Atrium no longer keeps loading after an update while macOS waits for access to the keychain.
