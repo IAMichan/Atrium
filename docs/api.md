@@ -70,7 +70,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 | Route | Answer |
 | --- | --- |
-| `GET /v1/health` | `{version, uptime_ms, demo, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. |
+| `GET /v1/health` | `{version, uptime_ms, demo, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. `always_on` is there when the answers come from an [always-on Atrium](always-on.md); the core then passes requests about chats and networks on to it, and answers `503 offline` when it cannot be reached. |
 | `GET /v1/networks` | List of `Network`: `{id, name, letter, color, status: "available" \| "planned", login_flows: [{id, name, description}]}`. Available networks come first. |
 
 ### Accounts and logins

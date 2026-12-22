@@ -53,6 +53,10 @@ var remoteRoutes = map[string]bool{
 	"PATCH /v1/scheduled/{id}":                   true,
 	"DELETE /v1/scheduled/{id}":                  true,
 	"POST /v1/scheduled/{id}/send":               true,
+	"GET /v1/history":                            true,
+	"POST /v1/history":                           true,
+	"GET /v1/stats/chats":                        true,
+	"GET /v1/stats/years/{year}":                 true,
 	"GET /v1/messages":                           true,
 	"GET /v1/messages/{id}":                      true,
 	"PATCH /v1/messages/{id}":                    true,
@@ -93,12 +97,23 @@ var remoteRoutes = map[string]bool{
 	"PUT /v1/sync/settings":                      true,
 }
 
+// connectRoutes are open as well on an always-on Atrium. Connecting a network needs the phone or
+// the password of the person on that network, so an open browser alone gives nothing new away.
+var connectRoutes = map[string]bool{
+	"POST /v1/logins":             true,
+	"POST /v1/logins/{id}/submit": true,
+	"POST /v1/logins/{id}/wait":   true,
+	"DELETE /v1/logins/{id}":      true,
+	"DELETE /v1/accounts/{id}":    true,
+	"POST /v1/storage/clean":      true,
+}
+
 // Remote is the API for a browser elsewhere. It has no check of its own: only the browser
 // access uses it, for somebody who proved to have the key of the account.
 func (s *Server) Remote() http.Handler {
 	mux := s.routes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, pattern := mux.Handler(r); !remoteRoutes[pattern] {
+		if _, pattern := mux.Handler(r); !remoteRoutes[pattern] && !(s.AlwaysOn && connectRoutes[pattern]) {
 			writeError(w, http.StatusForbidden, "only_on_computer", "This only works in the Atrium app on your computer")
 			return
 		}

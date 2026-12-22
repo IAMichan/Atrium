@@ -37,7 +37,16 @@ func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusForbidden, "forbidden", "An AI agent may not use this part of Atrium")
 	})
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The person sees other chats than the ones here, so an agent would read and send in
+		// accounts that are not on the screen.
+		if s.following() && r.URL.Path != "/v1/agent/status" {
+			writeError(w, http.StatusConflict, "elsewhere", "Atrium shows the chats of an always-on Atrium now, which AI agents "+
+				"cannot use. The user can change that in Atrium: Settings, Account and sync, Which chats this app shows")
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // agentRoutes are for the app: the switch, and answering what an agent asked.

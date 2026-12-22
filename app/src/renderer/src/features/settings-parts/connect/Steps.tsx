@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import type { LoginField, LoginStep } from '@/api/types'
 import { td } from '@/lib/i18n'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { hasSpaces } from '../../dialogs/SpacesDialog'
 
@@ -341,7 +342,13 @@ export function CookieLogin({
 
   if (!window.atrium?.openLoginWindow) {
     return (
-      <Problem text="This way of signing in only works in the desktop app. Go back and pick another way, or open Atrium on your computer." />
+      <Problem
+        text={
+          isWebVersion
+            ? 'This network signs in through a window that only the desktop app can open. In the app on your computer, go to Settings, Account and sync, choose your always-on Atrium and connect the network there. It then shows up here as well.'
+            : 'This way of signing in only works in the desktop app. Go back and pick another way, or open Atrium on your computer.'
+        }
+      />
     )
   }
   return (

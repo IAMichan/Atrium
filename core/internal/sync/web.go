@@ -1,6 +1,8 @@
 package sync
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/IAMichan/atrium/core/internal/infarisauth"
@@ -15,7 +17,10 @@ const (
 	WebUnsupported = "unsupported" // this sync server has no browser version
 )
 
-const metaWebAccess = "web_access"
+const (
+	metaWebAccess = "web_access"
+	metaFollow    = "follow"
+)
 
 // WebLogin is the sign-in of this computer, as a copy that does not change.
 type WebLogin struct {
@@ -64,6 +69,44 @@ func (e *Engine) SetWebState(state string, clients int) {
 	if old := e.webState.Swap(&next); old == nil || *old != next {
 		e.publishStatus()
 	}
+}
+
+// Follow is the always-on Atrium whose chats the app on this computer shows, instead of the
+// ones that are connected here.
+type Follow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Following is nil when the app shows the chats of this computer itself.
+func (e *Engine) Following() *Follow { return e.follow.Load() }
+
+func (e *Engine) loadFollow() {
+	var f Follow
+	if json.Unmarshal([]byte(e.st.meta(metaFollow)), &f) == nil && f.ID != "" {
+		e.follow.Store(&f)
+	} else {
+		e.follow.Store(nil)
+	}
+}
+
+// SetFollow takes nil to go back to this computer.
+func (e *Engine) SetFollow(f *Follow) error {
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return err
+	}
+	if err = e.st.setMeta(metaFollow, string(raw)); err != nil {
+		return err
+	}
+	e.loadFollow()
+	e.publishStatus()
+	return nil
+}
+
+// EndSession signs a session out that this device replaced by a newer one.
+func EndSession(ctx context.Context, old *WebLogin) {
+	_ = newServer(old.Server, old.Token).do(ctx, "POST", "/v1/logout", nil, nil) // best effort
 }
 
 // WebHTTP is a client that stays on the host it was sent to, so a redirect cannot take the

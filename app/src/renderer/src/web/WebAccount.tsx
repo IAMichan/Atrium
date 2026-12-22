@@ -13,6 +13,7 @@ export default function WebAccount() {
   useEffect(() => {
     if (session) computers(session).then(setList, () => undefined)
   }, [session])
+  const mine = list.find((c) => c.id === current)
   const others = list.filter((c) => c.id !== current)
   return (
     <>
@@ -36,8 +37,12 @@ export default function WebAccount() {
       </Group>
       <Group title="Computer">
         <Row
-          title={list.find((c) => c.id === current)?.name ?? 'Your computer'}
-          hint="Your chats come from this computer. It has to be on, with Atrium running."
+          title={mine?.name ?? 'Your computer'}
+          hint={
+            mine?.alwaysOn
+              ? 'Your chats come from this always-on Atrium. You can connect networks to it from here.'
+              : 'Your chats come from this computer. It has to be on, with Atrium running.'
+          }
         >
           {others.length > 0 && (
             <button

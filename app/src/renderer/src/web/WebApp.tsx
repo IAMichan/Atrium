@@ -1,4 +1,4 @@
-import { ChevronRight, Laptop } from 'lucide-react'
+import { ChevronRight, Laptop, Server } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -250,9 +250,14 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
         <div className="auth-options">
           {list.map((c) => (
             <button key={c.id} type="button" onClick={() => void join(c.id)}>
-              <Laptop size={20} aria-hidden="true" />
+              {c.alwaysOn ? (
+                <Server size={20} aria-hidden="true" />
+              ) : (
+                <Laptop size={20} aria-hidden="true" />
+              )}
               <span>
                 <b>{c.name}</b>
+                {c.alwaysOn && <small>Always on</small>}
               </span>
               <ChevronRight size={16} aria-hidden="true" />
             </button>

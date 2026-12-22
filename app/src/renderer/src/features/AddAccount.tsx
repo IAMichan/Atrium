@@ -4,6 +4,7 @@ import type { Network } from '@/api/types'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { networkInfo } from '@/lib/networks'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { SyncWelcome } from './sync'
 import {
@@ -137,6 +138,7 @@ function Overview({
   onPick: (n: Network) => void
 }) {
   const networks = useStore((s) => s.networks)
+  const hosted = useStore((s) => s.health?.always_on)
   const list = useMemo(() => Object.values(networks), [networks])
   const available = list.filter((n) => n.status === 'available')
   const planned = list.filter((n) => n.status === 'planned')
@@ -145,11 +147,13 @@ function Overview({
       {first && <Logo size={52} />}
       <h1>{first ? 'Welcome to Atrium' : 'Add an account'}</h1>
       <p>
-        {first
-          ? 'All your chats in one calm inbox. Atrium connects from this computer, so your messages and sign-ins stay here.'
-          : 'Pick a network. You sign in from this computer. Your messages and sign-ins stay here. You can add more than one account per network.'}
+        {hosted
+          ? 'Pick a network. It is connected on your always-on Atrium, so its chats show up on all your computers and in the browser. Your messages and sign-ins are kept on that server.'
+          : first
+            ? 'All your chats in one calm inbox. Atrium connects from this computer, so your messages and sign-ins stay here.'
+            : 'Pick a network. You sign in from this computer. Your messages and sign-ins stay here. You can add more than one account per network.'}
       </p>
-      {first && <SyncWelcome />}
+      {first && !hosted && <SyncWelcome />}
       {available.length === 0 && (
         <span className="spinner" role="status" aria-label="Loading networks" />
       )}
@@ -162,9 +166,11 @@ function Overview({
           </button>
         ))}
       </div>
-      <button className="btn" onClick={() => useStore.getState().setView('move-accounts')}>
-        Bring all accounts over from Beeper or another app
-      </button>
+      {!isWebVersion && (
+        <button className="btn" onClick={() => useStore.getState().setView('move-accounts')}>
+          Bring all accounts over from Beeper or another app
+        </button>
+      )}
       {planned.length > 0 && (
         <div className="planned">
           <h2 className="section-label">Coming later</h2>

@@ -39,6 +39,9 @@ type Host struct {
 	Hub    *events.Hub
 	// API answers the requests of a browser. It must only have the routes that are meant for one.
 	API http.Handler
+	// AlwaysOn is an Atrium on a server (atriumd serve). It says so in its label, so the app and
+	// the browser can offer it as the place where all chats come from.
+	AlwaysOn bool
 
 	clients atomic.Int64
 }
@@ -129,10 +132,10 @@ func dial(ctx context.Context, login *sync.WebLogin, path string, header http.He
 func (h *Host) connect(ctx context.Context, login *sync.WebLogin) string {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	label := crypt.SealRecord(login.DataKey, login.UserID, proto.RelayLabelID, []byte(login.DeviceName))
+	sealed := crypt.SealRecord(login.DataKey, login.UserID, proto.RelayLabelID, label(login.DeviceName, h.AlwaysOn))
 	dead := time.AfterFunc(silence, cancel)
 	defer dead.Stop()
-	conn, status, err := dial(ctx, login, "/v1/relay/host", http.Header{proto.RelayLabelHeader: {base64.StdEncoding.EncodeToString(label)}},
+	conn, status, err := dial(ctx, login, "/v1/relay/host", http.Header{proto.RelayLabelHeader: {base64.StdEncoding.EncodeToString(sealed)}},
 		func() { dead.Reset(silence) })
 	if err != nil {
 		h.Log.Debug().Err(err).Int("status", status).Msg("Browser access: no connection")

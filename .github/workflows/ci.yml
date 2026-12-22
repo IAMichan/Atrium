@@ -233,6 +233,14 @@ jobs:
           done
           docker logs web
           exit 1
+      - name: Build the always-on Atrium and check that it asks to sign in first
+        run: |
+          docker build -f deploy/always-on/Dockerfile -t atrium-always-on .
+          if docker run --name always-on --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges atrium-always-on 2> log.txt; then exit 1; fi
+          cat log.txt
+          grep -q 'Run atriumd login first' log.txt
+          test "$(docker inspect -f '{{len .Config.ExposedPorts}}' always-on)" = 0
       - name: Run it locked down, restart it and check that it keeps its data
         run: |
           docker run -d --name sync --read-only --tmpfs /tmp --cap-drop ALL \

@@ -23,6 +23,10 @@ const pingInterval = 25 * time.Second
 // ?since=N the missed events are replayed when they are still buffered;
 // hello.resync tells the client to reload instead.
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
+	if s.following() {
+		s.followStream(w, r)
+		return
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		InsecureSkipVerify: true, // guard already checked the Origin
 	})

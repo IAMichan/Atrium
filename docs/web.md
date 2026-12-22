@@ -33,6 +33,9 @@ These only work in the app on the computer, and the computer refuses them when a
 There are no notifications in the browser, and an account is made in the app, not here. The page
 is made for the width of a computer screen. It opens on a phone, but the layout does not fit yet.
 
+An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
+to be on at home, and networks can be connected from the browser.
+
 ## How it works
 
 ```
