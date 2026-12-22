@@ -469,10 +469,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     } else if (event.key === 'ArrowUp' && text === '' && !editing) {
       if (editLast()) event.preventDefault()
     } else if (event.key === 'Escape') {
-      event.stopPropagation()
-      if (editing) setEditing(null)
-      else if (replyTo) setReplyTo(null)
-      else event.currentTarget.blur()
+      if (editing || replyTo) {
+        event.stopPropagation()
+        setReplyTo(null) // also ends editing
+      } else {
+        // The shortcut hook goes on: it closes the side panel or else the chat.
+        event.currentTarget.blur()
+      }
     }
   }
 
@@ -588,6 +591,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       )}
       <form
         className="composer"
+        data-unsent={files.length > 0 || voiceMode || undefined}
         onSubmit={(e) => {
           e.preventDefault()
           submit()

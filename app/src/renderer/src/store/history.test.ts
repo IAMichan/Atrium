@@ -63,3 +63,23 @@ describe('loadHistory', () => {
     expect(state.historyEnd).toEqual({})
   })
 })
+
+describe('closeConversation', () => {
+  it('closes the chat, keeps the cursor on it and lets Back open it again', () => {
+    state = { ...state, activeKey: key, soloKey: null, back: ['chat:c0'], ahead: ['chat:c2'] }
+    expect(actions.closeConversation()).toBe(true)
+    expect(state).toMatchObject({
+      activeKey: null,
+      cursorKey: key,
+      back: ['chat:c0', key],
+      ahead: [],
+    })
+    expect(actions.closeConversation()).toBe(false)
+  })
+
+  it('leaves the chat of a window for one chat open', () => {
+    state = { ...state, activeKey: key, soloKey: key }
+    expect(actions.closeConversation()).toBe(false)
+    expect(state.activeKey).toBe(key)
+  })
+})
