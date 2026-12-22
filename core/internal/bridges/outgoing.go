@@ -29,6 +29,10 @@ func (m *Manager) queue(chat *model.Chat, evt *event.Event) error {
 	}
 	evt.Sender = userMXID
 	evt.RoomID = id.RoomID(chat.RoomID)
+	if evt.Type.Class == event.EphemeralEventType {
+		// The bridge code only looks at read receipts and typing that carry this mark.
+		evt.Mautrix.EventSource |= event.SourceEphemeral
+	}
 	if evt.ID == "" {
 		evt.ID = newEventID()
 	}
@@ -42,11 +46,22 @@ func (m *Manager) queue(chat *model.Chat, evt *event.Event) error {
 			return
 		}
 		m.finish(evt.ID, res.Error)
-		if !res.Success && res.Error != nil && isMessage(evt.Type) {
-			_, _ = m.store.SetMessageStatus(ctx, MessageIDFromEvent(evt.ID), model.StatusFailed, res.Error.Error())
+		if !res.Success && res.Error != nil {
+			_ = m.refused(ctx, evt.ID, evt.Type, res.Error.Error())
 		}
 	}()
 	return nil
+}
+
+// refused shows that the network did not take something. A reaction has no state, so it goes away.
+func (m *Manager) refused(ctx context.Context, evtID id.EventID, typ event.Type, reason string) (err error) {
+	switch {
+	case isMessage(typ):
+		_, err = m.store.SetMessageStatus(ctx, MessageIDFromEvent(evtID), model.StatusFailed, reason)
+	case typ == event.EventReaction:
+		_, err = m.store.RemoveReaction(ctx, string(evtID))
+	}
+	return err
 }
 
 // isMessage tells which events show up as a message with a delivery state.

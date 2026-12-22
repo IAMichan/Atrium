@@ -49,6 +49,7 @@ var Catalogue = []Info{
 		c.SetAvatar, c.Leave, c.Block, c.DeleteChat, c.Disappearing = false, false, false, false, nil
 	})},
 	{ID: "discord", Name: "Discord", Letter: "D", Color: "#5865F2", Caps: withMax(full, 2000)},
+	{ID: "snapchat", Name: "Snapchat", Letter: "C", Color: "#FFFC00", Caps: model.ChatCapabilities{Reply: true, Delete: true, Typing: true, ReadReceipts: true, MaxTextLength: 31000}},
 	{ID: "gmessages", Name: "Google Messages", Letter: "G", Color: "#1A73E8", Caps: model.ChatCapabilities{Reply: true, React: true, ReadReceipts: true, Attachments: true}},
 	{ID: "twitter", Name: "X", Letter: "X", Color: "#111111", Caps: model.ChatCapabilities{Reply: true, React: true, Typing: true, ReadReceipts: true, Attachments: true}},
 	{ID: "bluesky", Name: "Bluesky", Letter: "B", Color: "#1185FE", Caps: model.ChatCapabilities{React: true}},

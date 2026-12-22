@@ -10,6 +10,7 @@ import { proxyLogin } from './proxy'
 import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
 import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
+import { SnapchatHost } from './snapchat/host'
 import { TrayIcon } from './tray'
 import { Updates, installerBusyNow } from './update'
 import { Windows } from './windows'
@@ -60,6 +61,8 @@ const updates = new Updates({
   changed: (state) => windows.broadcast(IPC.updateState, state),
 })
 
+const snapchat = new SnapchatHost(core, () => windows.mainWindow)
+
 registerAppScheme()
 
 if (installerBusyNow()) {
@@ -97,6 +100,7 @@ if (installerBusyNow()) {
     // The proxy must be known before the core starts.
     await desktop.start()
     core.start()
+    void snapchat.run()
     windows.showMain({ background: startedHidden && desktop.tray })
     app.on('activate', () => windows.showMain())
   })
@@ -111,6 +115,7 @@ if (installerBusyNow()) {
       void updates.installOnQuit()
       return
     }
+    snapchat.stop()
     void core.stop()
   })
   app.on('will-quit', () => globalShortcut.unregisterAll())

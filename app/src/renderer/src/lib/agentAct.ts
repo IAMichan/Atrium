@@ -1,0 +1,90 @@
+import type { AgentAct } from '@/api/types'
+
+export interface ActCopy {
+  title: string
+  button: string
+  /** It removes something, or cannot be taken back. */
+  danger?: boolean
+}
+
+/** Everyone is named: "and 3 others" would hide who is meant. */
+export const nameList = (names: string[]): string => names.join(', ')
+
+/** The question for something an AI agent wants to do. */
+export function actCopy(act: AgentAct): ActCopy {
+  const chat = act.chat || 'this chat'
+  const people = nameList(act.people ?? [])
+  switch (act.kind) {
+    case 'send':
+      return { title: `Send this to ${chat}?`, button: 'Send' }
+    case 'poll':
+      return { title: `Start this poll in ${chat}?`, button: 'Send' }
+    case 'location':
+      return { title: `Share this place in ${chat}?`, button: 'Send' }
+    case 'schedule':
+      return { title: `Send this to ${chat} later?`, button: 'Schedule' }
+    case 'reschedule':
+      return { title: `Change this scheduled message to ${chat}?`, button: 'Change' }
+    case 'forward':
+      return { title: `Forward this to ${chat}?`, button: 'Forward' }
+    case 'vote':
+      return act.text
+        ? { title: `Vote for this in ${chat}?`, button: 'Vote' }
+        : { title: `Take back your vote in ${chat}?`, button: 'Take back' }
+    case 'edit':
+      return { title: `Change your message in ${chat}?`, button: 'Change' }
+    case 'delete':
+      return { title: `Delete this message in ${chat}?`, button: 'Delete', danger: true }
+    case 'react':
+      return { title: `React with ${act.text} in ${chat}?`, button: 'React' }
+    case 'unreact':
+      return { title: `Take back your ${act.text} in ${chat}?`, button: 'Take back' }
+    case 'read_receipt':
+      return { title: `Tell ${chat} that you read their messages?`, button: 'Continue' }
+    case 'start_chat':
+      return { title: `Start a chat with ${people}?`, button: 'Start chat' }
+    case 'create_group':
+      return act.name
+        ? { title: `Make the group ${act.name}?`, button: 'Make group' }
+        : { title: 'Make a group?', button: 'Make group' }
+    case 'rename_group':
+      return { title: `Rename ${chat} to ${act.name} for everyone?`, button: 'Rename' }
+    case 'group_photo':
+      return { title: `Change the photo of ${chat} for everyone?`, button: 'Change' }
+    case 'remove_group_photo':
+      return {
+        title: `Remove the photo of ${chat} for everyone?`,
+        button: 'Remove photo',
+        danger: true,
+      }
+    case 'add_member':
+      return { title: `Add ${people} to ${chat}?`, button: 'Add' }
+    case 'remove_member':
+      return { title: `Remove ${people} from ${chat}?`, button: 'Remove', danger: true }
+    case 'leave':
+      return { title: `Leave ${chat}?`, button: 'Leave group', danger: true }
+    case 'accept':
+      return { title: `Accept the message request of ${chat}?`, button: 'Accept' }
+    case 'block':
+      return act.report
+        ? { title: `Block and report ${chat}?`, button: 'Block and report', danger: true }
+        : { title: `Block ${chat}?`, button: 'Block', danger: true }
+    case 'unblock':
+      return { title: `Unblock ${chat}?`, button: 'Unblock' }
+    case 'disappearing':
+      return act.seconds
+        ? { title: `Turn on disappearing messages in ${chat}?`, button: 'Turn on' }
+        : { title: `Turn off disappearing messages in ${chat}?`, button: 'Turn off' }
+    case 'delete_chat':
+      return { title: `Delete the chat ${chat}?`, button: 'Delete chat', danger: true }
+    case 'install_update':
+      return { title: 'Install the update and restart Atrium?', button: 'Restart' }
+    default:
+      // A newer core can ask something this window does not know. Never guess.
+      return {
+        title: `Let your AI agent do “${act.kind}” in ${chat}?`,
+        button: 'Allow',
+        danger: true,
+      }
+  }
+}

@@ -1,14 +1,14 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { newTxnId } from '@/lib/id'
-import type { Snippet } from '@/lib/prefs'
+import { UNDO_SECONDS, snippetName, type Snippet } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { Group, Problem, Row, Segmented } from './kit'
 
-const UNDO = [0, 5, 10, 20, 30].map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
+const UNDO = UNDO_SECONDS.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
 
 export function WritingSettings() {
-  const undoSend = useStore((s) => s.prefs.undoSend)
+  const undoSend: number = useStore((s) => s.prefs.undoSend)
   return (
     <>
       <Group>
@@ -29,12 +29,6 @@ export function WritingSettings() {
     </>
   )
 }
-
-const slug = (v: string): string =>
-  v
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 
 function Snippets() {
   const snippets = useStore((s) => s.prefs.snippets)
@@ -122,7 +116,7 @@ function SnippetForm({
 }) {
   const [name, setName] = useState(snippet.name)
   const [text, setText] = useState(snippet.text)
-  const clean = slug(name)
+  const clean = snippetName(name)
   const clash = others.some((o) => o.name === clean)
   const valid = clean !== '' && text.trim() !== '' && !clash
   const submit = (): void => {

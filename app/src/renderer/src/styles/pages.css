@@ -1109,3 +1109,45 @@
   justify-content: center;
   gap: var(--space-2);
 }
+
+/* What an AI agent wants to send: always the whole text, never cut off. */
+.agent-act {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+}
+
+.agent-act:empty {
+  display: none;
+}
+
+.agent-part b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--soft);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.agent-part p {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--field);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.agent-part.quiet p {
+  border-color: transparent;
+  color: var(--soft);
+}
+
+.agent-more {
+  margin-inline-end: auto;
+  color: var(--soft);
+  font-size: var(--fs-sm);
+}

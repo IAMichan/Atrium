@@ -14,7 +14,13 @@ import (
 	whatsapp "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"gopkg.in/yaml.v3"
 	"maunium.net/go/mautrix/bridgev2"
+
+	"github.com/IAMichan/atrium/core/internal/snapchat"
+	"github.com/IAMichan/atrium/core/internal/webhost"
 )
+
+// WebHost reaches the web clients that the desktop app runs for networks without another way in.
+var WebHost = webhost.New()
 
 // Every connector starts from its own example config. The overrides below
 // drop name suffixes such as "(WA)", because Atrium shows the network itself,
@@ -94,6 +100,12 @@ x: true
 		New: configured(func() bridgev2.NetworkConnector { return &gmessages.GMConnector{} }, `
 device_meta: {os: Atrium, browser: OTHER, type: TABLET}
 `),
+	})
+	Register(Connector{
+		Network: snapchat.NetworkID,
+		Later:   true,
+		Flows:   []string{snapchat.FlowIDBrowser},
+		New:     configured(func() bridgev2.NetworkConnector { return &snapchat.Connector{Host: WebHost} }, ""),
 	})
 	Register(Connector{
 		Network: "bluesky",

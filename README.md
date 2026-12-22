@@ -60,7 +60,7 @@
 - **Yours.** Messages, contacts and media live in a database on your computer. No Atrium account, no subscription, no telemetry.
 - **Fast.** Search runs locally: about 10 ms for a common word in a test inbox of 500,000 messages ([measurements](docs/performance.md)).
 - **Easy to switch.** Atrium reads which accounts you have in Beeper, or you tick the networks you use in another app, and takes you through the sign-ins one by one ([how it works](docs/switching.md)).
-- **Works with your AI agent.** Let Claude Code, Codex or another MCP client manage your accounts. You confirm and sign in yourself, and it cannot read or send messages ([how it works](docs/ai-agents.md)).
+- **Works with your AI agent.** Let Claude Code, Codex or another MCP client catch up on your chats, write and edit messages, tidy up and change settings, or script it all from the command line. Off by default; you choose how much it may do and approve what it sends ([how it works](docs/ai-agents.md)).
 - **Made for the keyboard.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to search or run a command.
 - **Open.** The whole stack is AGPL, and a [documented local API](docs/api.md) lets you script your own inbox.
 
@@ -91,6 +91,7 @@ You also get snooze, reminders, labels, scheduled send, undo send, voice notes, 
 | <img alt="" src="docs/images/networks/x.svg" width="24"> | **X** | Browser, or username and password |
 | <img alt="" src="docs/images/networks/bluesky.svg" width="24"> | **Bluesky** | App password |
 | <img alt="" src="docs/images/networks/discord.svg" width="24"> | **Discord** | QR code, browser, or email and password |
+| <img alt="" src="docs/images/networks/snapchat.svg" width="24"> | **Snapchat** | Browser. Shows photos and voice messages, sends text only, [through Snapchat for Web](docs/faq.md#how-does-snapchat-work) |
 | <img alt="" src="docs/images/networks/signal.svg" width="24"> | **Signal** | QR code |
 
 All of these are in the installers. A core you build yourself needs [an extra step](docs/signal.md) for Signal. Not every network has been tested with real accounts yet. Something not working? [Report a network problem](https://github.com/IAMichan/atrium/issues/new?template=network_problem.yml).

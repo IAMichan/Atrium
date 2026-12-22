@@ -65,6 +65,8 @@ The network protocols come from mautrix `bridgev2` connectors, Go libraries made
 
 The other way round, "send" in the API becomes an event queued on the right bridge, and the status that comes back updates the message. Matrix identifiers exist only inside this package. The fake server name `atrium.local` never leaves the process.
 
+Snapchat has no library: it only lets its own apps in. `internal/snapchat` is a `bridgev2` connector that talks to the official web client, which the desktop app runs in a view without a window (`app/src/main/snapchat`). `internal/webhost` carries the requests and events between the two over the local API. The script in that page finds the parts it needs by what they contain, because their names change with every release; `inject.js` is the place to look when Snapchat stops working.
+
 `Manager` (`bridges/manager.go`) starts one bridge per registered connector. One that fails is logged and skipped. How to add a network is in [adding-a-network.md](adding-a-network.md).
 
 ### Events

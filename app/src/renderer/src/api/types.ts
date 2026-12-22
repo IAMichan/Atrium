@@ -13,6 +13,7 @@ export type NetworkID =
   | 'gmessages'
   | 'twitter'
   | 'bluesky'
+  | 'snapchat'
   | (string & {})
 
 export interface LoginFlowInfo {
@@ -435,9 +436,14 @@ export interface ImportedAccount {
   username?: string
 }
 
+/** What AI agents may do; each level includes the ones before it. */
+export type AgentLevel = 'accounts' | 'read' | 'ask' | 'full'
+
 /** The switch for AI agents, and the program an agent starts. */
 export interface AgentAccess {
   enabled: boolean
+  /** Empty while it is off. */
+  level: AgentLevel | ''
   command: string
   args: string[]
 }
@@ -445,7 +451,7 @@ export interface AgentAccess {
 /** Something an AI agent asks for and the person answers. */
 export interface AgentRequest {
   id: string
-  action: 'add' | 'remove' | 'move'
+  action: 'add' | 'remove' | 'move' | 'act'
   /** Empty for a move, which can have many networks. */
   network: NetworkID
   flow_id?: string
@@ -453,8 +459,39 @@ export interface AgentRequest {
   /** For a move: the app to read the accounts from, or the accounts the agent named. */
   source?: 'beeper'
   accounts?: { network: NetworkID; label?: string }[]
-  status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired'
+  /** For an `act`: what will happen when the person says yes. */
+  act?: AgentAct
+  status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired' | 'failed'
+  /** Why it failed. */
+  error?: string
   created_at: number
+}
+
+/** Something an AI agent wants to do that other people can notice. */
+export interface AgentAct {
+  kind: string
+  network?: NetworkID
+  chat?: string
+  /** The chat a forwarded message comes from. */
+  from?: string
+  text?: string
+  /** The message that it changes, removes or answers. */
+  was?: string
+  file?: string
+  name?: string
+  people?: string[]
+  at?: number
+  seconds?: number
+  report?: boolean
+}
+
+/** Something an AI agent asks of this window (`agent.app`). */
+export interface AgentAppCall {
+  id: string
+  type: string
+  data?: Record<string, unknown> | null
+  /** After this time nobody waits for the answer. */
+  until: number
 }
 
 export interface Health {

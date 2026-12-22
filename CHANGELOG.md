@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Microsoft Teams: sign in on the Microsoft page or with a code in your browser, for work, school and personal accounts. Direct, group and meeting chats come in, and channels start under Low priority. No calls or meetings. Not yet tested with a real account.
 - Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
+- Snapchat: sign in on the website, then read, send, answer and delete text messages, react, and see the photos, videos and voice messages in a chat. Atrium runs the official Snapchat for Web in the background for it. A Snap shows as a card and is never opened ([docs/faq.md](docs/faq.md#how-does-snapchat-work)). Not yet tested with a real account.
 - Status updates have their own page, with a full-window viewer, instead of a chat in the inbox. Looking at one tells nobody.
 - Read privately by default: one switch in Settings, Privacy hides that you read and type in every chat, also new ones. You can still choose differently for one chat.
 - Lines beside a chat that jump to where the conversation picked up again, with a preview of what was said.
@@ -31,7 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.
 - Documented local API ([docs/api.md](docs/api.md)).
 - Bring all accounts over from Beeper or another app: one list, then the sign-ins one after another ([docs/switching.md](docs/switching.md)).
-- AI agents such as Claude Code and Codex can list, add, rename, reconnect and remove accounts, after you turn it on in Settings, Accounts. You sign in and confirm in Atrium; the agent cannot read or send messages ([docs/ai-agents.md](docs/ai-agents.md)).
+- AI agents such as Claude Code and Codex can work in Atrium after you turn it on in Settings, Accounts: read and search chats, send, edit and delete messages, react, schedule, manage groups, labels, reminders, contacts, accounts and settings. You choose what they may do: accounts only, read, ask you first, or everything. You always sign in yourself ([docs/ai-agents.md](docs/ai-agents.md)).
+- Every agent tool is also a command: `atriumd cli help`.
 - Updating from inside the app: the Windows installer version, the Mac app and the Linux AppImage download a new version by themselves and install it with "Restart to update" or when you quit. The .msi, portable and .deb versions say that a version is available and open the download. Turn it off in Settings, About.
 - "Get betas" in Settings, About. It is on when you installed a beta and stays on after an update to a stable version; turn it off to get stable versions only.
 - Optional end-to-end encrypted sync, through a server run by Infaris or one you host yourself ([docs/sync.md](docs/sync.md)).
@@ -76,6 +78,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - WhatsApp: a group in a community that has no photo of its own, such as the announcements, shows the photo of the community. A group photo that is new or changed no longer goes missing.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
 - On a Mac, Atrium no longer keeps loading after an update while macOS waits for access to the keychain.
+- A reaction that a network refuses no longer stays in the chat as if it was sent.
+- Read receipts and "typing" now really go to the networks. Atrium made them, but the connectors never got them. Settings, Privacy turns them off, for everything or per chat.
 - An avatar without a photo no longer shows a broken character when the name has an emoji; a name of only emoji shows that emoji, and a phone number shows a person.
 - Atrium stays in front after you signed in on a website, instead of going behind other windows just when the account is connected.
 - Sign-in windows that wait for a captcha no longer draw it again every second.

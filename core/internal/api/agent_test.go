@@ -91,6 +91,8 @@ type mcpClient struct {
 	in  io.Writer
 	out *bufio.Scanner
 	id  int
+
+	notes []string // the notifications so far
 }
 
 func startMCP(t *testing.T, dir string) *mcpClient {
@@ -104,7 +106,9 @@ func startMCP(t *testing.T, dir string) *mcpClient {
 			t.Error(err)
 		}
 	})
-	return &mcpClient{t: t, in: inW, out: bufio.NewScanner(outR)}
+	out := bufio.NewScanner(outR)
+	out.Buffer(nil, 8<<20)
+	return &mcpClient{t: t, in: inW, out: out}
 }
 
 func (c *mcpClient) request(method string, params, result any) {
@@ -112,15 +116,23 @@ func (c *mcpClient) request(method string, params, result any) {
 	c.id++
 	raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": c.id, "method": method, "params": params})
 	_, _ = c.in.Write(append(raw, '\n'))
-	if !c.out.Scan() {
-		c.t.Fatal("no answer")
-	}
 	var res struct {
 		ID     int
+		Method string
 		Result json.RawMessage
 		Error  any
 	}
-	if err := json.Unmarshal(c.out.Bytes(), &res); err != nil || res.ID != c.id || res.Error != nil {
+	var err error
+	for {
+		if !c.out.Scan() {
+			c.t.Fatal("no answer")
+		}
+		if err = json.Unmarshal(c.out.Bytes(), &res); err != nil || res.Method == "" {
+			break
+		}
+		c.notes, res.Method = append(c.notes, res.Method), ""
+	}
+	if err != nil || res.ID != c.id || res.Error != nil {
 		c.t.Fatalf("%s: %s (%v)", method, c.out.Text(), err)
 	}
 	if err := json.Unmarshal(res.Result, result); err != nil {
@@ -128,7 +140,7 @@ func (c *mcpClient) request(method string, params, result any) {
 	}
 }
 
-func (c *mcpClient) tool(name string, args map[string]string) (text string, failed bool) {
+func (c *mcpClient) tool(name string, args any) (text string, failed bool) {
 	c.t.Helper()
 	var res struct {
 		Content []struct{ Text string }
@@ -154,7 +166,7 @@ func TestAnAgentManagesAccounts(t *testing.T) {
 	call(t, ts, "PUT", "/v1/agent-access", map[string]bool{"enabled": true}, nil)
 
 	text, failed := c.tool("list_accounts", nil)
-	var accounts []model.Account
+	var accounts []struct{ ID string }
 	if err := json.Unmarshal([]byte(text), &accounts); err != nil || failed || len(accounts) == 0 {
 		t.Fatalf("list_accounts: %q", text)
 	}
@@ -177,7 +189,10 @@ func TestAnAgentManagesAccounts(t *testing.T) {
 	}
 	c.request("tools/call", map[string]any{"name": "move_accounts", "arguments": map[string]any{
 		"accounts": []map[string]string{{"network": "whatsapp", "label": "Ann"}, {"network": "slack"}}}}, &moved)
-	var move agent.Request
+	var move struct {
+		ID       string
+		Accounts []agent.MoveAccount
+	}
 	if err := json.Unmarshal([]byte(moved.Content[0].Text), &move); err != nil || moved.IsError || len(move.Accounts) != 2 || move.Accounts[0].Label != "Ann" {
 		t.Errorf("move_accounts: %+v", moved)
 	}
@@ -185,7 +200,7 @@ func TestAnAgentManagesAccounts(t *testing.T) {
 
 	// Removing only asks. The person answers in the app.
 	text, failed = c.tool("remove_account", map[string]string{"account_id": accounts[0].ID})
-	var asked agent.Request
+	var asked struct{ ID, Status string }
 	if err := json.Unmarshal([]byte(text), &asked); err != nil || failed || asked.Status != "waiting" {
 		t.Fatalf("remove_account: %q", text)
 	}

@@ -356,17 +356,15 @@ func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageSt
 	default:
 		mx.m.finish(info.SourceEventID, errors.New(reason))
 	}
-	if !isMessage(info.EventType) {
-		return
-	}
-	msgID := MessageIDFromEvent(info.SourceEventID)
 	var err error
 	switch st.Status {
 	case event.MessageStatusSuccess:
-		_, err = mx.m.store.SetMessageStatus(ctx, msgID, model.StatusSent, "")
+		if isMessage(info.EventType) {
+			_, err = mx.m.store.SetMessageStatus(ctx, MessageIDFromEvent(info.SourceEventID), model.StatusSent, "")
+		}
 	case event.MessageStatusPending:
 	default:
-		_, err = mx.m.store.SetMessageStatus(ctx, msgID, model.StatusFailed, reason)
+		err = mx.m.refused(ctx, info.SourceEventID, info.EventType, reason)
 	}
 	if err != nil {
 		mx.log.Warn().Err(err).Msg("Failed to save message status")

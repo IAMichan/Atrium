@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ const (
 	ActionAdd    = "add"
 	ActionRemove = "remove"
 	ActionMove   = "move" // several accounts at once, from another app
+	ActionAct    = "act"  // something other people can notice, such as sending a message
 )
 
 // The states of a Request.
@@ -23,12 +25,14 @@ const (
 	StatusDone     = "done"
 	StatusDeclined = "declined"
 	StatusExpired  = "expired"
+	StatusFailed   = "failed" // the person said yes, but it did not work
 )
 
 const (
 	requestTTL  = 15 * time.Minute
 	keepFor     = time.Hour
 	maxRequests = 10
+	maxActs     = 50 // these can come in series, such as an answer to every unread chat
 	// MaxMove is how many accounts one request can move.
 	MaxMove = 50
 )
@@ -47,10 +51,35 @@ type Request struct {
 	FlowID    string `json:"flow_id,omitempty"`
 	AccountID string `json:"account_id,omitempty"`
 	// Source is the app to read the accounts from ("beeper"), Accounts the ones the agent names.
-	Source    string        `json:"source,omitempty"`
-	Accounts  []MoveAccount `json:"accounts,omitempty"`
-	Status    string        `json:"status"`
-	CreatedAt int64         `json:"created_at"`
+	Source   string        `json:"source,omitempty"`
+	Accounts []MoveAccount `json:"accounts,omitempty"`
+	// Act is what will happen after a yes, for ActionAct.
+	Act       *Act   `json:"act,omitempty"`
+	Status    string `json:"status"`
+	CreatedAt int64  `json:"created_at"`
+	// Result is the answer of the API after ActionAct was done, Error why it failed.
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  string          `json:"error,omitempty"`
+}
+
+// Act describes an action for the person. The core fills it in from the call that it will make, so
+// an agent cannot show one thing and do another.
+type Act struct {
+	Kind    string `json:"kind"`
+	Network string `json:"network,omitempty"`
+	// Chat is the title of the chat it happens in, From the chat a forwarded message comes from.
+	Chat string `json:"chat,omitempty"`
+	From string `json:"from,omitempty"`
+	// Text is what will be sent, Was the message that it changes, removes or answers.
+	Text   string   `json:"text,omitempty"`
+	Was    string   `json:"was,omitempty"`
+	File   string   `json:"file,omitempty"`
+	Name   string   `json:"name,omitempty"`
+	People []string `json:"people,omitempty"`
+	At     int64    `json:"at,omitempty"`
+	// Seconds is a time for disappearing messages; 0 turns them off.
+	Seconds int64 `json:"seconds,omitempty"`
+	Report  bool  `json:"report,omitempty"`
 }
 
 // MoveAccount is one account to connect. Label says whose it is, for the person.
@@ -65,6 +94,7 @@ type entry struct {
 	Request
 	changed chan struct{} // closed and replaced on every change
 	timer   *time.Timer
+	run     func(context.Context) (json.RawMessage, error) // for ActionAct
 }
 
 // Requests holds the open requests in memory. A restart of the core forgets them.
@@ -79,20 +109,31 @@ type Requests struct {
 func NewRequests(publish func(Request)) *Requests { return &Requests{publish: publish} }
 
 // Add registers a request. Asking twice for the same thing gives the request that is still open.
-func (q *Requests) Add(r Request) (Request, error) {
+func (q *Requests) Add(r Request) (Request, error) { return q.add(r, nil) }
+
+// AddAct registers an action that run does once the person says yes.
+func (q *Requests) AddAct(act Act, run func(context.Context) (json.RawMessage, error)) (Request, error) {
+	return q.add(Request{Action: ActionAct, Network: act.Network, Act: &act}, run)
+}
+
+func (q *Requests) add(r Request, run func(context.Context) (json.RawMessage, error)) (Request, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	open := 0
 	for _, e := range q.list {
-		if !e.open() {
+		if !e.open() || (e.Action == ActionAct) != (r.Action == ActionAct) {
 			continue
 		}
-		if e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
+		if r.Action != ActionAct && e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
 			return e.Request, nil
 		}
 		open++
 	}
-	if open >= maxRequests {
+	limit := maxRequests
+	if r.Action == ActionAct {
+		limit = maxActs
+	}
+	if open >= limit {
 		return Request{}, ErrTooMany
 	}
 	b := make([]byte, 8)
@@ -100,7 +141,7 @@ func (q *Requests) Add(r Request) (Request, error) {
 		return Request{}, err
 	}
 	r.ID, r.Status, r.CreatedAt = hex.EncodeToString(b), StatusWaiting, time.Now().UnixMilli()
-	e := &entry{Request: r, changed: make(chan struct{})}
+	e := &entry{Request: r, changed: make(chan struct{}), run: run}
 	e.timer = time.AfterFunc(requestTTL, func() { _, _ = q.Set(r.ID, StatusExpired, "") })
 	q.list = append(q.list, e)
 	q.publish(r)
@@ -120,6 +161,14 @@ func (q *Requests) Open() []Request {
 	return out
 }
 
+// IsAct says whether a request is an action that the core does itself after a yes.
+func (q *Requests) IsAct(id string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	e := q.find(id)
+	return e != nil && e.Action == ActionAct
+}
+
 func (q *Requests) find(id string) *entry {
 	for _, e := range q.list {
 		if e.ID == id {
@@ -137,9 +186,45 @@ func (q *Requests) Set(id, status, accountID string) (Request, error) {
 	if e == nil {
 		return Request{}, ErrNoRequest
 	}
-	if !e.open() {
+	// An action that was accepted is on its way: only Do finishes it.
+	if !e.open() || e.Action == ActionAct && e.Status != StatusWaiting {
 		return e.Request, ErrFinished
 	}
+	q.set(e, status, accountID)
+	return e.Request, nil
+}
+
+// Do is a yes to an ActionAct: it does the action, once, and finishes the request.
+func (q *Requests) Do(ctx context.Context, id string) (Request, error) {
+	q.mu.Lock()
+	e := q.find(id)
+	if e == nil {
+		q.mu.Unlock()
+		return Request{}, ErrNoRequest
+	}
+	if e.run == nil || e.Status != StatusWaiting {
+		defer q.mu.Unlock()
+		return e.Request, ErrFinished
+	}
+	run := e.run
+	q.set(e, StatusAccepted, "")
+	q.mu.Unlock()
+
+	result, err := run(ctx)
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	status := StatusDone
+	if e.Result = result; err != nil {
+		status, e.Error = StatusFailed, err.Error()
+	}
+	q.set(e, status, "")
+	return e.Request, nil
+}
+
+// set changes the status and tells everyone who waits. The caller holds the lock.
+func (q *Requests) set(e *entry, status, accountID string) {
+	id := e.ID
 	e.Status = status
 	if accountID != "" {
 		e.AccountID = accountID
@@ -151,16 +236,25 @@ func (q *Requests) Set(id, status, accountID string) (Request, error) {
 	e.changed = make(chan struct{})
 	if !e.open() {
 		e.timer.Stop()
+		e.run = nil
 		time.AfterFunc(keepFor, func() { q.forget(id) })
 	}
 	q.publish(e.Request)
-	return e.Request, nil
 }
 
 // DeclineAll closes everything that is open, for when access is turned off.
-func (q *Requests) DeclineAll() {
+func (q *Requests) DeclineAll() { q.decline(func(Request) bool { return true }) }
+
+// DeclineActs closes the actions that are open, for when agents may not do those any more.
+func (q *Requests) DeclineActs() {
+	q.decline(func(r Request) bool { return r.Action == ActionAct })
+}
+
+func (q *Requests) decline(which func(Request) bool) {
 	for _, r := range q.Open() {
-		_, _ = q.Set(r.ID, StatusDeclined, "")
+		if which(r) {
+			_, _ = q.Set(r.ID, StatusDeclined, "")
+		}
 	}
 }
 
