@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The line under the inbox only shows when something needs attention, such as an account that is not connected or no internet. It no longer counts the accounts that work.
 - "Sign in again" opens the sign-in of that network, and an account that has a problem says what is wrong in words instead of a code.
 - A new, calmer screen for making a sync account and signing in, one step at a time.
 - New installers. The Windows wizard has one page with the choices, in the look of the app and in five languages; the Mac disk image shows where to drag Atrium.

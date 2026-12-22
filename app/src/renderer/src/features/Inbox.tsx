@@ -45,7 +45,7 @@ import { useAllConversations, useVisibleConversations } from '@/hooks/useConvers
 import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
-import { connectedCount, healthLines } from '@/lib/health'
+import { healthLines } from '@/lib/health'
 import { formatShortcut } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
 import type { Conversation, InboxTab } from '@/lib/merge'
@@ -634,10 +634,8 @@ function Health() {
   const online = useOnline()
   const now = useNow()
   if (!loaded) return null
-  const list = Object.values(accounts)
-  const lines = healthLines(list, networks, now)
-  const ok = connectedCount(list)
-  const { reconnectAccount, openSettings, showToast, signIn: signInTo } = useStore.getState()
+  const lines = healthLines(Object.values(accounts), networks, now)
+  const { reconnectAccount, showToast, signIn: signInTo } = useStore.getState()
 
   return (
     <div className="inbox-health" role="status">
@@ -650,11 +648,6 @@ function Health() {
         <span>
           <span className="status-dot syncing" /> Reconnecting…
         </span>
-      )}
-      {ok > 0 && online && streamOpen && lines.length === 0 && (
-        <button onClick={() => openSettings('accounts')}>
-          <span className="status-dot" /> {ok} {ok === 1 ? 'account' : 'accounts'} connected
-        </button>
       )}
       {lines.map((line) => {
         const account = accounts[line.accountId]
