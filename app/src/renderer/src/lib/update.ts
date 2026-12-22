@@ -1,3 +1,4 @@
+import { REPO_URL } from '@shared/repo'
 import { td } from '@/lib/i18n'
 import type { UpdateState } from '@shared/ipc'
 
@@ -34,6 +35,11 @@ export function updateText(state: UpdateState): string {
     case 'error':
       return td(state.message)
   }
+}
+
+/** The page of a version on GitHub, with what changed in it. */
+export function releaseUrl(version: string): string {
+  return `${REPO_URL}/releases/tag/v${encodeURIComponent(version)}`
 }
 
 /** The version the small notice is about; null when there is nothing to act on. */

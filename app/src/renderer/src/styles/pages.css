@@ -919,6 +919,26 @@
   margin-top: 4px;
 }
 
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  font-size: var(--fs-base);
+}
+
+.changes h4,
+.changes p {
+  margin: 0;
+}
+
+.changes ul {
+  list-style: disc;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--soft);
+}
+
 .update-actions {
   display: flex;
   flex-wrap: wrap;

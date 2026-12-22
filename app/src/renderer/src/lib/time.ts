@@ -59,6 +59,12 @@ export function formatRelative(ts: number, now: number): string {
   return (sameYear ? dayMonth : dayMonthYear).format(ts)
 }
 
+/** The day of a release: "2026-12-22" becomes "22 December 2026". */
+export function releaseDate(day: string): string {
+  const date = new Date(`${day}T12:00`)
+  return Number.isNaN(date.getTime()) ? day : dayMonthYearLong.format(date)
+}
+
 /** Label for day separators: "Today", "Yesterday", "Tuesday", "12 March". */
 export function formatDayLabel(ts: number, now: number): string {
   const days = dayDiff(ts, now)

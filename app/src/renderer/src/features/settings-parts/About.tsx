@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { Logo } from '@/components/Logo'
 import { useUpdate } from '@/hooks/useUpdate'
 import { LICENSE_NAME, REPO_URL } from '@/lib/app'
-import { updateText } from '@/lib/update'
+import { releaseUrl, updateText } from '@/lib/update'
 import { useStore } from '@/store'
+import { WhatsNew } from './WhatsNew'
 import { Group, Row, Switch } from './kit'
 
 const NOTICES: [string, string][] = [
@@ -57,6 +58,7 @@ export function AboutSettings() {
           </a>
         </Row>
       </Group>
+      <WhatsNew />
       <Group>
         <div className="srow stacked" id="s-notices">
           <button
@@ -140,6 +142,11 @@ function Updates() {
             >
               {primary.label}
             </button>
+          )}
+          {primary && 'version' in state && state.version && (
+            <a className="btn" href={releaseUrl(state.version)} target="_blank" rel="noreferrer">
+              What’s new
+            </a>
           )}
         </div>
         {state.status === 'error' && state.version && (
