@@ -8,7 +8,7 @@ import {
   Play,
 } from 'lucide-react'
 import { displayName } from '@/lib/files'
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { Attachment, GeoLocation, LinkPreview, Message } from '@/api/types'
 import { getClient } from '@/api/session'
 import { mapUrl } from '@/lib/location'
@@ -22,6 +22,8 @@ const MAX_W = 360
 const MAX_H = 320
 /** From this size the core waits for a click, see core/internal/bridges/later.go. */
 const LARGE = 25_000_000
+/** When to load a photo or video again that did not load, in ms. After that it takes a click. */
+const LOAD_AGAIN = [1000, 5000, 20_000]
 
 /** Reserves the final size up front, so loading media never moves the timeline. */
 function singleSize(a: Attachment): CSSProperties {
@@ -63,7 +65,23 @@ function Tile({
   /** The width it is shown at; the viewer still opens the full size. */
   width: number
 }) {
+  // One failed request says little: the core may be restarting or the network changing.
   const [broken, setBroken] = useState(false)
+  const [tries, setTries] = useState(0)
+  const pause = broken ? LOAD_AGAIN[tries] : undefined
+  useEffect(() => {
+    if (pause === undefined) return
+    const timer = setTimeout(() => {
+      setTries((n) => n + 1)
+      setBroken(false)
+    }, pause)
+    return () => clearTimeout(timer)
+  }, [pause])
+  const gaveUp = broken && pause === undefined
+  const loadAgain = (): void => {
+    setTries(0)
+    setBroken(false)
+  }
   // A GIF stays whole so it keeps moving; a video is not a picture.
   const src = srcOf(a, a.kind === 'image' && a.mime !== 'image/gif' ? width : undefined)
   const video = a.kind === 'video'
@@ -73,13 +91,18 @@ function Tile({
       type="button"
       className="media"
       style={style}
-      aria-label={`Open ${label}`}
-      onClick={() => openInViewer(message, a)}
+      aria-label={gaveUp ? 'Try again' : `Open ${label}`}
+      onClick={() => (gaveUp ? loadAgain() : openInViewer(message, a))}
     >
-      {broken ? (
+      {gaveUp ? (
         <span className="media-broken">
           <ImageOff size={20} aria-hidden="true" />
           Not available
+          <span className="media-again">Try again</span>
+        </span>
+      ) : broken ? (
+        <span className="media-broken">
+          <span className="spinner" aria-hidden="true" />
         </span>
       ) : video ? (
         <video

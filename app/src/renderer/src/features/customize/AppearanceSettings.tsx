@@ -719,8 +719,8 @@ export function AppearanceSettings() {
                 label="Logo colours"
                 value={logoTone}
                 options={[
-                  { value: 'quiet', label: 'Quiet' },
                   { value: 'color', label: 'In colour' },
+                  { value: 'quiet', label: 'Quiet' },
                 ]}
                 onChange={set('logoTone')}
               />
