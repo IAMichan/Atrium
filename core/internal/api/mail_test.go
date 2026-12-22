@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -29,7 +31,11 @@ func serveMail(t *testing.T) (ts *httptest.Server, dir string, hub *events.Hub) 
 	if err = m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	access := agent.NewAccess(dir, "/dev/null")
+	exe := filepath.Join(t.TempDir(), "core")
+	if err = os.WriteFile(exe, []byte("x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	access := agent.NewAccess(dir, exe)
 	srv, err := api.New(api.Options{Log: zerolog.Nop(), Hub: hub, Mail: m, Agent: access, Token: token})
 	if err != nil {
 		t.Fatal(err)

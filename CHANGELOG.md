@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
+- AI agents and the new command `atriumd mail` can manage mailboxes, and read, sort and send mail as far as you allow: nothing, read, ask me before sending, or everything. It is off until you choose.
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
 - Hold Ctrl or Cmd to see which number opens which of the first nine chats.

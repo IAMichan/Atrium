@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -543,7 +544,7 @@ func TestAPasswordWithoutKeychainGoesInAPrivateFile(t *testing.T) {
 	s := open(t, dir)
 	m := p.add(t, s)
 	st, err := os.Stat(s.secrets.file)
-	if m.SecretIn != inFile || err != nil || st.Mode().Perm()&0o077 != 0 {
+	if m.SecretIn != inFile || err != nil || runtime.GOOS != "windows" && st.Mode().Perm()&0o077 != 0 {
 		t.Fatalf("%q %v %v", m.SecretIn, st, err)
 	}
 	eventually(t, "the connection", func() bool { b, _ := s.Mailbox(t.Context(), m.ID); return b.State == StateConnected })

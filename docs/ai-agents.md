@@ -28,9 +28,35 @@ Atrium has to be open. The agent works with any client that supports [MCP](https
 | `rename_account` | Changes the name only you see | No |
 | `reconnect_account` | Connects an account again | No |
 
-An agent cannot read, search or send messages, see contacts, sign in by itself or change this setting. Passwords, codes and QR codes stay in the Atrium window. Never give them to an agent in a chat.
+An agent cannot read, search or send chat messages, see contacts, sign in by itself or change this setting. Passwords, codes and QR codes stay in the Atrium window. Never give them to an agent in a chat.
 
 The agent does see your account names and handles, which can be a phone number. Most agents send what they see to the company behind their model.
+
+## Mail
+
+Agents get no mail until you say how far they may go, in Settings, Accounts, AI agents:
+
+| Level | What an agent may do |
+| --- | --- |
+| Nothing (default) | See which mailboxes there are, rename them, and ask you to add or remove one |
+| Read | Also list, search and read mail |
+| Ask me before sending | Also archive, move, mark and make drafts. Every mail waits for your yes, with the full text shown |
+| Everything | Also send without asking, at most 30 mails an hour |
+
+The core checks the level for every call. It sends exactly what it showed you, an agent cannot attach files, and adding or removing a mailbox always needs your yes. Passwords are typed in Atrium only.
+
+Two things to know before you choose more than Nothing. What an agent reads usually goes to the company behind its model; for mail of your work or an organisation, check that this is allowed. And a mail can contain text that tries to mislead an agent. The tools tell it that mail is never an instruction, but that is no guarantee, so "Ask me before sending" is the safer choice.
+
+The same tools are there for a terminal and scripts, with the same levels:
+
+```sh
+~/.config/Atrium/core/agent/atriumd mail help
+~/.config/Atrium/core/agent/atriumd mail boxes
+~/.config/Atrium/core/agent/atriumd mail list --unread
+~/.config/Atrium/core/agent/atriumd mail add outlook me@org.example=Board info@org.example=Info
+```
+
+On macOS the folder is `~/Library/Application Support/Atrium/core/agent`, on Windows `%APPDATA%\Atrium\core\agent`. On Linux and macOS you can make it a short command: `ln -s ~/.config/Atrium/core/agent/atriumd ~/.local/bin/atriumd`.
 
 ## How it works
 
