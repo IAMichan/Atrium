@@ -117,6 +117,16 @@ try {
     await page.waitFor(`document.body.innerText.includes('automatic demo reply')`, 15_000)
   })
 
+  await step('Esc closes the chat and keeps the draft', async () => {
+    const field = `document.querySelector('textarea[aria-label="Message"]')`
+    await page.click('textarea[aria-label="Message"]')
+    await page.type('half a thought')
+    await page.key('Escape')
+    await page.waitFor(`!${field} && document.querySelector('.inbox-list .row')`)
+    await page.click('.inbox-list .row', 'Sanne')
+    await page.waitFor(`${field}?.value === 'half a thought'`)
+  })
+
   await step('search finds a message', async () => {
     await page.click('.inbox-search')
     await page.waitFor(`document.querySelector('input[role="combobox"]')`)

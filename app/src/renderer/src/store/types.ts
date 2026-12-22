@@ -197,6 +197,8 @@ export interface Actions {
   setDraft(key: string, text: string): void
 
   openConversation(key: string, how?: 'history'): void
+  /** Back to the empty pane. Returns false when no chat was open or the window is for one chat. */
+  closeConversation(): boolean
   openChat(chatId: string): void
   /** Opens the conversation of a search hit and pages back until the message is loaded. */
   openMessage(message: Pick<Message, 'id' | 'chat_id'>): Promise<void>
