@@ -28,6 +28,23 @@ Agents and the command line work in web mailboxes too, by doing in the page what
 
 Some schools and companies turn app passwords off. Use **Gmail on the web** there.
 
+## What you can do with it
+
+All of this is for Gmail and IMAP mailboxes. A web mailbox has the functions of its provider.
+
+- **Today.** The first page: unread mail from people, newsletters as one line, who did not answer you, what goes out today and what needs you.
+- **Send later.** The arrow next to Send has a few times, or type one: "friday 9am", "over 2 uur". The mail waits in the outbox, where you can change, send or cancel it. Atrium has to be open at that time; otherwise the mail goes out at the next start. When the connection breaks while a mail is being sent, nobody knows whether it arrived. Atrium then says so and never sends it again by itself.
+- **Snooze** (H). The mail leaves the inbox and comes back on top at the time you choose. Only Atrium knows this: in other mail programs it stays where it is.
+- **Remind me when nobody answers.** The bell while you write, or on a mail that you sent.
+- **Newsletters.** Who sends them, how many, and how many you opened in Atrium. Before you unsubscribe you see what will be sent where. You can also archive or trash everything of one sender, or make a rule.
+- **Rules.** They work on new mail in the inbox, from top to bottom. While you write one you see which mail it would hit now. The log shows what they did, with undo. A rule never deletes for good.
+- **Signatures and templates.** One signature for each mailbox, above the old mail. Type / at the start of a line for a template; `{first name}` and other fields fill themselves in.
+- **Files** of all mailboxes on one page.
+- **When you read:** a sign-in code with a copy button, the trackers that were blocked, a warning when something is odd about the sender or a link, and the rest of the conversation. Click the face of the sender (I) for everything from that person, also their chats, so that you can answer there instead. When a network does not know the address, Atrium asks once whether somebody with the same name is the same person.
+- **AI**, only after you added your own AI service in Settings, Extras, and only when you click: a summary, a translation, a first version of an answer, or your text shorter or friendlier. The text of that mail then goes to that service. What comes back is only text; Atrium never sends it by itself.
+
+G and then a letter goes to a page: T today, I inbox, S snoozed, O outbox, W waiting for an answer, F files, N newsletters, R rules.
+
 ## Good to know
 
 - Deleting moves to the trash. Atrium never removes mail for good.

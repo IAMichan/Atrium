@@ -192,7 +192,7 @@ func run(o options) error {
 	sched := schedule.New(log, st, backend)
 
 	// Mail is an extra: when its database cannot open, the chats still work.
-	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo})
+	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo, Rich: o.demo})
 	if err != nil {
 		mails = nil
 		log.Error().Err(err).Msg("Mail is not available")

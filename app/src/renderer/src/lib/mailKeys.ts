@@ -13,15 +13,25 @@ export type MailKey =
   | 'unread'
   | 'star'
   | 'select'
+  | 'snooze'
+  | 'about'
   | 'compose'
   | 'search'
   | 'inbox'
+  | 'today'
+  | 'snoozed'
+  | 'outbox'
+  | 'waiting'
+  | 'files'
+  | 'rules'
+  | 'newsletters'
 
 /** Keys that chats have too follow what the person chose there; the others are fixed. */
 const SHARED = {
   next: 'next',
   previous: 'previous',
   archive: 'archive',
+  later: 'snooze',
   reply: 'reply',
   unread: 'unread',
   select: 'select',
@@ -40,8 +50,21 @@ const FIXED: Record<string, MailKey> = {
   a: 'replyAll',
   f: 'forward',
   s: 'star',
+  i: 'about',
   c: 'compose',
   '/': 'search',
+}
+
+/** After "g": the places in mail. */
+const PLACES: Record<string, MailKey> = {
+  i: 'inbox',
+  t: 'today',
+  s: 'snoozed',
+  o: 'outbox',
+  w: 'waiting',
+  f: 'files',
+  r: 'rules',
+  n: 'newsletters',
 }
 
 /** How long "g" waits for the second key. */
@@ -56,7 +79,7 @@ export function mailKeyOf(
   custom: Record<string, string>,
   before: { combo: string; ago: number } | null = null,
 ): MailKey | null {
-  if (before?.combo === 'g' && before.ago < SEQUENCE_MS) return combo === 'i' ? 'inbox' : null
+  if (before?.combo === 'g' && before.ago < SEQUENCE_MS) return PLACES[combo] ?? null
   for (const [id, action] of Object.entries(SHARED)) {
     if (keysOf(id as keyof typeof SHARED, custom) === combo) return action
   }
@@ -69,13 +92,15 @@ const SHOWN: Partial<Record<MailKey, string>> = {
   replyAll: 'a',
   forward: 'f',
   star: 's',
+  about: 'i',
   compose: 'c',
   search: '/',
   open: 'enter',
 }
 
 export function showMailKey(action: MailKey, custom: Record<string, string>): string {
-  if (action === 'inbox') return 'G I'
+  const place = Object.entries(PLACES).find(([, a]) => a === action)?.[0]
+  if (place) return `G ${place.toUpperCase()}`
   const fixed = SHOWN[action]
   if (fixed) return showCombo(fixed)
   const id = Object.entries(SHARED).find(([, a]) => a === action)?.[0]

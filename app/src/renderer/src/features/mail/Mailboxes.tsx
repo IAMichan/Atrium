@@ -2,18 +2,26 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  BellRing,
+  CalendarCheck,
   ChevronRight,
+  Clock,
   File as FileIcon,
+  Files,
+  Filter,
   Folder,
   Inbox,
   LogOut,
   Mails,
+  Newspaper,
   Pencil,
   PenLine,
   Plus,
   RefreshCw,
   Send,
+  SendHorizontal,
   ShieldAlert,
+  Signature,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -23,6 +31,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { getClient } from '@/api/session'
 import type { Mailbox, MailFolder, MailRole } from '@/api/mail'
 import { ALL_INBOXES, folderName } from '@/lib/mail'
+import type { MailPageId } from '@/store/mail'
 import { showMailKey } from '@/lib/mailKeys'
 import { useStore } from '@/store'
 import { ContextMenu } from '../RowMenu'
@@ -53,7 +62,13 @@ function Count({ n }: { n: number }) {
 
 export function Mailboxes() {
   const boxes = useStore((s) => s.mail.boxes)
-  const place = useStore(useShallow((s) => [s.mail.view.mailbox, s.mail.view.folder] as const))
+  const place = useStore(
+    useShallow((s) =>
+      s.mail.page
+        ? ([null, null, s.mail.page] as const)
+        : ([s.mail.view.mailbox, s.mail.view.folder, null] as const),
+    ),
+  )
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const { openMail, openDialog, startMail, patchMailbox, showToast } = useStore.getState()
   const [drag, setDrag] = useState<{ id: string; at: number } | null>(null)
@@ -96,10 +111,11 @@ export function Mailboxes() {
         </button>
       </header>
       <div className="mail-boxes-list scroll">
+        <PlaceRow page="today" icon={CalendarCheck} label="Today" />
         {imap.length > 0 && (
           <button
             className="box-row"
-            aria-current={!place[0] || undefined}
+            aria-current={(!place[0] && !place[2]) || undefined}
             onClick={() => openMail(ALL_INBOXES)}
           >
             <span className="box-icon">
@@ -135,6 +151,7 @@ export function Mailboxes() {
             </div>
           ))}
         </div>
+        <Places full={imap.length > 0} />
         <Unfinished />
       </div>
       <button className="box-add" onClick={() => openDialog({ type: 'mail-add' })}>
@@ -157,6 +174,90 @@ export function Mailboxes() {
         </ContextMenu>
       )}
     </nav>
+  )
+}
+
+function PlaceRow({
+  page,
+  icon: Icon,
+  label,
+  count = 0,
+  what = '',
+  warn,
+}: {
+  page: MailPageId
+  icon: LucideIcon
+  label: string
+  count?: number
+  /** What the number counts, for a screen reader. */
+  what?: string
+  warn?: boolean
+}) {
+  const current = useStore((s) => s.mail.page === page)
+  return (
+    <button
+      className={`box-row${page === 'today' ? '' : ' mail-place'}`}
+      aria-current={current || undefined}
+      onClick={() => useStore.getState().openMailPage(page)}
+    >
+      <span className="box-icon">
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <span className="truncate">{label}</span>
+      {warn && <span className="status-dot warn" role="img" aria-label="Needs you" />}
+      {count > 0 && (
+        <span className="mail-count">
+          <span aria-hidden="true">{countText(count)}</span>
+          <span className="sr-only">{`${count} ${what}`}</span>
+        </span>
+      )}
+    </button>
+  )
+}
+
+/** The places over all mailboxes. The ones with something in them say how much. */
+function Places({ full }: { full: boolean }) {
+  const [snoozed, planned, stuck, due] = useStore(
+    useShallow((s) => {
+      const o = s.mail.overview
+      return [
+        o?.snoozed.total ?? 0,
+        o?.planned.length ?? 0,
+        o?.planned.some((p) => p.state === 'failed' || p.state === 'unsure') ?? false,
+        o?.waiting.due.length ?? 0,
+      ] as const
+    }),
+  )
+  if (!full && planned === 0) return null
+  return (
+    <div className="box-places">
+      {full && (
+        <PlaceRow page="snoozed" icon={Clock} label="Snoozed" count={snoozed} what="mails" />
+      )}
+      <PlaceRow
+        page="outbox"
+        icon={SendHorizontal}
+        label="Outbox"
+        count={planned}
+        what="mails"
+        warn={stuck}
+      />
+      {full && (
+        <>
+          <PlaceRow
+            page="waiting"
+            icon={BellRing}
+            label="No answer yet"
+            count={due}
+            what="without an answer"
+          />
+          <PlaceRow page="files" icon={Files} label="Files" />
+          <PlaceRow page="newsletters" icon={Newspaper} label="Newsletters" />
+          <PlaceRow page="rules" icon={Filter} label="Rules" />
+          <PlaceRow page="texts" icon={Signature} label="Templates" />
+        </>
+      )}
+    </div>
   )
 }
 
@@ -324,6 +425,8 @@ function BoxMenu({
               .catch((e: unknown) => showToast(errorMessage(e), { tone: 'error' }))
           })
         : window.atrium?.mailWebSignOut && item(LogOut, 'Sign out…', () => confirmWebSignOut(box))}
+      {box.kind === 'imap' &&
+        item(Signature, 'Signature…', () => useStore.getState().openMailPage('texts'))}
       <div className="menu-sep" role="separator" />
       {item(ArrowUp, 'Move up', () => onMove(box.id, at - 1), at <= 0)}
       {item(ArrowDown, 'Move down', () => onMove(box.id, at + 1), at >= count - 1)}

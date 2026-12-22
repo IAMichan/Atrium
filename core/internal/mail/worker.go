@@ -745,7 +745,7 @@ func (w *worker) message(f Folder, m *imapclient.FetchMessageBuffer) Message {
 		if from := addressesOf(e.From); len(from) > 0 {
 			out.From = from[0]
 		}
-		out.To, out.Cc, out.ReplyTo = addressesOf(e.To), addressesOf(e.Cc), addressesOf(e.ReplyTo)
+		out.To, out.Cc, out.Bcc, out.ReplyTo = addressesOf(e.To), addressesOf(e.Cc), addressesOf(e.Bcc), addressesOf(e.ReplyTo)
 		if len(out.ReplyTo) == 1 && out.ReplyTo[0].Email == out.From.Email {
 			out.ReplyTo = nil
 		}

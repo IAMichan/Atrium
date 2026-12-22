@@ -31,6 +31,15 @@ func TestMailExtrasOverTheAPI(t *testing.T) {
 		t.Errorf("the inbox while one is snoozed: %d", len(page.Messages))
 	}
 	var over mail.Overview
+	opened := func(query string) int {
+		var news []mail.Newsletter
+		call(t, ts, "GET", "/v1/mail/messages/edemo-mdemo-home-inbox-3"+query, nil, nil)
+		call(t, ts, "GET", "/v1/mail/newsletters", nil, &news)
+		return news[0].Opened
+	}
+	if ahead, read := opened("?peek=1"), opened(""); ahead != 0 || read != 1 {
+		t.Errorf("opened: %d when loaded ahead, %d when read", ahead, read)
+	}
 	if code := call(t, ts, "GET", "/v1/mail/overview", nil, &over); code != 200 || len(over.Planned) != 1 || over.Snoozed.Total != 1 || over.Unread.Total != 2 {
 		t.Errorf("overview: %d %+v", code, over)
 	}

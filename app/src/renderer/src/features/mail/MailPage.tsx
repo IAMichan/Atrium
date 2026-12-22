@@ -1,11 +1,24 @@
 import { Mail, PenLine } from 'lucide-react'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useStore } from '@/store'
+import type { MailPageId } from '@/store/mail'
 import { Composer } from './Composer'
 import { Mailboxes } from './Mailboxes'
 import { MailList } from './MailList'
 import { Reader } from './Reader'
 import { WebMail } from './WebMail'
+
+// Each page is a file of its own that loads when somebody opens it.
+const PAGES: Record<MailPageId, ReturnType<typeof lazy>> = {
+  today: lazy(() => import('./pages/Today')),
+  snoozed: lazy(() => import('./pages/Snoozed')),
+  outbox: lazy(() => import('./pages/Outbox')),
+  waiting: lazy(() => import('./pages/Waiting')),
+  newsletters: lazy(() => import('./pages/Newsletters')),
+  rules: lazy(() => import('./pages/Rules')),
+  files: lazy(() => import('./pages/Files')),
+  texts: lazy(() => import('./pages/Texts')),
+}
 
 export function MailPage() {
   const loaded = useStore((s) => s.mail.loaded)
@@ -15,6 +28,7 @@ export function MailPage() {
     return box?.kind === 'web' ? box : null
   })
   const onlyWeb = useStore((s) => s.mail.boxes.every((b) => b.kind === 'web'))
+  const page = useStore((s) => s.mail.page)
   const openId = useStore((s) => s.mail.openId)
   const composing = useStore((s) => s.mail.composing)
 
@@ -22,11 +36,28 @@ export function MailPage() {
   useEffect(() => {
     const { mail, openMail } = useStore.getState()
     const first = mail.boxes[0]
-    if (loaded && onlyWeb && first && !mail.view.mailbox)
+    if (loaded && onlyWeb && first && !page && !mail.view.mailbox)
       openMail({ mailbox: first.id, folder: null })
-  }, [loaded, onlyWeb])
+  }, [loaded, onlyWeb, page])
 
   if (loaded && none) return <Welcome />
+  if (page) {
+    const Current = PAGES[page]
+    return (
+      <main className="mail on-page">
+        <Mailboxes />
+        {composing ? (
+          <Composer key={composing} id={composing} />
+        ) : openId ? (
+          <Reader key={openId} id={openId} />
+        ) : (
+          <Suspense fallback={<section className="mail-page" />}>
+            <Current />
+          </Suspense>
+        )}
+      </main>
+    )
+  }
   return (
     <main className={`mail${openId || composing ? ' reading' : ''}${web ? ' has-web' : ''}`}>
       <Mailboxes />

@@ -140,6 +140,9 @@ try {
 
   await step('mail opens, shows its page in a frame and can be archived', async () => {
     await page.click('.rail button', 'Mail')
+    await page.waitFor(`document.querySelector('.mail-page h1')?.innerText === 'Today'`)
+    await page.waitFor(`document.querySelectorAll('.mail-line').length >= 5`)
+    await page.click('.mail-boxes .box-row', 'Work')
     await page.waitFor(`document.querySelectorAll('.mail-row').length >= 5`)
     await page.click('.mail-row', 'Your order is ready')
     await page.waitFor(`document.querySelector('iframe.mail-frame')`)
@@ -147,9 +150,40 @@ try {
     await page.waitFor(
       `document.querySelector('.mail-text')?.innerText.includes('two more photos')`,
     )
-    const rows = await page.evaluate(`document.querySelectorAll('.mail-row').length`)
     await page.key('e')
-    await page.waitFor(`document.querySelectorAll('.mail-row').length === ${rows - 1}`)
+    await page.waitFor(
+      `![...document.querySelectorAll('.mail-row')].some((e) => e.innerText.includes('Notes of Monday'))`,
+    )
+  })
+
+  await step('mail can wait: snoozed and back, planned and taken back', async () => {
+    const line = (words) =>
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes(${JSON.stringify(words)}))`
+    const row = `[...document.querySelectorAll('.mail-row')].find((e) => e.innerText.includes('Offer for the new'))`
+    await page.click('.mail-row', 'Offer for the new')
+    await page.key('h')
+    await page.click('.when .menu-item', 'Tomorrow')
+    await page.waitFor(`!${row}`)
+    await page.click('.mail-boxes .box-row', 'Snoozed')
+    await page.waitFor(line('Offer for the new'))
+    await page.evaluate(
+      `${line('Offer for the new')}.querySelector('[aria-label^="Back to the inbox"]').click()`,
+    )
+    await page.waitFor(`!${line('Offer for the new')}`)
+
+    await page.click('.mail-boxes .box-row', 'Work')
+    await page.waitFor(row)
+    await page.click('.mail-row', 'Offer for the new')
+    await page.key('r')
+    await page.waitFor(`document.querySelector('.mail-body')?.value.includes('Studio Halden')`)
+    await page.type('Thursday is fine')
+    await page.click('.split-more')
+    await page.click('.menu-item', 'Next week')
+    await page.waitFor(`document.querySelector('.toast')?.innerText.includes('Goes out')`)
+    await page.click('.mail-boxes .box-row', 'Outbox')
+    await page.waitFor(line('Re: Offer for the new'))
+    await page.click('.toast button', 'Undo')
+    await page.waitFor(`document.querySelector('.mail-body')?.value.startsWith('Thursday is fine')`)
     await page.click('.rail button', 'All chats')
     await page.waitFor(`document.querySelector('.inbox-list .row-name')`)
   })
@@ -303,6 +337,25 @@ try {
     assert(status === 'done', `the request is ${status}`)
     const { messages } = await agent.tool('list_mail', { folder: 'sent' })
     assert(messages[0]?.subject === 'Smoke', 'the mail is not with the sent mail')
+  })
+
+  await step('a mail rule and unsubscribing are shown first, with the focus on No', async () => {
+    const { messages } = await agent.tool('list_mail', { limit: 50 })
+    const letter = messages.find((m) => m.from.email === 'offers@lumen.example')
+    const rule = { when: { from: ['noor'] }, then: { move: 'trash' } }
+    for (const [tool, args, words] of [
+      ['save_mail_rule', { rule }, ['“noor”', 'Move to the trash', 'mails in the inbox now']],
+      ['unsubscribe_mail', { id: letter?.id }, ['Unsubscribe from Lumen Shop?', 'lumen.example']],
+    ]) {
+      const asked = await agent.tool(tool, args)
+      for (const w of words) await dialogSays(w)
+      await page.waitFor(
+        `document.activeElement?.closest('[role="dialog"]') && document.activeElement.innerText === 'No'`,
+      )
+      await page.click('[role="dialog"] button', 'No')
+      const { status } = await agent.tool('check_request', { request_id: asked.id })
+      assert(status === 'declined', `${tool} is ${status}`)
+    }
   })
 
   await step('a message of the agent goes out after a yes, exactly as shown', async () => {

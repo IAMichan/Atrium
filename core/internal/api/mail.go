@@ -143,7 +143,10 @@ func (s *Server) getMail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.Mail.Opened(r.Context(), m.ID)
+	// The app loads the next mail ahead; that is not reading it.
+	if r.URL.Query().Get("peek") != "1" {
+		s.Mail.Opened(r.Context(), m.ID)
+	}
 	return struct {
 		*mail.Message
 		RemoteImages bool `json:"remote_images"`

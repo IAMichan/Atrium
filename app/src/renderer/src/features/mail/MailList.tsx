@@ -1,6 +1,7 @@
 import {
   Archive,
   Check,
+  Clock,
   Mail,
   MailOpen,
   Paperclip,
@@ -11,26 +12,21 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import {
-  memo,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-} from 'react'
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { VList, type VListHandle } from 'virtua'
 import { useShallow } from 'zustand/react/shallow'
 import type { Mailbox, MailMessage } from '@/api/mail'
 import { Avatar } from '@/components/Avatar'
 import { useNow } from '@/hooks/useNow'
 import { hasMod, isTypingTarget } from '@/lib/keys'
-import { boxColor, folderName, personName, viewKey, type MailFilter } from '@/lib/mail'
+import { folderName, personName, viewKey, type MailFilter } from '@/lib/mail'
 import { showMailKey } from '@/lib/mailKeys'
 import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
+import { BoxTag } from './BoxMark'
+import { CodeChip } from './CodeChip'
 import { toggleUnread } from './keys'
+import { askSnooze } from './later'
 
 const FILTERS: { id: MailFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -312,6 +308,14 @@ function SelectionBar() {
       </button>
       <button
         className="icon-btn small"
+        aria-label="Snooze"
+        title="Snooze"
+        onClick={() => askSnooze(selected)}
+      >
+        <Clock size={16} />
+      </button>
+      <button
+        className="icon-btn small"
         aria-label="Archive"
         title="Archive"
         onClick={() => void moveMail(selected, { role: 'archive' })}
@@ -413,15 +417,8 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
             <span className="row-name truncate">
               <bdi>{name}</bdi>
             </span>
-            {mixed && box && (
-              <span
-                className="account-tag"
-                style={{ '--account': boxColor(box) } as CSSProperties}
-                title={box.email}
-              >
-                <bdi className="truncate">{box.name}</bdi>
-              </span>
-            )}
+            {mixed && box && <BoxTag box={box} />}
+            {!!m.snoozed_until && <Clock size={12} className="row-muted" aria-label="Snoozed" />}
             {m.answered && <Reply size={12} className="row-muted" aria-label="Answered" />}
             {m.has_files && <Paperclip size={12} className="row-muted" aria-label="Has files" />}
             <span className="row-time">{formatRelative(m.date, now)}</span>
@@ -431,6 +428,16 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
           </span>
           {!compact && <span className="mail-snippet truncate">{m.snippet}</span>}
         </span>
+      </button>
+      <CodeChip id={id} />
+      <button
+        className="mail-later"
+        aria-label="Snooze"
+        title="Snooze (H)"
+        tabIndex={-1}
+        onClick={() => askSnooze([id])}
+      >
+        <Clock size={15} aria-hidden="true" />
       </button>
       <button
         className={`mail-star${m.starred ? ' on' : ''}`}

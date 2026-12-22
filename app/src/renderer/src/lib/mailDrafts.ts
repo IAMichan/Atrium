@@ -17,6 +17,19 @@ export interface MailDraft {
   /** A draft on the server that this one takes the place of. */
   replaces?: string
   files: File[]
+  /** Reminds you when nobody answers in so many days. */
+  remindDays?: number
+  /** The signature that was put in the text, to know what to change with another sender. */
+  signature?: string
+  /** The mail in the outbox that this one changes, and which of its files stay. */
+  planned?: {
+    id: string
+    rev: number
+    at: number
+    waiting: boolean
+    files: { name: string; size: number }[]
+    keep: number[]
+  }
   /** held: can still be taken back. sending: the core has it. */
   state: 'writing' | 'held' | 'sending'
   /** When a held mail goes out. */

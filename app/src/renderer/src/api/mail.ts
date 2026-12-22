@@ -84,6 +84,8 @@ export interface MailMessage {
   from: MailAddress
   to?: MailAddress[]
   cc?: MailAddress[]
+  /** Only of a draft or your own mail. */
+  bcc?: MailAddress[]
   reply_to?: MailAddress[]
   date: number
   snippet: string
@@ -91,6 +93,10 @@ export interface MailMessage {
   starred: boolean
   answered?: boolean
   has_files: boolean
+  /** From a mailing list or a newsletter. */
+  list?: boolean
+  /** Until when it is out of the inbox. */
+  snoozed_until?: number
   /** When it came back to the inbox after it was put off; its place in the list follows that. */
   returned_at?: number
 }
@@ -140,6 +146,211 @@ export interface OutgoingMail {
   forward_id?: string
   /** `data` is base64. */
   files?: { name: string; type: string; data: string }[]
+  /** Reminds you when nobody answers in so many days. */
+  remind_days?: number
+}
+
+/** A mail that goes out later. unsure: it may have been sent. */
+export interface PlannedMail {
+  id: string
+  mailbox_id: string
+  state: 'waiting' | 'sending' | 'failed' | 'unsure'
+  send_at: number
+  created_at: number
+  error?: string
+  mail: OutgoingMail
+  files: { name: string; type: string; size: number }[]
+  /** Goes up with every change. */
+  rev: number
+}
+
+export interface PlannedPatch {
+  send_at?: number
+  mail?: OutgoingMail
+  /** The places of the stored files that stay. */
+  keep_files?: number[]
+  rev?: number
+}
+
+/** A sent mail that waits for an answer. */
+export interface MailFollowUp {
+  id: string
+  mailbox_id: string
+  subject: string
+  people: string[]
+  sent_at: number
+  due: number
+  state: 'waiting' | 'due'
+}
+
+export interface MailOverview {
+  at: number
+  unread: {
+    total: number
+    mailboxes: { mailbox_id: string; name: string; kind: 'imap' | 'web'; unread: number }[]
+    messages: MailMessage[]
+    lists: number
+  }
+  waiting: { due: MailFollowUp[]; open: number }
+  planned: PlannedMail[]
+  snoozed: { today: MailMessage[]; total: number }
+  today: { received: number; sent: number; starred: number }
+  trouble: { mailbox_id: string; outbox_id?: string; text: string }[]
+}
+
+export interface MailRuleWhen {
+  from?: string[]
+  to?: string[]
+  subject?: string[]
+  text?: string[]
+  has_files?: boolean
+  list?: boolean
+}
+
+export interface MailRuleThen {
+  move?: 'archive' | 'trash' | ''
+  folder_id?: string
+  read?: boolean
+  star?: boolean
+  notify?: 'never' | 'always' | ''
+}
+
+export interface MailRule {
+  id: string
+  /** Empty is every Gmail and IMAP mailbox. */
+  mailbox_id?: string
+  name: string
+  enabled: boolean
+  when: MailRuleWhen
+  then: MailRuleThen
+  /** Leaves out the rules after this one. */
+  stop?: boolean
+}
+
+export type NewMailRule = Omit<MailRule, 'id'>
+
+export interface MailRuleTrial {
+  checked: number
+  hits: number
+  /** Mail whose text is not on this computer, so nobody knows. */
+  unknown: number
+  messages: MailMessage[]
+}
+
+export interface MailRuleLog {
+  n: number
+  at: number
+  rule_id: string
+  rule_name: string
+  mailbox_id: string
+  mail: { subject: string; from: MailAddress; date: number }
+  did: { from?: string; to?: string; read?: boolean; star?: boolean; notify?: 'never' | 'always' }
+  error?: string
+  undone: boolean
+}
+
+export type LeaveWay = 'one_click' | 'mail' | 'web'
+
+export interface MailNewsletter {
+  mailbox_id: string
+  key: string
+  from: MailAddress
+  count: number
+  unread: number
+  read: number
+  opened: number
+  first: number
+  last: number
+  /** The newest message, to unsubscribe with. */
+  message_id: string
+  way?: LeaveWay
+  left_at?: number
+  /** Mail that came after you left. */
+  since?: number
+}
+
+/** How leaving a mailing list would go, or how it went. */
+export interface MailLeaving {
+  message_id: string
+  mailbox_id: string
+  from: MailAddress
+  way: LeaveWay
+  /** A host or a mail address. */
+  to: string
+  url?: string
+  done: boolean
+  problem?: string
+}
+
+export interface MailInsight {
+  code?: { text: string }
+  trackers: { name: string; host: string; count: number }[]
+  warnings: { kind: string; level: 'info' | 'caution'; text: string }[]
+  received: number
+  sent: number
+  list?: MailLeaving
+  verified?: boolean
+}
+
+export interface MailPart extends MailMessage {
+  role?: MailRole
+  mine: boolean
+}
+
+export type MailFileKind =
+  | 'pdf'
+  | 'image'
+  | 'document'
+  | 'spreadsheet'
+  | 'presentation'
+  | 'archive'
+  | 'audio'
+  | 'video'
+  | 'calendar'
+  | 'other'
+
+export interface MailFile {
+  message_id: string
+  mailbox_id: string
+  part: string
+  name: string
+  type: string
+  kind: MailFileKind
+  size: number
+  subject: string
+  from: MailAddress
+  date: number
+}
+
+export interface MailFileQuery {
+  q?: string
+  kind?: MailFileKind
+  from?: string
+  mailbox?: string
+  before?: number
+  before_id?: string
+  limit?: number
+}
+
+/** Everything about one address, as far as it is on this computer. */
+export interface MailPerson {
+  name?: string
+  email: string
+  received: number
+  sent: number
+  first?: number
+  last?: number
+  unread: number
+  mailboxes: string[]
+  files: MailFile[]
+  messages: MailMessage[]
+}
+
+export interface MailTemplate {
+  id: string
+  name: string
+  subject: string
+  text: string
 }
 
 type Query = Record<string, string | number | undefined>
@@ -163,6 +374,7 @@ export function mailClient(http: Http) {
   const { get, post, put, patch, del, postQuery } = http
   const box = (id: string, rest = ''): string => `/v1/mail/mailboxes/${enc(id)}${rest}`
   const message = (id: string, rest = ''): string => `/v1/mail/messages/${enc(id)}${rest}`
+  const planned = (id: string, rest = ''): string => `/v1/mail/outbox/${enc(id)}${rest}`
   const file = (id: string, part: string): string => message(id, `/files/${enc(part)}`)
   return {
     mailboxes: () => get<Mailbox[]>('/v1/mail/mailboxes'),
@@ -184,6 +396,8 @@ export function mailClient(http: Http) {
     /** Lets the servers search too, then gives the same as `list`. */
     search: (query: MailQuery) => postQuery<MailPage>('/v1/mail/search', { ...query }),
     get: (id: string) => get<MailBody>(message(id)),
+    /** Loads a mail that is not on screen yet, so it does not count as opened. */
+    peek: (id: string) => get<MailBody>(message(id), { peek: 1 }),
     /** The cleaned HTML of a mail, for a frame. */
     frameUrl: (id: string, images: boolean) =>
       http.mediaUrl(message(id, '/frame'), images ? { images: 1 } : undefined),
@@ -195,6 +409,68 @@ export function mailClient(http: Http) {
       post<void>('/v1/mail/move', { ids, ...to }),
     send: (mail: OutgoingMail) => post<void>('/v1/mail/send', mail),
     saveDraft: (mail: OutgoingMail) => post<void>('/v1/mail/drafts', mail),
+
+    overview: () => get<MailOverview>('/v1/mail/overview'),
+    outbox: () => get<PlannedMail[]>('/v1/mail/outbox'),
+    plan: (mail: OutgoingMail, at: number) =>
+      post<PlannedMail>('/v1/mail/outbox', { ...mail, send_at: at }),
+    planned: (id: string) => get<PlannedMail>(planned(id)),
+    changePlanned: (id: string, body: PlannedPatch) => patch<PlannedMail>(planned(id), body),
+    /** Takes a mail out of the outbox, and keeps it with the drafts when asked. */
+    cancelPlanned: (id: string, draft: boolean) => del(planned(id, draft ? '?draft=1' : '')),
+    sendPlanned: (id: string) => post<void>(planned(id, '/send')),
+
+    /** 0 puts it back in the inbox now. */
+    snooze: (ids: string[], until: number) => post<void>('/v1/mail/snooze', { ids, until }),
+    snoozed: () => get<MailMessage[]>('/v1/mail/snoozed'),
+
+    followUps: () => get<MailFollowUp[]>('/v1/mail/followups'),
+    follow: (id: string, days: number) =>
+      post<MailFollowUp>('/v1/mail/followups', { message_id: id, days }),
+    followLater: (id: string, days: number) =>
+      patch<MailFollowUp>(`/v1/mail/followups/${enc(id)}`, { days }),
+    unfollow: (id: string) => del(`/v1/mail/followups/${enc(id)}`),
+
+    rules: () => get<MailRule[]>('/v1/mail/rules'),
+    saveRule: (rule: MailRule | NewMailRule) =>
+      'id' in rule && rule.id
+        ? put<MailRule>(`/v1/mail/rules/${enc(rule.id)}`, rule)
+        : post<MailRule>('/v1/mail/rules', rule),
+    removeRule: (id: string) => del(`/v1/mail/rules/${enc(id)}`),
+    orderRules: (ids: string[]) => put<void>('/v1/mail/rules/order', { ids }),
+    /** What a rule would hit in the inbox now. Changes nothing. */
+    tryRule: (rule: MailRule | NewMailRule) => post<MailRuleTrial>('/v1/mail/rules/try', rule),
+    ruleLog: () => get<MailRuleLog[]>('/v1/mail/rules/log'),
+    undoRules: (what: { log: number[] } | { rule_id: string }) =>
+      post<{ undone: number }>('/v1/mail/rules/undo', what),
+
+    newsletters: () => get<MailNewsletter[]>('/v1/mail/newsletters'),
+    /** How leaving would go. Sends nothing. */
+    leaving: (id: string) => get<MailLeaving>(message(id, '/unsubscribe')),
+    leave: (id: string) => post<MailLeaving>(message(id, '/unsubscribe')),
+
+    insight: (id: string) => get<MailInsight>(message(id, '/insight')),
+    conversation: (id: string, server = false) =>
+      get<MailPart[]>(message(id, '/conversation'), server ? { server: 1 } : undefined),
+    person: (email: string) => get<MailPerson>(`/v1/mail/people/${enc(email)}`),
+    files: (query: MailFileQuery) =>
+      get<{ files: MailFile[]; more: boolean }>('/v1/mail/files', { ...query }),
+
+    signature: (mailbox: string) => get<{ text: string }>(box(mailbox, '/signature')),
+    setSignature: (mailbox: string, text: string) =>
+      put<{ text: string }>(box(mailbox, '/signature'), { text }),
+    templates: () => get<MailTemplate[]>('/v1/mail/templates'),
+    saveTemplate: (t: Omit<MailTemplate, 'id'> & { id?: string }) =>
+      t.id
+        ? put<MailTemplate>(`/v1/mail/templates/${enc(t.id)}`, t)
+        : post<MailTemplate>('/v1/mail/templates', t),
+    removeTemplate: (id: string) => del(`/v1/mail/templates/${enc(id)}`),
+    fillTemplate: (id: string, body: { mailbox_id?: string; to?: MailAddress[]; lang?: string }) =>
+      post<{ subject: string; text: string; missing?: string[] }>(
+        `/v1/mail/templates/${enc(id)}/fill`,
+        body,
+      ),
+
     finishJob: (id: string, answer: { data: unknown } | { error: string }) =>
       post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }

@@ -248,6 +248,7 @@ func (d *db) folderByRole(ctx context.Context, mailboxID, role string) (Folder, 
 type people struct {
 	To      []Address `json:"to,omitempty"`
 	Cc      []Address `json:"cc,omitempty"`
+	Bcc     []Address `json:"bcc,omitempty"`
 	ReplyTo []Address `json:"reply_to,omitempty"`
 }
 
@@ -284,7 +285,7 @@ func scanMessage(row scanner) (Message, error) {
 	m.references = strings.Fields(refs)
 	var p people
 	_ = json.Unmarshal([]byte(who), &p)
-	m.To, m.Cc, m.ReplyTo = p.To, p.Cc, p.ReplyTo
+	m.To, m.Cc, m.Bcc, m.ReplyTo = p.To, p.Cc, p.Bcc, p.ReplyTo
 	var stored []storedFile
 	_ = json.Unmarshal([]byte(files), &stored)
 	for _, f := range stored {
@@ -419,7 +420,7 @@ func (d *db) putMessages(ctx context.Context, list []Message) (added []string, e
 			m := &list[i]
 			res, err := insert.ExecContext(ctx,
 				m.ID, m.MailboxID, m.FolderID, m.uid, m.messageID, strings.Join(m.references, " "), m.Subject, m.From.Name, m.From.Email,
-				asJSON(people{m.To, m.Cc, m.ReplyTo}), m.Date, m.size, m.Snippet, m.Unread, m.Starred, m.Answered, m.HasFiles, filesJSON(m.Attachments),
+				asJSON(people{m.To, m.Cc, m.Bcc, m.ReplyTo}), m.Date, m.size, m.Snippet, m.Unread, m.Starred, m.Answered, m.HasFiles, filesJSON(m.Attachments),
 				m.Date, m.headed, m.inReplyTo, m.root(), m.listKey(), jsonOrNone(m.list, m.list == nil), jsonOrNone(m.auth, len(m.auth) == 0), m.auto)
 			if err != nil {
 				return err

@@ -24,6 +24,19 @@ export function BoxMark({ box, size = 24 }: { box: Mailbox; size?: number }) {
   )
 }
 
+/** The name of a mailbox beside a mail, where mail of several mailboxes is together. */
+export function BoxTag({ box }: { box: Mailbox }) {
+  return (
+    <span
+      className="account-tag"
+      style={{ '--account': boxColor(box) } as CSSProperties}
+      title={box.email}
+    >
+      <bdi className="truncate">{box.name}</bdi>
+    </span>
+  )
+}
+
 /** What is wrong with a mailbox, or null when all is well. */
 export function boxProblem(box: Mailbox, web?: MailWebState): string | null {
   if (box.state === 'needs_password') return 'Needs a new password'

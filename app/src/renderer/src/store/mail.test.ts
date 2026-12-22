@@ -70,6 +70,23 @@ const api = {
     text: 'Hi',
     remote_images: false,
   })),
+  peek: vi.fn(async (id: string) => ({
+    ...(server.find((m) => m.id === id) as MailMessage),
+    text: 'Hi',
+    remote_images: false,
+  })),
+  overview: vi.fn(async () => {
+    throw new Error('older core')
+  }),
+  signature: vi.fn(async () => ({ text: '' })),
+  insight: vi.fn(async () => ({ code: { text: '482913' } })),
+  snooze: vi.fn(async (ids: string[], until: number) => {
+    server = server.map((m) =>
+      ids.includes(m.id)
+        ? { ...m, snoozed_until: until || undefined, folder_id: until ? 'f-later' : 'f-inbox' }
+        : m,
+    )
+  }),
   mark: vi.fn(async (ids: string[], change: Partial<MailMessage>) => {
     server = server.map((m) => (ids.includes(m.id) ? { ...m, ...change } : m))
   }),
@@ -97,6 +114,7 @@ beforeEach(async () => {
   server = [mail(1), mail(2), mail(3)]
   setClient({ mail: api } as unknown as AtriumClient)
   useStore.setState(initial, true)
+  useStore.setState((s) => ({ mail: { ...s.mail, page: null } }))
   await get().loadMail()
   await vi.waitFor(() => expect(shown()).toHaveLength(3))
   await get().loadMailFolders('b1')
@@ -189,7 +207,85 @@ describe('changing mail', () => {
   })
 })
 
+describe('putting mail off', () => {
+  const tomorrow = Date.now() + 86_400_000
+
+  it('takes it out of the inbox at once, opens the next one and puts it back', async () => {
+    get().openMessageMail('m1')
+    const done = get().snoozeMail(['m1'], tomorrow)
+    expect(shown()).toEqual(['m2', 'm3'])
+    expect(get().mail.openId).toBe('m2')
+    await done
+    expect(get().toast?.text).toMatch(/^Comes back tomorrow at/)
+    get().toast?.undo?.()
+    await vi.waitFor(() => expect(shown()).toEqual(['m1', 'm2', 'm3']))
+    expect(api.snooze).toHaveBeenLastCalledWith(['m1'], 0)
+  })
+
+  it('stays where it is when the core refuses', async () => {
+    api.snooze.mockRejectedValueOnce(new Error('Only mail in the inbox can be snoozed'))
+    await get().snoozeMail(['m1'], tomorrow)
+    expect(shown()).toEqual(['m1', 'm2', 'm3'])
+    expect(get().mail.leaving).toEqual([])
+    expect(get().toast?.tone).toBe('error')
+  })
+})
+
+describe('loading ahead', () => {
+  it('does not count as opening, until somebody looks', async () => {
+    await get().loadMailBody('m2')
+    expect(api.peek).toHaveBeenCalledWith('m2')
+    expect(api.get).not.toHaveBeenCalled()
+    get().openMessageMail('m2')
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('m2'))
+    get().openMessageMail('m2')
+    expect(api.get).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the pages of mail', () => {
+  it('starts on Today, and a mailbox or a mail of it goes somewhere else', () => {
+    expect(initial.mail.page).toBe('today')
+    get().openMail({ mailbox: null, folder: null })
+    expect(get().mail.page).toBeNull()
+    get().openMailLink('mail:page:outbox')
+    expect(get().mail.page).toBe('outbox')
+    get().openMailLink('mail:m3')
+    expect(get().mail).toMatchObject({ page: null, openId: 'm3' })
+  })
+
+  it('closes a mail that is archived from a page instead of opening the next', async () => {
+    get().openMailPage('today')
+    get().adoptMail([mail(1)])
+    get().openMessageMail('m1')
+    await get().moveMail(['m1'], { role: 'archive' })
+    expect(get().mail).toMatchObject({ page: 'today', openId: null })
+    expect(get().mail.leaving).toContain('m1')
+  })
+
+  it('says when a planned mail needs somebody, but not again after a reconnect', () => {
+    const planned = { id: 'o1', mailbox_id: 'b1', state: 'unsure', mail: { subject: 'Offer' } }
+    event('mail.outbox', { ...planned, state: 'waiting' })
+    event('mail.outbox', planned, true)
+    expect(notify).not.toHaveBeenCalled()
+    event('mail.outbox', planned)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'Offer', chatId: 'mail:page:outbox' }),
+    )
+  })
+})
+
 describe('mail events', () => {
+  it('puts a sign-in code in the notification', async () => {
+    const code = mail(9, { subject: 'Your sign-in code' })
+    event('mail.new', { mailbox_id: 'b1', notify: true, messages: [code] })
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Noor: 482913', chatId: 'mail:code:482913:m9' }),
+      ),
+    )
+  })
+
   it('notifies in the background, for mailboxes that may', () => {
     event('mail.new', { mailbox_id: 'b1', notify: true, messages: [mail(9)] })
     expect(notify).toHaveBeenCalledWith({ title: 'Noor', body: 'Mail 9', chatId: 'mail:m9' })
@@ -263,6 +359,18 @@ describe('writing', () => {
     get().closeComposer()
     expect(get().mail).toMatchObject({ composing: null, drafts: [{ id: kept, text: 'Dear' }] })
     expect(id).not.toBe(kept)
+  })
+
+  it('puts the signature above the old mail, and that alone is nothing written', async () => {
+    api.signature.mockResolvedValueOnce({ text: 'Alex' })
+    const quote = '\n\nOn Monday, Noor wrote:\n> Hi\n'
+    const id = get().startMail({ text: quote })
+    await vi.waitFor(() => expect(get().mail.drafts[0]?.text).toBe(`\n\nAlex${quote}`))
+    get().closeComposer()
+    expect(get().mail.drafts).toEqual([])
+    get().startMail({ text: 'old', replaces: 'm1' })
+    expect(get().mail.drafts[0]?.text).toBe('old')
+    expect(id).not.toBeNull()
   })
 
   it('says why there is nothing to write from', () => {

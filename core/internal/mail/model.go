@@ -177,6 +177,7 @@ type Message struct {
 	From      Address   `json:"from"`
 	To        []Address `json:"to,omitempty"`
 	Cc        []Address `json:"cc,omitempty"`
+	Bcc       []Address `json:"bcc,omitempty"` // only known of a draft or an own mail
 	ReplyTo   []Address `json:"reply_to,omitempty"`
 	Date      int64     `json:"date"`
 	Snippet   string    `json:"snippet"`

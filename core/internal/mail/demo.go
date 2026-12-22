@@ -65,7 +65,10 @@ func (s *Service) seedDemo(ctx context.Context) error {
 func (s *Service) demoPut(ctx context.Context, mailboxID, role string, uid uint32, m Message) error {
 	m.MailboxID, m.FolderID, m.uid = mailboxID, "f"+mailboxID+role, uid
 	m.ID = fmt.Sprintf("edemo-%s-%s-%d", mailboxID, role, uid)
-	m.Snippet, m.messageID = snippet(m.Text), m.ID+"@example.com"
+	m.Snippet = snippet(m.Text)
+	if m.messageID == "" {
+		m.messageID = m.ID + "@example.com"
+	}
 	if _, err := s.db.putMessages(ctx, []Message{m}); err != nil {
 		return err
 	}
@@ -88,10 +91,26 @@ func (s *Service) demoMove(ctx context.Context, to Folder, list []Message) error
 }
 
 func (s *Service) demoSend(ctx context.Context, c *composed) error {
+	return s.demoKeep(ctx, c, RoleSent)
+}
+
+// demoKeep puts a mail that was written in a folder.
+func (s *Service) demoKeep(ctx context.Context, c *composed, role string) error {
 	uid := uint32(time.Now().UnixMilli() % 1_000_000_000)
-	if err := s.demoPut(ctx, c.box.ID, RoleSent, uid, Message{Subject: c.mail.Subject, From: Address{c.box.Name, c.box.Email}, To: c.mail.To, Cc: c.mail.Cc, Date: time.Now().UnixMilli(), Text: c.mail.Text}); err != nil {
+	m := Message{Subject: c.mail.Subject, From: Address{c.box.Name, c.box.Email}, To: c.mail.To, Cc: c.mail.Cc, Date: time.Now().UnixMilli(), Text: c.mail.Text, messageID: c.messageID}
+	if role == RoleDrafts {
+		m.Bcc = c.mail.Bcc
+	}
+	if c.orig != nil {
+		m.inReplyTo, m.references = c.orig.messageID, append(c.orig.references[:len(c.orig.references):len(c.orig.references)], c.orig.messageID)
+	}
+	for i, f := range c.mail.Files {
+		m.Attachments = append(m.Attachments, Attachment{Part: fmt.Sprint(i + 2), Name: f.Name, Type: f.Type, Size: int64(len(f.Data))})
+	}
+	m.HasFiles = len(m.Attachments) > 0
+	if err := s.demoPut(ctx, c.box.ID, role, uid, m); err != nil {
 		return err
 	}
-	s.publishChanged(c.box.ID, "f"+c.box.ID+RoleSent)
+	s.publishChanged(c.box.ID, "f"+c.box.ID+role)
 	return nil
 }

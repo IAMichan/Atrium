@@ -39,7 +39,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/refresh` | the same query | Gets what is new from the server |
 | `POST /v1/mail/older` | the same query | `{added}`: one more batch of older mail |
 | `POST /v1/mail/search` | the same query, with `q` | Lets the server search too, then answers like the list |
-| `GET /v1/mail/messages/{id}` | | The message with `text`, `has_html`, `attachments`, `remote_images`. It counts as opened, not as read. |
+| `GET /v1/mail/messages/{id}` | `peek=1` | The message with `text`, `has_html`, `attachments`, `remote_images`. It counts as opened, not as read. With `peek=1`, for loading ahead, it does not count as opened. |
 | `GET /v1/mail/messages/{id}/frame` | `token` (media token), `images=1` | The HTML as a page for a frame, without scripts and connections |
 | `GET /v1/mail/messages/{id}/files/{part}` | `token` (media token) | A file |
 | `POST /v1/mail/mark` | `{ids, unread?, starred?}` | |
@@ -50,6 +50,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 
 - Without `folder` and `role` the list is the inbox. With `q` it looks everywhere except in junk and trash.
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
+- `bcc` is only there in your own mail and drafts, when the server knows it.
 - New in a message: `list` (from a mailing list or newsletter), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
 - `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
 

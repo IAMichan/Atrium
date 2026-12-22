@@ -3,6 +3,8 @@ import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { emptyRule, ruleFrom } from '@/lib/mailRules'
+import type { MailPageId } from '@/store/mail'
 import { isWebVersion } from '@/lib/web'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
@@ -14,6 +16,7 @@ import type { AppState } from '@/store'
 import { conversationByKey } from '@/store/selectors'
 import type { SettingsSection } from '@/store/types'
 import { mailActions, targetMails } from './mail/keys'
+import { askLeave } from './mail/leave'
 import {
   acceptRequest,
   can,
@@ -339,19 +342,49 @@ const MAIL_COMMANDS: [MailKey, string, string?][] = [
   ['junk', 'Move to junk', 'spam'],
   ['unread', 'Mark as read or unread'],
   ['star', 'Add or remove the star', 'flag'],
+  ['snooze', 'Snooze, or back to the inbox', 'snooze later remind'],
+  ['about', 'Show or hide who sent this', 'person sender contact files'],
 ]
 
 /** Commands about the open mail, or the selected ones. */
 export function mailCommands(s: AppState): Command[] {
-  if (s.view !== 'mail' || targetMails(s).length === 0) return []
-  return MAIL_COMMANDS.map(([key, label, keywords]) => ({
+  const ids = targetMails(s)
+  const one = ids.length === 1 ? s.mail.messages[ids[0] ?? ''] : undefined
+  if (s.view !== 'mail' || ids.length === 0) return []
+  const commands = MAIL_COMMANDS.map<Command>(([key, label, keywords]) => ({
     id: `mail-${key}`,
     label,
     keywords: `mail email ${keywords ?? ''}`,
     shortcut: showMailKey(key, s.prefs.hotkeys),
     run: () => mailActions[key](s),
   }))
+  if (one)
+    commands.push({
+      id: 'mail-make-rule',
+      label: 'Make a rule of this…',
+      keywords: 'mail email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: ruleFrom(one) }),
+    })
+  if (one?.list)
+    commands.push({
+      id: 'mail-unsubscribe',
+      label: 'Unsubscribe…',
+      keywords: 'mail email newsletter leave stop',
+      run: () => void askLeave(one.id),
+    })
+  return commands
 }
+
+const MAIL_PAGES: [MailPageId, string, string, MailKey?][] = [
+  ['today', 'Mail: Today', 'start overview', 'today'],
+  ['snoozed', 'Mail: Snoozed', 'snoozed later', 'snoozed'],
+  ['outbox', 'Mail: Outbox', 'planned scheduled send later', 'outbox'],
+  ['waiting', 'Mail: Waiting for an answer', 'follow up reminder', 'waiting'],
+  ['files', 'Mail: Files', 'attachments documents pictures', 'files'],
+  ['newsletters', 'Mail: Newsletters', 'unsubscribe lists', 'newsletters'],
+  ['rules', 'Mail: Rules', 'filters automatic', 'rules'],
+  ['texts', 'Mail: Signatures and templates', 'snippets'],
+]
 
 const SETTINGS: [SettingsSection, string][] = [
   ['accounts', 'Accounts'],
@@ -420,6 +453,25 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
         // The field is there once the screen is.
         requestAnimationFrame(() => requestAnimationFrame(() => mailActions.search(s)))
       },
+    },
+    ...(s.mail.boxes.length > 0 ? MAIL_PAGES : []).map<Command>(([page, label, keywords, key]) => ({
+      id: `mail-page-${page}`,
+      label,
+      shortcut: key && s.view === 'mail' ? showMailKey(key, s.prefs.hotkeys) : undefined,
+      keywords: `email ${keywords}`,
+      run: () => s.openMailPage(page),
+    })),
+    {
+      id: 'mail-new-rule',
+      label: 'New mail rule…',
+      keywords: 'email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: emptyRule() }),
+    },
+    {
+      id: 'mail-new-template',
+      label: 'New mail template…',
+      keywords: 'email snippet',
+      run: () => s.openDialog({ type: 'mail-template', start: {} }),
     },
     {
       id: 'mail-add',

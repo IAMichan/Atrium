@@ -39,6 +39,8 @@ type Options struct {
 	Dir string // where mail.db goes
 	// Demo keeps everything local: no server is ever contacted.
 	Demo bool
+	// Rich gives the demo planned mail, rules, newsletters and so on too, so that no page is empty.
+	Rich bool
 }
 
 // Service is the mail of this person.
@@ -48,6 +50,7 @@ type Service struct {
 	db      *db
 	secrets *secrets
 	demo    bool
+	rich    bool
 	jobs    *Jobs
 
 	mu      sync.Mutex
@@ -70,7 +73,7 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 		return nil, err
 	}
 	s := &Service{
-		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo,
+		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo, rich: o.Rich,
 		secrets: &secrets{file: filepath.Join(o.Dir, "mail-passwords.json")},
 		workers: map[string]*worker{}, web: map[string]string{},
 		busy: map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
@@ -88,6 +91,11 @@ func (s *Service) Start(ctx context.Context) error {
 	if s.demo {
 		if err := s.seedDemo(ctx); err != nil {
 			return err
+		}
+		if s.rich {
+			if err := s.seedMore(ctx); err != nil {
+				return err
+			}
 		}
 	}
 	s.wg.Add(1)
@@ -788,6 +796,9 @@ func (s *Service) File(ctx context.Context, id, part string) (*Attachment, []byt
 	w := s.worker(m.MailboxID)
 	if i < 0 {
 		return nil, nil, ErrNotFound
+	}
+	if s.demo {
+		return &m.Attachments[i], demoFile(m.Attachments[i]), nil
 	}
 	if w == nil {
 		return nil, nil, ErrOffline

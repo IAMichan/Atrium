@@ -13,13 +13,16 @@ describe('mailKeyOf', () => {
     ['u', 'unread'],
     ['mod+n', 'compose'],
     ['/', 'search'],
+    ['h', 'snooze'],
+    ['i', 'about'],
     ['q', null],
-    ['i', null],
   ])('%s is %s', (combo, action) => expect(mailKeyOf(combo, {})).toBe(action))
 
-  it('goes to the inbox with g and then i', () => {
+  it('goes to a place with g and then its letter', () => {
     expect(mailKeyOf('i', {}, { combo: 'g', ago: 200 })).toBe('inbox')
-    expect(mailKeyOf('i', {}, { combo: 'g', ago: 5000 })).toBeNull()
+    expect(mailKeyOf('t', {}, { combo: 'g', ago: 200 })).toBe('today')
+    expect(mailKeyOf('i', {}, { combo: 'g', ago: 5000 })).toBe('about')
+    expect(showMailKey('outbox', {})).toBe('G O')
   })
   it('does nothing else right after g', () =>
     expect(mailKeyOf('e', {}, { combo: 'g', ago: 200 })).toBeNull())

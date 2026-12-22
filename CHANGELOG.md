@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
+- More with mail: a start page for today, send later with an outbox, snooze, a reminder when nobody answers, newsletters with unsubscribe, rules with a preview and undo, all files on one page, signatures and templates, sign-in codes to copy, blocked trackers and warnings, and a panel with everything from the sender, also their chats. With your own AI service also summaries, translations and help with writing ([docs/mail.md](docs/mail.md)).
 - AI agents and the new command `atriumd mail` can manage mailboxes, and read, sort and send mail as far as you allow: nothing, read, ask me before sending, or everything. It is off until you choose.
 - Atrium in the browser: sign in on the address of your sync server and use your chats there, through your own computer and encrypted all the way. Off until you turn it on in Settings, Account and sync ([docs/web.md](docs/web.md)).
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.

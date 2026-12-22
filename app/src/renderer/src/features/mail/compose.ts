@@ -1,5 +1,5 @@
 import { getClient } from '@/api/session'
-import type { MailBody, OutgoingMail } from '@/api/mail'
+import type { MailBody, OutgoingMail, PlannedMail } from '@/api/mail'
 import {
   addPeople,
   forwardSubject,
@@ -10,7 +10,7 @@ import {
   replySubject,
 } from '@/lib/mail'
 import type { MailDraft } from '@/lib/mailDrafts'
-import { formatClock } from '@/lib/time'
+import { formatClock, formatWake } from '@/lib/time'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 
@@ -76,6 +76,7 @@ export function continueDraft(m: MailBody): void {
     mailboxId: m.mailbox_id,
     to: m.to ?? [],
     cc: m.cc ?? [],
+    bcc: m.bcc ?? [],
     subject: m.subject,
     text: m.text ?? '',
     replaces: m.id,
@@ -109,6 +110,7 @@ async function outgoing(d: MailDraft): Promise<OutgoingMail> {
     text: d.text,
     reply_to_id: d.replyTo,
     forward_id: d.forward,
+    remind_days: d.remindDays,
     files: await Promise.all(
       d.files.map(async (f) => ({
         name: f.name,
@@ -189,4 +191,77 @@ export async function saveToServer(id: string): Promise<void> {
   forgetOld(d)
   s.dropDraft(id)
   s.showToast('Saved in your drafts')
+}
+
+/** Goes on with a mail from the outbox. It goes out as it was until the change is saved. */
+export function changePlanned(p: PlannedMail): void {
+  const s = useStore.getState()
+  const started = s.mail.drafts.find((d) => d.planned?.id === p.id)
+  if (started?.planned?.rev === p.rev) return s.resumeMail(started.id)
+  if (started) s.dropDraft(started.id)
+  s.startMail({
+    mailboxId: p.mailbox_id,
+    to: p.mail.to ?? [],
+    cc: p.mail.cc ?? [],
+    bcc: p.mail.bcc ?? [],
+    subject: p.mail.subject,
+    text: p.mail.text,
+    replyTo: p.mail.reply_to_id || undefined,
+    remindDays: p.mail.remind_days || undefined,
+    planned: {
+      id: p.id,
+      rev: p.rev,
+      at: p.send_at,
+      waiting: p.state === 'waiting',
+      files: p.files.map(({ name, size }) => ({ name, size })),
+      keep: p.files.map((_, i) => i),
+    },
+  })
+}
+
+/** Gives a draft to the outbox for a moment later. Throws when the core refuses it. */
+export async function planMail(id: string, at: number): Promise<void> {
+  const s = useStore.getState()
+  const d = draftOf(id)
+  if (!d) return
+  const planned = await getClient().mail.plan(await outgoing(d), at)
+  s.dropDraft(id)
+  s.showToast(`Goes out ${formatWake(at, Date.now())}`, {
+    undo: () =>
+      void getClient()
+        .mail.cancelPlanned(planned.id, false)
+        .then(
+          () => s.restoreDraft({ ...d, state: 'writing', problem: undefined }),
+          (e: unknown) => s.showToast(errorMessage(e), { tone: 'error' }),
+        ),
+  })
+  forgetOld(d)
+}
+
+/** Saves a change of a mail in the outbox, for its own time, another one, or to go out now. */
+export async function savePlanned(id: string, when?: number | 'now'): Promise<void> {
+  const s = useStore.getState()
+  const d = draftOf(id)
+  if (!d?.planned) return
+  const { mail } = getClient()
+  const { planned } = d
+  const saved = await mail.changePlanned(planned.id, {
+    mail: await outgoing(d),
+    keep_files: planned.keep,
+    rev: planned.rev,
+    send_at: typeof when === 'number' ? when : undefined,
+  })
+  // From here on a second try has to be about the mail as it is now.
+  s.patchDraft(id, {
+    files: [],
+    planned: {
+      ...planned,
+      rev: saved.rev,
+      files: saved.files,
+      keep: saved.files.map((_, i) => i),
+    },
+  })
+  if (when === 'now') await mail.sendPlanned(planned.id)
+  s.dropDraft(id)
+  s.showToast(when === 'now' ? 'Sent' : `Goes out ${formatWake(saved.send_at, Date.now())}`)
 }

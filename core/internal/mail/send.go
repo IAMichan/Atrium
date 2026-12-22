@@ -282,7 +282,7 @@ func (s *Service) SaveDraft(ctx context.Context, out Outgoing) error {
 		return err
 	}
 	if s.demo {
-		return nil
+		return s.demoKeep(ctx, c, RoleDrafts)
 	}
 	w := s.worker(c.box.ID)
 	if w == nil {

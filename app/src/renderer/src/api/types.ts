@@ -1,5 +1,5 @@
 /** Types of the Atrium core API (see docs/api.md). Times are Unix milliseconds. */
-import type { NewMailbox, OutgoingMail } from './mail'
+import type { MailLeaving, MailRule, NewMailbox, OutgoingMail } from './mail'
 
 export type NetworkID =
   | 'whatsapp'
@@ -474,6 +474,13 @@ export interface AgentRequest {
   mail?: OutgoingMail
   /** When that goes out; empty is right after the yes. */
   send_at?: number
+  /** The planned mail that gets that time, or goes out now. */
+  outbox_id?: string
+  /** For mail_rule and mail_rule_remove, and how much mail in the inbox it would hit now. */
+  rule?: MailRule
+  rule_hits?: number
+  /** For mail_unsubscribe. */
+  unsubscribe?: MailLeaving
   mailbox_id?: string
   /** For mail_add. */
   mailboxes?: NewMailbox[]

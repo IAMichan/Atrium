@@ -1,17 +1,23 @@
 import { File as FileIcon, Paperclip, Send, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { hasMod } from '@/lib/keys'
 import { addPeople, mailPeople, parseAddresses } from '@/lib/mail'
-import { isUntouched, type MailDraft } from '@/lib/mailDrafts'
+import { draftText, isUntouched, type MailDraft } from '@/lib/mailDrafts'
+import { swapSignature } from '@/lib/mailText'
 import { td } from '@/lib/i18n'
 import { formatFileSize } from '@/lib/time'
 import { getClient } from '@/api/session'
-import type { MailAddress, MailMessage } from '@/api/mail'
+import type { MailAddress, MailMessage, MailTemplate } from '@/api/mail'
 import { useStore } from '@/store'
 import { ErrorLine, errorMessage } from '../dialogs/kit'
 import { AddressField } from './AddressField'
-import { MAX_FILES_SIZE, saveToServer, sendMail } from './compose'
+import { SuggestList } from '../thread-parts/SuggestList'
+import { LaterMenu, TemplateMenu, WriteHelp } from './ComposerTools'
+import { MAX_FILES_SIZE, planMail, savePlanned, saveToServer, sendMail } from './compose'
+import { goesOut } from './later'
+import { RemindMenu, afterDays } from './RemindMenu'
+import { insertTemplate, slashAt, useTemplates } from './templates'
 
 type Kind = 'to' | 'cc' | 'bcc'
 const KINDS: Kind[] = ['to', 'cc', 'bcc']
@@ -58,6 +64,11 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const root = useRef<HTMLElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const caret = useRef(0)
+  const templates = useTemplates()
+  const [slash, setSlash] = useState<{ from: number; query: string } | null>(null)
+  const [pick, setPick] = useState(0)
+  const { planned } = d
 
   const change = (patch: Partial<MailDraft>): void => {
     setError(null)
@@ -83,6 +94,51 @@ function Form({ draft: d }: { draft: MailDraft }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // A signature that comes in, or another one, must not move the caret to the end.
+  useLayoutEffect(() => {
+    if (area.current && document.activeElement === area.current)
+      area.current.setSelectionRange(caret.current, caret.current)
+  }, [d.signature])
+
+  const changeSender = (mailboxId: string): void => {
+    change({ mailboxId })
+    if (d.signature === undefined) return
+    void useStore
+      .getState()
+      .mailSignature(mailboxId)
+      .then((next) => {
+        const now = useStore.getState().mail.drafts.find((x) => x.id === d.id)
+        if (!now || now.mailboxId !== mailboxId) return
+        const text = swapSignature(now.text, now.signature ?? '', next)
+        // One that was changed by hand is theirs.
+        if (text === null) return
+        const start = isUntouched(now) ? draftText({ ...now, text }) : now.start
+        patchDraft(d.id, { text, signature: next, start })
+      })
+  }
+
+  const matches = slash
+    ? templates.filter((t) => t.name.toLowerCase().includes(slash.query.toLowerCase())).slice(0, 8)
+    : []
+  const chosen = Math.min(pick, matches.length - 1)
+  const look = (el: HTMLTextAreaElement): void => {
+    caret.current = el.selectionStart
+    const next = el.selectionStart === el.selectionEnd ? slashAt(el.value, el.selectionStart) : null
+    if (next?.from !== slash?.from || next?.query !== slash?.query) {
+      setSlash(next)
+      setPick(0)
+    }
+  }
+  const fill = (t: MailTemplate | undefined, from = caret.current, to = from): void => {
+    const el = area.current
+    if (!t || !el) return
+    setSlash(null)
+    void insertTemplate(t, { el, from, to }, d).then((subject) => {
+      const now = useStore.getState().mail.drafts.find((x) => x.id === d.id)
+      if (subject && now && !now.subject.trim()) patchDraft(d.id, { subject })
+    })
+  }
+
   /** Takes what was typed but is no chip yet along; null when it is no address. */
   const settle = (): MailDraft | null => {
     const next = { ...d }
@@ -104,21 +160,39 @@ function Form({ draft: d }: { draft: MailDraft }) {
     return next
   }
 
-  const send = (): void => {
+  /** Runs `go` when the mail is complete enough to send. */
+  const checked = (go: () => void): void => {
     if (busy) return
     const next = settle()
     if (!next) return
     if (next.to.length + next.cc.length + next.bcc.length === 0)
       return setError('Fill in who gets this mail')
-    if (next.subject.trim()) return sendMail(d.id)
+    if (next.subject.trim()) return go()
     openDialog({
       type: 'confirm',
       title: 'Send without a subject?',
       text: 'People find a mail with a subject more easily.',
       action: 'Send anyway',
-      run: () => sendMail(d.id),
+      run: go,
     })
   }
+  const finish = async (work: Promise<void>): Promise<void> => {
+    setBusy(true)
+    try {
+      await work
+    } catch (e) {
+      setBusy(false)
+      setError(errorMessage(e, 'That did not work. Your text is still here.'))
+    }
+  }
+  const later = (at: number): void =>
+    checked(() => void finish(planned ? savePlanned(d.id, at) : planMail(d.id, at)))
+  // A mail in the outbox keeps its time, unless that passed or somebody has to decide.
+  const send = (): void =>
+    checked(() => {
+      if (!planned) sendMail(d.id)
+      else void finish(savePlanned(d.id, planned.waiting ? undefined : 'now'))
+    })
 
   const save = async (): Promise<void> => {
     if (busy || !settle()) return
@@ -133,6 +207,14 @@ function Form({ draft: d }: { draft: MailDraft }) {
 
   const discard = (): void => {
     if (isUntouched(d)) return dropDraft(d.id)
+    if (planned)
+      return openDialog({
+        type: 'confirm',
+        title: 'Forget these changes?',
+        text: 'The mail stays in the outbox as it was.',
+        action: 'Forget changes',
+        run: () => dropDraft(d.id),
+      })
     openDialog({
       type: 'confirm',
       title: 'Throw this mail away?',
@@ -172,6 +254,13 @@ function Form({ draft: d }: { draft: MailDraft }) {
           <X size={17} />
         </button>
       </header>
+      {planned && (
+        <p className="mail-notice">
+          {planned.waiting
+            ? `${goesOut(planned.at, d.at)}. Until you save, it goes as it was.`
+            : 'This mail is in the outbox and waits for you.'}
+        </p>
+      )}
       <div className="mail-fields">
         <div className="mail-field">
           <label htmlFor="mail-from">From</label>
@@ -180,7 +269,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
             value={d.mailboxId}
             // An answer belongs to the mailbox that got the mail.
             disabled={boxes.length < 2 || !!d.replyTo || !!d.replaces}
-            onChange={(e) => change({ mailboxId: e.target.value })}
+            onChange={(e) => changeSender(e.target.value)}
           >
             {boxes.map((b) => (
               <option key={b.id} value={b.id}>
@@ -227,10 +316,74 @@ function Form({ draft: d }: { draft: MailDraft }) {
         aria-label="Text of the mail"
         value={d.text}
         dir="auto"
-        onChange={(e) => change({ text: e.target.value })}
+        aria-autocomplete="list"
+        onChange={(e) => {
+          change({ text: e.target.value })
+          look(e.target)
+        }}
+        onSelect={(e) => look(e.currentTarget)}
+        onBlur={() => setSlash(null)}
+        onKeyDown={(e) => {
+          if (matches.length === 0 || e.nativeEvent.isComposing) return
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const step = e.key === 'ArrowDown' ? 1 : -1
+            setPick((chosen + step + matches.length) % matches.length)
+          } else if ((e.key === 'Enter' || e.key === 'Tab') && !hasMod(e) && slash)
+            fill(matches[chosen], slash.from, caret.current)
+          else if (e.key === 'Escape') {
+            e.stopPropagation()
+            setSlash(null)
+          } else return
+          e.preventDefault()
+        }}
       />
-      {(d.files.length > 0 || !!d.forwardFiles?.length) && (
+      {slash && matches.length > 0 && (
+        <div className="mail-templates">
+          <SuggestList
+            title="Templates"
+            index={chosen}
+            items={matches.map((t) => ({
+              key: t.id,
+              label: `/${t.name}`,
+              hint: t.text.replace(/\s+/g, ' '),
+            }))}
+            onPick={(i) => fill(matches[i], slash.from, caret.current)}
+            onHover={setPick}
+          />
+        </div>
+      )}
+      {(d.files.length > 0 || !!d.forwardFiles?.length || !!planned?.keep.length) && (
         <ul className="mail-files" aria-label="Files">
+          {planned?.keep.map((n) => {
+            const f = planned.files[n]
+            return (
+              f && (
+                <li key={`p${n}`}>
+                  <span className="mail-file">
+                    <FileIcon size={18} aria-hidden="true" />
+                    <span>
+                      <b className="truncate">{f.name}</b>
+                      <small>{formatFileSize(f.size)}</small>
+                    </span>
+                  </span>
+                  <button
+                    className="icon-btn small"
+                    aria-label={`Remove ${f.name}`}
+                    title="Remove"
+                    onClick={() =>
+                      change({
+                        planned: { ...planned, keep: planned.keep.filter((k) => k !== n) },
+                        // Nothing else says that this draft was changed.
+                        start: '',
+                      })
+                    }
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              )
+            )
+          })}
           {d.forwardFiles?.map((name, i) => (
             <li key={`f${i}`}>
               <span className="mail-file">
@@ -275,14 +428,23 @@ function Form({ draft: d }: { draft: MailDraft }) {
       )}
       {problem && <ErrorLine text={td(problem)} />}
       <footer className="mail-compose-foot">
-        <button
-          className="btn primary"
-          disabled={busy || boxes.length === 0}
-          title="Send (Ctrl+Enter)"
-          onClick={send}
-        >
-          <Send size={15} aria-hidden="true" /> Send
-        </button>
+        <span className="btn-split">
+          <button
+            className="btn primary"
+            disabled={busy || boxes.length === 0}
+            title={planned?.waiting ? 'Save (Ctrl+Enter)' : 'Send (Ctrl+Enter)'}
+            onClick={send}
+          >
+            <Send size={15} aria-hidden="true" />{' '}
+            {busy ? 'One moment…' : planned?.waiting ? 'Save' : 'Send'}
+          </button>
+          <LaterMenu
+            disabled={busy || boxes.length === 0}
+            planned={!!planned?.waiting}
+            onAt={later}
+            onNow={() => checked(() => void finish(savePlanned(d.id, 'now')))}
+          />
+        </span>
         <button
           className="icon-btn"
           aria-label="Add files"
@@ -301,10 +463,22 @@ function Form({ draft: d }: { draft: MailDraft }) {
             e.target.value = ''
           }}
         />
+        <TemplateMenu templates={templates} draft={d} onPick={(t) => fill(t, caret.current)} />
+        <RemindMenu
+          label="Remind me when nobody answers"
+          side="top"
+          days={d.remindDays}
+          onPick={(days) => change({ remindDays: days || undefined })}
+        >
+          {d.remindDays ? afterDays(d.remindDays) : null}
+        </RemindMenu>
+        <WriteHelp draft={d} />
         <span className="mail-tools-gap" />
-        <button className="btn" disabled={busy} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save draft'}
-        </button>
+        {!planned && (
+          <button className="btn" disabled={busy} onClick={() => void save()}>
+            Save draft
+          </button>
+        )}
         <button
           className="icon-btn"
           aria-label="Throw away"
