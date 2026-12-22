@@ -187,13 +187,13 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | Route | Body | Notes |
 | --- | --- | --- |
 | `POST /v1/chats/{id}/messages` | `{text}` | Text must not be empty and must fit `capabilities.max_text_length`. |
-| | `{media_id, text?, sticker?}` | Sends a file the core already has, such as a sticker, with `text` as caption. |
+| | `{media_id, text?, sticker?}` | Sends a file the core already has, such as a sticker, with `text` as caption. A sticker goes as a picture when the network has no stickers. |
 | | multipart form | A file. See below. Needs `capabilities.attachments`. |
-| `POST /v1/chats/{id}/polls` | `{question, options: [text], multiple?}` | Needs `capabilities.polls`. 2 or more distinct options up to `poll_max_options` (12 when not set), each at most 100 characters. |
-| `POST /v1/chats/{id}/location` | `{lat, lng, name?}` | Needs `capabilities.location`. |
+| `POST /v1/chats/{id}/polls` | `{question, options: [text], multiple?}` | 2 or more distinct options up to `poll_max_options` (12 when not set), each at most 100 characters. Without `capabilities.polls` the poll goes as a text message: the question, then the options as a numbered list. |
+| `POST /v1/chats/{id}/location` | `{lat, lng, name?}` | Without `capabilities.location` it goes as a text message with a map link, under the name when there is one. |
 | `POST /v1/messages/{id}/forward` | `{chat_id, client_txn_id?}` | Copies a message to another chat, on any network. Polls and system lines cannot be forwarded. A location becomes a map link when the target has no locations. |
 
-**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). `voice` needs `capabilities.voice` and `sticker` needs `capabilities.stickers`. WebM voice recordings are converted to Ogg Opus.
+**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus.
 
 ### Messages
 
@@ -401,12 +401,12 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 # {"id":"sch-1","chat_id":"cdemo.0","text":"Happy birthday!","send_at":1797896180000,"cancel_on_reply":false,...}
 ```
 
-A capability that the network lacks, and export as text:
+A location on a network without locations, and export as text:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"lat":52.37,"lng":4.9}' $B/v1/chats/cdemo.2/location
-# 400 {"error":{"code":"bad_request","message":"You cannot share a location on this network"}}
+# {"id":"...","kind":"text","text":"https://www.openstreetmap.org/?mlat=52.370000&mlon=4.900000#map=16/52.370000/4.900000",...}
 
 curl -H "Authorization: Bearer $TOKEN" "$B/v1/chats/cdemo.0/export?format=txt"
 # Sanne V. (whatsapp)

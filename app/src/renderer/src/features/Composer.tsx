@@ -48,6 +48,7 @@ import {
   type PendingFile,
 } from './thread-parts/ComposerParts'
 import { PickerPanel } from './thread-parts/PickerPanel'
+import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
 import {
   completeShortcode,
@@ -113,6 +114,14 @@ export function Composer(props: Props) {
   const network = useNetwork(chat.network)
   const account = useStore((s) => s.accounts[chat.account_id])
   const { changeChat, removeChat, openSettings, archive } = useStore.getState()
+  const signedOut = account?.state === 'logged_out' || account?.state === 'bad_credentials'
+  const closed = !!chat.request || !!chat.read_only || !!chat.blocked || !account || signedOut
+  const refused = useStore((s) => closed && s.dropped?.key === conversation.key)
+  useEffect(() => {
+    if (!refused) return
+    useStore.setState({ dropped: null })
+    useStore.getState().showToast('You cannot send files in this chat now', { tone: 'error' })
+  }, [refused])
 
   if (chat.request) {
     const decline = (): void => {
@@ -167,7 +176,7 @@ export function Composer(props: Props) {
       />
     )
   }
-  if (account.state === 'logged_out' || account.state === 'bad_credentials') {
+  if (signedOut) {
     return (
       <GateBar
         text={`You are signed out of ${network.name}, so you cannot reply here.`}
@@ -225,8 +234,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const over = maxLength > 0 ? [...text].length - maxLength : 0
   const hasContent = text.trim() !== '' || files.length > 0
   const canSend = over <= 0 && hasContent
-  const canRecord =
-    caps.voice && caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
+  // A network without voice messages gets the recording as an audio file.
+  const canRecord = caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
   const merged = conversation.chats.length > 1 && canSwitch && !editing
 
   // A reply belongs to the network it quotes.
@@ -376,6 +385,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
 
+  // Files dropped on this chat in the inbox.
+  const dropped = useStore((s) => (s.dropped?.key === key ? s.dropped : null))
+  const takeFiles = useRef(addFiles)
+  useEffect(() => {
+    takeFiles.current = addFiles
+  })
+  useEffect(() => {
+    if (!dropped || useStore.getState().dropped !== dropped) return
+    useStore.setState({ dropped: null })
+    takeFiles.current(dropped.files)
+  }, [dropped])
+
   const removeFile = (item: PendingFile): void => {
     if (item.preview) URL.revokeObjectURL(item.preview)
     setFiles((current) => current.filter((f) => f.id !== item.id))
@@ -488,6 +509,22 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     if (el) insertText(el, emoji)
   }
 
+  const sendPackSticker = async (sticker: PackSticker): Promise<void> => {
+    try {
+      const file = await stickerFile(sticker)
+      void sendFile(
+        chat.id,
+        file,
+        '',
+        { reply_to: replyTo?.id },
+        { sticker: true, width: STICKER_SIZE, height: STICKER_SIZE },
+      )
+      setReplyTo(null)
+    } catch {
+      showToast('Could not send the sticker', { tone: 'error' })
+    }
+  }
+
   const sendGif = (file: File, size: { width: number; height: number }): void => {
     setPicker(false)
     void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, size)
@@ -521,7 +558,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       recording.file,
       '',
       { reply_to: replyTo?.id },
-      { voice: true, duration_ms: recording.durationMs, waveform: recording.waveform },
+      { voice: caps.voice, duration_ms: recording.durationMs, waveform: recording.waveform },
     )
     setRecording(null)
     setReplyTo(null)
@@ -822,6 +859,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               setPicker(false)
               void sendSticker(chat.id, sticker)
             }}
+            onPackSticker={(sticker) => {
+              setPicker(false)
+              void sendPackSticker(sticker)
+            }}
           />
         </Floating>
       )}
@@ -866,16 +907,15 @@ function PlusMenu(props: {
           </button>
         </>
       )}
-      {chat.capabilities.polls && (
-        <button type="button" className="menu-item" onClick={props.onPoll}>
-          <Vote size={15} /> Poll
-        </button>
-      )}
-      {chat.capabilities.location && (
-        <button type="button" className="menu-item" onClick={props.onLocation}>
-          <MapPin size={15} /> Location
-        </button>
-      )}
+      {/* A network without polls or locations gets them as text. */}
+      <button type="button" className="menu-item" onClick={props.onPoll}>
+        <Vote size={15} /> Poll
+        {!chat.capabilities.polls && <span className="hint">As text</span>}
+      </button>
+      <button type="button" className="menu-item" onClick={props.onLocation}>
+        <MapPin size={15} /> Location
+        {!chat.capabilities.location && <span className="hint">As a link</span>}
+      </button>
       <button
         type="button"
         className="menu-item"

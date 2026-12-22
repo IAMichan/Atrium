@@ -127,6 +127,10 @@ export interface UiState {
   /** Message to scroll to and flash once it is in the timeline. */
   highlightId: string | null
   cursorKey: string | null
+  /** Chats picked in the inbox to change together. */
+  selected: readonly string[]
+  /** Files dropped on a chat in the inbox, until its message field takes them. */
+  dropped: { key: string; files: File[] } | null
   panelOpen: boolean
   paletteOpen: boolean
   dialog: DialogState | null
@@ -185,6 +189,11 @@ export interface Actions {
   setCursor(key: string | null): void
   moveCursor(delta: 1 | -1): void
   openCursor(): void
+  /** Adds a chat to the selection or takes it out; with range, everything from the cursor to it. */
+  select(key: string, range?: boolean): void
+  clearSelection(): void
+  /** Opens a chat with these files in its message field. Nothing is sent. */
+  dropFiles(key: string, files: File[]): void
   goBack(): void
   goForward(): void
   openNextUnread(): void
@@ -254,6 +263,8 @@ export interface Actions {
   toggleMute(key?: string): void
   toggleLowPriority(key?: string): void
   archiveRead(): void
+  /** Changes every selected chat that is still in the list, then ends the selection. */
+  changeSelected(change: 'archive' | 'read' | 'mute'): void
   setLabels(key: string, labels: string[]): Promise<void>
   /** Runs a change on the network and puts the resulting chat in place. */
   changeChat(run: Promise<Chat>, done?: string): Promise<boolean>

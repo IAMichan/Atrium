@@ -1,8 +1,15 @@
-import { ArrowLeft, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, Search, X } from 'lucide-react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { HOTKEYS, comboOf, showCombo } from '@/lib/hotkeys'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
-import { matches } from './commands'
 import { AboutSettings } from './settings-parts/About'
 import { AccountsSettings } from './settings-parts/Accounts'
 import { appearanceEntries } from './customize/AppearanceSettings'
@@ -15,7 +22,13 @@ import { ShortcutSettings } from './settings-parts/Shortcuts'
 import { SystemSettings } from './settings-parts/System'
 import { SyncSettings } from './sync'
 import { WritingSettings } from './settings-parts/Writing'
-import { SECTION_TITLES, type SettingEntry } from './settings-parts/kit'
+import {
+  SECTION_HINTS,
+  SECTION_ICONS,
+  SECTION_TITLES,
+  type SettingEntry,
+} from './settings-parts/kit'
+import { searchSettings } from './settings-parts/search'
 
 const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   accounts: () => <AccountsSettings />,
@@ -31,18 +44,10 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   about: () => <AboutSettings />,
 }
 
-const ORDER: SettingsSection[] = [
-  'accounts',
-  'sync',
-  'appearance',
-  'privacy',
-  'notifications',
-  'writing',
-  'labels',
-  'shortcuts',
-  'extras',
-  'system',
-  'about',
+const MENU: { title: string; sections: SettingsSection[] }[] = [
+  { title: 'Connections', sections: ['accounts', 'sync'] },
+  { title: 'Chats', sections: ['notifications', 'privacy', 'writing', 'labels'] },
+  { title: 'App', sections: ['appearance', 'shortcuts', 'extras', 'system', 'about'] },
 ]
 
 const INDEX: SettingEntry[] = [
@@ -184,24 +189,43 @@ const INDEX: SettingEntry[] = [
     title: 'Open source notices',
     words: 'licences libraries credits',
   },
+  ...HOTKEYS.map<SettingEntry>((h) => ({
+    id: `hotkey-${h.id}`,
+    section: 'shortcuts',
+    title: h.label,
+    words: 'hotkey keyboard toets sneltoets',
+  })),
 ]
 
 export function Settings() {
   const section = useStore((s) => s.settingsSection)
   const { openSettings, setView } = useStore.getState()
   const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
   const [target, setTarget] = useState<string | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const searching = query.trim() !== ''
 
-  const results = useMemo(() => {
-    const q = query.trim()
-    if (!q) return []
-    const words = (e: SettingEntry): string =>
-      `${e.title} ${e.words ?? ''} ${SECTION_TITLES[e.section]}`
-    return INDEX.filter(
-      (e) => matches(q, words(e)) || words(e).toLowerCase().includes(q.toLowerCase()),
-    )
-  }, [query])
+  const results = useMemo(() => searchSettings(INDEX, query, SECTION_TITLES), [query])
+
+  const find = (value: string): void => {
+    setQuery(value)
+    setActive(0)
+    body.current?.scrollTo({ top: 0 })
+  }
+
+  // The keys that search a chat search the settings here.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const { dialog, paletteOpen } = useStore.getState()
+      if (event.defaultPrevented || dialog || paletteOpen || comboOf(event) !== 'mod+f') return
+      event.preventDefault()
+      search.current?.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Scrolls to the setting that a search result pointed at, once its page is shown.
   useEffect(() => {
@@ -213,88 +237,155 @@ export function Settings() {
     }
     // Pages load some rows later, and rows under "More options" only exist once it is open.
     let tries = 0
-    const find = (): void => {
+    const look = (): void => {
       const el = document.getElementById(`s-${target}`)
       if (el) return show(el)
-      const more = [
-        ...document.querySelectorAll<HTMLButtonElement>('.settings button[aria-expanded="false"]'),
-      ].find((b) => b.textContent?.includes('More options'))
-      more?.click()
-      if (++tries < 15) setTimeout(find, 100)
+      document.querySelector<HTMLButtonElement>('.ap-more[aria-expanded="false"]')?.click()
+      if (++tries < 15) setTimeout(look, 100)
     }
-    find()
+    look()
     setTarget(null)
   }, [target, section])
 
   const go = (entry: SettingEntry): void => {
-    setQuery('')
+    find('')
     openSettings(entry.section)
     setTarget(entry.id)
+  }
+
+  const onSearchKey = (e: ReactKeyboardEvent): void => {
+    if (e.key === 'Escape' && query) {
+      e.stopPropagation()
+      find('')
+    } else if (e.key === 'Enter' && results[active]) go(results[active])
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && results.length > 0) {
+      e.preventDefault()
+      const next = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length
+      setActive(next)
+      document.getElementById(`found-${next}`)?.scrollIntoView({ block: 'nearest' })
+    }
   }
 
   const page = PAGES[section] ?? PAGES.accounts
   return (
     <main className="settings">
       <nav aria-label="Settings">
-        <button className="btn" type="button" onClick={() => setView('inbox')}>
-          <ArrowLeft size={15} /> Inbox
-        </button>
-        <h1>Settings</h1>
-        <label className="settings-search">
+        <header>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="Back to the inbox"
+            title="Back to the inbox"
+            onClick={() => setView('inbox')}
+          >
+            <ArrowLeft size={17} aria-hidden="true" />
+          </button>
+          <h1>Settings</h1>
+        </header>
+        <div className="settings-search">
           <Search size={15} aria-hidden="true" />
           <input
-            type="search"
+            ref={search}
+            type="text"
+            role="combobox"
+            aria-expanded={searching}
+            aria-controls="settings-found"
+            aria-activedescendant={searching && results[active] ? `found-${active}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
             value={query}
-            placeholder="Search settings"
+            placeholder="Search"
             aria-label="Search settings"
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && query) {
-                e.stopPropagation()
-                setQuery('')
-              } else if (e.key === 'Enter' && results[0]) go(results[0])
-            }}
+            onChange={(e) => find(e.target.value)}
+            onKeyDown={onSearchKey}
           />
-        </label>
-        {ORDER.filter((id) => PAGES[id]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="settings-tab"
-            aria-current={!query && section === id ? 'page' : undefined}
-            onClick={() => {
-              setQuery('')
-              openSettings(id)
-              body.current?.scrollTo({ top: 0 })
-            }}
-          >
-            {SECTION_TITLES[id]}
-          </button>
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                find('')
+                search.current?.focus()
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="kbd" aria-hidden="true">
+              {showCombo('mod+f')}
+            </span>
+          )}
+        </div>
+        {MENU.map((group) => (
+          <div className="settings-group" role="group" aria-label={group.title} key={group.title}>
+            <span className="settings-group-title" aria-hidden="true">
+              {group.title}
+            </span>
+            {group.sections.map((id) => {
+              const Icon = SECTION_ICONS[id]
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="settings-tab"
+                  aria-current={!searching && section === id ? 'page' : undefined}
+                  onClick={() => {
+                    find('')
+                    openSettings(id)
+                  }}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span className="truncate">{SECTION_TITLES[id]}</span>
+                </button>
+              )
+            })}
+          </div>
         ))}
       </nav>
       <div className="settings-body scroll" ref={body}>
         <div>
-          {query.trim() ? (
+          {searching ? (
             <>
-              <h2>Results</h2>
-              {results.length === 0 ? (
-                <p className="fine">No setting matches “{query.trim()}”.</p>
-              ) : (
-                <ul className="search-results">
-                  {results.map((e) => (
-                    <li key={e.id}>
-                      <button type="button" onClick={() => go(e)}>
-                        <b>{e.title}</b>
-                        <span>{SECTION_TITLES[e.section]}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              <header>
+                <h2>Results</h2>
+              </header>
+              {results.length === 0 && (
+                <p className="fine" role="status">
+                  No setting matches “{query.trim()}”.
+                </p>
               )}
+              <ul
+                className="search-results"
+                id="settings-found"
+                role="listbox"
+                aria-label="Results"
+                hidden={results.length === 0}
+              >
+                {results.map((e, i) => {
+                  const Icon = SECTION_ICONS[e.section]
+                  return (
+                    <li
+                      key={e.id}
+                      id={`found-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      onMouseMove={() => setActive(i)}
+                      onClick={() => go(e)}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      <b className="truncate">{e.title}</b>
+                      <span>{SECTION_TITLES[e.section]}</span>
+                    </li>
+                  )
+                })}
+              </ul>
             </>
           ) : (
             <>
-              <h2>{SECTION_TITLES[section]}</h2>
+              <header>
+                <h2>{SECTION_TITLES[section]}</h2>
+                {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
+              </header>
               {page?.()}
             </>
           )}

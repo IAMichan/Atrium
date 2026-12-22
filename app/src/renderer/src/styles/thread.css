@@ -758,11 +758,6 @@
   padding-inline: 4px;
 }
 
-.emoji-scroll section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 200px;
-}
-
 .emoji-scroll h3 {
   padding: 8px 4px 4px;
   color: var(--muted);
@@ -772,7 +767,7 @@
 
 .emoji-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   font-size: 22px;
 }
 

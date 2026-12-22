@@ -27,29 +27,12 @@ export function PollDialog({ chatId, out }: { chatId: string; out: Partial<Outgo
     focusNext.current = null
   }, [options.length])
 
-  if (!caps?.polls) {
-    return (
-      <Modal
-        label="Poll"
-        title="Poll"
-        width={380}
-        onClose={closeDialog}
-        onSubmit={closeDialog}
-        foot={
-          <button type="submit" className="btn primary">
-            Close
-          </button>
-        }
-      >
-        <Empty>This chat does not support polls.</Empty>
-      </Modal>
-    )
-  }
-
+  // A network without polls gets the poll as a numbered list, which nobody can vote on.
+  const native = !!caps?.polls
   const filled = options.map((o) => o.trim()).filter(Boolean)
   const unique = new Set(filled.map((o) => o.toLowerCase())).size === filled.length
   const valid = question.trim() !== '' && filled.length >= MIN_OPTIONS && unique
-  const forcedMultiple = !!caps.poll_multiple_only
+  const forcedMultiple = !!caps?.poll_multiple_only
 
   const setOption = (i: number, value: string): void =>
     setOptions((list) => list.map((o, j) => (j === i ? value : o)))
@@ -81,7 +64,13 @@ export function PollDialog({ chatId, out }: { chatId: string; out: Partial<Outgo
     <Modal
       label="Create poll"
       title="Create a poll"
-      sub={unique || filled.length < 2 ? 'Everyone in the chat can vote.' : undefined}
+      sub={
+        !native
+          ? 'This network has no polls, so it goes as a numbered list. People answer in the chat.'
+          : unique || filled.length < 2
+            ? 'Everyone in the chat can vote.'
+            : undefined
+      }
       width={440}
       onClose={closeDialog}
       onSubmit={send}
@@ -149,7 +138,7 @@ export function PollDialog({ chatId, out }: { chatId: string; out: Partial<Outgo
           {options.length} of {max} answers. Enter in the last answer adds another.
         </p>
       </div>
-      {forcedMultiple ? (
+      {!native ? null : forcedMultiple ? (
         <p className="dlg-note">This network always lets people choose more than one answer.</p>
       ) : (
         <label className="dlg-check">
@@ -191,7 +180,8 @@ function PlacePreview({ place }: { place: GeoLocation }) {
 }
 
 export function LocationDialog({ chatId }: { chatId: string }) {
-  const canSend = useStore((s) => s.chats[chatId]?.capabilities.location)
+  // A network without locations gets a map link instead.
+  const native = useStore((s) => !!s.chats[chatId]?.capabilities.location)
   const [input, setInput] = useState('')
   const [name, setName] = useState('')
   const [fromDevice, setFromDevice] = useState<GeoLocation | null>(null)
@@ -202,25 +192,6 @@ export function LocationDialog({ chatId }: { chatId: string }) {
   const parsed = useMemo(() => (input.trim() ? parseLocation(input) : null), [input])
   const place = parsed ?? fromDevice
   const unclear = input.trim() !== '' && !parsed
-
-  if (!canSend) {
-    return (
-      <Modal
-        label="Location"
-        title="Share a location"
-        width={380}
-        onClose={closeDialog}
-        onSubmit={closeDialog}
-        foot={
-          <button type="submit" className="btn primary">
-            Close
-          </button>
-        }
-      >
-        <Empty>This chat cannot receive locations.</Empty>
-      </Modal>
-    )
-  }
 
   const locate = (): void => {
     if (!navigator.geolocation) {
@@ -255,7 +226,11 @@ export function LocationDialog({ chatId }: { chatId: string }) {
     <Modal
       label="Share a location"
       title="Share a location"
-      sub="Paste a link from a map app, or type coordinates such as 52.3702, 4.8952."
+      sub={
+        native
+          ? 'Paste a link from a map app, or type coordinates such as 52.3702, 4.8952.'
+          : 'Paste a link from a map app, or type coordinates such as 52.3702, 4.8952. This network has no locations, so it goes as a map link.'
+      }
       width={440}
       onClose={closeDialog}
       onSubmit={send}

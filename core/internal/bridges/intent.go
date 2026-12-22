@@ -89,8 +89,8 @@ func (in *intent) SendState(ctx context.Context, roomID id.RoomID, evtType event
 		}
 	}
 	switch evtType {
-	case event.StateBridge, event.StateHalfShotBridge, event.StateBeeperDisappearingTimer, event.StateBeeperRoomFeatures, event.StatePowerLevels:
-		// The portal changed: a request was accepted, a timer was set, ...
+	case event.StateRoomAvatar, event.StateBridge, event.StateHalfShotBridge, event.StateBeeperDisappearingTimer, event.StateBeeperRoomFeatures, event.StatePowerLevels:
+		// The portal changed: a request was accepted, a timer was set, a community got a photo, ...
 		in.mx.queueResolve(roomID)
 	}
 	return &mautrix.RespSendEvent{EventID: newEventID()}, nil

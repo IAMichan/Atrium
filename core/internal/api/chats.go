@@ -387,10 +387,9 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, chat *model.Ch
 	if raw := fields["waveform"]; raw != "" && (json.Unmarshal([]byte(raw), &up.Waveform) != nil || len(up.Waveform) > 256) {
 		return nil, badRequest("Invalid waveform")
 	}
-	up.Voice, up.Sticker = fields["voice"] == "true", fields["sticker"] == "true"
-	if (up.Voice && !chat.Capabilities.Voice) || (up.Sticker && !chat.Capabilities.Stickers) {
-		return nil, badRequest("This network does not support this kind of file")
-	}
+	// A network without voice messages or stickers gets them as an ordinary file.
+	up.Voice = fields["voice"] == "true" && chat.Capabilities.Voice
+	up.Sticker = fields["sticker"] == "true" && chat.Capabilities.Stickers
 	up.DurationMS, _ = strconv.Atoi(fields["duration_ms"])
 	up.Width, _ = strconv.Atoi(fields["width"])
 	up.Height, _ = strconv.Atoi(fields["height"])

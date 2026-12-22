@@ -8,14 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
+- Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
+- Hold Ctrl or Cmd to see which number opens which of the first nine chats.
+- Drop files on a chat in the inbox: it opens with the files in the message field. Nothing is sent until you do.
+- Long messages are folded, with Show more for the rest. A search hit opens them by itself.
+- Chats you have read are quieter in the inbox, and the message field has its text on top and its buttons below. Compact keeps it on one line.
 - Esc closes the open chat, also from the message field. What you typed stays as a draft.
 - Microsoft Teams: sign in on the Microsoft page or with a code in your browser, for work, school and personal accounts. Direct, group and meeting chats come in, and channels start under Low priority. No calls or meetings. Not yet tested with a real account.
+- Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
 - Status updates have their own page, with a full-window viewer, instead of a chat in the inbox. Looking at one tells nobody.
 - Read privately by default: one switch in Settings, Privacy hides that you read and type in every chat, also new ones. You can still choose differently for one chat.
 - Lines beside a chat that jump to where the conversation picked up again, with a preview of what was said.
 - When a message was read and by whom, the time between sending and editing, and how far your last message got in the inbox.
 - An Infaris look in Settings, Appearance: warm graphite or paper, one red and straight corners.
+- Atrium stickers: a pack of sixteen of our own, in the sticker tab next to the ones people sent you.
+- Polls, locations, stickers and voice messages work on every network. Where a network lacks one, a poll goes as a numbered list, a location as a map link, and a sticker or voice message as an ordinary picture or audio file.
 - A Zinc look in Settings, Appearance, in the manner of T3 Code: black or near-white, neutral greys, one blue, a two-line message field and your own messages in grey.
 - Network logos can be quiet: one colour, without a coloured tile. They are in their own colours unless you pick Quiet in Settings, Appearance, Logo colours.
 - Desktop app (Electron, React) and local core `atriumd` (Go, SQLite) with built-in connectors for WhatsApp, Telegram, Instagram, Messenger, Slack, LinkedIn, Google Messages, X and Bluesky. Not yet tested with real accounts on every network.
@@ -30,7 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tests for the shared app logic (Vitest) and the core (Go).
 - CI, release, CodeQL and Scorecard workflows, issue forms and a pull request template.
 - Discord: sign in with a QR code, the website, or email and password. Direct messages come in by themselves; you choose which servers do, and their channels start under Low priority.
-- Signal, in a build you make yourself with `core/scripts/build-signal.ps1` ([docs/signal.md](docs/signal.md)). The normal build stays pure Go and lists it as planned.
+- Signal. The installers have it; a core you build with `make core` stays pure Go and lists it as planned, see [docs/signal.md](docs/signal.md) for the build with Signal.
 - Send to T3 Code, when it is on your computer: puts messages, with your question and their files, in the message box of the thread you had open last, another one or a new one. The middle mouse button on a message, or the button next to it, does it at once for the thread you had open last. Nothing is sent until you do that there.
 - Dutch. The interface follows the language of your computer, or pick one under Settings, System. Times you type for a reminder work in Dutch too ("vrijdag 9 uur"). Account and sync is still in English.
 - WhatsApp files over 25 MB wait until you click Download, also after a restart, and Atrium asks your phone for them when they left the servers. Smaller ones still come in by themselves, now after the message instead of before it.
@@ -55,10 +64,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
+- When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.
+- "Copy text" and the other copy buttons work again in the desktop app. They always said "Could not copy".
+- Slack: signing in on the website comes first now, and a captcha that expired or failed in the sign-in window makes room for a new one instead of staying stuck.
 - With two accounts on one network in the same group, a message from the one no longer shows up as your own in the chat of the other. It counts as unread and sends a notification again, and the member list shows the other account as a member.
 - The sync server answers health checks on its bare address too, so an uptime monitor no longer reports a working server as down.
+- The emoji list opens right away. The first time after a start it could freeze the window for seconds, because every emoji was drawn at once; now only the rows in view are. A category button also jumps to the start of its category.
 - A photo or video that did not load once no longer stays on "Not available". Atrium loads it again by itself, and after a few tries a click does it.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.
+- WhatsApp: a group in a community that has no photo of its own, such as the announcements, shows the photo of the community. A group photo that is new or changed no longer goes missing.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
 - On a Mac, Atrium no longer keeps loading after an update while macOS waits for access to the keychain.
 - An avatar without a photo no longer shows a broken character when the name has an emoji; a name of only emoji shows that emoji, and a phone number shows a person.

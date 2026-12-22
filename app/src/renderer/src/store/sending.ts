@@ -1,6 +1,7 @@
 import { getClient } from '@/api/session'
 import type { Attachment, Chat, Message, Outgoing } from '@/api/types'
 import { newTxnId } from '@/lib/id'
+import { mapUrl } from '@/lib/location'
 import { markFailed, omit, removeMessage, upsertMessages } from './reducers'
 import { conversationKeyOfChat } from './selectors'
 import type { Get, Set } from './slice'
@@ -118,7 +119,8 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       if (!chat) return
       const attachment: Attachment = {
         id: newTxnId(),
-        kind: options.sticker ? 'sticker' : attachmentKind(file.type),
+        // A network without stickers gets a sticker as a picture.
+        kind: options.sticker && chat.capabilities.stickers ? 'sticker' : attachmentKind(file.type),
         mime: file.type || 'application/octet-stream',
         name: file.name,
         size: file.size,
@@ -137,7 +139,9 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     async sendSticker(chatId, sticker) {
       const chat = get().chats[chatId]
       if (!chat) return
-      await deliver(chat, {}, { kind: 'media', attachments: [sticker] }, (o) =>
+      // A network without stickers gets the sticker as a picture.
+      const shown = chat.capabilities.stickers ? sticker : { ...sticker, kind: 'image' as const }
+      await deliver(chat, {}, { kind: 'media', attachments: [shown] }, (o) =>
         getClient().sendMessage(chatId, { ...o, media_id: sticker.id, sticker: true }),
       )
     },
@@ -158,17 +162,25 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         total_voters: 0,
         closed: false,
       }
-      await deliver(chat, out, { poll: shown }, (o) =>
-        getClient().sendPoll(chatId, { ...o, ...poll }),
-      )
+      // A network without polls gets a numbered list; the core writes the same text.
+      const partial = chat.capabilities.polls
+        ? { poll: shown }
+        : {
+            text: [`📊 ${poll.question}`, ...poll.options.map((o, i) => `${i + 1}. ${o}`)].join(
+              '\n',
+            ),
+          }
+      await deliver(chat, out, partial, (o) => getClient().sendPoll(chatId, { ...o, ...poll }))
     },
 
     async sendLocation(chatId, place) {
       const chat = get().chats[chatId]
       if (!chat) return
-      await deliver(chat, {}, { location: place }, (o) =>
-        getClient().sendLocation(chatId, { ...o, ...place }),
-      )
+      // A network without locations gets a map link; the core writes the same text.
+      const partial = chat.capabilities.location
+        ? { location: place }
+        : { text: [place.name, mapUrl(place)].filter(Boolean).join('\n') }
+      await deliver(chat, {}, partial, (o) => getClient().sendLocation(chatId, { ...o, ...place }))
     },
 
     async forward(message, chatIds) {

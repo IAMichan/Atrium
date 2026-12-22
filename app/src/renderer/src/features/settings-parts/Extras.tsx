@@ -126,15 +126,10 @@ export function ExtrasSettings() {
 
   return (
     <>
-      <p className="fine">
-        These are optional and off by default. Atrium works fully without them, and nothing leaves
-        your computer until you add a key.
-      </p>
-      <Group title="AI help">
-        <Row
-          title="What it does"
-          hint="Summarise a chat, translate a message and turn voice messages into text. It uses a service you choose, with your own key."
-        />
+      <Group
+        title="AI help"
+        hint="Summarise a chat, translate a message and turn voice messages into text. It uses a service you choose, with your own key."
+      >
         <TextSetting
           id="ai-url"
           title="Service address"

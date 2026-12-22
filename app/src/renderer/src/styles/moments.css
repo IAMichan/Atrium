@@ -198,3 +198,22 @@ button.seen:hover {
   color: var(--text);
   font-weight: var(--fw-medium);
 }
+
+/* A long message, cut off until you ask for the rest */
+.msg-text.folded {
+  display: block;
+  max-height: 260px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+
+.msg-fold {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.msg-fold:hover {
+  text-decoration: underline;
+}

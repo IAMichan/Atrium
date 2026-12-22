@@ -33,6 +33,9 @@ type UiActions = Pick<
   | 'dismissToast'
   | 'moveCursor'
   | 'openCursor'
+  | 'select'
+  | 'clearSelection'
+  | 'dropFiles'
   | 'closeOverlays'
   | 'setTheme'
   | 'toggleTheme'
@@ -41,6 +44,8 @@ type UiActions = Pick<
 
 let toastId = 0
 
+const NONE: readonly string[] = []
+
 export function createUiActions(set: Set, get: Get): UiActions {
   return {
     setView: (view) => set({ view, signInTo: null }),
@@ -48,7 +53,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
     openSettings: (section) =>
       set((s) => ({ view: 'settings', settingsSection: section ?? s.settingsSection })),
     setTab(tab) {
-      set({ tab, view: 'inbox' })
+      set({ tab, view: 'inbox', selected: NONE })
       if (tab !== 'archived') return
       void getClient()
         .chats({ filter: 'archived', limit: 200 })
@@ -60,8 +65,9 @@ export function createUiActions(set: Set, get: Get): UiActions {
         networkFilter,
         accountFilter: networkFilter ? (account ?? null) : null,
         view: 'inbox',
+        selected: NONE,
       }),
-    setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox' }),
+    setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox', selected: NONE }),
     setPanelOpen: (panelOpen) => {
       set({ panelOpen, side: null })
       get().setPref('panelOpen', panelOpen)
@@ -90,6 +96,34 @@ export function createUiActions(set: Set, get: Get): UiActions {
     openCursor() {
       const key = get().cursorKey
       if (key) get().openConversation(key)
+    },
+
+    select(key, range) {
+      const s = get()
+      const from = s.cursorKey ?? s.activeKey
+      if (range && from) {
+        const keys = visibleConversations(s, Date.now()).map((c) => c.key)
+        const [a, b] = [keys.indexOf(from), keys.indexOf(key)]
+        if (a >= 0 && b >= 0) {
+          // The cursor stays where the range began, so another Shift click changes its end.
+          set({ cursorKey: from, selected: keys.slice(Math.min(a, b), Math.max(a, b) + 1) })
+          return
+        }
+      }
+      set({
+        cursorKey: key,
+        selected: s.selected.includes(key)
+          ? s.selected.filter((k) => k !== key)
+          : [...s.selected, key],
+      })
+    },
+
+    clearSelection: () => set({ selected: NONE }),
+
+    dropFiles(key, files) {
+      if (files.length === 0) return
+      get().openConversation(key)
+      set({ dropped: { key, files } })
     },
 
     goBack() {
@@ -124,6 +158,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
       if (s.lightbox) set({ lightbox: null })
       else if (s.paletteOpen) set({ paletteOpen: false })
       else if (s.dialog) set({ dialog: null })
+      else if (s.view === 'inbox' && s.selected.length > 0) set({ selected: NONE })
       else if (s.replyTo || s.editing) set({ replyTo: null, editing: null })
       else if (s.side) set({ side: null })
       else if (s.view !== 'inbox') set({ view: 'inbox' })

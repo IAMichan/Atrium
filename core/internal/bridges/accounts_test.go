@@ -66,6 +66,7 @@ func TestTwoAccountsOfOneNetworkStayApart(t *testing.T) {
 		msgs, _, err := st.ListMessages(ctx, []string{c.ID}, 0, 50)
 		return c, err == nil && len(textsOf(msgs)) == 2
 	})
+	daveChat = chatOf(t, st, daveAccount, "Team") // again: the last message may have come after the first look
 	if aliceChat.ID == daveChat.ID {
 		t.Fatal("the group of both accounts is one chat")
 	}

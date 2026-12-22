@@ -22,7 +22,7 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky and Discord are built in. Signal works in a build you make yourself ([signal.md](signal.md)). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord and Signal are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can my account be banned?
 
@@ -30,7 +30,7 @@ It can. Atrium is not an official app of any network. Networks may limit, lock o
 
 ## What works with Microsoft Teams?
 
-Direct, group and meeting chats, and the channels of your teams, with files, reactions, edits, mentions and older messages. Channels start under Low priority, so they do not fill your inbox. Calls, meetings, stickers and polls do not work. Atrium cannot see whether others read your message.
+Direct, group and meeting chats, and the channels of your teams, with files, reactions, edits, mentions and older messages. Channels start under Low priority, so they do not fill your inbox. Calls and meetings do not work. A sticker goes as a picture, a poll as a numbered list and a location as a map link. Atrium cannot see whether others read your message.
 
 Work, school and personal accounts can sign in. Personal accounts are the least tested. Atrium signs in as the Teams app itself, so nobody has to register an app at Microsoft, but your organisation can see the sign-in in its logs and can block it. For an account of your employer or a customer, ask first whether an unofficial client is allowed: the messages are kept in a plain database on your computer (see [privacy.md](privacy.md)).
 
@@ -44,9 +44,9 @@ No. Names and logos belong to their owners and are only used to show which netwo
 
 Telegram wants every app to use its own `api_id` and `api_hash`. You make them yourself, for free, at my.telegram.org. Atrium asks once and keeps them on your computer.
 
-## Why is Signal not in the downloads?
+## Why is Signal missing in my own build?
 
-Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. [signal.md](signal.md) has a script for Windows.
+Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. The installers have it; [signal.md](signal.md) has the scripts to do the same.
 
 ## Does Atrium use Matrix?
 

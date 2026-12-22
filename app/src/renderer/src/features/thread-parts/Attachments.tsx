@@ -90,6 +90,7 @@ function Tile({
     <button
       type="button"
       className="media"
+      data-attachment={a.id}
       style={style}
       aria-label={gaveUp ? 'Try again' : `Open ${label}`}
       onClick={() => (gaveUp ? loadAgain() : openInViewer(message, a))}
@@ -272,6 +273,7 @@ export function AttachmentList({ message }: { message: Message }) {
         <img
           key={a.id}
           className="sticker"
+          data-attachment={a.id}
           src={srcOf(a, 200)}
           alt={displayName(a.name) || 'Sticker'}
           loading="lazy"

@@ -82,8 +82,16 @@ export function BackupGroup() {
         hint="One encrypted file with your chats, accounts, labels and reminders. Nobody can open it without the password, and nobody can recover a password you forget."
         stacked
       >
-        {field('Password for this backup', password, setPassword, () => undefined, 'new-password')}
-        {field('The same password again', again, setAgain, () => void backup(), 'new-password')}
+        <div className="secret">
+          {field(
+            'Password for this backup',
+            password,
+            setPassword,
+            () => undefined,
+            'new-password',
+          )}
+          {field('The same password again', again, setAgain, () => void backup(), 'new-password')}
+        </div>
         <button
           type="button"
           className="btn"

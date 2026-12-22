@@ -3,9 +3,10 @@
 # registry, updates, /S and /D) stays with electron-builder, only the pages are ours.
 #
 # electron-builder expands these macros: customPageAfterChangeDir, customFinishPage, customInstall,
-# customUnWelcomePage, customUninstallPage, customInstallMode and customHeader. The file is compiled
-# twice, for the installer and with BUILD_UNINSTALLER for the uninstaller. Warnings are errors, so
-# everything is defined only where it is used.
+# customUnWelcomePage, customUninstallPage, customInstallMode, customCheckAppRunning and
+# customHeader. An update the app starts itself (--updated) asks nothing: progress, then the app.
+# The file is compiled twice, for the installer and with BUILD_UNINSTALLER for the uninstaller.
+# Warnings are errors, so everything is defined only where it is used.
 #
 # All sizes are pixels at 100%; AtPx scales them to the screen. The window:
 #   270 px picture (installer-side.png) | page, 378 px wide with 36 px around it
@@ -379,6 +380,40 @@ ManifestDPIAware true
   System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w r0, i 0x50000000, i 0, i R2, i R3, i R4, p R5, p 0, p 0, p 0)p.R0'
 !macroend
 
+# ---- Shared: is Atrium still running? ----
+
+# Replaces the check of electron-builder, which starts PowerShell three times (3 to 6 s each, so
+# up to half a minute per update counting the old uninstaller). tasklist answers at once. Only the
+# app counts: its core (atriumd) stops with it, and that name may also be a core run from source.
+# On an update the app has already quit, so this mostly finds nothing.
+!macro customCheckAppRunning
+  StrCpy $R1 0
+  ${Do}
+    nsExec::Exec `"$CmdPath" /C tasklist /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
+    Pop $R0
+    ${If} $R0 != 0
+      ${Break}
+    ${EndIf}
+    ${If} $R1 == 0
+    ${AndIfNot} ${isUpdated}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK +2
+      Quit
+    ${EndIf}
+    ${If} $R1 == 0
+      DetailPrint "$(appClosing)"
+    ${EndIf}
+    nsExec::Exec `"$CmdPath" /C taskkill /F /FI "USERNAME eq %USERNAME%" /IM "${APP_EXECUTABLE_FILENAME}"`
+    Pop $R0
+    Sleep 500
+    IntOp $R1 $R1 + 1
+    ${If} $R1 > 10
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY +2
+      Quit
+      StrCpy $R1 1
+    ${EndIf}
+  ${Loop}
+!macroend
+
 # ---- Installer ----
 
 # Our page asks who the app is for, so the page of electron-builder is never shown. It has
@@ -411,6 +446,10 @@ ManifestDPIAware true
     ${EndIf}
 
     ReadRegStr $AtOldVersion SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+    # An update the app started itself: nothing to ask, straight to the progress.
+    ${If} ${isUpdated}
+      Abort
+    ${EndIf}
     ${AtPageBegin}
 
     ${If} $AtOldVersion == ""
@@ -537,8 +576,13 @@ ManifestDPIAware true
   FunctionEnd
 
   Function AtInstalling
-    Push "$(AtBusyTitle)"
-    Push "$(AtBusyText)"
+    ${If} ${isUpdated}
+      Push "$(AtUpdatingTitle)"
+      Push "$(AtUpdatingText)"
+    ${Else}
+      Push "$(AtBusyTitle)"
+      Push "$(AtBusyText)"
+    ${EndIf}
     Call AtProgress
   FunctionEnd
 
@@ -560,6 +604,14 @@ ManifestDPIAware true
 
 !macro customFinishPage
   Function AtFinish
+    # An update the app started: open it again at once instead of asking. The window stays until
+    # then: Windows checks the new files first, which can take a few seconds.
+    ${If} ${isUpdated}
+    ${AndIf} ${isForceRun}
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+      HideWindow
+      Abort
+    ${EndIf}
     !insertmacro AtLastPage
     ${AtPageBegin}
     ${If} $AtOldVersion == ""
@@ -666,6 +718,8 @@ ManifestDPIAware true
 
     ${AtText} AtBusyTitle "Installing ${N}" "${N} wordt geïnstalleerd" "${N} wird installiert" "Installation de ${N}" "Instalando ${N}"
     ${AtText} AtBusyText "This can take a minute." "Dit kan een minuut duren." "Das kann eine Minute dauern." "Cela peut prendre une minute." "Puede tardar un minuto."
+    ${AtText} AtUpdatingTitle "Updating ${N}" "${N} wordt bijgewerkt" "${N} wird aktualisiert" "Mise à jour de ${N}" "Actualizando ${N}"
+    ${AtText} AtUpdatingText "This can take a minute. ${N} opens by itself when it is done." "Dit kan een minuut duren. ${N} opent vanzelf als het klaar is." "Das kann eine Minute dauern. ${N} öffnet sich danach von selbst." "Cela peut prendre une minute. ${N} s'ouvrira tout seul ensuite." "Puede tardar un minuto. ${N} se abrirá solo al terminar."
     ${AtText} AtReadyTitle "${N} is ready" "${N} is klaar" "${N} ist bereit" "${N} est prêt" "${N} está listo"
     ${AtText} AtReadyText "Open it and add your first chat account." "Open de app en voeg je eerste chataccount toe." "Öffne die App und füge dein erstes Chat-Konto hinzu." "Ouvrez l'application et ajoutez votre premier compte." "Abre la aplicación y añade tu primera cuenta de chat."
     ${AtText} AtUpdatedTitle "${N} is up to date" "${N} is bijgewerkt" "${N} ist aktuell" "${N} est à jour" "${N} está actualizado"

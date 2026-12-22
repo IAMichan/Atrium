@@ -449,10 +449,23 @@
   min-height: 0;
 }
 
-.sticker-grid {
-  grid-template-columns: repeat(3, 1fr);
+.sticker-tab {
   height: 340px;
-  padding: 8px;
+  padding: 0 8px 8px;
+}
+
+.sticker-head {
+  margin: 0;
+  padding: 10px 4px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sticker-grid {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .gif-grid button,
@@ -481,4 +494,19 @@
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
+}
+
+/* The text on top and the tools below it. Compact keeps everything on one line. */
+:root:not([data-density='compact']) .composer-row:not(.recording) {
+  flex-wrap: wrap;
+}
+
+:root:not([data-density='compact']) .composer-row > textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding-bottom: 8px;
+}
+
+:root:not([data-density='compact']) .composer-row > textarea + * {
+  margin-left: auto;
 }
