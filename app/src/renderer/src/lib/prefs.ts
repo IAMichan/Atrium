@@ -81,8 +81,11 @@ export interface Prefs {
 }
 
 const KEY = 'atrium.prefs'
-/** Stored next to the settings. Before 2 the default accent was indigo and was saved as if chosen. */
-const DEFAULTS_VERSION = 2
+/**
+ * Stored next to the settings, because defaults are saved as if chosen. Before 2 the default accent
+ * was indigo; before 3 the network logos were quiet by default.
+ */
+const DEFAULTS_VERSION = 3
 
 export const defaultPrefs: Prefs = {
   theme: 'system',
@@ -99,7 +102,7 @@ export const defaultPrefs: Prefs = {
   font: 'inter',
   showAvatars: true,
   logoSize: 'normal',
-  logoTone: 'quiet',
+  logoTone: 'color',
   clock: 'system',
   inboxWidth: 340,
   panelSide: 'right',
@@ -132,6 +135,24 @@ export function privacyOf(prefs: Prefs, key: string): Privacy {
   const own = prefs.chats[key]?.incognito
   if (own !== undefined) return { receipts: !own, typing: !own }
   return { receipts: !prefs.hideReceipts, typing: !prefs.hideTyping }
+}
+
+/** Every chat is read privately, except those with their own choice. */
+export const privateByDefault = (prefs: Prefs): boolean => prefs.hideReceipts && prefs.hideTyping
+
+/** Changes the choices for one chat. Undefined goes back to the general setting. */
+export function withChatPref(prefs: Prefs, key: string, patch: ChatPrefs): Prefs['chats'] {
+  const { [key]: old, ...rest } = prefs.chats
+  const own = Object.fromEntries(
+    Object.entries({ ...old, ...patch }).filter(([, value]) => value !== undefined),
+  )
+  return Object.keys(own).length > 0 ? { ...rest, [key]: own } : rest
+}
+
+/** Hides or shows reading and typing in one chat; only a difference with the general setting is kept. */
+export function withIncognito(prefs: Prefs, key: string, incognito: boolean): Prefs['chats'] {
+  const general = prefs.hideReceipts === incognito && prefs.hideTyping === incognito
+  return withChatPref(prefs, key, { incognito: general ? undefined : incognito })
 }
 
 export function isQuiet(prefs: Prefs, now: number): boolean {
@@ -171,9 +192,9 @@ export function loadPrefs(): Prefs {
   for (const [name, fallback] of Object.entries(defaultPrefs)) {
     if (sameKind(fallback, stored[name])) prefs[name] = stored[name]
   }
-  if (stored.defaultsVersion !== DEFAULTS_VERSION && prefs.accent === 'indigo') {
-    prefs.accent = DEFAULT_ACCENT
-  }
+  const version = typeof stored.defaultsVersion === 'number' ? stored.defaultsVersion : 1
+  if (version < 2 && prefs.accent === 'indigo') prefs.accent = DEFAULT_ACCENT
+  if (version < 3) prefs.logoTone = defaultPrefs.logoTone
   return prefs as unknown as Prefs
 }
 export const savePrefs = (prefs: Prefs): void =>

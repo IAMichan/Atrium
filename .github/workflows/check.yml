@@ -1,6 +1,6 @@
 name: Check a release
 
-# Downloads a published release the way people get it and checks its files. Called by beta.yml
+# Downloads a published release the way people get it and checks its files. Called by make-beta.yml
 # and stable.yml.
 on:
   workflow_call:

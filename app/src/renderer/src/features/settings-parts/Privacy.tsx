@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useAllConversations } from '@/hooks/useConversations'
 import { useStore } from '@/store'
+import { privateByDefault } from '@/lib/prefs'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { Group, Row, Switch } from './kit'
 
@@ -21,7 +22,7 @@ function useMissing(feature: 'read_receipts' | 'typing'): string {
 export function PrivacySettings() {
   const prefs = useStore((s) => s.prefs)
   const conversations = useAllConversations()
-  const { setPref } = useStore.getState()
+  const { setPref, setChatPref, setPrivateByDefault } = useStore.getState()
   const noReceipts = useMissing('read_receipts')
   const noTyping = useMissing('typing')
   const own = Object.entries(prefs.chats).filter(([, c]) => c.incognito !== undefined)
@@ -29,6 +30,13 @@ export function PrivacySettings() {
   return (
     <>
       <Group title="When you read">
+        <Switch
+          id="read-privately"
+          title="Read privately by default"
+          hint="Others do not see that you read or type, in every chat, also new ones. You can still choose differently for one chat."
+          checked={privateByDefault(prefs)}
+          onChange={setPrivateByDefault}
+        />
         <Switch
           id="hide-receipts"
           title="Hide read receipts"
@@ -74,11 +82,7 @@ export function PrivacySettings() {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => {
-                    const rest = { ...prefs.chats }
-                    delete rest[key]
-                    setPref('chats', rest)
-                  }}
+                  onClick={() => setChatPref(key, { incognito: undefined })}
                 >
                   Use the general setting
                 </button>

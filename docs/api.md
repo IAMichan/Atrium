@@ -98,6 +98,35 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 A step can also carry `error` (the network rejected the last answer, the same step can be retried) and `help_url`. Some networks need one-time setup before the first login (for example personal API keys for Telegram). That arrives as an ordinary `user_input` step. Every step change is also published as a `login.updated` event.
 
+### AI agents
+
+How an agent uses this is in [ai-agents.md](ai-agents.md). The app uses these routes:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/agent-access` | | `{enabled, command, args}`. `command` with `args` is the MCP server an agent starts. |
+| `PUT /v1/agent-access` | `{enabled}` | The same. Off removes the key and declines all open requests. |
+| `GET /v1/agent-requests` | | The open requests, oldest first: `{id, action: "add" \| "remove" \| "move", network, flow_id?, account_id?, source?, accounts?: [{network, label?}], status, created_at}`. |
+| `POST /v1/agent-requests/{id}` | `{status: "accepted" \| "done" \| "declined", account_id?}` | The request. The core only passes the answer on: the client does the sign-in or removal itself. `409 finished` when it was already finished. |
+
+The agent key opens only these, and `403` for everything else. The API token does not open them.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/agent/networks`, `GET /v1/agent/accounts` | | As `/v1/networks` and `/v1/accounts`. |
+| `PATCH /v1/agent/accounts/{id}` | `{custom_name}` | The account. |
+| `POST /v1/agent/accounts/{id}/reconnect` | | The account. |
+| `POST /v1/agent/requests` | `{action: "add", network, flow_id?}` `{action: "remove", account_id}` or `{action: "move", source?: "beeper", accounts?: [{network, label?}]}` (1 to 50 accounts, unless there is a source) | The request, `waiting`. The same question twice gives the open request. At most 10 open, each waits 15 minutes for a first answer. |
+| `GET /v1/agent/requests/{id}` | | The request, when it is finished or after 25 seconds. |
+
+### Accounts from another app
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/import/beeper` | | `{id, url}`. Open `url` in a browser: the person approves Atrium in Beeper there. `422` when Beeper does not answer on this computer. |
+| `POST /v1/import/beeper/{id}/wait` | | `{ready, accounts: [{network, name, label?, phone?, username?}]}`. Long poll of 25 seconds; call again while `ready` is false. `network` is empty when Atrium does not know it. `422` when it was refused or took over 5 minutes. |
+| `DELETE /v1/import/beeper/{id}` | | `204`. |
+
 ### People and new chats
 
 | Route | Body | Answer |
@@ -297,6 +326,7 @@ The first frame is always `hello`:
 | `reminder.fired` | the `Reminder`. Time to remind the user. |
 | `scheduled.updated` | the `Scheduled` |
 | `scheduled.removed` | `{id}` |
+| `agent.request` | an agent request, on every change |
 | `login.updated` | the `LoginStep` of a running login |
 
 Events can arrive twice, or in a different order than the messages were written (backfill brings old messages). A client should treat `message.upserted` as "set this message", and order by `timestamp`. The app does exactly that in `app/src/renderer/src/store/reducers.ts`.

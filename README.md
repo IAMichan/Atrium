@@ -59,6 +59,8 @@
 - **One person, one conversation.** Merge a friend's WhatsApp and Instagram into a single chat.
 - **Yours.** Messages, contacts and media live in a database on your computer. No Atrium account, no subscription, no telemetry.
 - **Fast.** Search runs locally: about 10 ms for a common word in a test inbox of 500,000 messages ([measurements](docs/performance.md)).
+- **Easy to switch.** Atrium reads which accounts you have in Beeper, or you tick the networks you use in another app, and takes you through the sign-ins one by one ([how it works](docs/switching.md)).
+- **Works with your AI agent.** Let Claude Code, Codex or another MCP client manage your accounts. You confirm and sign in yourself, and it cannot read or send messages ([how it works](docs/ai-agents.md)).
 - **Made for the keyboard.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to search or run a command.
 - **Open.** The whole stack is AGPL, and a [documented local API](docs/api.md) lets you script your own inbox.
 
@@ -174,7 +176,7 @@ npm run dev
 
 Contributions are welcome, and testing a network with a real account helps a lot right now. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Sync](docs/sync.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
+**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Switching](docs/switching.md) · [AI agents](docs/ai-agents.md) · [Sync](docs/sync.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
 
 ## License and credits
 

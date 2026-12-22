@@ -3,6 +3,8 @@ import { ApiError, type StreamHandle, type StreamHandlers } from './client'
 import { openReconnectingStream } from './stream'
 import type {
   Account,
+  AgentAccess,
+  AgentRequest,
   Chat,
   ChatFilter,
   ChatPatch,
@@ -11,6 +13,7 @@ import type {
   FileOptions,
   GroupSpec,
   Health,
+  ImportedAccount,
   Label,
   LoginStep,
   MergeSuggestion,
@@ -145,6 +148,23 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     waitLogin: (id: string, stepId: string, signal?: AbortSignal) =>
       post<LoginStep>(login(id, '/wait'), { step_id: stepId }, signal),
     cancelLogin: (id: string) => del(login(id)),
+
+    startBeeperImport: () => post<{ id: string; url: string }>('/v1/import/beeper'),
+    waitBeeperImport: (id: string, signal?: AbortSignal) =>
+      post<{ ready: boolean; accounts: ImportedAccount[] | null }>(
+        `/v1/import/beeper/${enc(id)}/wait`,
+        undefined,
+        signal,
+      ),
+    cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
+
+    agentAccess: () => get<AgentAccess>('/v1/agent-access'),
+    setAgentAccess: (enabled: boolean) => put<AgentAccess>('/v1/agent-access', { enabled }),
+    agentRequests: () => get<AgentRequest[]>('/v1/agent-requests'),
+    answerAgent: (
+      id: string,
+      body: { status: 'accepted' | 'done' | 'declined'; account_id?: string },
+    ) => post<AgentRequest>(`/v1/agent-requests/${enc(id)}`, body),
 
     chats: (query: { filter: ChatFilter; cursor?: string; limit?: number }) =>
       get<{ chats: Chat[]; next_cursor?: string }>('/v1/chats', { ...query }),

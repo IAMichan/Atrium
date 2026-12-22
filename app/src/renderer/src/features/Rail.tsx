@@ -270,7 +270,7 @@ export function Rail() {
       <div className="rail-foot">
         <RailButton
           label="Add account"
-          pressed={view === 'add-account'}
+          pressed={view === 'add-account' || view === 'move-accounts'}
           onClick={() => setView('add-account')}
           onTip={setTip}
         >

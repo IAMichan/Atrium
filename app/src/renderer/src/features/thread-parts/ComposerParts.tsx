@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Scheduled } from '@/api/types'
 import { useNow } from '@/hooks/useNow'
+import { privateByDefault } from '@/lib/prefs'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { omit } from '@/store/reducers'
@@ -157,6 +158,7 @@ function ScheduledItem({
 /** A quiet reminder that reading and typing are hidden in this chat. */
 export function PrivateLine({ conversationKey }: { conversationKey: string }) {
   const [tip, setTip] = useState(false)
+  const everywhere = useStore((s) => privateByDefault(s.prefs))
   const info = useRef<HTMLButtonElement>(null)
   return (
     <div className="private-line">
@@ -192,8 +194,23 @@ export function PrivateLine({ conversationKey }: { conversationKey: string }) {
               useStore.getState().toggleIncognito(conversationKey)
             }}
           >
-            Turn off
+            Turn off for this chat
           </button>
+          {!everywhere && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setTip(false)
+                useStore.getState().setPrivateByDefault(true)
+                useStore
+                  .getState()
+                  .showToast('Reading privately by default: no read receipts, no typing')
+              }}
+            >
+              Read privately by default
+            </button>
+          )}
         </Floating>
       )}
     </div>

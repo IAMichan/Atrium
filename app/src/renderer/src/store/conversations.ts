@@ -17,6 +17,7 @@ import type { Actions } from './types'
 type ConversationActions = Pick<
   Actions,
   | 'openConversation'
+  | 'closeConversation'
   | 'openChat'
   | 'openMessage'
   | 'clearHighlight'
@@ -96,6 +97,23 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
       })
       void get().loadTimeline(key)
       get().markConversationRead(key)
+    },
+
+    closeConversation() {
+      const { activeKey, soloKey } = get()
+      if (!activeKey || soloKey) return false
+      // The cursor stays on its row, so the arrows go on from there and Back opens it again.
+      set((s) => ({
+        activeKey: null,
+        cursorKey: activeKey,
+        back: [...s.back, activeKey].slice(-50),
+        ahead: [],
+        highlightId: null,
+        replyTo: null,
+        editing: null,
+        side: null,
+      }))
+      return true
     },
 
     async openReminder(reminder) {

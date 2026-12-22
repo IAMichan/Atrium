@@ -24,6 +24,9 @@ function onKeyDown(event: KeyboardEvent): void {
       // The details are a sheet in a narrow window; closing it does not change the saved choice.
       useStore.setState({ panelOpen: false })
       done()
+    } else if (!event.repeat && !document.querySelector('[data-unsent]')) {
+      // Text stays as a draft, but files and a recording would be gone with the chat.
+      if (s.closeConversation()) done()
     }
     return
   }

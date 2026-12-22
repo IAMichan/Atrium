@@ -905,6 +905,10 @@
   color: var(--muted);
   font-size: 12px;
 }
+.media-again {
+  color: var(--text);
+  text-decoration: underline;
+}
 
 .sticker {
   width: 148px;

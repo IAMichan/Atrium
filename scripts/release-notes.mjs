@@ -44,14 +44,16 @@ export function releaseNotes({ tag, repo, sizeOf, changes }) {
   ${sums} · <a href="https://github.com/${repo}/releases">all releases</a>
 </p>
 
+${changes.trim()}
+
+## Installing
+
 The builds are not signed by Apple or Microsoft yet, so your system warns you the first time:
 
 - **Windows:** choose *More info*, then *Run anyway*.
 - **Mac:** open Atrium once, then choose *Open Anyway* under System Settings, Privacy & Security.
 
 Check that a file was built from this repository with \`gh attestation verify <file> --repo ${repo}\`.
-
-${changes.trim()}
 `
 }
 

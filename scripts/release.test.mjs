@@ -52,7 +52,7 @@ test('the notes link every file and mark a beta', () => {
     assert.ok(stable.includes(`releases/download/v1.0.0/Atrium-${f}"`), f)
   assert.ok(
     stable.includes('134 MB') &&
-      stable.endsWith('## Changes\n') &&
+      stable.indexOf('## Changes') < stable.indexOf('## Installing') &&
       !stable.includes('This is a beta'),
   )
   assert.ok(make('v1.0.0-beta.1').startsWith('> **This is a beta**'))

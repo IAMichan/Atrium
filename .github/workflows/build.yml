@@ -1,7 +1,7 @@
 name: Build
 
 # Builds the core and the installers of one version, then installs and starts every
-# installer on its own system and updates it to a next version. Called by beta.yml, by stable.yml
+# installer on its own system and updates it to a next version. Called by make-beta.yml, by stable.yml
 # and by ci.yml for a pull request that touches the installers.
 on:
   workflow_call:
@@ -102,6 +102,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
+          # The changelog is made from the history and its tags.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -119,6 +121,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: npm version --no-git-tag-version --allow-same-version "$VERSION"
+      - name: Write "What's new" for the app
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node ../scripts/changelog.mjs json "$VERSION" > src/renderer/src/changelog.json
       - run: npm ci
       - run: npm run build
       # The Mac app is signed ad hoc, without a key. electron-builder would skip even that for a

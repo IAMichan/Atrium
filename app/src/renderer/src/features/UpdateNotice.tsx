@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useUpdate } from '@/hooks/useUpdate'
-import { noticeVersion } from '@/lib/update'
+import { noticeVersion, releaseUrl } from '@/lib/update'
 
 /** A small card when a new version waits. It never takes focus and can be put away. */
 export function UpdateNotice() {
@@ -16,6 +16,9 @@ export function UpdateNotice() {
           <b>
             Version {version} is {ready ? 'ready' : 'available'}
           </b>
+          <a href={releaseUrl(version)} target="_blank" rel="noreferrer">
+            What’s new
+          </a>
           <div className="update-notice-actions">
             <button type="button" className="btn" onClick={() => setDismissed(version)}>
               Later

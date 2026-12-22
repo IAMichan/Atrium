@@ -87,7 +87,7 @@ Write texts in English where they are used; do not wrap them. While the app is b
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/): `feat(core): ...`, `fix(app): ...`, `docs: ...`, `chore: ...`.
 - Sign off every commit with the Developer Certificate of Origin: `git commit -s`. This adds a `Signed-off-by:` line and states that you have the right to submit the work under the project license ([developercertificate.org](https://developercertificate.org/)).
-- Keep pull requests small and focused. Fill in the template. Update docs and `CHANGELOG.md` (Unreleased) when behavior changes.
+- Keep pull requests small and focused. Fill in the template. The title of a `feat`, `fix` or `perf` pull request ends up in "What's new" of the next beta, on GitHub and in the app, so write it for people who use Atrium. Update docs and `CHANGELOG.md` (Unreleased) when behavior changes.
 - CI must be green (`ci-ok`) before a maintainer merges. It only runs the jobs your change can affect ([scripts/ci-changes.mjs](scripts/ci-changes.mjs)); skipped jobs are fine.
 
 ## Adding a network
@@ -102,7 +102,7 @@ Contributions are licensed under AGPL-3.0-only, like the rest of the project.
 
 Releases make themselves, in two steps:
 
-1. **Beta.** After every green CI on `main` that changed the app or the core (tests and docs do not count), the Beta workflow takes the newest green commit, builds it, installs and starts every installer on Windows, macOS and Linux, updates each system to a throwaway next version, publishes the beta and checks the published files. A release that is being made is always finished first; the next one then has everything that was merged meanwhile, not one release per merge.
+1. **Beta.** After every green CI on `main` that changed the app or the core (tests and docs do not count), the Beta workflow takes the newest green commit, builds it, installs and starts every installer on Windows, macOS and Linux, updates each system to a throwaway next version, publishes the beta and checks the published files. A release that is being made is always finished first; the next one then has everything that was merged meanwhile, not one release per merge. Only the newest run waits; GitHub shows the ones it replaces as cancelled.
 2. **Stable.** On working days the Stable workflow looks at the newest beta. When it has been out for 24 hours it builds the same commit as a stable version, with the same tests, and publishes that as the latest release.
 
 If anything fails, the run stops and the last release stays the latest one.

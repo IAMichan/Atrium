@@ -16,6 +16,8 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/agent"
+	"github.com/IAMichan/atrium/core/internal/beeper"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -100,7 +102,9 @@ type Options struct {
 	Backend   Backend
 	Scheduler Scheduler
 	// Sync is the optional account and sync engine; nil when not available.
-	Sync           *sync.Engine
+	Sync *sync.Engine
+	// Agent is the switch for AI agents; nil when not available.
+	Agent          *agent.Access
 	Token          string
 	AllowedOrigins []string
 	Demo           bool
@@ -113,6 +117,9 @@ type Server struct {
 	Options
 	started time.Time
 	tickets ticketBox
+
+	agentRequests *agent.Requests
+	beeper        *beeper.Importer
 }
 
 // New creates a Server; an empty token is refused so the API can never be
@@ -122,7 +129,9 @@ func New(o Options) (*Server, error) {
 		return nil, errors.New("api: token is too short")
 	}
 	o.AllowedOrigins = append([]string{AppOrigin}, o.AllowedOrigins...)
-	return &Server{Options: o, started: time.Now()}, nil
+	s := &Server{Options: o, started: time.Now(), beeper: beeper.New()}
+	s.agentRequests = agent.NewRequests(func(r agent.Request) { o.Hub.Publish("agent.request", r) })
+	return s, nil
 }
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request) (any, error)
@@ -219,6 +228,8 @@ func (s *Server) Handler() http.Handler {
 	route("POST /v1/restore", s.restoreBackup)
 	route("DELETE /v1/restore", s.dropRestore)
 	s.syncRoutes(route)
+	s.agentRoutes(route)
+	s.importRoutes(route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)
 	return s.guard(mux)
@@ -227,6 +238,7 @@ func (s *Server) Handler() http.Handler {
 // guard enforces the three access rules: loopback Host (against DNS
 // rebinding), a known Origin when there is one, and the bearer token.
 func (s *Server) guard(next http.Handler) http.Handler {
+	agents := s.agentHandler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -252,7 +264,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if !s.authorized(r) {
+		next := next
+		if s.fromAgent(r) {
+			next = agents
+		} else if !s.authorized(r) {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "Missing or wrong token")
 			return
 		}
@@ -260,6 +275,12 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// fromAgent says whether the request carries the key for AI agents, which opens other routes.
+func (s *Server) fromAgent(r *http.Request) bool {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return ok && s.Agent != nil && s.Agent.Allows(token)
 }
 
 func (s *Server) authorized(r *http.Request) bool {
