@@ -35,6 +35,11 @@ export default tseslint.config(
     },
   },
   {
+    // Runs inside a web page, see src/main/snapchat/page.ts.
+    files: ['src/main/snapchat/inject.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['scripts/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

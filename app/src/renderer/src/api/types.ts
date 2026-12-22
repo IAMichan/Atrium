@@ -8,10 +8,12 @@ export type NetworkID =
   | 'messenger'
   | 'linkedin'
   | 'slack'
+  | 'teams'
   | 'discord'
   | 'gmessages'
   | 'twitter'
   | 'bluesky'
+  | 'snapchat'
   | (string & {})
 
 export interface LoginFlowInfo {
@@ -313,6 +315,8 @@ export interface Reaction {
   count: number
   me: boolean
   senders: string[]
+  /** Who reacted; left out by an optimistic update until the core answers. */
+  people?: { id: string; name: string; avatar_url?: string; me: boolean }[]
 }
 
 export type MessageStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
@@ -434,9 +438,14 @@ export interface ImportedAccount {
   username?: string
 }
 
+/** What AI agents may do; each level includes the ones before it. */
+export type AgentLevel = 'accounts' | 'read' | 'ask' | 'full'
+
 /** The switch for AI agents, and the program an agent starts. */
 export interface AgentAccess {
   enabled: boolean
+  /** Empty while it is off. */
+  level: AgentLevel | ''
   command: string
   args: string[]
 }
@@ -444,7 +453,7 @@ export interface AgentAccess {
 /** Something an AI agent asks for and the person answers. */
 export interface AgentRequest {
   id: string
-  action: 'add' | 'remove' | 'move'
+  action: 'add' | 'remove' | 'move' | 'act'
   /** Empty for a move, which can have many networks. */
   network: NetworkID
   flow_id?: string
@@ -452,8 +461,39 @@ export interface AgentRequest {
   /** For a move: the app to read the accounts from, or the accounts the agent named. */
   source?: 'beeper'
   accounts?: { network: NetworkID; label?: string }[]
-  status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired'
+  /** For an `act`: what will happen when the person says yes. */
+  act?: AgentAct
+  status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired' | 'failed'
+  /** Why it failed. */
+  error?: string
   created_at: number
+}
+
+/** Something an AI agent wants to do that other people can notice. */
+export interface AgentAct {
+  kind: string
+  network?: NetworkID
+  chat?: string
+  /** The chat a forwarded message comes from. */
+  from?: string
+  text?: string
+  /** The message that it changes, removes or answers. */
+  was?: string
+  file?: string
+  name?: string
+  people?: string[]
+  at?: number
+  seconds?: number
+  report?: boolean
+}
+
+/** Something an AI agent asks of this window (`agent.app`). */
+export interface AgentAppCall {
+  id: string
+  type: string
+  data?: Record<string, unknown> | null
+  /** After this time nobody waits for the answer. */
+  until: number
 }
 
 export interface Health {
@@ -613,4 +653,72 @@ export interface SyncCredentials {
   password: string
   invite?: string
   device_name?: string
+}
+
+/** How far the import of all older messages is, see docs/api.md. */
+export interface HistoryImport {
+  state: 'idle' | 'running' | 'phone' | 'offline' | 'done'
+  chats: number
+  done: number
+  messages: number
+  /** On this computer, but not in a chat yet. */
+  waiting: number
+  /** The running import asks the phone too. */
+  ask_phone?: boolean
+  chat?: string
+}
+
+export interface NameCount {
+  name: string
+  count: number
+}
+
+export interface DayCount {
+  /** 2026-12-22 */
+  day: string
+  count: number
+}
+
+/** What happened in one conversation, or in all of them together. */
+export interface Stats {
+  total: number
+  mine: number
+  words: number
+  my_words: number
+  first_at: number
+  last_at: number
+  months: { month: string; total: number; mine: number }[]
+  hours: number[]
+  weekdays: number[]
+  photos: number
+  videos: number
+  voice: number
+  voice_ms: number
+  emojis: NameCount[]
+  my_emojis: NameCount[]
+  busiest: DayCount
+  streak: DayCount
+  my_reply: number
+  their_reply: number
+  starts: number
+  my_starts: number
+  people?: NameCount[]
+}
+
+export interface TalkStats extends Stats {
+  key: string
+  chat_ids: string[]
+  title: string
+  avatar_url?: string
+  group: boolean
+}
+
+export interface YearStats {
+  year: number
+  years: number[]
+  all: Stats
+  people: TalkStats[]
+  groups: TalkStats[]
+  people_count: number
+  group_count: number
 }

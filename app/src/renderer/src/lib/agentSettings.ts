@@ -1,0 +1,249 @@
+import type { DesktopSettings } from '@shared/ipc'
+import { INBOX_WIDTH } from './appearance'
+import { HOTKEYS } from './hotkeys'
+import { newTxnId } from './id'
+import { ACCENTS, accentHex } from './palette'
+import { UNDO_SECONDS, snippetName, type Prefs, type Snippet } from './prefs'
+import { SOUNDS } from './sound'
+
+/**
+ * The settings an AI agent can read and change. What is missing here is on purpose: the proxy and
+ * the address of the AI service decide where messages go, and keys never leave this computer.
+ */
+
+interface Setting<T> {
+  about: string
+  /** What the value can be, for the agent. */
+  values: string
+  /** Gives the value to store, or throws a text that says what is wrong. */
+  parse: (value: unknown, now: T) => T
+  /** How the agent sees it, when that differs from how it is stored. */
+  show?: (value: T) => unknown
+}
+
+const oneOf = <T extends string | number>(
+  about: string,
+  ...allowed: readonly T[]
+): Setting<string | number> => ({
+  about,
+  values: `one of: ${allowed.join(', ')}`,
+  parse(value) {
+    const found = allowed.find((a) => a === value || String(a) === value)
+    if (found === undefined) throw new Error(`must be one of: ${allowed.join(', ')}`)
+    return found
+  },
+})
+
+const onOff = (about: string): Setting<boolean> => ({
+  about,
+  values: 'true or false',
+  parse(value) {
+    if (typeof value !== 'boolean') throw new Error('must be true or false')
+    return value
+  },
+})
+
+const words = (about: string, max: number): Setting<string> => ({
+  about,
+  values: `a text of 1 to ${max} characters`,
+  parse(value) {
+    const text = typeof value === 'string' ? value.trim() : ''
+    if (!text || text.length > max || /[\r\n]/.test(text))
+      throw new Error(`must be one line of 1 to ${max} characters`)
+    return text
+  },
+})
+
+const accents = ACCENTS.map((a) => a.id).join(', ')
+
+const COMBO =
+  /^((mod|ctrl|alt|shift)\+)*([^\s+A-Z]|plus|space|arrow(left|right|up|down)|f\d{1,2}|home|end|page(up|down)|insert)$/
+
+const hotkeys: Setting<Prefs['hotkeys']> = {
+  about: `Keyboard shortcuts that differ from the normal ones. Give only what changes. Shortcuts: ${HOTKEYS.map((h) => `${h.id} (${h.label}, normally ${h.keys})`).join('; ')}.`,
+  values:
+    'an object such as {"archive": "mod+e"}. mod is Ctrl, or Cmd on a Mac. "" turns a shortcut off, null makes it normal again',
+  parse(value, now) {
+    const next = { ...now }
+    for (const [id, keys] of Object.entries(asObject(value))) {
+      if (!HOTKEYS.some((h) => h.id === id)) throw new Error(`has no shortcut named ${id}`)
+      if (keys === null) delete next[id]
+      else if (keys === '' || (typeof keys === 'string' && COMBO.test(keys))) next[id] = keys
+      else throw new Error(`: ${JSON.stringify(keys)} is not a shortcut like mod+shift+k`)
+    }
+    const used = new Map<string, string>()
+    for (const h of HOTKEYS) {
+      const keys = next[h.id] ?? h.keys
+      if (keys && used.has(keys))
+        throw new Error(`: ${keys} would be both ${used.get(keys)} and ${h.id}. Change one of them`)
+      used.set(keys, h.id)
+    }
+    return next
+  },
+}
+
+const snippets: Setting<Snippet[]> = {
+  about:
+    'Texts to insert by typing / and the name in the message box. This replaces the whole list.',
+  values: 'a list such as [{"name": "thanks", "text": "Thank you!"}]',
+  parse(value, now) {
+    if (!Array.isArray(value) || value.length > 200) throw new Error('must be a list')
+    const names = new Set<string>()
+    return value.map((item) => {
+      const { name, text } = asObject(item)
+      const clean = typeof name === 'string' ? snippetName(name).slice(0, 30) : ''
+      if (!clean || typeof text !== 'string' || !text.trim())
+        throw new Error('needs a name and a text for every snippet')
+      if (names.has(clean)) throw new Error(`has two snippets named ${clean}`)
+      names.add(clean)
+      return {
+        id: now.find((s) => s.name === clean)?.id ?? newTxnId(),
+        name: clean,
+        text: text.trim(),
+      }
+    })
+  },
+  show: (list) => list.map(({ name, text }) => ({ name, text })),
+}
+
+const quiet: Setting<number> = {
+  about: 'Do not disturb: no notifications until this time.',
+  values: '"off", "forever", or a time such as "2026-05-31T09:00:00+02:00"',
+  parse(value) {
+    if (value === 'off' || value === false) return 0
+    if (value === 'forever' || value === true) return -1
+    const at = typeof value === 'string' ? Date.parse(value) : NaN
+    if (!(at > Date.now())) throw new Error('must be off, forever or a time in the future')
+    return at
+  },
+  show: (at) => (at === -1 ? 'forever' : at > Date.now() ? new Date(at).toISOString() : 'off'),
+}
+
+const width: Setting<number> = {
+  about: 'Width of the inbox in pixels.',
+  values: `a number from ${INBOX_WIDTH.min} to ${INBOX_WIDTH.max}`,
+  parse(value) {
+    if (typeof value !== 'number' || !(value >= INBOX_WIDTH.min && value <= INBOX_WIDTH.max))
+      throw new Error(`must be a number from ${INBOX_WIDTH.min} to ${INBOX_WIDTH.max}`)
+    return Math.round(value)
+  },
+}
+
+const accent: Setting<string> = {
+  about: 'The accent colour.',
+  values: `one of: ${accents}, or a colour such as #0D9488`,
+  parse(value) {
+    if (typeof value !== 'string' || !accentHex(value))
+      throw new Error(`must be one of: ${accents}, or a colour such as #0D9488`)
+    return value
+  },
+}
+
+type AppName = Exclude<keyof Prefs, 'chats' | 'aiUrl' | 'panelOpen'>
+type DesktopName = Exclude<keyof DesktopSettings, 'proxy'>
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- every parse gives the type of its setting */
+const APP: Record<AppName, Setting<any>> = {
+  theme: oneOf('Light or dark.', 'system', 'light', 'dark'),
+  lightVariant: oneOf('The light theme.', 'default', 'warm', 'infaris', 'zinc'),
+  darkVariant: oneOf('The dark theme.', 'default', 'dim', 'black', 'infaris', 'zinc'),
+  accent,
+  textSize: oneOf('Size of the text.', 'small', 'normal', 'large', 'huge'),
+  font: oneOf(
+    'The font. "readable" needs a font for dyslexia on this computer.',
+    'inter',
+    'system',
+    'readable',
+  ),
+  compact: onOff('Less space between rows and messages.'),
+  messageStyle: oneOf('How messages look.', 'bubbles', 'flat'),
+  bubbleWidth: oneOf('Width of the messages.', 'narrow', 'normal', 'wide'),
+  corners: oneOf('Corners.', 'soft', 'square'),
+  chatBackground: oneOf('The background of a chat.', 'none', 'dots', 'lines'),
+  showAvatars: onOff('Show pictures of people.'),
+  logoSize: oneOf('Size of the network logos.', 'small', 'normal', 'large'),
+  logoTone: oneOf('Network logos in quiet or their own colours.', 'quiet', 'color'),
+  clock: oneOf('Clock with 12 or 24 hours.', 'system', '12', '24'),
+  inboxWidth: width,
+  panelSide: oneOf('Side of the details panel.', 'right', 'left'),
+  notifications: onOff('Show notifications.'),
+  notificationPreview: onOff('Show the text of a message in its notification.'),
+  sound: oneOf('The sound of a new message.', ...SOUNDS.map((s) => s.id)),
+  quietUntil: quiet,
+  hideReceipts: onOff('Other people do not see that the user read a message.'),
+  hideTyping: onOff('Other people do not see that the user is typing.'),
+  hideDeleted: onOff('Hide messages that were deleted.'),
+  mirror: onOff('Pin, mute and mark as unread in the app of the network too.'),
+  undoSend: oneOf('Seconds to take a message back before it is sent.', ...UNDO_SECONDS),
+  snippets,
+  hotkeys,
+  aiModel: words('The model for summaries and translations.', 100),
+  transcribeModel: words('The model that turns voice messages into text.', 100),
+  language: words('The language of summaries and translations, such as English.', 40),
+  uiLanguage: oneOf('The language of Atrium. A change reloads the window.', 'system', 'en', 'nl'),
+}
+
+const DESKTOP: Record<DesktopName, Setting<any>> = {
+  tray: onOff('Keep running in the system tray when the window closes.'),
+  openAtLogin: onOff('Start Atrium with the computer.'),
+  globalHotkey: {
+    about: 'A shortcut that shows Atrium from any app.',
+    values: 'an Electron accelerator such as "Control+Shift+A", or "" for none',
+    parse(value) {
+      if (typeof value !== 'string' || value.length > 60) throw new Error('must be a text')
+      return value
+    },
+  },
+  autoUpdate: onOff('Update by itself.'),
+  betaUpdates: onOff('Also get beta versions.'),
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+function asObject(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new Error('must be an object')
+  return value as Record<string, unknown>
+}
+
+/** Every setting with its value now. `desktop` is null outside the desktop app. */
+export function describeSettings(prefs: Prefs, desktop: DesktopSettings | null) {
+  const out: Record<string, { value: unknown; about: string; values: string }> = {}
+  const add = <T extends object>(table: Record<string, Setting<unknown>>, now: T): void => {
+    for (const [name, s] of Object.entries(table)) {
+      const value = now[name as keyof T]
+      out[name] = { value: s.show ? s.show(value) : value, about: s.about, values: s.values }
+    }
+  }
+  add(APP, prefs)
+  if (desktop) add(DESKTOP, desktop)
+  return out
+}
+
+/** Checks everything first, so a mistake changes nothing. */
+export function parseSettings(
+  input: unknown,
+  prefs: Prefs,
+  desktop: DesktopSettings | null,
+): { app: Partial<Prefs>; desktop: Partial<DesktopSettings> } {
+  const out = { app: {} as Record<string, unknown>, desktop: {} as Record<string, unknown> }
+  const entries = Object.entries(asObject(input))
+  if (entries.length === 0) throw new Error('Say which settings to change')
+  for (const [name, value] of entries) {
+    const inApp = Object.hasOwn(APP, name)
+    if (!inApp && !(desktop && Object.hasOwn(DESKTOP, name)))
+      throw new Error(
+        name === 'proxy' || name === 'aiUrl'
+          ? `Only the user can change ${name}, in the settings of Atrium`
+          : `There is no setting ${name}. See get_settings`,
+      )
+    try {
+      if (inApp) out.app[name] = APP[name as AppName].parse(value, prefs[name as AppName])
+      else out.desktop[name] = DESKTOP[name as DesktopName].parse(value, undefined)
+    } catch (error) {
+      throw new Error(`${name} ${error instanceof Error ? error.message : 'is wrong'}`, {
+        cause: error,
+      })
+    }
+  }
+  return out
+}

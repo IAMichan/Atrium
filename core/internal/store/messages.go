@@ -105,34 +105,38 @@ func (s *Store) loadReactions(ctx context.Context, db *sql.DB, msgs []*model.Mes
 		ids[i] = m.ID
 		byID[m.ID] = m
 	}
-	rows, err := db.QueryContext(ctx, `SELECT message_id, key, sender_name, is_me FROM reactions WHERE message_id IN (`+
-		placeholders(len(ids))+`) ORDER BY ts`, anySlice(ids)...)
+	rows, err := db.QueryContext(ctx, `SELECT r.message_id, r.key, COALESCE(NULLIF(i.name, ''), r.sender_name), r.is_me, r.sender_id, COALESCE(i.avatar, '')
+		FROM reactions r JOIN messages m ON m.id = r.message_id JOIN chats c ON c.id = m.chat_id
+		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = r.sender_id
+		WHERE r.message_id IN (`+placeholders(len(ids))+`) ORDER BY r.ts`, anySlice(ids)...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var mid, key, name string
+		var mid, key, name, senderID, avatar string
 		var me int
-		if err = rows.Scan(&mid, &key, &name, &me); err != nil {
+		if err = rows.Scan(&mid, &key, &name, &me, &senderID, &avatar); err != nil {
 			return err
 		}
 		m := byID[mid]
 		if me == 1 {
 			name = "You"
 		}
+		by := model.Reactor{ID: senderID, Name: name, AvatarURL: model.MediaURL(avatar), Me: me == 1}
 		found := false
 		for i := range m.Reactions {
 			if m.Reactions[i].Key == key {
 				m.Reactions[i].Count++
 				m.Reactions[i].Me = m.Reactions[i].Me || me == 1
 				m.Reactions[i].Senders = append(m.Reactions[i].Senders, name)
+				m.Reactions[i].People = append(m.Reactions[i].People, by)
 				found = true
 				break
 			}
 		}
 		if !found {
-			m.Reactions = append(m.Reactions, model.Reaction{Key: key, Count: 1, Me: me == 1, Senders: []string{name}})
+			m.Reactions = append(m.Reactions, model.Reaction{Key: key, Count: 1, Me: me == 1, Senders: []string{name}, People: []model.Reactor{by}})
 		}
 	}
 	return rows.Err()

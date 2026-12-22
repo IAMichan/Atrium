@@ -14,18 +14,23 @@ function safeHref(value: string | null): string | null {
   }
 }
 
-function convert(node: Node, key: number): ReactNode {
+/** Draws a piece of plain text, for example with its phone numbers as links. */
+export type Words = (text: string) => ReactNode
+const asIs: Words = (text) => text
+
+function convert(node: Node, key: number, words: Words): ReactNode {
   // A code block already ends its own line: the line break right after it would leave a gap.
   const afterBlock = node.previousSibling?.nodeName === 'PRE'
   if (node.nodeType === Node.TEXT_NODE) {
     const text = node.textContent ?? ''
-    return <Fragment key={key}>{afterBlock ? text.replace(/^\n/, '') : text}</Fragment>
+    return <Fragment key={key}>{words(afterBlock ? text.replace(/^\n/, '') : text)}</Fragment>
   }
   if (!(node instanceof Element)) return null
   const tag = node.tagName.toLowerCase()
   if (tag === 'br') return afterBlock ? null : <br key={key} />
   if (tag === 'script' || tag === 'style') return null
-  const children = [...node.childNodes].map(convert)
+  const inside = tag === 'a' || tag === 'code' || tag === 'pre' ? asIs : words
+  const children = [...node.childNodes].map((child, i) => convert(child, i, inside))
   if (tag === 'a') {
     const href = safeHref(node.getAttribute('href'))
     if (href) {
@@ -45,15 +50,15 @@ function convert(node: Node, key: number): ReactNode {
 }
 
 /** Rebuilds the core's formatted text as React elements. Unknown markup becomes plain text. */
-export function richText(html: string): ReactNode {
+export function richText(html: string, words: Words = asIs): ReactNode {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  return [...doc.body.childNodes].map(convert)
+  return [...doc.body.childNodes].map((node, i) => convert(node, i, words))
 }
 
-export function plainText(text: string): ReactNode {
+export function plainText(text: string, words: Words = asIs): ReactNode {
   return linkify(text).map((segment, i) =>
     segment.type === 'text' ? (
-      segment.value
+      <Fragment key={i}>{words(segment.value)}</Fragment>
     ) : (
       <a key={i} href={segment.href} title={segment.href} target="_blank" rel="noreferrer">
         {segment.value}

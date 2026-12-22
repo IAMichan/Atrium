@@ -27,6 +27,7 @@ type UiActions = Pick<
   | 'setDraft'
   | 'setLightbox'
   | 'setReplyTo'
+  | 'setSelection'
   | 'setEditing'
   | 'setCursor'
   | 'showToast'
@@ -77,6 +78,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
     closeDialog: () => set({ dialog: null }),
     setSide: (side) => set({ side }),
     setLightbox: (lightbox) => set({ lightbox }),
+    setSelection: (selection) => set({ selection }),
     setReplyTo: (replyTo) => set({ replyTo, editing: null }),
     setEditing: (editing) => set({ editing, replyTo: null }),
     setCursor: (cursorKey) => set({ cursorKey }),

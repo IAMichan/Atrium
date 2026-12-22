@@ -28,6 +28,7 @@ import { useStore } from '@/store'
 import { mergeTimeline } from '@/store/selectors'
 import { useNarrow } from '@/hooks/useNarrow'
 import { Composer } from './Composer'
+import { SelectionBar } from './thread-parts/SelectionBar'
 import { ContactPanel } from './ContactPanel'
 import { accountLabel, viaName } from '@/lib/accounts'
 import { useMembers } from './members'
@@ -148,6 +149,7 @@ function Thread({ conversation, children }: { conversation: Convo; children?: Re
           onSwitch={setPickedChatId}
         />
       )}
+      <SelectionBar messages={messages} />
       {children}
     </main>
   )

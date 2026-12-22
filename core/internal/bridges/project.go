@@ -411,6 +411,7 @@ type messageBatch struct{ msgs []store.NewMessage }
 
 // insertMessage stores a message, or queues it when a backfill batch is open.
 func (mx *localMX) insertMessage(ctx context.Context, n store.NewMessage) error {
+	waitForEyes(n.Attachments, n.Timestamp)
 	if b, ok := ctx.Value(batchKey{}).(*messageBatch); ok {
 		b.msgs = append(b.msgs, n)
 		return nil

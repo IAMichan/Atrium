@@ -26,7 +26,7 @@ func TestAccessIsOffUntilItIsTurnedOnAndStaysOn(t *testing.T) {
 	if a.Enabled() || a.Allows("") {
 		t.Fatal("agents have access before the person allowed it")
 	}
-	if err := a.Set(true); err != nil {
+	if err := a.Set(true, ""); err != nil {
 		t.Fatal(err)
 	}
 	first := a.token
@@ -49,7 +49,7 @@ func TestAccessIsOffUntilItIsTurnedOnAndStaysOn(t *testing.T) {
 		t.Errorf("the program was not updated: %q", raw)
 	}
 
-	if err := b.Set(false); err != nil {
+	if err := b.Set(false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if b.Enabled() || b.Allows(b.token) {

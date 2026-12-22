@@ -1,3 +1,4 @@
+import { ChatNumbers } from './stats/ChatNumbers'
 import { AccountTag } from '@/components/AccountTag'
 import {
   Bell,
@@ -142,6 +143,7 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
       {dm && contact && suggestion && <Suggestion suggestion={suggestion} contact={contact} />}
       {group && primary && <Members key={primary.id} chat={primary} conversation={conversation} />}
       <SharedMedia chatIds={conversation.chatIds} />
+      <ChatNumbers key={conversation.key} conversation={conversation} />
       {(can(conversation, 'leave') ||
         can(conversation, 'block') ||
         can(conversation, 'report') ||

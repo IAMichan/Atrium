@@ -1,5 +1,11 @@
 /** Contract between the main process, the preload bridge and the renderer. */
 
+export interface CalendarEvent {
+  title: string
+  notes: string
+  start: number
+}
+
 export interface CoreConnection {
   baseUrl: string
   token: string
@@ -150,6 +156,10 @@ export interface AtriumBridge {
   downloadGif(id: string): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
+  /** Shows a PDF from core media in a window of its own. */
+  openFile(file: { url: string; name: string }): Promise<void>
+  /** Hands an appointment to the calendar app of the computer, which asks before it saves it. */
+  openEvent(event: CalendarEvent): Promise<void>
   /** Whether T3 Code is on this computer. */
   t3Installed(): Promise<boolean>
   /** The threads of T3 Code on this computer, last opened first. */
@@ -194,6 +204,8 @@ export const IPC = {
   searchGifs: 'atrium:search-gifs',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',
+  openFile: 'atrium:open-file',
+  openEvent: 'atrium:open-event',
   t3Installed: 'atrium:t3-installed',
   t3Threads: 'atrium:t3-threads',
   t3Files: 'atrium:t3-files',

@@ -815,21 +815,29 @@
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 2px;
-  width: 300px;
+  width: 360px;
   max-width: 100%;
   overflow: hidden;
   border-radius: var(--r-lg);
 }
 
-.media-grid .media {
+.media-grid .cell {
   grid-column: span 2;
   aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.media-grid .cell > * {
+  width: 100% !important;
+  height: 100%;
+  aspect-ratio: auto !important;
   border-radius: 0;
 }
 
-.media-grid.n2 .media,
-.media-grid.n4 .media,
-.media-grid.n5 .media:nth-child(-n + 2) {
+.media-grid.n2 .cell,
+.media-grid.n4 .cell,
+.media-grid.n5 .cell:nth-child(-n + 2) {
   grid-column: span 3;
 }
 
@@ -838,13 +846,13 @@
   grid-template-rows: 1fr 1fr;
 }
 
-.media-grid.n3 .media {
+.media-grid.n3 .cell {
   grid-column: auto;
   aspect-ratio: auto;
   min-height: 0;
 }
 
-.media-grid.n3 .media:first-child {
+.media-grid.n3 .cell:first-child {
   grid-row: span 2;
   aspect-ratio: 1;
 }
@@ -1426,6 +1434,94 @@
   flex: 1 1 180px;
 }
 
+/* A PDF opens; next to it is saving it. */
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.file-row .file {
+  min-width: 0;
+}
+
+/* Who reacted with what */
+.who-reacted {
+  width: 288px;
+  padding: 6px;
+}
+
+.who-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.who-tabs button {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.who-tabs button:hover {
+  background: var(--hover);
+}
+
+.who-tabs button[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.who-list {
+  max-height: 280px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.who-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.who-list bdi,
+.who-me {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.who-me b {
+  display: block;
+  font-weight: 500;
+}
+
+.who-me small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.who-me:hover:not(:disabled) small {
+  color: var(--danger);
+}
+
+.who-emoji {
+  font-size: 18px;
+}
+
+.who-add {
+  border-top: 1px solid var(--border);
+}
+
 /* The colour of the account a chat is on, beside the network wherever that is shown. */
 .chat-title .account-dot {
   margin-right: 5px;
@@ -1440,4 +1536,84 @@
 .menu-item .account-dot,
 .separator.net .account-dot {
   margin-right: 2px;
+}
+
+/* A number, address or moment in a message: looks like text until you point at it. */
+.fact {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fact:hover {
+  text-decoration-style: solid;
+}
+
+.code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--link);
+  font-size: var(--fs-sm);
+}
+
+.code-btn b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.code-btn:hover {
+  background: var(--hover);
+}
+
+/* Selecting messages */
+.msg.selecting {
+  position: relative;
+  padding-left: 32px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  user-select: none;
+}
+
+.msg.selecting .msg-actions {
+  display: none;
+}
+
+.msg.chosen {
+  background: var(--accent-soft);
+}
+
+.msg-check {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0;
+  accent-color: var(--accent);
+}
+
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 var(--thread-pad, 40px) 20px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+}
+
+.selection-bar b {
+  flex: 1;
+  font-weight: var(--fw-medium);
+}
+
+.thread:has(> .selection-bar) > .composer-wrap {
+  display: none;
 }

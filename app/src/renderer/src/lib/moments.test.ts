@@ -16,7 +16,7 @@ const moments = (messages: Message[]) =>
   )
 /** Messages at the given minutes. */
 const at = (...minutes: number[]): Message[] =>
-  minutes.map((m) => message(`m${m}`, { timestamp: START + m * MIN, text: `text ${m}` }))
+  minutes.map((m) => message(`m${m}`, { timestamp: START + m * MIN, text: `ok ${m}` }))
 
 describe('findMoments', () => {
   it('starts one after every long pause and points at the right row', () => {
@@ -24,8 +24,8 @@ describe('findMoments', () => {
     const found = moments(list)
     expect(found.map((m) => m.id)).toEqual(['m0', 'm60', 'm200'])
     expect(found[1]).toMatchObject({
-      title: 'Sanne: text 60',
-      preview: 'text 61 text 62',
+      title: 'Sanne: ok 60',
+      preview: 'Sanne: ok 61',
       at: START + 60 * MIN,
     })
     const items = buildTimeline(list, {
@@ -45,12 +45,19 @@ describe('findMoments', () => {
     expect(moments([...at(0), answer])[0]?.preview).toBe('You: yes')
   })
 
-  it('keeps the longest pauses when there are many', () => {
-    const minutes = Array.from({ length: 100 }, (_, i) => i * 40 + (i > 50 ? 5000 : 0))
-    const found = moments(at(...minutes))
+  it('keeps the talks with the most in them when there are many', () => {
+    const minutes = Array.from({ length: 60 }, (_, i) => [0, 1, 2].map((n) => i * 40 + n)).flat()
+    const found = moments(at(...minutes, 2363, 2364, 2365, 2366))
     expect(found).toHaveLength(24)
-    expect(found.map((m) => m.id)).toContain('m7040')
+    expect(found.at(-1)).toMatchObject({ id: 'm2360', count: 7 })
     expect(found.map((m) => m.index)).toEqual([...found.map((m) => m.index)].sort((a, b) => a - b))
+  })
+
+  it('does not join talks over a word that is always there', () => {
+    const list = [0, 1, 60, 61, 200, 201].map((m) =>
+      message(`m${m}`, { timestamp: START + m * MIN, text: 'the project again' }),
+    )
+    expect(moments(list).map((m) => m.id)).toEqual(['m0', 'm60', 'm200'])
   })
 
   it('has nothing for an empty chat', () => expect(moments([])).toEqual([]))

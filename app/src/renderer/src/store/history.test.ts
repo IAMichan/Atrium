@@ -51,15 +51,13 @@ describe('loadHistory', () => {
     await actions.loadHistory(key)
     expect(state.historyEnd).toEqual({ c1: true })
     expect(client.loadHistory).toHaveBeenCalledTimes(1)
-    expect(client.messages).not.toHaveBeenCalled()
+    // What the import brought in the meantime still has to show.
+    expect(client.messages).toHaveBeenCalled()
   })
 
-  it('says why it did not work', async () => {
+  it('lets the chat offer another try when it did not work', async () => {
     client.loadHistory.mockRejectedValue(new Error('This account is not connected right now'))
-    await actions.loadHistory(key)
-    expect(state.showToast).toHaveBeenCalledWith('This account is not connected right now', {
-      tone: 'error',
-    })
+    await expect(actions.loadHistory(key)).rejects.toThrow('not connected')
     expect(state.historyEnd).toEqual({})
   })
 })

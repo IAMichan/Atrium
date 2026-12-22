@@ -37,3 +37,25 @@ func TestInsertMessagesBatch(t *testing.T) {
 		t.Fatalf("search found %d, err %v", len(found), err)
 	}
 }
+
+func TestImportedHistoryLeavesTheUnreadCountAlone(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	chatID, err := s.EnsureChat(ctx, "!old:x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.InsertMessage(ctx, NewMessage{ID: "new", ChatID: chatID, SenderID: "b", Timestamp: 9000, Text: "new", CountUnread: true}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.InsertMessages(ctx, []NewMessage{
+		{ID: "o1", ChatID: chatID, IsMe: true, Timestamp: 1000, Text: "mine"},
+		{ID: "o2", ChatID: chatID, SenderID: "b", Timestamp: 2000, Text: "old"},
+	})
+	if err != nil || n != 2 {
+		t.Fatalf("stored %d %v", n, err)
+	}
+	if c, _ := s.GetChat(ctx, chatID); c.UnreadCount != 1 || c.LastMessage.Text != "new" {
+		t.Errorf("got %+v", c)
+	}
+}

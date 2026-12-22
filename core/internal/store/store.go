@@ -42,6 +42,7 @@ type Store struct {
 	chats sync.Map
 	// last time an account was touched, to write that at most once a second.
 	touched sync.Map
+	stats   yearCache
 }
 
 // dsn builds the connection string. Pragmas, and why:
@@ -151,6 +152,9 @@ func (s *Store) Close() error {
 // database with them still opens in a version that does not know them.
 //
 // read_times says when someone read the messages after after_ts up to and including up_to.
+//
+// history_ends lists the chats whose very first message is here. core_state holds what the core
+// itself has to remember, such as an import that goes on after a restart.
 const extraTables = `
 CREATE TABLE IF NOT EXISTS read_times (
 	chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
@@ -159,6 +163,13 @@ CREATE TABLE IF NOT EXISTS read_times (
 	after_ts  INTEGER NOT NULL,
 	read_at   INTEGER NOT NULL,
 	PRIMARY KEY (chat_id, person_id, up_to)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS history_ends (
+	chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS core_state (
+	name  TEXT PRIMARY KEY,
+	value TEXT NOT NULL
 ) WITHOUT ROWID;`
 
 // slowIndexes are built after start: on a database with hundreds of

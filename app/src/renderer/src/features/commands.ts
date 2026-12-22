@@ -497,6 +497,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       run: () => s.setPref('quietUntil', s.prefs.quietUntil === 0 ? -1 : 0),
     },
     {
+      id: 'stats',
+      label: 'Numbers and Wrapped',
+      keywords: 'stats statistics count year',
+      run: () => s.setView('stats'),
+    },
+    {
       id: 'add-account',
       label: 'Add an account…',
       keywords: 'connect network login whatsapp',

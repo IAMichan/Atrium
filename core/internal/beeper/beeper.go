@@ -279,7 +279,7 @@ func NetworkID(name string) string {
 		{"whatsapp", "whatsapp"}, {"telegram", "telegram"}, {"signal", "signal"}, {"instagram", "instagram"},
 		{"gmessages", "gmessages"}, {"google messages", "gmessages"}, {"androidsms", "gmessages"},
 		{"messenger", "messenger"}, {"facebook", "messenger"}, {"linkedin", "linkedin"}, {"slack", "slack"},
-		{"discord", "discord"}, {"twitter", "twitter"}, {"bluesky", "bluesky"}, {"bsky", "bluesky"},
+		{"discord", "discord"}, {"twitter", "twitter"}, {"bluesky", "bluesky"}, {"bsky", "bluesky"}, {"snapchat", "snapchat"},
 	} {
 		if strings.HasPrefix(n, m[0]) {
 			return m[1]

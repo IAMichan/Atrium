@@ -155,6 +155,20 @@ export function Display({
     )
   }
   const code = display.data ?? ''
+  // The code goes on a page in the browser, exactly as it is.
+  if (step.help_url) {
+    return (
+      <>
+        <output className="code">{code}</output>
+        <a className="btn primary" href={step.help_url} target="_blank" rel="noreferrer">
+          <ExternalLink size={15} /> Open the sign-in page
+        </a>
+        <span className="waiting">
+          <span className="status-dot syncing" /> Waiting for you to finish in your browser
+        </span>
+      </>
+    )
+  }
   return (
     <>
       <output className="code">

@@ -25,4 +25,13 @@ describe('agentSetup', () => {
       mcpServers: { atrium: { command: windows.command, args: ['mcp'] } },
     })
   })
+
+  it('starts the commands in PowerShell, also from a folder with a space', () => {
+    expect(agentSetup('cli', windows)).toBe(
+      '& "C:\\Users\\Ann Lee\\AppData\\Roaming\\Atrium\\core\\agent\\atriumd.exe" cli help',
+    )
+    expect(agentSetup('cli', { ...windows, command: '/home/a/atriumd' })).toBe(
+      '/home/a/atriumd cli help',
+    )
+  })
 })

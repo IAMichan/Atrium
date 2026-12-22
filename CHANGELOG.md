@@ -16,8 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Long messages are folded, with Show more for the rest. A search hit opens them by itself.
 - Chats you have read are quieter in the inbox, and the message field has its text on top and its buttons below. Compact keeps it on one line.
 - Esc closes the open chat, also from the message field. What you typed stays as a draft.
+- Microsoft Teams: sign in on the Microsoft page or with a code in your browser, for work, school and personal accounts. Direct, group and meeting chats come in, and channels start under Low priority. No calls or meetings. Not yet tested with a real account.
 - Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
+- Snapchat: sign in on the website, then read, send, answer and delete text messages, react, and see the photos, videos and voice messages in a chat. Atrium runs the official Snapchat for Web in the background for it. A Snap shows as a card and is never opened ([docs/faq.md](docs/faq.md#how-does-snapchat-work)). Not yet tested with a real account.
 - Status updates have their own page, with a full-window viewer, instead of a chat in the inbox. Looking at one tells nobody.
 - Read privately by default: one switch in Settings, Privacy hides that you read and type in every chat, also new ones. You can still choose differently for one chat.
 - Lines beside a chat that jump to where the conversation picked up again, with a preview of what was said.
@@ -31,7 +33,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.
 - Documented local API ([docs/api.md](docs/api.md)).
 - Bring all accounts over from Beeper or another app: one list, then the sign-ins one after another ([docs/switching.md](docs/switching.md)).
-- AI agents such as Claude Code and Codex can list, add, rename, reconnect and remove accounts, after you turn it on in Settings, Accounts. You sign in and confirm in Atrium; the agent cannot read or send messages ([docs/ai-agents.md](docs/ai-agents.md)).
+- AI agents such as Claude Code and Codex can work in Atrium after you turn it on in Settings, Accounts: read and search chats, send, edit and delete messages, react, schedule, manage groups, labels, reminders, contacts, accounts and settings. You choose what they may do: accounts only, read, ask you first, or everything. You always sign in yourself ([docs/ai-agents.md](docs/ai-agents.md)).
+- Every agent tool is also a command: `atriumd cli help`.
 - Updating from inside the app: the Windows installer version, the Mac app and the Linux AppImage download a new version by themselves and install it with "Restart to update" or when you quit. The .msi, portable and .deb versions say that a version is available and open the download. Turn it off in Settings, About.
 - "Get betas" in Settings, About. It is on when you installed a beta and stays on after an update to a stable version; turn it off to get stable versions only.
 - Optional end-to-end encrypted sync, through a server run by Infaris or one you host yourself ([docs/sync.md](docs/sync.md)).
@@ -39,13 +42,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tests for the shared app logic (Vitest) and the core (Go).
 - CI, release, CodeQL and Scorecard workflows, issue forms and a pull request template.
 - Discord: sign in with a QR code, the website, or email and password. Direct messages come in by themselves; you choose which servers do, and their channels start under Low priority.
-- Signal, in a build you make yourself with `core/scripts/build-signal.ps1` ([docs/signal.md](docs/signal.md)). The normal build stays pure Go and lists it as planned.
+- Signal. The installers have it; a core you build with `make core` stays pure Go and lists it as planned, see [docs/signal.md](docs/signal.md) for the build with Signal.
 - Send to T3 Code, when it is on your computer: puts messages, with your question and their files, in the message box of the thread you had open last, another one or a new one. The middle mouse button on a message, or the button next to it, does it at once for the thread you had open last. Nothing is sent until you do that there.
+- Photos and videos sent one after the other show as one album.
+- Click a reaction to see who reacted with what, with a tab per emoji.
+- A PDF opens in a window of its own, with zoom, search and print. Saving it is the button next to it.
+- Word (.docx), Excel (.xlsx), csv and text files open in such a window too, without Office. Atrium reads them itself; the window runs no scripts and loads nothing from the internet.
+- Select several messages, from the menu of one, to copy, forward, save or delete them together.
+- Phone numbers and IBANs in a message copy with a click, an email address opens your mail program, and "tomorrow at 15:00" goes to your calendar. A message with a sign-in code has a button that copies it.
+- Double-click beside a message to reply to it.
+- The lines beside a chat are whole talks now, with what each was about, the message that says most, and how many messages, photos and links are in it. Worked out on your own computer.
+- Older messages come in by themselves when you scroll up, without a button.
+- All of WhatsApp (Numbers page): adds the older messages that WhatsApp already gave this computer. For everything before that Atrium can ask your phone, chat by chat, after you say so: WhatsApp then shows a notification on your phone for every 50 messages. Both go on after a restart. Photos and files from more than a month ago come when you look at them.
+- Numbers: how much you wrote with each person and group, per year or in all, with who starts, how fast you answer, your hours and your emoji. And a Wrapped of the year. Everything is counted on your own computer.
 - Dutch. The interface follows the language of your computer, or pick one under Settings, System. Times you type for a reminder work in Dutch too ("vrijdag 9 uur"). Account and sync is still in English.
 - WhatsApp files over 25 MB wait until you click Download, also after a restart, and Atrium asks your phone for them when they left the servers. Smaller ones still come in by themselves, now after the message instead of before it.
 - Instagram stories on the Status page, next to the WhatsApp updates. Atrium asks for them now and then and when you open the page, does not tell anyone that you looked, and removes them after a day. While it looks, the page shows where they will appear.
 - Encrypted backups and restore (Settings, System): one file, one password, nothing leaves your computer.
-- "Get older messages" at the top of a chat asks the network for messages from before the first import.
 - A view-once message is a small card ("Open it on your phone") instead of a long grey line. Its content is not kept.
 - New chat finds people by name on networks that can search, not only in your address book.
 - Optional: repeat pin, mute and mark as unread on the network itself (Settings, Accounts).
@@ -64,6 +77,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
 - When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.
 - "Copy text" and the other copy buttons work again in the desktop app. They always said "Could not copy".
@@ -76,6 +90,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - WhatsApp: a group in a community that has no photo of its own, such as the announcements, shows the photo of the community. A group photo that is new or changed no longer goes missing.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
 - On a Mac, Atrium no longer keeps loading after an update while macOS waits for access to the keychain.
+- A reaction that a network refuses no longer stays in the chat as if it was sent.
+- Read receipts and "typing" now really go to the networks. Atrium made them, but the connectors never got them. Settings, Privacy turns them off, for everything or per chat.
 - An avatar without a photo no longer shows a broken character when the name has an emoji; a name of only emoji shows that emoji, and a phone number shows a person.
 - Atrium stays in front after you signed in on a website, instead of going behind other windows just when the account is connected.
 - Sign-in windows that wait for a captcha no longer draw it again every second.

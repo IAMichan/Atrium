@@ -300,7 +300,7 @@ func (a *answer) end() error {
 }
 
 // hidden are events about things that are only done on the computer itself.
-var hidden = map[string]bool{"agent.request": true, "login.updated": true}
+var hidden = map[string]bool{"agent.app": true, "agent.request": true, "login.updated": true}
 
 // listen sends every change, the way GET /v1/stream of the local API does.
 func (s *session) listen(ctx context.Context, id uint32, since uint64) {

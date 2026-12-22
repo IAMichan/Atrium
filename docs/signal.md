@@ -1,10 +1,10 @@
 # Signal
 
-The Signal connector ([mautrix-signal](https://github.com/mautrix/signal)) works in Atrium, but it is not in the normal build. Its encryption comes from [libsignal](https://github.com/signalapp/libsignal), a Rust library, so the core needs a C compiler for it. The rest of the core is pure Go (`CGO_ENABLED=0`), which is why one computer can build it for every system. Signal is therefore behind the build tag `signal`: without it the network is listed as "Coming later" and nothing else changes.
+The Signal connector ([mautrix-signal](https://github.com/mautrix/signal)) works in Atrium and is in the installers. Its encryption comes from [libsignal](https://github.com/signalapp/libsignal), a Rust library, so the core needs a C compiler for it. The rest of the core is pure Go (`CGO_ENABLED=0`), which is why one computer can build it for every system. Signal is therefore behind the build tag `signal`: without it, as in `make core` and the separate core downloads, the network is listed as "Coming later" and nothing else changes.
 
 ## Windows
 
-You need Go, Rust (rustup, stable), git, and Visual Studio 2022 or its Build Tools with "Desktop development with C++". Then:
+You need Go, Rust (rustup, stable), git, and Visual Studio 2022 or 2026 or its Build Tools with "Desktop development with C++". Then:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File core\scripts\build-signal.ps1
@@ -14,13 +14,13 @@ The script gets the other tools (portable, checked by SHA-256, nothing is instal
 
 ## macOS and Linux
 
-Not tested yet. In principle: build `libsignal_ffi.a` of the version in `pkg/libsignalgo/signalversion` of the Go module (`cargo build -p libsignal-ffi --release` in a checkout of libsignal), then
+You need Go, Rust (stable), git, a C and C++ compiler, cmake, protoc and, on Linux, libclang. Then:
 
 ```sh
-cd core
-CGO_ENABLED=1 LIBRARY_PATH=/path/to/libsignal/target/release \
-  go build -trimpath -tags signal,goolm -o bin/atriumd ./cmd/atriumd
+sh core/scripts/build-signal.sh
 ```
+
+It builds libsignal once as a static library in `~/.cache/atrium-signal-build` and links the core against it, so `core/bin/atriumd` is one file. On a Mac, `GOARCH=amd64` or `GOARCH=arm64` builds for the other processor. On Alpine, `STATIC=1` links everything in, and that core runs on every Linux; the release is built that way.
 
 ## Tests
 
@@ -28,11 +28,7 @@ CGO_ENABLED=1 LIBRARY_PATH=/path/to/libsignal/target/release \
 
 ## Releases
 
-The release workflow does not build with Signal. That needs a native job per system instead of one cross compile, and is a decision for the maintainers.
-
-## Updates
-
-An Atrium you installed from your own build updates itself like any other, and the official versions have no Signal yet. Turn off "Update automatically" (Settings, About) in an installer you made with Signal, or your Signal chats stop coming in after the next update. They are not lost: a build with Signal picks them up again.
+The `app-core` jobs in `.github/workflows/build.yml` build the core for the installers, each on its own system: Windows x64, macOS on both processors and Linux x64. They take 15 to 30 minutes the first time, almost all of it libsignal, and a few minutes after that: the built library is cached until the connector or the scripts change. The separate core downloads (`atrium-core-*`) are the pure Go build, without Signal.
 
 ## Good to know
 

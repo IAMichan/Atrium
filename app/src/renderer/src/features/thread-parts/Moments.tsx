@@ -1,3 +1,4 @@
+import { File as FileIcon, Image as ImageIcon, Link2 } from 'lucide-react'
 import { memo, useState } from 'react'
 import { displayName } from '@/lib/files'
 import type { Moment } from '@/lib/moments'
@@ -37,6 +38,7 @@ export const Moments = memo(function Moments({ moments, current, now, onJump }: 
             key={m.id}
             type="button"
             className="moment"
+            data-size={m.count >= 40 ? 3 : m.count >= 10 ? 2 : 1}
             data-near={shown === null ? undefined : Math.min(3, Math.abs(i - shown))}
             aria-current={i === current || undefined}
             aria-label={`${when}, ${displayName(m.title)}`}
@@ -54,7 +56,25 @@ export const Moments = memo(function Moments({ moments, current, now, onJump }: 
               >
                 <b className="truncate">{displayName(open.title)}</b>
                 {open.preview && <span>{displayName(open.preview)}</span>}
-                <time>{when}</time>
+                <span className="moment-facts">
+                  <time>{when}</time>
+                  <span>{open.count === 1 ? '1 message' : `${open.count} messages`}</span>
+                  {open.photos > 0 && (
+                    <span>
+                      <ImageIcon size={12} /> {open.photos}
+                    </span>
+                  )}
+                  {open.links > 0 && (
+                    <span>
+                      <Link2 size={12} /> {open.links}
+                    </span>
+                  )}
+                  {open.files > 0 && (
+                    <span>
+                      <FileIcon size={12} /> {open.files}
+                    </span>
+                  )}
+                </span>
               </span>
             )}
           </button>

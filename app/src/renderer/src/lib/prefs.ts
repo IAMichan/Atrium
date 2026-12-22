@@ -16,6 +16,15 @@ export interface ChatPrefs {
   sound?: SoundId
 }
 
+/** The part after the slash: lower case, without spaces. */
+export const snippetName = (v: string): string =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+export const UNDO_SECONDS = [0, 5, 10, 20, 30] as const
+
 export type TextSize = 'small' | 'normal' | 'large' | 'huge'
 export type MessageStyle = 'bubbles' | 'flat'
 export type BubbleWidth = 'narrow' | 'normal' | 'wide'
