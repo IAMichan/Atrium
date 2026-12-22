@@ -236,6 +236,11 @@ export interface AtriumBridge {
   onMailWebState(listener: (state: MailWebState) => void): () => void
   /** Someone clicked an email address in another program: the mailto: address. */
   onMailto(listener: (url: string) => void): () => void
+  /**
+   * Whether mailto: links open in Atrium. With `choose` it asks the system for that first: only
+   * after a person said so. The system can refuse, so look at the answer.
+   */
+  mailtoDefault(choose: boolean): Promise<boolean>
 }
 
 export const IPC = {
@@ -278,4 +283,5 @@ export const IPC = {
   mailWebRun: 'atrium:mail-web-run',
   mailWebState: 'atrium:mail-web-state',
   mailto: 'atrium:mailto',
+  mailtoDefault: 'atrium:mailto-default',
 } as const

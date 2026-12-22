@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest'
+import type { MailWebBox } from '../../shared/ipc'
+import {
+  COMMANDS,
+  bodyHas,
+  countIn,
+  notAsAsked,
+  parseRow,
+  readFacts,
+  saysSaved,
+  saysSent,
+  unreadIn,
+  type ComposeFacts,
+  type FolderFact,
+  type PageFacts,
+} from './mailWebRead'
+
+const box: MailWebBox = {
+  ...{ id: 'm', name: 'Work', provider: 'outlook', session: 'm' },
+  url: 'https://outlook.office.com/mail/',
+}
+const folder = (more: Partial<FolderFact>): FolderFact => ({
+  ...{ name: '', title: '', label: '', text: '', icon: '', selected: false },
+  ...more,
+})
+const facts = (more: Partial<PageFacts>): PageFacts => ({
+  ...{ url: box.url, title: 'Mail', asksSignIn: false, app: true, composing: false, folders: [] },
+  ...more,
+})
+
+describe('unread', () => {
+  it('reads the number in every form and language', () => {
+    expect(countIn(folder({ title: 'Inbox - 1,024 items (12 unread)' }))).toBe(12)
+    expect(countIn(folder({ title: 'Postvak IN - 1.024 items (1.012 ongelezen)' }))).toBe(1012)
+    expect(countIn(folder({ title: 'Posteingang – 30 Elemente (5 ungelesen)' }))).toBe(5)
+    expect(countIn(folder({ label: 'Inbox 7 unread' }))).toBe(7)
+    expect(countIn(folder({ text: 'Inbox 99+ unread' }))).toBe(99)
+    expect(countIn(folder({ title: 'Inbox - 1,024 items', text: 'Inbox' }))).toBe(0)
+  })
+  it('takes the inbox, not the folder before it', () => {
+    const drafts = folder({ name: 'concepten', text: 'Concepten 4' })
+    const inbox = folder({ name: 'postvak in', text: 'Postvak IN 2' })
+    expect(unreadIn(facts({ folders: [drafts, inbox] }))).toBe(2)
+  })
+  it('finds the inbox in a language it does not know', () => {
+    const folders = [
+      folder({ text: 'Vázlatok 4' }),
+      folder({ text: 'Beérkezett üzenetek 3', selected: true }),
+    ]
+    expect(unreadIn(facts({ folders }))).toBe(3)
+    const elsewhere = 'https://outlook.office.com/mail/drafts'
+    expect(unreadIn(facts({ folders, url: elsewhere }))).toBeNull()
+    expect(unreadIn(facts({ folders, url: elsewhere, title: '(6) Mail' }))).toBe(6)
+  })
+})
+
+describe('readFacts', () => {
+  it('knows signed in, signed out and in between', () => {
+    const status = (more: Partial<PageFacts>) => readFacts(box, facts(more)).status
+    expect(status({})).toBe('ready')
+    expect(status({ app: false })).toBe('loading')
+    expect(status({ app: false, asksSignIn: true })).toBe('signed_out')
+    expect(status({ url: 'https://login.microsoftonline.com/x', app: false })).toBe('elsewhere')
+    expect(status({ url: 'https://sso.example.org/', asksSignIn: true })).toBe('signed_out')
+    expect(status({ url: 'about:blank' })).toBe('loading')
+  })
+})
+
+describe('parseRow', () => {
+  const leaf = (text: string, title = '', bold = false) => ({ text, title, bold })
+  const raw = { key: 'k', selected: false }
+  it('reads sender, subject, date and first words, wherever the date is', () => {
+    const want = {
+      ...{ key: 'k', from: 'Sanne <sanne@example.com>', subject: 'Meeting 10.30' },
+      ...{ snippet: 'See you there', date_text: 'Tue 12/22/2026 10:33', unread: true },
+    }
+    const [from, subject, date, words] = [
+      leaf('Sanne', 'sanne@example.com'),
+      leaf('Meeting 10.30'),
+      leaf('10:33', 'Tue 12/22/2026 10:33'),
+      leaf('See you there'),
+    ]
+    const label = 'Ongelezen Samengevouwen Sanne Meeting'
+    expect(parseRow({ ...raw, label, leaves: [from, date, subject, words] })).toEqual(want)
+    expect(parseRow({ ...raw, label, leaves: [from, subject, words, date] })).toEqual(want)
+  })
+  it('is not misled by the word unread in a subject', () => {
+    const leaves = [leaf('Sanne'), leaf('Unread books'), leaf('10:33')]
+    const label = 'Collapsed Sanne Unread books 10:33'
+    expect(parseRow({ ...raw, label, leaves }).unread).toBe(false)
+  })
+  it('uses bold where the page says nothing', () => {
+    const leaves = [leaf('Sanne'), leaf('Hoi', '', true), leaf('22-12')]
+    expect(parseRow({ ...raw, label: '', leaves })).toMatchObject({
+      unread: true,
+      date_text: '22-12',
+    })
+  })
+  it('survives an empty row', () => {
+    expect(parseRow({ ...raw, label: '', leaves: [] })).toMatchObject({ from: '', unread: false })
+  })
+})
+
+describe('commands', () => {
+  const is = (name: keyof typeof COMMANDS, text: string) =>
+    new RegExp(COMMANDS[name], 'iu').test(text)
+  it('knows the buttons and not the ones that look like them', () => {
+    expect(is('trash', 'Verwijderen')).toBe(true)
+    expect(is('trash', 'Delete this message')).toBe(true)
+    expect(is('trash', 'Delete all')).toBe(false)
+    expect(is('send', 'Send')).toBe(true)
+    expect(is('send', 'Send later')).toBe(false)
+    expect(is('send', 'Send anyway')).toBe(false)
+    expect(is('seen', 'Mark as unread')).toBe(false)
+    expect(is('unread', 'Als ungelesen markieren')).toBe(true)
+  })
+})
+
+describe('notices', () => {
+  const live = (text: string) => ({ composing: true, live: [text], text: '' })
+  it('believes only a clear "sent"', () => {
+    for (const yes of [
+      'Message sent. Undo',
+      'Your message has been sent.',
+      'Bericht verzonden',
+      'Uw bericht is verzonden.',
+      'Ihre Nachricht wurde gesendet.',
+    ]) {
+      expect(saysSent(live(yes)), yes).toBe(true)
+    }
+    for (const no of [
+      'Sending…',
+      'Message could not be sent',
+      'Your message was not sent',
+      'Bericht is niet verzonden',
+      'Nachricht konnte nicht gesendet werden',
+      'Draft saved',
+    ]) {
+      expect(saysSent(live(no)), no).toBe(false)
+    }
+  })
+  it('does not read the text of a mail that is still open', () => {
+    const page = { live: [], text: 'Hi, the message was sent' }
+    expect(saysSent({ ...page, composing: true })).toBe(false)
+    expect(saysSent({ ...page, composing: false })).toBe(true)
+  })
+  it('knows a saved draft', () => {
+    expect(saysSaved(live('Concept opgeslagen om 10:33'))).toBe(true)
+    expect(saysSaved(live('Draft saved at 10:33 AM'))).toBe(true)
+    expect(saysSaved(live('Entwurf gespeichert'))).toBe(true)
+    expect(saysSaved(live('Saving…'))).toBe(false)
+  })
+})
+
+describe('before sending', () => {
+  const people = (...emails: string[]) => ({ found: true, emails, people: emails.length })
+  const page: ComposeFacts = {
+    ...{ open: true, to: people('a@example.com'), cc: people(), bcc: people(), subject: 'Hi' },
+    ...{ body: 'Hello\n\nyou\n\nKind regards', emails: [] },
+  }
+  const mail = {
+    to: [{ email: 'A@example.com' }],
+    cc: [],
+    bcc: [],
+    subject: 'Hi',
+    text: 'Hello\nyou',
+  }
+  it('accepts a page that is as asked, with a signature', () => {
+    expect(notAsAsked(page, mail)).toEqual([])
+  })
+  it('sees who is missing, who is too many and who is in the wrong field', () => {
+    const b = { email: 'b@example.com' }
+    expect(notAsAsked(page, { ...mail, bcc: [b] })).toEqual(['bcc'])
+    expect(notAsAsked({ ...page, cc: people('b@example.com') }, { ...mail, bcc: [b] })).toEqual([
+      ...['cc', 'bcc'],
+    ])
+    expect(notAsAsked({ ...page, to: people('a@example.com', 'x@example.com') }, mail)).toEqual([
+      'to',
+    ])
+  })
+  it('counts people when the page shows only names', () => {
+    expect(notAsAsked({ ...page, to: { found: true, emails: [], people: 1 } }, mail)).toEqual([])
+    expect(notAsAsked({ ...page, to: { found: true, emails: [], people: 2 } }, mail)).toEqual([
+      'to',
+    ])
+  })
+  it('wants the lines and the subject as they are', () => {
+    expect(bodyHas('Hello you', 'Hello\nyou')).toBe(false)
+    expect(bodyHas('Hello\u00a0 there\r\n\r\nyou', 'Hello there\nyou')).toBe(true)
+    expect(notAsAsked({ ...page, subject: null }, mail)).toEqual(['subject'])
+  })
+})
