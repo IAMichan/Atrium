@@ -2163,5 +2163,8 @@
   "Say no": "Nee zeggen",
   "Goes out": "Gaat weg",
   "Planned": "Gepland",
-  "Atrium has no password for this mailbox on this computer; fill it in": "Atrium heeft op deze computer geen wachtwoord voor deze mailbox; vul het in"
+  "Atrium has no password for this mailbox on this computer; fill it in": "Atrium heeft op deze computer geen wachtwoord voor deze mailbox; vul het in",
+  "This mail may have been sent already. Look in your sent mail before you send it again.": "Deze mail is misschien al verstuurd. Kijk bij je verzonden mail voordat je hem opnieuw verstuurt.",
+  "Your mail may have been sent": "Je mail is misschien al verstuurd",
+  "This folder changed on the mail server, so nothing was done. Look again and try once more": "Deze map is op de mailserver gewijzigd, dus er is niets gedaan. Kijk opnieuw en probeer het nog eens"
 }

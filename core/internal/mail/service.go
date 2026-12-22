@@ -521,9 +521,21 @@ func (s *Service) reorder(ctx context.Context, id string, at int) error {
 	return nil
 }
 
-// Remove forgets a mailbox, its password and its mail on this computer. On the server nothing
-// changes.
+// Remove is Drop for a mailbox without planned mail: that would never go out, and nobody would know.
 func (s *Service) Remove(ctx context.Context, id string) error {
+	var n int
+	if err := s.db.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE mailbox_id = ?`, id).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return invalid("There is still planned mail from this mailbox (%d). Send or cancel that first", n)
+	}
+	return s.Drop(ctx, id)
+}
+
+// Drop forgets a mailbox, its password and its mail on this computer. On the server nothing
+// changes.
+func (s *Service) Drop(ctx context.Context, id string) error {
 	m, err := s.db.mailbox(ctx, id)
 	if err != nil {
 		return err

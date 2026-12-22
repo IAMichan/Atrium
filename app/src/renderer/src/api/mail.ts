@@ -195,7 +195,7 @@ export function mailClient(http: Http) {
       post<void>('/v1/mail/move', { ids, ...to }),
     send: (mail: OutgoingMail) => post<void>('/v1/mail/send', mail),
     saveDraft: (mail: OutgoingMail) => post<void>('/v1/mail/drafts', mail),
-    finishJob: (id: string, answer: { data: unknown } | { error: string }) =>
+    finishJob: (id: string, answer: { data: unknown } | { error: string; maybe_sent?: boolean }) =>
       post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }
 }

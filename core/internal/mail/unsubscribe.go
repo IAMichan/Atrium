@@ -232,7 +232,7 @@ func (s *Service) signedHeaders(ctx context.Context, m Message) ([]signature, er
 		if err != nil {
 			return err
 		}
-		if _, err = w.open(f); err != nil {
+		if err = w.openFor(ctx, f, m); err != nil {
 			return err
 		}
 		section := &imap.FetchItemBodySection{Specifier: imap.PartSpecifierHeader, HeaderFields: []string{"DKIM-Signature"}, Peek: true}

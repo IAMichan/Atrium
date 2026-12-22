@@ -35,7 +35,8 @@ type cleaner struct {
 func cleanHTML(source string, inline func(cid string) string) (out string, remote bool) {
 	doc, err := html.Parse(strings.NewReader(source))
 	if err != nil {
-		return "", false
+		// Nested too deep to be safe, by mistake or on purpose. The words are still worth reading.
+		return "<pre>" + html.EscapeString(htmlText(source)) + "</pre>", false
 	}
 	c := &cleaner{inline: inline}
 	c.walk(doc, 0)

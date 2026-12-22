@@ -327,7 +327,7 @@ func (w *worker) fetchHeads(ctx context.Context) (more bool, err error) {
 	if err != nil || len(list) == 0 {
 		return false, err
 	}
-	if _, err = w.open(f); err != nil {
+	if err = w.openFor(ctx, f, list...); err != nil {
 		return false, err
 	}
 	got, err := w.c.Fetch(uidsOf(list), &imap.FetchOptions{UID: true, Envelope: true, BodySection: []*imap.FetchItemBodySection{headerSection}}).Collect()

@@ -25,6 +25,8 @@ var mailMediaPath = regexp.MustCompile(`^/v1/mail/messages/[A-Za-z0-9-]+/(frame|
 func mailError(err error) error {
 	var wrong *mail.Invalid
 	switch {
+	case mail.MaybeSent(err):
+		return &apiError{http.StatusConflict, "maybe_sent", sentence(firstLine(err))}
 	case errors.As(err, &wrong):
 		return badRequest(sentence(wrong.Message))
 	case errors.Is(err, mail.ErrNotFound):
@@ -190,11 +192,13 @@ func (s *Server) finishMailJob(w http.ResponseWriter, r *http.Request) (any, err
 	var in struct {
 		Data  json.RawMessage `json:"data"`
 		Error string          `json:"error"`
+		// MaybeSent: Send was pressed, and the page did not show what came of it.
+		MaybeSent bool `json:"maybe_sent"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&in); err != nil {
 		return nil, badRequest("Invalid JSON body")
 	}
-	return nil, s.Mail.Jobs().Finish(r.PathValue("id"), in.Data, in.Error)
+	return nil, s.Mail.Jobs().Finish(r.PathValue("id"), in.Data, in.Error, in.MaybeSent)
 }
 
 // mailFrame is the page of one HTML mail, for a frame in the app. It is written by a stranger, so

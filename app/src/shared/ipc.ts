@@ -157,6 +157,12 @@ export interface MailWebJob {
   }
 }
 
+/** The answer to a job that pressed Send without seeing what came of it: it may have been sent. */
+export interface MailWebDoubt {
+  maybeSent: true
+  error: string
+}
+
 export interface MailWebState {
   id: string
   /** asleep: no page in memory. signed_out: the sign-in page shows. */
@@ -241,7 +247,7 @@ export interface AtriumBridge {
   mailWebAction(id: string, action: 'reload' | 'home' | 'back'): void
   /** Forgets the sign-in of a mailbox on this computer. */
   mailWebSignOut(id: string): Promise<void>
-  /** Does a job in the page and gives what came out. Rejects with a readable reason. */
+  /** Does a job in the page and gives what came out, or a MailWebDoubt. Rejects with a readable reason. */
   mailWebRun(job: MailWebJob): Promise<unknown>
   onMailWebState(listener: (state: MailWebState) => void): () => void
   /** Someone clicked an email address in another program: the mailto: address. */

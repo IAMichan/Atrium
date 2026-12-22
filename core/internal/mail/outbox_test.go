@@ -213,7 +213,7 @@ func TestPlannedMailOfAWebMailbox(t *testing.T) {
 		for e := range ch {
 			if j, ok := e.Data.(Job); ok {
 				got <- j
-				_ = s.Jobs().Finish(j.ID, nil, "")
+				_ = s.Jobs().Finish(j.ID, nil, "", false)
 			}
 		}
 	}()

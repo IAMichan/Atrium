@@ -720,10 +720,10 @@ const testSilent = jobPart(
 const testUnseen = (name, port, sent, tries) =>
   jobPart(name, port, { [name]: { sent } }, [], async ({ page, server, step }) => {
     await step('no "sent" when it was not seen, and no second try', async () => {
-      await page.refused(
-        page.run(name, 'send', mail(4)),
-        /did not show that the mail was sent. Look in your sent mail/,
-      )
+      const answer = await page.run(name, 'send', mail(4))
+      same(answer?.maybeSent, true, 'maybeSent')
+      if (!/did not show that the mail was sent. Look in your sent mail/.test(answer.error))
+        throw new Error(`the answer was ${answer.error}`)
       await sleep(1000)
       same(server.sends.length, tries, 'tries')
     })
