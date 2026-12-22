@@ -15,6 +15,7 @@ import {
   RevokeDialog,
   SignOutDialog,
 } from './AccountDialogs'
+import { EmailFlow } from './EmailFlow'
 import { syncError } from './forms'
 import { refreshSyncStatus, syncStatus } from './syncState'
 
@@ -30,6 +31,7 @@ function ago(ts: number, now: number): string {
 }
 
 function statusLine(s: SyncStatus, now: number): { text: string; hint: string; tone?: 'warn' } {
+  const again = s.method === 'infaris' ? 'Sign in again' : 'Enter your password once'
   const last = s.last_sync ? `Last synced ${ago(s.last_sync, now)}.` : 'Not synced yet.'
   switch (s.state) {
     case 'syncing':
@@ -46,13 +48,13 @@ function statusLine(s: SyncStatus, now: number): { text: string; hint: string; t
       }
     case 'needs_login':
       return {
-        text: 'Enter your password once',
-        hint: 'This computer was signed out of your Atrium account, for example after a password change. Nothing is lost.',
+        text: again,
+        hint: 'This computer was signed out of your Atrium account. Nothing is lost.',
         tone: 'warn',
       }
     case 'needs_key':
       return {
-        text: 'Enter your password once',
+        text: again,
         hint: 'The key of your account changed. Until you do, nothing is changed or sent from this computer.',
         tone: 'warn',
       }
@@ -78,6 +80,7 @@ interface Props {
 export function SignedIn({ status, onRecoveryKey }: Props) {
   const [dialog, setDialog] = useState<'password' | 'out' | 'delete' | 'newkey' | null>(null)
   const now = useNow()
+  const passwordless = status.method === 'infaris'
   const line = statusLine(status, now)
   const [busy, setBusy] = useState(false)
 
@@ -113,14 +116,19 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
             <RefreshCw size={14} aria-hidden="true" /> Sync now
           </button>
         </Row>
-        {(status.state === 'needs_login' || status.state === 'needs_key') && (
-          <ReloginRow onDone={() => void refreshSyncStatus()} />
-        )}
+        {(status.state === 'needs_login' || status.state === 'needs_key') &&
+          (passwordless ? (
+            <div className="srow stacked">
+              <EmailFlow server={status.server ?? ''} address={status.user} />
+            </div>
+          ) : (
+            <ReloginRow onDone={() => void refreshSyncStatus()} />
+          ))}
         {status.warning && <WarningRow warning={status.warning} />}
         {status.rekey_advised && (
           <Row
             title="A computer you signed out still has your old key"
-            hint="Replace the key so that it can read nothing new. It needs your password once."
+            hint="Replace the key so that it can read nothing new."
           >
             <button className="btn primary" type="button" onClick={() => setDialog('newkey')}>
               Replace the key
@@ -136,7 +144,9 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         {status.reset_cancelled_at ? (
           <Row
             title="A start over was cancelled"
-            hint="Someone asked to clear this account's server data, and signing in here cancelled it. If that was not you, change your password."
+            hint={`Someone asked to clear this account's server data, and signing in here cancelled it. If that was not you, ${
+              passwordless ? 'check who can read your email' : 'change your password'
+            }.`}
           />
         ) : null}
       </Group>
@@ -147,7 +157,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         <Group title="Recovery key">
           <Row
             title="You have not saved a recovery key yet"
-            hint="It is the way back in if you forget your password. Making a new key keeps all your data and networks."
+            hint="It is the way back in when no other computer is signed in. Making a new key keeps all your data and networks."
           >
             <button className="btn primary" type="button" onClick={() => setDialog('newkey')}>
               Save a recovery key
@@ -178,14 +188,16 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
       </Group>
 
       <Networks status={status} />
-      <Devices onRecoveryKey={onRecoveryKey} />
+      <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
 
       <Group title="Security">
-        <Row title="Password" hint="Changing it never touches your network accounts.">
-          <button className="btn" type="button" onClick={() => setDialog('password')}>
-            Change password
-          </button>
-        </Row>
+        {!passwordless && (
+          <Row title="Password" hint="Changing it never touches your network accounts.">
+            <button className="btn" type="button" onClick={() => setDialog('password')}>
+              Change password
+            </button>
+          </Row>
+        )}
         <Row
           title="Recovery key"
           hint={
@@ -200,7 +212,9 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         </Row>
         <Row
           title="If everything is lost"
-          hint="If you lose your password, your recovery key and every signed-in computer, nobody can recover your synced data."
+          hint={`If you lose ${
+            passwordless ? '' : 'your password, '
+          }your recovery key and every signed-in computer, nobody can recover your synced data.`}
         />
       </Group>
 
@@ -229,6 +243,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
       {dialog === 'newkey' && (
         <NewKeyDialog
           advised={status.rekey_advised}
+          passwordless={passwordless}
           onClose={() => setDialog(null)}
           onRecoveryKey={onRecoveryKey}
         />
@@ -508,7 +523,13 @@ function NetworkRow({
   )
 }
 
-function Devices({ onRecoveryKey }: { onRecoveryKey: Props['onRecoveryKey'] }) {
+function Devices({
+  passwordless,
+  onRecoveryKey,
+}: {
+  passwordless: boolean
+  onRecoveryKey: Props['onRecoveryKey']
+}) {
   const [list, setList] = useState<SyncDevice[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const now = useNow()
@@ -551,6 +572,7 @@ function Devices({ onRecoveryKey }: { onRecoveryKey: Props['onRecoveryKey'] }) {
       {asking && (
         <RevokeDialog
           device={asking}
+          passwordless={passwordless}
           onClose={() => setAsking(null)}
           onDone={load}
           onRecoveryKey={onRecoveryKey}

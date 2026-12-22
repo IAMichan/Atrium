@@ -21,8 +21,10 @@ import (
 // core's data directory in a file only the owner can read, the way the core
 // keeps the Telegram keys. Network sign-in sessions are never part of this.
 type Credentials struct {
-	Server     string `json:"server"`
-	User       string `json:"user"`
+	Server string `json:"server"`
+	User   string `json:"user"`
+	// Email is set for an account of Infaris Auth, whose User is an id nobody recognises.
+	Email      string `json:"email,omitempty"`
 	UserID     string `json:"user_id"`
 	DeviceID   string `json:"device_id"`
 	DeviceName string `json:"device_name"`

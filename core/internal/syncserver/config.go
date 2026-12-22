@@ -33,7 +33,11 @@ type Config struct {
 	MaxAccounts      int           // most accounts when sign-up is open (default 1000; -1 no limit)
 	SessionTTL       time.Duration // a device not seen for this long is signed out (default 180 days)
 	SnapshotEvery    time.Duration
-	Log              *slog.Logger
+	// AuthURL and AuthKey are the Infaris Auth project people sign in with. Without them
+	// accounts have a name and a password.
+	AuthURL string
+	AuthKey string // the publishable key: every client gets it
+	Log     *slog.Logger
 	// TestKDF lets tests use cheap Argon2 parameters on the fake salt path.
 }
 
@@ -50,6 +54,8 @@ type Config struct {
 //	ATRIUM_SYNC_RESET_DAYS            waiting time before "start over" works without a password or recovery key (default 30)
 //	ATRIUM_SYNC_SESSION_DAYS          a device not seen for this long is signed out (default 180)
 //	ATRIUM_SYNC_SNAPSHOT_HOURS        consistent backup copy interval (default 6, 0 is off)
+//	INFARIS_AUTH_URL                  sign in with a code by email, through this Infaris Auth project
+//	INFARIS_AUTH_KEY                  its publishable key. Both also work with NEXT_PUBLIC_ in front, as Hosting sets them
 func ConfigFromEnv(get func(string) string) (Config, error) {
 	c := Config{
 		Addr: "0.0.0.0:8080", DataDir: "data", Signup: SignupInvite, QuotaBytes: 50 << 20,
@@ -74,6 +80,13 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 		c.Signup = v
 	}
 	c.InviteCode = get("ATRIUM_SYNC_INVITE_CODE")
+	either := func(name string) string {
+		if v := get(name); v != "" {
+			return v
+		}
+		return get("NEXT_PUBLIC_" + name)
+	}
+	c.AuthURL, c.AuthKey = either("INFARIS_AUTH_URL"), either("INFARIS_AUTH_KEY")
 	num := func(name string, dst *int64, mult int64) error {
 		if v := get(name); v != "" {
 			n, err := strconv.ParseInt(v, 10, 64)

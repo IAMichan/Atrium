@@ -1,12 +1,246 @@
 /* Account and sync. Colours come from the theme tokens, so light and dark both work. */
 
-.sync-lede {
-  color: var(--soft);
+.auth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+}
+
+.auth-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: var(--space-8);
+  border-radius: var(--r-xl);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-card > header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.auth-card h3 {
+  margin-top: var(--space-2);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--lh-tight);
+  text-wrap: balance;
+}
+
+.auth-card > header p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.auth-card > header p b {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.auth-card > .spinner {
+  align-self: center;
+}
+
+.auth-back {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+}
+
+.auth-card .sync-form {
+  gap: var(--space-4);
+}
+
+.auth-card .input:not(textarea) {
+  height: 44px;
+  font-size: var(--fs-md);
+}
+
+.settings-body .auth-card .sync-form > .btn {
+  align-self: stretch;
+  min-height: 44px;
+  font-size: var(--fs-md);
+}
+
+.auth-card .btn:disabled {
+  opacity: 0.55;
+}
+
+.auth-card .sproblem {
+  align-items: flex-start;
+}
+
+.auth-card .sproblem svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* One real input lies over the boxes; they only draw what it holds. */
+.auth-code {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.auth-code input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.auth-code input::selection {
+  background: transparent;
+}
+
+.auth-code span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.auth-code input:focus ~ span.next {
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+}
+
+.auth-code input:read-only ~ span {
+  color: var(--muted);
+}
+
+.auth-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auth-options button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.auth-options button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.auth-options svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.auth-options svg:first-child {
+  color: var(--link);
+}
+
+.auth-options span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.auth-options b {
+  font-weight: var(--fw-medium);
+}
+
+.auth-options small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.auth-card .auth-key {
+  height: auto;
+  resize: none;
+  text-transform: uppercase;
+}
+
+.auth-key::placeholder {
+  text-transform: none;
+}
+
+.auth-wait {
+  align-items: center;
+  text-align: center;
+}
+
+.auth-wait .sync-code {
+  align-self: center;
+}
+
+.auth-switch {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--fs-sm);
+}
+
+.auth-switch button,
+.auth-links button {
+  padding: 4px 0;
+  color: var(--link);
+  font-weight: var(--fw-medium);
+}
+
+.auth-switch button:hover,
+.auth-links button:hover {
+  text-decoration: underline;
+}
+
+.auth-foot {
+  display: flex;
+  gap: 7px;
+  max-width: 400px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
   text-wrap: pretty;
 }
 
-.sync-tabs {
-  align-self: flex-start;
+.auth-foot svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Signing in again happens inside a row of the settings: no card in a card. */
+.srow .auth-card {
+  box-shadow: none;
 }
 
 .sync-form {
@@ -36,39 +270,6 @@
   padding: 8px 12px;
   line-height: var(--lh-base);
   resize: vertical;
-}
-
-.sync-advanced {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.sync-advanced > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-  color: var(--soft);
-  cursor: pointer;
-  list-style: none;
-}
-
-.sync-advanced > summary::-webkit-details-marker {
-  display: none;
-}
-
-.sync-advanced > summary svg {
-  transition: transform var(--dur, 120ms) var(--ease, ease);
-}
-
-.sync-advanced[open] > summary svg {
-  transform: rotate(90deg);
-}
-
-.sync-advanced > summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .sync-actions {

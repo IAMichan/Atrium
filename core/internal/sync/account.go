@@ -79,22 +79,26 @@ func (e *Engine) SignUp(ctx context.Context, serverURL, user, password, invite, 
 	if err != nil {
 		return "", err
 	}
+	return e.signUp(ctx, newServer(base, ""), user, "", password, crypt.NewRecoveryKey(), invite, deviceName)
+}
+
+// signUp makes the account. email is only kept on this device.
+func (e *Engine) signUp(ctx context.Context, srv *server, user, email, password string, rk crypt.RecoveryKey, invite, deviceName string) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	user = crypt.NormalizeUser(user)
 	kdf, salt := e.kdf(), crypt.NewSalt()
 	cr := crypt.FromPassword(password, salt, kdf)
-	dataKey, rk := crypt.NewDataKey(), crypt.NewRecoveryKey()
-	srv := newServer(base, "")
+	dataKey := crypt.NewDataKey()
 	var sess proto.Session
-	err = srv.do(ctx, "POST", "/v1/signup", proto.SignupRequest{User: user, Invite: invite, Account: proto.Account{
+	err := srv.do(ctx, "POST", "/v1/signup", proto.SignupRequest{User: user, Invite: invite, Account: proto.Account{
 		Salt: salt, KDF: kdf, AuthKey: cr.Auth, WrappedKey: crypt.WrapKey(cr.Wrap, dataKey, user),
 		KeyCheck: crypt.KeyCheck(dataKey), ProofKey: crypt.ProofKey(dataKey),
 		RecoveryAuth: rk.Auth(), RecoveryBlob: rk.Wrap(dataKey, user)}}, &sess)
 	if err != nil {
 		return "", err
 	}
-	if err = e.signedIn(base, user, deviceName, sess, dataKey, kdf); err != nil {
+	if err = e.signedIn(srv.base, user, email, deviceName, sess, dataKey, kdf); err != nil {
 		return "", err
 	}
 	return rk.Format(), nil
@@ -106,10 +110,13 @@ func (e *Engine) SignIn(ctx context.Context, serverURL, user, password, deviceNa
 	if err != nil {
 		return err
 	}
+	return e.signIn(ctx, newServer(base, ""), user, "", password, deviceName)
+}
+
+func (e *Engine) signIn(ctx context.Context, srv *server, user, email, password, deviceName string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	user = crypt.NormalizeUser(user)
-	srv := newServer(base, "")
 	pre, err := e.pre(ctx, srv, user)
 	if err != nil {
 		return err
@@ -128,7 +135,7 @@ func (e *Engine) SignIn(ctx context.Context, serverURL, user, password, deviceNa
 	if err != nil || !crypt.VerifyKeyCheck(dataKey, out.KeyCheck) {
 		return errors.New("The key of this account could not be opened. Try again, or use your recovery key.")
 	}
-	return e.signedIn(base, user, deviceName, out.Session, dataKey, pre.KDF)
+	return e.signedIn(srv.base, user, email, deviceName, out.Session, dataKey, pre.KDF)
 }
 
 // Relogin asks for the password once, for a device whose session ended.
@@ -136,6 +143,9 @@ func (e *Engine) Relogin(ctx context.Context, password string) error {
 	c := e.creds
 	if c == nil {
 		return errBusy
+	}
+	if c.infaris() {
+		return errPasswordless
 	}
 	old := newServer(c.Server, c.Token)
 	if err := e.SignIn(ctx, c.Server, c.User, password, c.DeviceName); err != nil {
@@ -146,7 +156,7 @@ func (e *Engine) Relogin(ctx context.Context, password string) error {
 	return nil
 }
 
-func (e *Engine) signedIn(base, user, deviceName string, sess proto.Session, dataKey []byte, kdf proto.KDF) error {
+func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Session, dataKey []byte, kdf proto.KDF) error {
 	if deviceName == "" {
 		deviceName = e.DeviceName
 	}
@@ -154,7 +164,7 @@ func (e *Engine) signedIn(base, user, deviceName string, sess proto.Session, dat
 	if sameAccount {
 		kdf = maxKDF(kdf, e.creds.KDF)
 	}
-	c := &Credentials{Server: base, User: user, UserID: sess.UserID, DeviceID: sess.DeviceID, DeviceName: deviceName,
+	c := &Credentials{Server: base, User: user, Email: email, UserID: sess.UserID, DeviceID: sess.DeviceID, DeviceName: deviceName,
 		Token: sess.Token, DataKey: dataKey, Epoch: sess.Epoch, KDF: kdf}
 	if err := saveCreds(e.Dir, c); err != nil {
 		return err
@@ -259,6 +269,9 @@ func (e *Engine) ChangePassword(ctx context.Context, oldPassword, newPassword st
 	if err != nil {
 		return "", err
 	}
+	if c.infaris() {
+		return "", errPasswordless
+	}
 	var oldAuth []byte
 	if oldPassword != "" {
 		if oldAuth, err = e.passwordAuth(ctx, c, oldPassword); err != nil {
@@ -295,13 +308,16 @@ func (e *Engine) NewRecoveryKey(ctx context.Context, password string) (string, e
 // RotateKey replaces the data key and the recovery key. Everything stays; every
 // record is sealed again. The old keys open nothing that was written after.
 func (e *Engine) RotateKey(ctx context.Context, password string) (string, error) {
-	if err := checkPassword(password); err != nil {
-		return "", err
-	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	c, err := e.signedInOnly()
 	if err != nil {
+		return "", err
+	}
+	if c.infaris() {
+		return e.rekeyLocked(ctx, "", nil, false) // there is no password: the data key proves it
+	}
+	if err = checkPassword(password); err != nil {
 		return "", err
 	}
 	auth, err := e.passwordAuth(ctx, c, password)
@@ -313,7 +329,8 @@ func (e *Engine) RotateKey(ctx context.Context, password string) (string, error)
 
 // rekeyLocked seals every record again under a new data key and swaps it in
 // one step on the server. oldAuth proves the password; with nil, the old data
-// key proves it. The new recovery key is returned.
+// key proves it. The new recovery key is returned. An account of Infaris Auth has no
+// password: its new recovery key takes that place.
 func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byte, revokeOthers bool) (string, error) {
 	c := e.creds
 	unreadable := e.unreadable
@@ -334,6 +351,9 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 		}
 	}
 	newKey, rk := crypt.NewDataKey(), crypt.NewRecoveryKey()
+	if c.infaris() {
+		password = rk.Format()
+	}
 	var items []proto.PushItem
 	for _, r := range e.recs {
 		rid := crypt.RecordID(newKey, r.Type, r.Key)
@@ -479,23 +499,23 @@ func (e *Engine) RecoverWithKey(ctx context.Context, serverURL, user, recoveryKe
 // the recovery key and every device are gone. They clear the encrypted data on the
 // server only; networks and messages on any device stay as they are.
 func (e *Engine) RequestStartOver(ctx context.Context, serverURL, user string) (waitMs int64, err error) {
-	base, err := NormalizeServer(serverURL)
+	srv, user, _, err := e.asker(serverURL, user)
 	if err != nil {
 		return 0, err
 	}
 	var out struct {
 		WaitMs int64 `json:"wait_ms"`
 	}
-	err = newServer(base, "").do(ctx, "POST", "/v1/reset/request", proto.ResetRequest{User: crypt.NormalizeUser(user)}, &out)
+	err = srv.do(ctx, "POST", "/v1/reset/request", proto.ResetRequest{User: user}, &out)
 	return out.WaitMs, err
 }
 
 func (e *Engine) ConfirmStartOver(ctx context.Context, serverURL, user string) error {
-	base, err := NormalizeServer(serverURL)
+	srv, user, _, err := e.asker(serverURL, user)
 	if err != nil {
 		return err
 	}
-	return newServer(base, "").do(ctx, "POST", "/v1/reset/confirm", proto.ResetRequest{User: crypt.NormalizeUser(user)}, nil)
+	return srv.do(ctx, "POST", "/v1/reset/confirm", proto.ResetRequest{User: user}, nil)
 }
 
 // DeleteAccount removes the account and all its encrypted data from the server.
@@ -559,6 +579,21 @@ func (e *Engine) Devices(ctx context.Context) ([]DeviceInfo, error) {
 // data key, so with the password the key is replaced too (returns the new
 // recovery key). Without it the device is revoked and a re-key is advised.
 func (e *Engine) RevokeDevice(ctx context.Context, id, password string) (string, error) {
+	return e.revoke(ctx, id, password, password != "")
+}
+
+// RevokeDeviceAndKey is RevokeDevice that always replaces the key. An account with a
+// password needs it for that.
+func (e *Engine) RevokeDeviceAndKey(ctx context.Context, id, password string) (string, error) {
+	if c := e.creds; c != nil && !c.infaris() {
+		if err := checkPassword(password); err != nil {
+			return "", err
+		}
+	}
+	return e.revoke(ctx, id, password, true)
+}
+
+func (e *Engine) revoke(ctx context.Context, id, password string, rekey bool) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	c, err := e.signedInOnly()
@@ -580,7 +615,7 @@ func (e *Engine) RevokeDevice(ctx context.Context, id, password string) (string,
 	if err = e.srv.do(ctx, "DELETE", "/v1/devices/"+url.PathEscape(id), req, nil); err != nil {
 		return "", err
 	}
-	if password == "" {
+	if !rekey {
 		_ = e.st.setMeta("rekey_due", "1")
 		e.smu.Lock()
 		e.status.RekeyAdvised = true
@@ -604,6 +639,7 @@ type pairing struct {
 	revealed   bool
 	sess       *crypt.PairSession
 	user       string
+	email      string
 	label      string
 	old        *crypt.PairOld // the approving side: pins what the new device committed to
 	tries      int
@@ -618,12 +654,11 @@ type PairStatus struct {
 // PairStart is the new device asking to be approved. The label is generic
 // ("Windows computer"), because the server sees it.
 func (e *Engine) PairStart(ctx context.Context, serverURL, user, label string) error {
-	base, err := NormalizeServer(serverURL)
+	srv, user, email, err := e.asker(serverURL, user)
 	if err != nil {
 		return err
 	}
-	user = crypt.NormalizeUser(user)
-	p := &pairing{key: crypt.NewPairKey(), nonce: crypt.Random(16), srv: newServer(base, ""), user: user, label: label}
+	p := &pairing{key: crypt.NewPairKey(), nonce: crypt.Random(16), srv: srv, user: user, email: email, label: label}
 	var out proto.PairStartResponse
 	if err = p.srv.do(ctx, "POST", "/v1/pair/start", proto.PairStartRequest{User: user, Label: label,
 		Commit: crypt.PairCommit(p.key.Public(), p.nonce)}, &out); err != nil {
@@ -692,12 +727,13 @@ func (e *Engine) PairStatus(ctx context.Context) (PairStatus, error) {
 			return PairStatus{State: "denied"}, errors.New("The key from the other computer did not match this account")
 		}
 		e.mu.Lock()
-		err = e.signedIn(p.srv.base, p.user, "", proto.Session{Token: pl.Token, DeviceID: pl.DeviceID, UserID: pl.UserID, Epoch: pl.Epoch}, pl.DataKey, pl.KDF)
+		err = e.signedIn(p.srv.base, p.user, p.email, "", proto.Session{Token: pl.Token, DeviceID: pl.DeviceID, UserID: pl.UserID, Epoch: pl.Epoch}, pl.DataKey, pl.KDF)
 		e.mu.Unlock()
 		e.dropPairing("new")
 		if err != nil {
 			return PairStatus{}, err
 		}
+		e.dropIdentity()
 		return PairStatus{State: "approved"}, nil
 	}
 	return PairStatus{State: "denied"}, nil

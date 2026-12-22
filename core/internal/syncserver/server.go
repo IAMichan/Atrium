@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/IAMichan/atrium/core/internal/infarisauth"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
 )
@@ -45,6 +46,8 @@ type Server struct {
 	pepper []byte
 	rl     *limiter
 	now    func() time.Time
+	// identity checks the tokens of Infaris Auth; nil when accounts have a password.
+	identity *infarisauth.Verifier
 
 	mu      sync.Mutex
 	waiters map[string][]chan struct{}
@@ -92,6 +95,10 @@ func New(cfg Config) (*Server, error) {
 	if cfg.MaxAccounts == 0 {
 		cfg.MaxAccounts = 1000
 	}
+	identity, err := newIdentity(cfg)
+	if err != nil {
+		return nil, err
+	}
 	db, err := openDB(cfg.DataDir)
 	if err != nil {
 		return nil, err
@@ -101,7 +108,7 @@ func New(cfg Config) (*Server, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now,
+	return &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity,
 		waiters: map[string][]chan struct{}{}, fails: map[string]*failure{}, chal: map[string]challenge{}}, nil
 }
 
@@ -426,6 +433,8 @@ func (s *Server) Handler() http.Handler {
 		}
 		_, _ = w.Write([]byte("ok\n" + s.proxyHint()))
 	})
+	route("GET /v1/auth", 60, s.authInfo)
+	route("POST /v1/identity", 20, s.whoIs)
 	route("POST /v1/signup", 6, s.signup)
 	route("POST /v1/prelogin", 20, s.prelogin)
 	route("POST /v1/login", 10, s.login)
@@ -589,6 +598,12 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if s.identity != nil && !strings.HasPrefix(name, proto.InfarisPrefix) {
+		return nil, &apiErr{403, "identity_needed", "This server signs people in with a code by email. Update Atrium and try again."}
+	}
+	if err = s.identified(r, name); err != nil {
+		return nil, err
+	}
 	if len(in.Salt) != 16 || len(in.AuthKey) != 32 || len(in.ProofKey) != 32 || len(in.RecoveryAuth) != 32 ||
 		len(in.WrappedKey) == 0 || len(in.WrappedKey) > 512 || len(in.KeyCheck) == 0 || len(in.KeyCheck) > 256 ||
 		len(in.RecoveryBlob) == 0 || len(in.RecoveryBlob) > 512 || !crypt.ValidKDF(in.KDF) {
@@ -630,6 +645,9 @@ func (s *Server) fakeSalt(name string) []byte {
 func (s *Server) prelogin(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in proto.PreloginRequest
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.identified(r, in.User); err != nil {
 		return nil, err
 	}
 	name := lookupName(in.User)
@@ -712,6 +730,9 @@ func (s *Server) succeeded(name string) {
 func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in proto.LoginRequest
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.identified(r, in.User); err != nil {
 		return nil, err
 	}
 	name := lookupName(in.User)
@@ -878,6 +899,9 @@ func (s *Server) recoverBlob(w http.ResponseWriter, r *http.Request) (any, error
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
 		return nil, err
 	}
+	if err := s.identified(r, in.User); err != nil {
+		return nil, err
+	}
 	name := lookupName(in.User)
 	var uid string
 	var hash, blob, check []byte
@@ -900,6 +924,9 @@ func (s *Server) recoverBlob(w http.ResponseWriter, r *http.Request) (any, error
 func (s *Server) recoverReset(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in proto.RecoverResetRequest
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.identified(r, in.User); err != nil {
 		return nil, err
 	}
 	name := lookupName(in.User)
@@ -995,6 +1022,9 @@ func (s *Server) resetRequest(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
 		return nil, err
 	}
+	if err := s.identified(r, in.User); err != nil {
+		return nil, err
+	}
 	name := lookupName(in.User)
 	var id string
 	var authHash, recHash []byte
@@ -1034,6 +1064,9 @@ func (s *Server) resetRequest(w http.ResponseWriter, r *http.Request) (any, erro
 func (s *Server) resetConfirm(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in proto.ResetRequest
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.identified(r, in.User); err != nil {
 		return nil, err
 	}
 	var id string
@@ -1256,6 +1289,9 @@ func (s *Server) push(u *user, w http.ResponseWriter, r *http.Request) (any, err
 func (s *Server) pairStart(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in proto.PairStartRequest
 	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.identified(r, in.User); err != nil {
 		return nil, err
 	}
 	if len(in.Commit) != 32 {

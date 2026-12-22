@@ -489,7 +489,9 @@ export interface SyncNetwork {
 export interface SyncStatus {
   signed_in: boolean
   server?: string
+  /** The account name, or the address for an account of Infaris Auth. */
   user?: string
+  method?: SyncMethod['method']
   device_id?: string
   device_name?: string
   state: SyncState
@@ -537,6 +539,25 @@ export interface SyncApproval {
   label: string
   /** The new computer showed its code: it can be typed here. The code is only on that screen. */
   ready: boolean
+}
+
+/** How a sync server signs people in. */
+export interface SyncMethod {
+  /** infaris: a code by email, through Infaris Auth. */
+  method: 'password' | 'infaris'
+  server: string
+  /** A new account needs an invite code. */
+  invite: boolean
+  /** Anybody may make an account; otherwise only invited addresses get a code. */
+  open: boolean
+  /** With infaris: some accounts there still have a name and a password. */
+  passwords: boolean
+}
+
+export interface SyncCodeSent {
+  email: string
+  code_length: number
+  expires_in: number
 }
 
 export interface SyncPairStatus {

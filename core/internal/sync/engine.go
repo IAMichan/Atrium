@@ -80,6 +80,8 @@ type Engine struct {
 
 	pairings map[string]*pairing
 	pairMu   gosync.Mutex
+	idMu     gosync.Mutex
+	id       *identity // a person who is signing in with a code by email
 
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
 	unreadable int
@@ -676,7 +678,8 @@ func (e *Engine) ensureDeviceRecord() error { return nil }
 type Status struct {
 	SignedIn          bool   `json:"signed_in"`
 	Server            string `json:"server,omitempty"`
-	User              string `json:"user,omitempty"`
+	User              string `json:"user,omitempty"`   // the account name, or the address with Infaris Auth
+	Method            string `json:"method,omitempty"` // password or infaris
 	DeviceID          string `json:"device_id,omitempty"`
 	DeviceName        string `json:"device_name,omitempty"`
 	State             string `json:"state"`
@@ -759,6 +762,13 @@ func (e *Engine) Status(_ context.Context) Status {
 		return s
 	}
 	s.SignedIn, s.Server, s.User, s.DeviceID, s.DeviceName = true, c.Server, c.User, c.DeviceID, c.DeviceName
+	s.Method = proto.MethodPassword
+	if c.infaris() {
+		s.Method = proto.MethodInfaris
+		if c.Email != "" {
+			s.User = c.Email
+		}
+	}
 	s.Unreadable, s.RestoredAt = e.unreadable, e.restoredAt
 	s.DeviceSettings = e.st.meta("device_settings") == "1"
 	s.ConnectSkipped = e.st.meta("connect_skipped") == "1"

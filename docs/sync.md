@@ -11,7 +11,8 @@ stores sealed blobs and cannot read a name, a setting or a message.
 
 ## Two different accounts
 
-- The **Atrium account** is only for sync. It has a name and a password.
+- The **Atrium account** is only for sync. Depending on the server you sign in with a
+  code by email, or with a name and a password.
 - A **network account** (Signal, WhatsApp and so on) is the account you already
   have on that network.
 
@@ -42,6 +43,33 @@ Not synced, on purpose:
 - **Message history.** It comes from the networks, per computer, and what is
   available differs per network (some send history to a new device, some do not).
 - **Attachments and media.**
+
+## Signing in with a code by email
+
+A server can use [Infaris Auth](https://docs.infaris.com/en/guard/hosting-auth) to
+check who you are. You enter your address, type the code from the mail, and that is
+it: a new address gets an account, a known one signs in. There is no password.
+
+The code says who you are. It does not open your data, because neither the sync
+server nor Infaris Auth has the key:
+
+- A **new account** gets a recovery key, shown once. It takes the place of the
+  password in everything below.
+- A **new computer** also needs either the approval of a computer that is signed in,
+  or the recovery key.
+- Actions that ask for the password elsewhere (a new recovery key, signing out a
+  computer and replacing the key) use the proof of the data key instead. After the
+  key was replaced, the other computers need the new recovery key or an approval.
+- If you have neither a computer nor the key, "Start over" works as described below,
+  but only for whoever can read the mail of that address.
+
+The account name on the sync server is `infaris:` and your user id at Infaris Auth.
+The server does not store your address; Infaris Auth does, and sends the mail.
+Atrium keeps the address on your computer to show it, and the token of the sign-in in
+memory only, until you are in.
+
+Accounts that were made with a password before the server switched keep it: "I have
+an account with a password" on the first step leads to that form.
 
 ## How it is protected
 
@@ -233,6 +261,8 @@ Environment:
 | `ATRIUM_SYNC_DATA` | `./data` | The one writable folder |
 | `ATRIUM_SYNC_SIGNUP` | `invite` | `invite`, `open` or `closed`. In `invite` mode with no code set nobody can sign up |
 | `ATRIUM_SYNC_INVITE_CODE` | | Code people enter when they create an account |
+| `INFARIS_AUTH_URL` | | Sign in with a code by email, through this Infaris Auth project. Without it accounts have a name and a password |
+| `INFARIS_AUTH_KEY` | | The publishable key of that project (`ifr_pk_...`). Every app gets it, so a secret key is refused. Both names also work with `NEXT_PUBLIC_` in front, as Infaris Hosting sets them |
 | `ATRIUM_SYNC_QUOTA_MB` | `50` | Per account |
 | `ATRIUM_SYNC_MAX_DATA_MB` | `2048` | Writes are refused at 95 % of this size of the data folder. `-1` removes the limit |
 | `ATRIUM_SYNC_MAX_ACCOUNTS` | `1000` | Most accounts when sign-up is `open` (invite mode is limited by the code). `-1` removes the limit |
@@ -248,7 +278,7 @@ limited per address, requests of a signed-in account are limited per account, an
 pairing requests are limited per account name and address with no global cap. If
 many clients arrive from one address (a proxy that is not configured), see
 "Behind a reverse proxy": they are not lumped into one strict allowance silently.
-There are no paid limits, no email and no analytics. Logs contain no request
+There are no paid limits and no analytics, and the server itself sends no email. Logs contain no request
 bodies and no account names or addresses. The one
 exception is the warning about a proxy that is not configured: it names the address of that
 proxy (never of a client).
@@ -337,7 +367,7 @@ revision went back, show a notice, and push what the server lacks. This is teste
 
 ## What a server operator sees
 
-The account name you chose, when the account was made, how many records and bytes
+The account name you chose (with Infaris Auth: a user id, not your address), when the account was made, how many records and bytes
 it holds, the sign-in times and the generic platform label of each device (for
 example "Windows computer"), and your IP address while a request is handled (kept
 in memory for rate limiting, and as a one-way hash for "known address" checks,
@@ -395,6 +425,12 @@ without typing the password still works; the app then advises replacing the key.
 
 Does not protect against:
 
+- With Infaris Auth, **the sync server using your sign-in token**. The app shows it to
+  the server you chose, which could pass it on until it runs out (15 minutes). The
+  token opens no data: that takes the recovery key or a signed-in computer.
+- With Infaris Auth, **somebody who can read your mail**. They cannot read synced
+  data, but they can ask for an approval (deny what you did not start) and
+  request a start over, with the same waiting time as below.
 - A **malicious server withholding or deleting** records, or serving an old
   state. Old blobs cannot overwrite newer fields (merging only moves forward), but
   deletion cannot be proven. A device that has seen a newer revision notices and

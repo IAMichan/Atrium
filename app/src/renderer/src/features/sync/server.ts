@@ -8,6 +8,15 @@ export const DEFAULT_SYNC_SERVER = ''
 export const SERVER_EXPLANATION =
   'Atrium has no sync server of its own. Use the address of one that you, or someone you trust, runs.'
 
+/** The part of an address that people recognise. */
+export function serverName(address: string): string {
+  try {
+    return new URL(address).host
+  } catch {
+    return address
+  }
+}
+
 /** A short, generic name for this kind of computer. The sync server sees it; keep it free of names. */
 export function platformLabel(): string {
   const p = navigator.platform.toLowerCase()

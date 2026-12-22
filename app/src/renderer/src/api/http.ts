@@ -27,8 +27,10 @@ import type {
   Space,
   Storage,
   SyncApproval,
+  SyncCodeSent,
   SyncCredentials,
   SyncDevice,
+  SyncMethod,
   SyncPairStatus,
   SyncStatus,
 } from './types'
@@ -270,6 +272,14 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     // Account and sync (optional).
     syncStatus: () => get<SyncStatus>('/v1/sync/status'),
     syncNow: () => post<SyncStatus>('/v1/sync/now'),
+    syncMethod: (server: string) => get<SyncMethod>(`/v1/sync/method?server=${enc(server)}`),
+    syncEmailStart: (body: { server: string; email: string }) =>
+      post<SyncCodeSent>('/v1/sync/email/start', body),
+    syncEmailVerify: (code: string) => post<{ exists: boolean }>('/v1/sync/email/verify', { code }),
+    syncEmailCreate: (invite?: string) =>
+      post<{ recovery_key: string }>('/v1/sync/email/create', { invite }),
+    syncEmailUnlock: (recoveryKey: string) =>
+      post<SyncStatus>('/v1/sync/email/unlock', { recovery_key: recoveryKey }),
     syncSignUp: (c: SyncCredentials) => post<{ recovery_key: string }>('/v1/sync/signup', c),
     syncSignIn: (c: SyncCredentials) => post<SyncStatus>('/v1/sync/signin', c),
     syncRelogin: (password: string) => post<SyncStatus>('/v1/sync/relogin', { password }),

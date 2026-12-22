@@ -28,6 +28,36 @@ type Account struct {
 	RecoveryBlob []byte `json:"recovery_blob"` // data key sealed with the recovery key
 }
 
+// Ways to sign in (AuthInfo.Method).
+const (
+	MethodPassword = "password"
+	MethodInfaris  = "infaris"
+)
+
+// IdentityHeader carries the token of Infaris Auth on the calls that are made before
+// there is a session. It says who asks; it opens nothing by itself.
+const IdentityHeader = "X-Atrium-Identity"
+
+// InfarisPrefix starts the account name of everybody who signs in with Infaris Auth.
+// The rest is their user id there, so the server never stores the address.
+const InfarisPrefix = "infaris:"
+
+// AuthInfo is how a server wants people to sign in.
+type AuthInfo struct {
+	Method string `json:"method"`
+	URL    string `json:"url,omitempty"` // of the Infaris Auth project
+	Key    string `json:"key,omitempty"` // its publishable key
+	Invite bool   `json:"invite,omitempty"`
+	// Passwords says that accounts from before Infaris Auth can still sign in with theirs.
+	Passwords bool `json:"passwords,omitempty"`
+}
+
+// IdentityResponse says which account belongs to an identity token.
+type IdentityResponse struct {
+	User   string `json:"user"`
+	Exists bool   `json:"exists"`
+}
+
 type SignupRequest struct {
 	User   string `json:"user"`
 	Invite string `json:"invite,omitempty"`

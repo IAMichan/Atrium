@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Documented local API ([docs/api.md](docs/api.md)).
 - Updating from inside the app: the Windows installer version, the Mac app and the Linux AppImage download a new version by themselves and install it with "Restart to update" or when you quit. The .msi, portable and .deb versions say that a version is available and open the download. Turn it off in Settings, About.
 - Optional end-to-end encrypted sync through a server you choose ([docs/sync.md](docs/sync.md)).
+- Sign in to sync with a code by email, on servers that use Infaris Auth: no password, and the recovery key or another computer unlocks your data.
 - Tests for the shared app logic (Vitest) and the core (Go).
 - CI, release, CodeQL and Scorecard workflows, issue forms and a pull request template.
 - Discord: sign in with a QR code, the website, or email and password. Direct messages come in by themselves; you choose which servers do, and their channels start under Low priority.
@@ -32,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - "Sign in again" opens the sign-in of that network, and an account that has a problem says what is wrong in words instead of a code.
+- A new, calmer screen for making a sync account and signing in, one step at a time.
 - New installers. The Windows wizard has one page with the choices, in the look of the app and in five languages; the Mac disk image shows where to drag Atrium.
 - New logo: an arch that folds into a speech bubble. The default accent is teal instead of indigo, also for existing installs that still had the old default; indigo stays available in Appearance.
 - A new WhatsApp account shows its chats sooner: Atrium starts 5 seconds instead of a minute after the last block of history.

@@ -17,6 +17,11 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/sync/status", s.syncStatus)
 	route("POST /v1/sync/now", s.syncNow)
 	route("POST /v1/sync/warning/accept", s.syncAcceptWarning)
+	route("GET /v1/sync/method", s.syncMethod)
+	route("POST /v1/sync/email/start", s.syncEmailStart)
+	route("POST /v1/sync/email/verify", s.syncEmailVerify)
+	route("POST /v1/sync/email/create", s.syncEmailCreate)
+	route("POST /v1/sync/email/unlock", s.syncEmailUnlock)
 	route("POST /v1/sync/signup", s.syncSignUp)
 	route("POST /v1/sync/signin", s.syncSignIn)
 	route("POST /v1/sync/relogin", s.syncRelogin)
@@ -73,6 +78,58 @@ func (s *Server) syncNow(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) syncAcceptWarning(_ http.ResponseWriter, r *http.Request) (any, error) {
 	s.Sync.AcceptWarning()
+	return s.Sync.Status(r.Context()), nil
+}
+
+// syncMethod says how a server wants people to sign in: with a password, or with a code by email.
+func (s *Server) syncMethod(_ http.ResponseWriter, r *http.Request) (any, error) {
+	m, err := s.Sync.Method(r.Context(), r.URL.Query().Get("server"))
+	return m, syncErr(err)
+}
+
+func (s *Server) syncEmailStart(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Server string `json:"server"`
+		Email  string `json:"email"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	sent, err := s.Sync.EmailStart(r.Context(), in.Server, in.Email)
+	return sent, syncErr(err)
+}
+
+func (s *Server) syncEmailVerify(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	exists, err := s.Sync.EmailVerify(r.Context(), in.Code)
+	return map[string]bool{"exists": exists}, syncErr(err)
+}
+
+func (s *Server) syncEmailCreate(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in syncLogin
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	key, err := s.Sync.EmailCreate(r.Context(), in.Invite, in.DeviceName)
+	return map[string]string{"recovery_key": key}, syncErr(err)
+}
+
+func (s *Server) syncEmailUnlock(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		RecoveryKey string `json:"recovery_key"`
+		DeviceName  string `json:"device_name"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if err := s.Sync.EmailUnlock(r.Context(), in.RecoveryKey, in.DeviceName); err != nil {
+		return nil, syncErr(err)
+	}
 	return s.Sync.Status(r.Context()), nil
 }
 
@@ -225,7 +282,8 @@ func (s *Server) syncRevokeDevice(_ http.ResponseWriter, r *http.Request) (any, 
 	return nil, syncErr(err)
 }
 
-// syncRevokeDeviceKey signs a device out and replaces the data key, which needs the password.
+// syncRevokeDeviceKey signs a device out and replaces the data key, which needs the password
+// of an account that has one.
 func (s *Server) syncRevokeDeviceKey(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
 		Password string `json:"password"`
@@ -233,7 +291,7 @@ func (s *Server) syncRevokeDeviceKey(w http.ResponseWriter, r *http.Request) (an
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	key, err := s.Sync.RevokeDevice(r.Context(), r.PathValue("id"), in.Password)
+	key, err := s.Sync.RevokeDeviceAndKey(r.Context(), r.PathValue("id"), in.Password)
 	if err != nil {
 		return nil, syncErr(err)
 	}

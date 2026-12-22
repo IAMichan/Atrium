@@ -24,6 +24,8 @@ export function syncError(error: unknown): string {
         return 'This server needs an invite code. Ask whoever runs it.'
       case 'sync_name_taken':
         return 'That account name is taken. Choose another one.'
+      case 'sync_identity_needed':
+        return 'That took too long. Confirm your email address again.'
       case 'sync_unauthorized':
         return 'Wrong account name or password.'
       case 'sync_rate_limited':

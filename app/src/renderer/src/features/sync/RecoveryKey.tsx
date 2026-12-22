@@ -2,23 +2,30 @@ import { Check, Copy, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import { Modal, useAction } from '../dialogs/kit'
-import { refreshSyncStatus } from './syncState'
+import { refreshSyncStatus, useSyncStatus } from './syncState'
 
 /** The 14 groups of a recovery key; the last one is a checksum. */
 export const groupsOf = (key: string): string[] => key.split('-').filter(Boolean)
 
 const WARNING =
-  'If you forget your password and lose this key and every signed-in computer, nobody can recover your synced data. Not you, not the server owner, not us.'
+  'If you lose this key and every signed-in computer, nobody can recover your synced data. Not you, not the server owner, not us.'
 
-function fileText(key: string): string {
+function fileText(key: string, passwordless: boolean): string {
   return [
     'Atrium recovery key',
     '',
     key,
     '',
     'Keep this file somewhere safe, away from this computer if you can.',
-    'It can set a new password for your Atrium account if you forget the old one.',
-    'Anyone who has it and knows your account name can do the same, so do not share it.',
+    ...(passwordless
+      ? [
+          'It unlocks your Atrium account on a new computer, after you confirm your email address.',
+          'Do not share it.',
+        ]
+      : [
+          'It can set a new password for your Atrium account if you forget the old one.',
+          'Anyone who has it and knows your account name can do the same, so do not share it.',
+        ]),
     '',
     'It protects your synced settings only. Your network accounts (Signal, WhatsApp and so on)',
     'are separate and are not affected by it.',
@@ -39,6 +46,7 @@ interface Props {
  * quiet note in the settings until the key is confirmed.
  */
 export function RecoveryKeyDialog({ recoveryKey, intro, onClose }: Props) {
+  const passwordless = useSyncStatus()?.method === 'infaris'
   const groups = useMemo(() => groupsOf(recoveryKey), [recoveryKey])
   // One of the real groups, not the checksum, chosen at random for this showing.
   const index = useMemo(() => Math.floor(Math.random() * Math.max(groups.length - 1, 1)), [groups])
@@ -57,7 +65,9 @@ export function RecoveryKeyDialog({ recoveryKey, intro, onClose }: Props) {
       .catch(() => setError('Could not copy. Select the key and copy it by hand.'))
   }
   const save = (): void => {
-    const url = URL.createObjectURL(new Blob([fileText(recoveryKey)], { type: 'text/plain' }))
+    const url = URL.createObjectURL(
+      new Blob([fileText(recoveryKey, passwordless)], { type: 'text/plain' }),
+    )
     const a = document.createElement('a')
     a.href = url
     a.download = 'atrium-recovery-key.txt'
@@ -103,7 +113,9 @@ export function RecoveryKeyDialog({ recoveryKey, intro, onClose }: Props) {
       }
     >
       <p className="sync-note">
-        The recovery key sets a new password if you forget yours. It is shown only now.
+        {passwordless
+          ? 'This key unlocks your data on a new computer. It is shown only now.'
+          : 'The recovery key sets a new password if you forget yours. It is shown only now.'}
       </p>
       <div className="sync-key" aria-label="Recovery key" role="group">
         {groups.map((g, i) => (

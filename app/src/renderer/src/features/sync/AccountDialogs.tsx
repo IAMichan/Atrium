@@ -120,20 +120,22 @@ export function ChangePasswordDialog({
   )
 }
 
-/** Replaces the data key and the recovery key; the password proves it is you. */
+/** Replaces the data key and the recovery key; the password, if there is one, proves it is you. */
 export function NewKeyDialog({
   advised,
+  passwordless,
   onClose,
   onRecoveryKey,
 }: {
   advised?: boolean
+  passwordless: boolean
   onClose: () => void
   onRecoveryKey: ShowKey
 }) {
   const [password, setPassword] = useState('')
   const { busy, error, run } = useAction()
   const submit = (): void => {
-    if (!password) return
+    if (!passwordless && !password) return
     void run(async () => {
       const { recovery_key } = await getClient().syncNewRecoveryKey(password)
       await refreshSyncStatus()
@@ -155,7 +157,11 @@ export function NewKeyDialog({
           <button className="btn" type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" type="submit" disabled={busy || !password}>
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={busy || (!passwordless && !password)}
+          >
             Replace the key
           </button>
         </>
@@ -167,20 +173,24 @@ export function NewKeyDialog({
           can read nothing new.
         </p>
       )}
-      <label className="dlg-label">
-        Your password
-        <input
-          className="input"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          data-autofocus
-        />
-      </label>
+      {!passwordless && (
+        <label className="dlg-label">
+          Your password
+          <input
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            data-autofocus
+          />
+        </label>
+      )}
       <p className="dlg-hint">
-        Your other computers ask for your password once, then carry on. Your networks and messages
-        are not touched.
+        {passwordless
+          ? 'Your other computers ask you to sign in once, with the new key or your approval, then carry on.'
+          : 'Your other computers ask for your password once, then carry on.'}{' '}
+        Your networks and messages are not touched.
       </p>
     </Modal>
   )
@@ -304,7 +314,7 @@ export function DeleteAccountDialog({ user, onClose }: { user: string; onClose: 
         <li>Scheduled messages made on other computers will no longer be sent from here.</li>
       </ul>
       <label className="dlg-label">
-        Type your account name, <b>{user}</b>, to confirm
+        Type <b>{user}</b> to confirm
         <input
           className="input"
           value={typed}
@@ -320,20 +330,23 @@ export function DeleteAccountDialog({ user, onClose }: { user: string; onClose: 
 
 export function RevokeDialog({
   device,
+  passwordless,
   onClose,
   onDone,
   onRecoveryKey,
 }: {
   device: { id: string; name: string }
+  passwordless: boolean
   onClose: () => void
   onDone: () => void
   onRecoveryKey: ShowKey
 }) {
   const [password, setPassword] = useState('')
+  const [replace, setReplace] = useState(true)
   const { busy, error, run } = useAction()
   const submit = (): void =>
     void run(async () => {
-      if (password) {
+      if (passwordless ? replace : password) {
         // The key is replaced too, so this computer can read nothing from now on.
         const { recovery_key } = await getClient().syncRevokeDeviceKey(device.id, password)
         await refreshSyncStatus()
@@ -367,21 +380,34 @@ export function RevokeDialog({
         </>
       }
     >
-      <label className="dlg-label">
-        Your password (recommended)
-        <input
-          className="input"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          data-autofocus
-        />
-        <span className="dlg-hint">
-          With it, the key to your data is replaced too, so that computer reads nothing new. Without
-          it, it keeps the old key and Atrium reminds you to replace it.
-        </span>
-      </label>
+      {passwordless ? (
+        <label className="dlg-check">
+          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          <span>
+            <b>Also replace the key that protects my data</b>
+            <span className="dlg-hint">
+              Recommended, so that computer reads nothing new. You get a new recovery key, and your
+              other computers ask you to sign in once.
+            </span>
+          </span>
+        </label>
+      ) : (
+        <label className="dlg-label">
+          Your password (recommended)
+          <input
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            data-autofocus
+          />
+          <span className="dlg-hint">
+            With it, the key to your data is replaced too, so that computer reads nothing new.
+            Without it, it keeps the old key and Atrium reminds you to replace it.
+          </span>
+        </label>
+      )}
     </Modal>
   )
 }
