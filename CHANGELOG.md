@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tests for the shared app logic (Vitest) and the core (Go).
 - CI, release, CodeQL and Scorecard workflows, issue forms and a pull request template.
 
+### Changed
+
+- New logo: an arch that folds into a speech bubble. The default accent is teal instead of indigo, also for existing installs that still had the old default; indigo stays available in Appearance.
+
 ### Fixed
 
 - Day labels after a system line in a chat, ordering of messages with the same timestamp, corrupted saved preferences crashing the app, and file names cut in the middle of an emoji.

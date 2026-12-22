@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { deriveAccent } from './accent'
 import { avatarPalette, contrast, fromOklch, parseHex, toHex, toOklch } from './colors'
-import { ACCENTS, PALETTES, accentHex, paletteFor, type Palette } from './palette'
+import {
+  ACCENTS,
+  DEFAULT_ACCENT_HEX,
+  PALETTES,
+  accentHex,
+  paletteFor,
+  type Palette,
+} from './palette'
 
 const AA = 4.5
 const SURFACES = ['bg', 'rail', 'field', 'hover', 'bubble', 'rail-active'] as const
@@ -132,8 +139,8 @@ describe('tokens.css', () => {
     }
   })
 
-  it.each(['light', 'dark'])('static accent of %s is the derived indigo', (id) => {
-    const a = deriveAccent(ACCENTS[0]?.hex ?? '', paletteFor(id as 'light' | 'dark', 'default'))
+  it.each(['light', 'dark'])('static accent of %s is the derived default', (id) => {
+    const a = deriveAccent(DEFAULT_ACCENT_HEX, paletteFor(id as 'light' | 'dark', 'default'))
     const found = block(selectors[id] as string)
     expect(found.accent).toBe(a.accent)
     expect(found['accent-hover']).toBe(a.hover)

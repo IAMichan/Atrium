@@ -1,5 +1,12 @@
 import { deriveAccent } from './accent'
-import { accentHex, DEFAULT_ACCENT, paletteFor, type Scheme, type Variant } from './palette'
+import {
+  accentHex,
+  DEFAULT_ACCENT,
+  DEFAULT_ACCENT_HEX,
+  paletteFor,
+  type Scheme,
+  type Variant,
+} from './palette'
 import {
   defaultPrefs,
   type BubbleWidth,
@@ -162,7 +169,7 @@ export function applyAppearance(prefs: Prefs): Look {
     before.variant !== look.variant
   ) {
     const tokens = deriveAccent(
-      accentHex(look.accent) ?? '#4f46e5',
+      accentHex(look.accent) ?? DEFAULT_ACCENT_HEX,
       paletteFor(look.scheme, look.variant),
     )
     root.style.setProperty('--accent', tokens.accent)

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x2=".55" y2="1">
+      <stop stop-color="#2bb5a5"/>
+      <stop offset=".48" stop-color="#058479"/>
+      <stop offset="1" stop-color="#043f3d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="1" cy=".9" r=".8">
+      <stop stop-color="#0b9d8e"/>
+      <stop offset="1" stop-color="#058479" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".45"/>
+      <stop offset=".55" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="#02292a" stop-opacity=".4"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2=".86" y2=".12">
+      <stop stop-color="#e6fff7"/>
+      <stop offset=".48" stop-color="#7cf0d8"/>
+      <stop offset="1" stop-color="#0b6a62"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sky)"/>
+  <rect width="64" height="64" rx="16" fill="url(#glow)"/>
+  <rect x=".5" y=".5" width="63" height="63" rx="15.5" fill="none" stroke="url(#light)"/>
+  <path fill="url(#ribbon)" d="M40 30H52V35C52 43 46 48 38 48H35L30 53Q28 54.6 28 52V38H36Q40 38 40 34Z"/>
+  <path fill="white" d="M12 46V30A20 20 0 0 1 52 30V36L40 30A8 8 0 0 0 24 30V38L14 47Q12 48.8 12 46Z"/>
+</svg>

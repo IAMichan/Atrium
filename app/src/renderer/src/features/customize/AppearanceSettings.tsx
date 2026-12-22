@@ -11,7 +11,14 @@ import {
 import { Avatar } from '@/components/Avatar'
 import { deriveAccent } from '@/lib/accent'
 import { INBOX_WIDTH, readableFont, resolveScheme } from '@/lib/appearance'
-import { ACCENTS, accentHex, PALETTES, paletteFor, type Palette } from '@/lib/palette'
+import {
+  ACCENTS,
+  accentHex,
+  DEFAULT_ACCENT_HEX,
+  PALETTES,
+  paletteFor,
+  type Palette,
+} from '@/lib/palette'
 import { defaultPrefs, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { useStore } from '@/store'
@@ -172,7 +179,7 @@ function Mini({ palette, accent }: { palette: Palette; accent: string }) {
 function ThemePicker() {
   const choice = useStore((s) => currentChoice(s.prefs))
   const accent = usePref('accent')
-  const hex = accentHex(accent) ?? '#4f46e5'
+  const hex = accentHex(accent) ?? DEFAULT_ACCENT_HEX
   const tones = useMemo(() => {
     const of = (id: string): { palette: Palette; accent: string } => {
       const palette = PALETTES[id] as Palette
@@ -262,7 +269,7 @@ function AccentPicker() {
           type="color"
           aria-label="Pick your own colour"
           title="Your own colour"
-          value={custom ?? shown(preset?.hex ?? '#4f46e5')}
+          value={custom ?? shown(preset?.hex ?? DEFAULT_ACCENT_HEX)}
           data-chosen={custom ? 'true' : 'false'}
           onChange={(e) => pickColour(e.target.value)}
         />
