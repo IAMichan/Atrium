@@ -28,7 +28,7 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 		return err
 	}
 	mx.ensureResolved(roomID)
-	isMe := sender.kind == kindMe || (sender.kind == kindGhost && mx.isSelf(ctx, sender.ghost, ""))
+	isMe := sender.kind == kindMe || (sender.kind == kindGhost && mx.isSelf(ctx, sender.ghost, mx.receiverOf(ctx, roomID)))
 	senderID := ""
 	if sender.kind == kindGhost {
 		senderID = string(sender.ghost)
