@@ -91,7 +91,12 @@ func dialIMAP(ctx context.Context, m *Mailbox, password string, options *imapcli
 
 func login(c *imapclient.Client, username, password string) error {
 	var err error
-	if caps := c.Caps(); caps.Has(imap.AuthCap(sasl.Plain)) {
+	caps := c.Caps()
+	if caps.Has(imap.CapLoginDisabled) && !caps.Has(imap.AuthCap(sasl.Plain)) {
+		// Sending the password anyway would only show it to whoever listens.
+		return errors.New("the mail server only takes a password over an encrypted connection; choose TLS or STARTTLS")
+	}
+	if caps.Has(imap.AuthCap(sasl.Plain)) {
 		err = c.Authenticate(sasl.NewPlainClient("", username, password))
 	} else {
 		err = c.Login(username, password).Wait()
@@ -100,7 +105,7 @@ func login(c *imapclient.Client, username, password string) error {
 	if errors.As(err, &refused) {
 		// A server that is busy or being repaired says so with another code: that is no wrong password.
 		switch refused.Code {
-		case imap.ResponseCodeUnavailable, imap.ResponseCodeServerBug, imap.ResponseCodeLimit, imap.ResponseCodeInUse:
+		case imap.ResponseCodeUnavailable, imap.ResponseCodeServerBug, imap.ResponseCodeLimit, imap.ResponseCodeInUse, imap.ResponseCodeContactAdmin, imap.ResponseCodePrivacyRequired:
 			return err
 		}
 		return ErrPassword
