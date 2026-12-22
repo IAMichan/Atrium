@@ -1,6 +1,7 @@
 name: Beta
 
-# Runs by itself after a green CI on main and makes a beta of the newest green commit:
+# Runs by itself after a green CI on main and makes a beta of the newest green commit, with the
+# steps of make-beta.yml:
 #   1. pick the commit and the version; stop when the app and the core did not change
 #   2. build it, install, start and update every installer (build.yml)
 #   3. publish it as a pre-release (publish.yml)
@@ -25,135 +26,39 @@ on:
 permissions:
   contents: read
 
-# A release that is being made is always finished first, whatever is merged meanwhile. The next run
-# then takes the newest commit at once, with everything merged since, and the runs that waited
-# behind it find nothing left to do. Beta and Stable share this line, so a beta is never published
-# behind a stable version that overtook it.
+# A beta that is being made is always finished first, whatever is merged meanwhile. Of the runs that
+# come in behind it only the newest waits: GitHub cancels the older ones, because the newest makes
+# one beta of everything that was merged. A run without work (a red CI) and a beta started by hand
+# or by a tag stay out of that line, so they never push the waiting run away.
 concurrency:
-  group: release
+  group: >-
+    ${{ (github.event_name == 'workflow_run' &&
+    github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository)
+    && 'beta-next' || format('beta-{0}', github.run_id) }}
   cancel-in-progress: false
-  queue: max
 
 jobs:
-  plan:
-    name: plan
+  beta:
+    name: beta
     # Only code that is on main: never the CI run of a pull request.
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      checks: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-    outputs:
-      go: ${{ steps.version.outputs.go }}
-      sha: ${{ steps.commit.outputs.sha }}
-      beta: ${{ steps.version.outputs.beta }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Pick the commit, on main and with a green CI
-        id: commit
-        env:
-          # Empty after a CI run: then the newest green commit on main counts.
-          WANT: ${{ github.event_name != 'workflow_run' && github.sha || '' }}
-        run: |
-          ci() {
-            gh api "repos/$GITHUB_REPOSITORY/commits/$1/check-runs?check_name=ci-ok" --jq \
-              '[.check_runs[] | select(.app.slug == "github-actions")][0] | if . == null then "waiting" else (.conclusion // .status) end'
-          }
-          sha=""
-          if [ -n "$WANT" ]; then
-            git merge-base --is-ancestor "$WANT" origin/main || { echo "::error::$WANT is not on main"; exit 1; }
-            while [ -z "$sha" ]; do
-              result="$(ci "$WANT")"
-              echo "$WANT ci-ok: $result"
-              case "$result" in
-                success) sha="$WANT" ;;
-                waiting|queued|in_progress|pending) sleep 30 ;;
-                *) echo "::error::CI is not green for $WANT"; exit 1 ;;
-              esac
-            done
-          else
-            # The newest commit may still be in CI. Wait for it instead of first making a beta of
-            # an older one; when it does not get green, the newest green one before it counts.
-            newest="$(git rev-parse origin/main)"
-            for _ in $(seq 40); do
-              result="$(ci "$newest")"
-              echo "$newest ci-ok: $result"
-              case "$result" in waiting|queued|in_progress|pending) sleep 30 ;; *) break ;; esac
-            done
-            for commit in $(git rev-list --first-parent --max-count=30 "$newest"); do
-              result="$(ci "$commit")"
-              echo "$commit ci-ok: $result"
-              if [ "$result" = "success" ]; then sha="$commit"; break; fi
-            done
-            [ -n "$sha" ] || { echo "::error::no commit on main with a green CI"; exit 1; }
-          fi
-          git checkout --quiet --detach "$sha"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Pick the version
-        id: version
-        env:
-          WANT: ${{ github.event_name == 'push' && github.ref_name || inputs.step }}
-        run: |
-          git tag > tags.txt
-          auto=""
-          if [ -z "$WANT" ]; then
-            auto="--auto"
-            last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-            if [ -n "$(git tag --contains HEAD --list 'v*')" ] ||
-              { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'; }; then
-              echo "Nothing that ends up in the app changed since $last." | tee -a "$GITHUB_STEP_SUMMARY"
-              echo "go=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            # A new feature since the last release raises the middle number, a fix the last one.
-            stable="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' 2>/dev/null || true)"
-            git log --format=%s "${stable:+$stable..}HEAD" > titles.txt
-            if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT="minor"; else WANT="patch"; fi
-          fi
-          node scripts/next-version.mjs "$WANT" $auto < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
-          echo "go=true" >> "$GITHUB_OUTPUT"
-
-  build:
-    name: build
-    needs: plan
-    if: needs.plan.outputs.go == 'true'
-    cache-mode: read
-    uses: ./.github/workflows/build.yml
-    with:
-      version: ${{ needs.plan.outputs.beta }}
-      sha: ${{ needs.plan.outputs.sha }}
-
-  publish:
-    name: publish
-    needs: [plan, build]
+    # Every beta and Stable share this line, so two runs never pick the same version and a beta is
+    # never published behind a stable version that overtook it.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
+      checks: read
       id-token: write
       attestations: write
-    cache-mode: read
-    uses: ./.github/workflows/publish.yml
+    uses: ./.github/workflows/make-beta.yml
     with:
-      version: ${{ needs.plan.outputs.beta }}
-      sha: ${{ needs.plan.outputs.sha }}
-
-  check:
-    name: check
-    needs: [plan, publish]
-    permissions:
-      contents: read
-      attestations: read
-    cache-mode: none
-    uses: ./.github/workflows/check.yml
-    with:
-      version: ${{ needs.plan.outputs.beta }}
+      step: ${{ inputs.step || '' }}

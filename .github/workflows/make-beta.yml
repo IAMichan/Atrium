@@ -1,0 +1,131 @@
+name: Make a beta
+
+# The work of beta.yml, which decides when it runs.
+on:
+  workflow_call:
+    inputs:
+      step:
+        description: Which number goes up; empty to look at what was merged
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      go: ${{ steps.version.outputs.go }}
+      sha: ${{ steps.commit.outputs.sha }}
+      beta: ${{ steps.version.outputs.beta }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the commit, on main and with a green CI
+        id: commit
+        env:
+          # Empty after a CI run: then the newest green commit on main counts.
+          WANT: ${{ github.event_name != 'workflow_run' && github.sha || '' }}
+        run: |
+          ci() {
+            gh api "repos/$GITHUB_REPOSITORY/commits/$1/check-runs?check_name=ci-ok" --jq \
+              '[.check_runs[] | select(.app.slug == "github-actions")][0] | if . == null then "waiting" else (.conclusion // .status) end'
+          }
+          sha=""
+          if [ -n "$WANT" ]; then
+            git merge-base --is-ancestor "$WANT" origin/main || { echo "::error::$WANT is not on main"; exit 1; }
+            while [ -z "$sha" ]; do
+              result="$(ci "$WANT")"
+              echo "$WANT ci-ok: $result"
+              case "$result" in
+                success) sha="$WANT" ;;
+                waiting|queued|in_progress|pending) sleep 30 ;;
+                *) echo "::error::CI is not green for $WANT"; exit 1 ;;
+              esac
+            done
+          else
+            # The newest commit may still be in CI. Wait for it instead of first making a beta of
+            # an older one; when it does not get green, the newest green one before it counts.
+            newest="$(git rev-parse origin/main)"
+            for _ in $(seq 40); do
+              result="$(ci "$newest")"
+              echo "$newest ci-ok: $result"
+              case "$result" in waiting|queued|in_progress|pending) sleep 30 ;; *) break ;; esac
+            done
+            for commit in $(git rev-list --first-parent --max-count=30 "$newest"); do
+              result="$(ci "$commit")"
+              echo "$commit ci-ok: $result"
+              if [ "$result" = "success" ]; then sha="$commit"; break; fi
+            done
+            [ -n "$sha" ] || { echo "::error::no commit on main with a green CI"; exit 1; }
+          fi
+          git checkout --quiet --detach "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Pick the version
+        id: version
+        env:
+          WANT: ${{ github.event_name == 'push' && github.ref_name || inputs.step }}
+        run: |
+          git tag > tags.txt
+          auto=""
+          if [ -z "$WANT" ]; then
+            auto="--auto"
+            last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+            if [ -n "$(git tag --contains HEAD --list 'v*')" ] ||
+              { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'; }; then
+              echo "Nothing that ends up in the app changed since $last." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # A new feature since the last release raises the middle number, a fix the last one.
+            stable="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' 2>/dev/null || true)"
+            git log --format=%s "${stable:+$stable..}HEAD" > titles.txt
+            if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT="minor"; else WANT="patch"; fi
+          fi
+          node scripts/next-version.mjs "$WANT" $auto < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    cache-mode: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.plan.outputs.beta }}
+      sha: ${{ needs.plan.outputs.sha }}
+
+  publish:
+    name: publish
+    needs: [plan, build]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    cache-mode: read
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.plan.outputs.beta }}
+      sha: ${{ needs.plan.outputs.sha }}
+
+  check:
+    name: check
+    needs: [plan, publish]
+    permissions:
+      contents: read
+      attestations: read
+    cache-mode: none
+    uses: ./.github/workflows/check.yml
+    with:
+      version: ${{ needs.plan.outputs.beta }}

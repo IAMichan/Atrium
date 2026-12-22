@@ -1,7 +1,7 @@
 name: Build
 
 # Builds the core and the installers of one version, then installs and starts every
-# installer on its own system and updates it to a next version. Called by beta.yml, by stable.yml
+# installer on its own system and updates it to a next version. Called by make-beta.yml, by stable.yml
 # and by ci.yml for a pull request that touches the installers.
 on:
   workflow_call:

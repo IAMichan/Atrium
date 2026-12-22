@@ -1,6 +1,6 @@
 name: Publish
 
-# Puts the files of one tested build on a GitHub release. Called by beta.yml and stable.yml.
+# Puts the files of one tested build on a GitHub release. Called by make-beta.yml and stable.yml.
 on:
   workflow_call:
     inputs:
