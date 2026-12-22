@@ -98,9 +98,10 @@ func (s *Server) mailPeople(_ http.ResponseWriter, r *http.Request) (any, error)
 func (s *Server) mailFiles(_ http.ResponseWriter, r *http.Request) (any, error) {
 	q := r.URL.Query()
 	number := func(name string) int64 { n, _ := strconv.ParseInt(q.Get(name), 10, 64); return n }
+	limit, _ := strconv.Atoi(q.Get("limit"))
 	return s.Mail.Files(r.Context(), mail.FileQuery{
 		Text: q.Get("q"), Kind: q.Get("kind"), From: q.Get("from"), MailboxID: q.Get("mailbox"), After: number("after"), Until: number("until"),
-		Before: number("before"), BeforeID: q.Get("before_id"), Limit: int(number("limit")),
+		Before: number("before"), BeforeID: q.Get("before_id"), Limit: limit,
 	})
 }
 

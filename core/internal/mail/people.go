@@ -166,7 +166,8 @@ type Person struct {
 
 // likeJSON finds an address in the people column, whatever its capitals.
 func likeJSON(email string) string {
-	return `%"email":"` + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.Trim(asJSON(email), `"`)) + `"%`
+	field := strings.Trim(asJSON(map[string]string{"email": email}), "{}") // "email":"a@b.example"
+	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(field) + "%"
 }
 
 // Person gives what there is of one address.

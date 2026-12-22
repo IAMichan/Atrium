@@ -400,7 +400,19 @@ export type MailCall =
   | 'save'
   | 'notices'
 
+const UNSAFE: Record<string, string> = {
+  '<': '\\u003C',
+  '>': '\\u003E',
+  '/': '\\u002F',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+}
+
+/** A value as code. JSON has a few characters that mean something else in a script. */
+const literal = (value: string | boolean): string =>
+  JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => UNSAFE[c] ?? c)
+
 /** The code for one call. The library stays in the world of the page until it navigates. */
 export function mailCall(name: MailCall, args: (string | boolean)[]): string {
-  return `(globalThis.atriumMail ??= (() => {${LIBRARY}})()).${name}(${args.map((a) => JSON.stringify(a)).join(', ')})`
+  return `(globalThis.atriumMail ??= (() => {${LIBRARY}})()).${name}(${args.map(literal).join(', ')})`
 }
