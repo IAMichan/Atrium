@@ -157,19 +157,21 @@ try {
   })
 
   await step('mail can wait: snoozed and back, planned and taken back', async () => {
-    const line = (words) =>
-      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes(${JSON.stringify(words)}))`
     const row = `[...document.querySelectorAll('.mail-row')].find((e) => e.innerText.includes('Offer for the new'))`
     await page.click('.mail-row', 'Offer for the new')
     await page.key('h')
     await page.click('.when .menu-item', 'Tomorrow')
     await page.waitFor(`!${row}`)
     await page.click('.mail-boxes .box-row', 'Snoozed')
-    await page.waitFor(line('Offer for the new'))
-    await page.evaluate(
-      `${line('Offer for the new')}.querySelector('[aria-label^="Back to the inbox"]').click()`,
+    await page.waitFor(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new'))`,
     )
-    await page.waitFor(`!${line('Offer for the new')}`)
+    await page.evaluate(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new')).querySelector('[aria-label^="Back to the inbox"]').click()`,
+    )
+    await page.waitFor(
+      `![...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new'))`,
+    )
 
     await page.click('.mail-boxes .box-row', 'Work')
     await page.waitFor(row)
@@ -181,7 +183,9 @@ try {
     await page.click('.menu-item', 'Next week')
     await page.waitFor(`document.querySelector('.toast')?.innerText.includes('Goes out')`)
     await page.click('.mail-boxes .box-row', 'Outbox')
-    await page.waitFor(line('Re: Offer for the new'))
+    await page.waitFor(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Re: Offer for the new'))`,
+    )
     await page.click('.toast button', 'Undo')
     await page.waitFor(`document.querySelector('.mail-body')?.value.startsWith('Thursday is fine')`)
     await page.click('.rail button', 'All chats')
