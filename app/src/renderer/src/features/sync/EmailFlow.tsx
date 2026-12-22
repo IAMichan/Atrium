@@ -22,6 +22,8 @@ interface Props {
   open?: boolean
   /** Signing in again on a computer that knows its account: this address, and no new account. */
   address?: string
+  /** In the browser version: only signing in, so there is no making or clearing of an account. */
+  browser?: boolean
   onRecoveryKey?: (key: string, intro: string) => void
   /** Leads to the form for accounts that still have a password. */
   onPassword?: () => void
@@ -37,6 +39,7 @@ export function EmailFlow({
   invite,
   open = true,
   address,
+  browser,
   onRecoveryKey,
   onPassword,
 }: Props) {
@@ -96,7 +99,7 @@ export function EmailFlow({
     confirmed(async () => {
       await getClient().syncEmailUnlock(key)
       await refreshSyncStatus()
-      useStore.getState().showToast('Signed in. Your settings are on their way.')
+      if (!browser) useStore.getState().showToast('Signed in. Your settings are on their way.')
     })
   const ask = (): Promise<void> =>
     confirmed(async () => {
@@ -116,11 +119,19 @@ export function EmailFlow({
     case 'email':
       return (
         <AuthCard
-          title={address ? 'Sign in again' : 'Sign in or create an account'}
+          title={
+            address
+              ? 'Sign in again'
+              : browser
+                ? 'Sign in to Atrium'
+                : 'Sign in or create an account'
+          }
           sub={
             address
               ? 'We email you a code to check that it is you.'
-              : 'Your settings and labels, on all your computers. No password needed.'
+              : browser
+                ? 'Your chats, through your own computer.'
+                : 'Your settings and labels, on all your computers. No password needed.'
           }
         >
           <form className="sync-form" onSubmit={submit(send)} noValidate>
@@ -218,7 +229,11 @@ export function EmailFlow({
       return (
         <AuthCard
           title="Welcome back"
-          sub="Your data is encrypted. Choose how to unlock it on this computer."
+          sub={
+            browser
+              ? 'Your data is encrypted. Choose how to unlock it in this browser.'
+              : 'Your data is encrypted. Choose how to unlock it on this computer.'
+          }
         >
           <div className="sync-form">
             <div className="auth-options">
@@ -240,11 +255,13 @@ export function EmailFlow({
               </button>
             </div>
             {problem}
-            <div className="auth-links">
-              <button type="button" onClick={() => go('lost')}>
-                I have neither
-              </button>
-            </div>
+            {!browser && (
+              <div className="auth-links">
+                <button type="button" onClick={() => go('lost')}>
+                  I have neither
+                </button>
+              </div>
+            )}
           </div>
         </AuthCard>
       )

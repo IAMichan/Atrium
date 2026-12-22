@@ -1,6 +1,6 @@
 import type { CoreConnection } from '@shared/ipc'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
-import { openReconnectingStream } from './stream'
+import { openReconnectingStream, type StreamSocket } from './stream'
 import type {
   Account,
   AgentAccess,
@@ -62,8 +62,25 @@ function withQuery(path: string, query?: Query): string {
 /** Everything the UI needs from the core. */
 export type AtriumClient = ReturnType<typeof createHttpClient>
 
+/** Another way to the core than HTTP on this computer (src/web/tunnel.ts). */
+export interface Transport {
+  fetch: (
+    path: string,
+    init: {
+      method: string
+      headers: Record<string, string>
+      body?: BodyInit
+      signal?: AbortSignal
+    },
+  ) => Promise<Response>
+  listen: (since: number | undefined) => Promise<StreamSocket>
+}
+
 /** Typed client for the core's HTTP + WebSocket API. */
-export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection) {
+export function createHttpClient(
+  { baseUrl, token, mediaToken }: CoreConnection,
+  transport?: Transport,
+) {
   async function raw(method: string, path: string, options: RequestOptions = {}) {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
     let body: BodyInit | undefined = options.form ?? options.bytes
@@ -71,14 +88,17 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       headers['Content-Type'] = 'application/json'
       body = JSON.stringify(options.body)
     }
-    const response = await fetch(`${baseUrl}${withQuery(path, options.query)}`, {
-      method,
-      headers,
-      body,
-      // Lets a message that was held back still leave while the window closes.
-      keepalive: typeof body === 'string' && body.length < 60_000,
-      signal: options.signal,
-    })
+    const target = withQuery(path, options.query)
+    const response = transport
+      ? await transport.fetch(target, { method, headers, body, signal: options.signal })
+      : await fetch(`${baseUrl}${target}`, {
+          method,
+          headers,
+          body,
+          // Lets a message that was held back still leave while the window closes.
+          keepalive: typeof body === 'string' && body.length < 60_000,
+          signal: options.signal,
+        })
     if (response.ok) return response
     let code = 'http_error'
     let message = `${method} ${path} failed (${response.status})`
@@ -342,8 +362,11 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     syncPutSettings: (changes: Record<string, unknown>) =>
       put<void>('/v1/sync/settings', { changes }),
     syncChatKeys: () => get<Record<string, string>>('/v1/sync/chat-keys'),
-    syncOptions: (options: { device_settings?: boolean; connect_skipped?: boolean }) =>
-      put<void>('/v1/sync/options', options),
+    syncOptions: (options: {
+      device_settings?: boolean
+      connect_skipped?: boolean
+      web_access?: boolean
+    }) => put<void>('/v1/sync/options', options),
 
     /**
      * Turns a relative media URL into one a browser element can load. With a width in CSS pixels
@@ -361,6 +384,7 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       openReconnectingStream(
         // The API token never goes into a URL: each connection gets a ticket that works once.
         async (lastSeq) => {
+          if (transport) return transport.listen(lastSeq)
           const { ticket } = await post<{ ticket: string }>('/v1/stream/ticket')
           return `${baseUrl.replace(/^http/, 'ws')}/v1/stream?ticket=${enc(ticket)}${
             lastSeq ? `&since=${lastSeq}` : ''

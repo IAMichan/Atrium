@@ -1,0 +1,33 @@
+{
+  "recovery_key": "9JLG-D3SV-7LC5-5HF2-RUX5-QXGM-69P3-N2M9-FEK3-T47U-G9B6-X2XK-77LA-PS4G",
+  "user": "infaris:User-1",
+  "salt": "0HhyDYbsXf9ngC8nzH2xlw==",
+  "kdf": {
+    "t": 2,
+    "m": 256,
+    "p": 4
+  },
+  "auth": "4jxEbO+X4C/h1ulYEq/DC1Wd/pmWG6G3BTnOqjxYCQU=",
+  "wrapped": "NscjGrjsNfrDI84Z8PsRDktmn724q62WIPzv0JnxbOoM33m6YisjMMhxXCMSzwd+F7kqekUN1m7ZPIUL1DZeWcXs2+f8lyAb",
+  "data_key": "xzT8Rzry2Yro1cUKMNy0JZfQnnZf8Yprz/OuAURdzu0=",
+  "key_check": "iY5RxfslB4KkghE51zSV7+DyxXNng3VeAVDoBsGdHz8Iy3nPTXy0oYERidjnvg==",
+  "account": "account-1",
+  "label": "ASJPoF4pqfwKTV6U4+NF/7fPTNzzqNNy4RkAnAtPHiVxZ5kjrLOi8LRj2QRAJr2k6E5Wd0dYG/4ZA1VyiXyOkGSxeW+tjL9ik9UD1Wugebn8B2fh0grkWWc8PIfzlD8lksDEzuIv2bUrJeeL2ls2gp6q9Zm6Ydqgz031V/2kVYUBH+Hs9VkW2SbpG96nWtkhWeAt0MJWTh7w+FjSimLqJrWHv+HPnLy+eZ83MhBtyAQEfadFDZkSQxksUjrwkFMVSYnR3YCg52udmUSdn/4VYDs9wCnk920YvB2o+vZIm7TZmZCBXJV4+zgYSsRa2qowrOUEoN6lKOq+/ZlaKhP4EJOuDDOnCN8LEwEJjFK58cRFXrIXNt9hEs9bu1JfHvKJPxQJBdVt0I+F",
+  "host": "device-1",
+  "private": "FfKWA6jzQTDDQIvoou7E6PkNS7kxnPHZbuOG5gprU+0=",
+  "hello": "RYwu31tDMs5EfbD/VK6bWBET8o7wl9ig+ljI2T30J3vAObHXBC+292+bvYe9P4EBV3BI88/MPIxNpajxMIzaGA==",
+  "answer": "Yf7XkzsehPvtkFXIwbykuRmHm07nhDUFv6DXqtgsBXirzde5Sf1BKN0yGB04VaFHs4fq5g1jMjpuZaE8anADXA==",
+  "to_host": [
+    "vZOtqktjIocOEeIeuwgeXcpemw==",
+    "N/pDyTR6amCZ6AQ/NQilvNgSHg=="
+  ],
+  "from_host": [
+    "ov8Mm0B9Txfsv1zO2I+0yqT3rwL4",
+    "N1yOau/86wJ1zqoCgItRCL8HmYs="
+  ],
+  "pair_nonce": "+bKKC66ceMsozXO9YqFOLw==",
+  "pair_commit": "+1Jz8ZPjvGiLuqUL3noetgcpdKry85zAOFEpPXP7/ZM=",
+  "pair_offer": "RVmmj3EtXgWFeMRkR/Qey7OfaSWL1D0qDG9dJetTQAY=",
+  "pair_code": "573 538",
+  "pair_sealed": "Or4fuR8gjmAikHpx5Y+boV/S4o+fCYn53ReK776cjIRQxUWMug6Dhmr7Lo5sgEY="
+}

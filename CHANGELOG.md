@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Atrium in the browser: sign in on the address of your sync server and use your chats there, through your own computer and encrypted all the way. Off until you turn it on in Settings, Account and sync ([docs/web.md](docs/web.md)).
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
 - Hold Ctrl or Cmd to see which number opens which of the first nine chats.

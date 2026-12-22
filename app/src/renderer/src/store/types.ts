@@ -1,4 +1,5 @@
 import type { ThemeMode } from '@shared/ipc'
+import type { AtriumClient } from '@/api/client'
 import type {
   AgentRequest,
   Attachment,
@@ -163,7 +164,8 @@ export interface UiState {
 }
 
 export interface Actions {
-  connect(): Promise<void>
+  /** Starts with the core of the desktop app, or with a client that is there already. */
+  connect(client?: AtriumClient): Promise<void>
   retryCore(): Promise<void>
   loadAll(): Promise<void>
   handleEvent(event: StreamEvent): void

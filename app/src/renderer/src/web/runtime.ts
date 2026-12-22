@@ -1,0 +1,16 @@
+import { logOut } from './account'
+import { forgetEverything, loadSession } from './session'
+
+/** Signs this browser out and starts from an empty page. */
+export async function signOutOfBrowser(): Promise<void> {
+  const session = loadSession()
+  if (session) await logOut(session.token)
+  forgetEverything()
+  location.reload()
+}
+
+/** The account ended this session: signed out on a computer, or the key was replaced. */
+export function sessionEnded(): void {
+  forgetEverything('This browser was signed out. Sign in again to go on.')
+  location.reload()
+}

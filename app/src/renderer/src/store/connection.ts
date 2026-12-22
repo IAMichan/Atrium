@@ -212,7 +212,8 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
   }
 
   return {
-    async connect() {
+    async connect(client) {
+      if (client) return startSession(client, crypto.randomUUID())
       const bridge = window.atrium
       if (!bridge) {
         // npm run dev:web: a browser tab next to a demo core.

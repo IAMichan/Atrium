@@ -211,6 +211,7 @@ func (e *Engine) forgetLocked(ctx context.Context) error {
 	}
 	deleteCreds(e.Dir)
 	e.creds, e.srv = nil, nil
+	e.shareLogin()
 	e.recs = map[string]*rec{}
 	e.foreignMu.Lock()
 	e.foreign = map[string]bool{}
@@ -409,6 +410,7 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 		return "", err
 	}
 	e.creds = &next
+	e.shareLogin()
 	// The server has a new history: read it from the start, once.
 	for _, r := range e.recs {
 		r.Base = 0

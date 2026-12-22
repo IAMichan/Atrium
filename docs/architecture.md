@@ -1,6 +1,6 @@
 # Architecture
 
-Atrium is a desktop app with a separate local daemon. This page explains the parts, how data flows, what is stored and how the app is kept safe. Everything stays on your computer. The optional [sync account](sync.md) is the one exception, and it is off by default. For numbers on speed see [performance.md](performance.md).
+Atrium is a desktop app with a separate local daemon. This page explains the parts, how data flows, what is stored and how the app is kept safe. Everything stays on your computer. The optional [sync account](sync.md), and [Atrium in the browser](web.md) that goes through it, are the exceptions, and both are off by default. For numbers on speed see [performance.md](performance.md).
 
 ## Overview
 
@@ -21,6 +21,7 @@ Atrium is a desktop app with a separate local daemon. This page explains the par
 |  internal/events    numbered events with a replay buffer                           |
 |  internal/media     files stored by content hash                                   |
 |  internal/schedule  scheduled messages, reminders, snooze wake-ups                 |
+|  internal/webaccess lets your own signed-in browser in (docs/web.md)               |
 |  internal/demo      sample data and a simulated network (--demo)                   |
 +--------------------------------------+------------------------------------------+
                                        | direct connections, no Atrium server
@@ -120,6 +121,7 @@ See [privacy.md](privacy.md) for the full list. In short: the core keeps its dat
 
 - **Local API.** Loopback only, token on every request, `Host` and `Origin` checked. Details in [api.md](api.md#access-rules).
 - **Secrets.** API keys that you type in the app are stored encrypted with the operating system's keychain (Electron `safeStorage`) and are never sent back to the renderer. If the system has no keychain, the app refuses to store them rather than store them in the clear. Network sessions are stored by the connectors in the data directory. The data directory is not encrypted by Atrium: use full disk encryption.
+- **Atrium in the browser.** Off by default. The computer connects out to the sync server and opens nothing. A browser gets a fixed list of routes over an end-to-end encrypted connection. The page itself comes from the sync server, so its owner has to be trusted. See [web.md](web.md#what-you-trust).
 - **Isolated logins.** Sign-in pages open in a separate window with a throw away session that is dropped afterwards. Only the values the connector asked for go to the core.
 - **No telemetry.** No analytics and no crash upload.
 - **Untrusted content.** Messages come from strangers. Rich text is reduced to a small safe set before it is shown, links open in your normal browser, and media is served with a locked down policy.

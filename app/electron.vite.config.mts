@@ -32,6 +32,8 @@ export default defineConfig({
   preload: { plugins: [externalizeDepsPlugin()], resolve: { alias } },
   renderer: {
     build: { minify: true },
+    // Leaves the browser version (vite.browser.config.mts) out of the app.
+    define: { 'import.meta.env.VITE_ATRIUM_WEB': 'false' },
     plugins: [i18n(), react(), cspMeta()],
     resolve: { alias },
   },

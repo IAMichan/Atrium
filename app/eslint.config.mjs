@@ -18,6 +18,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/renderer/web-public/*.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'scripts/*.{mjs,cjs}', '*.mts'],
     languageOptions: { globals: globals.node },
   },

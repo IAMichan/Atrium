@@ -7,6 +7,7 @@ import { useNetwork } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
 import { accountLevel, accountStatusText } from '@/lib/health'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { hasSpaces } from '../dialogs/SpacesDialog'
 import { AgentSettings } from './Agents'
@@ -60,7 +61,7 @@ export function AccountsSettings() {
           onChange={(v) => useStore.getState().setPref('mirror', v)}
         />
       </Group>
-      <AgentSettings />
+      {!isWebVersion && <AgentSettings />}
     </>
   )
 }
@@ -197,25 +198,27 @@ function AccountRow({ account }: { account: Account }) {
               {busy ? 'Connecting…' : 'Reconnect'}
             </button>
           ))}
-        <button
-          type="button"
-          className="btn quiet"
-          onClick={() =>
-            useStore.getState().openDialog({
-              type: 'confirm',
-              title: `Remove this ${name} account?`,
-              text: `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
-              action: 'Remove account',
-              danger: true,
-              run: async () => {
-                await useStore.getState().removeAccount(account.id)
-                useStore.getState().showToast(`Removed ${title}`)
-              },
-            })
-          }
-        >
-          Remove
-        </button>
+        {!isWebVersion && (
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() =>
+              useStore.getState().openDialog({
+                type: 'confirm',
+                title: `Remove this ${name} account?`,
+                text: `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
+                action: 'Remove account',
+                danger: true,
+                run: async () => {
+                  await useStore.getState().removeAccount(account.id)
+                  useStore.getState().showToast(`Removed ${title}`)
+                },
+              })
+            }
+          >
+            Remove
+          </button>
+        )}
       </div>
     </div>
   )

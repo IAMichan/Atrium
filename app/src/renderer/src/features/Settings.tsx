@@ -77,6 +77,12 @@ const INDEX: SettingEntry[] = [
     words: 'account other computer settings labels recovery key backup',
   },
   {
+    id: 'web-access',
+    section: 'sync',
+    title: 'Open this computer in the browser',
+    words: 'web website online phone anywhere remote',
+  },
+  {
     id: 'mirror',
     section: 'accounts',
     title: 'Repeat pin, mute and unread on the network',

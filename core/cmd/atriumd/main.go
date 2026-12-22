@@ -35,6 +35,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/version"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 type options struct {
@@ -196,6 +197,10 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	// Optional: reading along in a browser. It connects to nothing until the person turns it on.
+	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote()}
+	go web.Run(ctx)
+
 	ln, err := net.Listen("tcp", o.addr)
 	if err != nil {
 		return err

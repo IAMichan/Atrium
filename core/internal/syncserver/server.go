@@ -49,6 +49,8 @@ type Server struct {
 	// identity checks the tokens of Infaris Auth; nil when accounts have a password.
 	identity *infarisauth.Verifier
 
+	relay *relay
+
 	mu      sync.Mutex
 	waiters map[string][]chan struct{}
 	fails   map[string]*failure
@@ -95,6 +97,9 @@ func New(cfg Config) (*Server, error) {
 	if cfg.MaxAccounts == 0 {
 		cfg.MaxAccounts = 1000
 	}
+	if err := checkWebDir(cfg.WebDir); err != nil {
+		return nil, err
+	}
 	identity, err := newIdentity(cfg)
 	if err != nil {
 		return nil, err
@@ -108,7 +113,7 @@ func New(cfg Config) (*Server, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity,
+	return &Server{cfg: cfg, db: db, log: cfg.Log, pepper: pepper, rl: newLimiter(), now: time.Now, identity: identity, relay: newRelay(),
 		waiters: map[string][]chan struct{}{}, fails: map[string]*failure{}, chal: map[string]challenge{}}, nil
 }
 
@@ -434,8 +439,17 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write([]byte("ok\n" + s.proxyHint()))
 	}
 	mux.HandleFunc("GET /healthz", health)
-	// Uptime monitors check the bare address. Only "/" itself: other unknown paths stay 404.
-	mux.HandleFunc("GET /{$}", health)
+	if s.cfg.WebDir == "" {
+		// Uptime monitors check the bare address. Only "/" itself: other unknown paths stay 404.
+		mux.HandleFunc("GET /{$}", health)
+	} else {
+		s.webRoutes(mux)
+		current("GET /v1/relay/host", s.relayHost)
+		current("GET /v1/relay/hosts", s.relayHosts)
+		current("POST /v1/relay/ticket", s.relayTicket)
+		current("GET /v1/relay/accept/{id}", s.relayAccept)
+		route("GET /v1/relay/client", 60, s.relayClient)
+	}
 	route("GET /v1/auth", 60, s.authInfo)
 	route("POST /v1/identity", 20, s.whoIs)
 	route("POST /v1/signup", 6, s.signup)
@@ -793,6 +807,7 @@ func (s *Server) account(u *user, _ http.ResponseWriter, r *http.Request) (any, 
 
 func (s *Server) logout(u *user, _ http.ResponseWriter, r *http.Request) (any, error) {
 	_, err := s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE id = ?`, u.SessionID)
+	s.notify(u.ID) // ends its connections of the relay
 	return nil, err
 }
 
@@ -828,6 +843,7 @@ func (s *Server) revokeDevice(u *user, w http.ResponseWriter, r *http.Request) (
 		}
 	}
 	res, err := s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE id = ? AND user_id = ?`, r.PathValue("id"), u.ID)
+	s.notify(u.ID) // ends its connections of the relay
 	if err != nil {
 		return nil, err
 	}

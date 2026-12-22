@@ -83,6 +83,9 @@ type Engine struct {
 	idMu     gosync.Mutex
 	id       *identity // a person who is signing in with a code by email
 
+	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
+	webState atomic.Pointer[webState]
+
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
 	unreadable int
 	restoredAt int64
@@ -148,6 +151,7 @@ func (e *Engine) attach(c *Credentials) {
 	e.srv.skew, e.srv.now = &e.skew, e.Now
 	e.clock = merge.NewClock(c.DeviceID, e.loadStamp())
 	e.clock.SetNow(e.corrected)
+	e.shareLogin()
 	// Spread a short device tag over the stamp so ties are stable.
 }
 
@@ -703,8 +707,13 @@ type Status struct {
 	Networks       []NetworkEntry `json:"networks"`
 	// NetworksKnown is false until the first round after signing in has finished:
 	// an empty list then means "not loaded yet", not "no networks".
-	NetworksKnown bool     `json:"networks_known"`
-	Warning       *Warning `json:"warning,omitempty"`
+	NetworksKnown bool `json:"networks_known"`
+	// WebAccess is the switch for reading this computer in a browser. WebState says how it goes
+	// (see the Web constants) and WebClients how many browsers are connected.
+	WebAccess  bool     `json:"web_access"`
+	WebState   string   `json:"web_state,omitempty"`
+	WebClients int      `json:"web_clients,omitempty"`
+	Warning    *Warning `json:"warning,omitempty"`
 }
 
 // NetworkEntry is a network account of this sync account and where it is connected.
@@ -775,6 +784,12 @@ func (e *Engine) Status(_ context.Context) Status {
 	s.Warning = e.warning()
 	s.RekeyAdvised = e.st.meta("rekey_due") == "1"
 	s.NetworksKnown = e.st.meta("initial_done") == "1"
+	if s.WebAccess = e.WebAccess(); s.WebAccess {
+		s.WebState = WebConnecting
+		if w := e.webState.Load(); w != nil {
+			s.WebState, s.WebClients = w.state, w.clients
+		}
+	}
 	return s
 }
 

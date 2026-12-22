@@ -15,6 +15,7 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('core/internal/api/server.go'), 'core smoke')
   assert.equal(jobs('core/internal/api/server_test.go'), 'core')
   assert.equal(jobs('core/internal/syncserver/server.go'), 'core smoke image')
+  assert.equal(jobs('deploy/sync/Dockerfile'), 'image')
   assert.equal(jobs('app/src/renderer/src/App.tsx'), 'app smoke')
   assert.equal(jobs('app/src/renderer/src/lib/chats.test.ts', 'app/README.md'), 'app')
   assert.equal(jobs('app/scripts/perf.mjs'), 'app')

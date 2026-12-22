@@ -3,6 +3,7 @@ import { getClient } from '@/api/session'
 import type { Chat, StreamEvent } from '@/api/types'
 import { buildConversations } from '@/lib/merge'
 import { savePrefs, saveDrafts } from '@/lib/prefs'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import {
   applyChanges,
@@ -226,7 +227,7 @@ export function SyncBridge() {
 
   // A new computer asking to be approved: tell the person once.
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || isWebVersion) return // a computer approves, a browser cannot
     const told = new Set<string>()
     const timer = setInterval(() => {
       const st = syncStatus()

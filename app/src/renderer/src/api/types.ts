@@ -549,6 +549,11 @@ export interface SyncStatus {
   used_bytes?: number
   quota_bytes?: number
   device_settings: boolean
+  /** Browsers that are signed in to the account may use this computer. */
+  web_access?: boolean
+  web_state?: 'connecting' | 'online' | 'unsupported'
+  /** How many browsers are connected right now. */
+  web_clients?: number
   connect_skipped: boolean
   connect_here: SyncNetwork[]
   networks: SyncNetwork[]

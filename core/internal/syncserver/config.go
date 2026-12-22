@@ -37,7 +37,10 @@ type Config struct {
 	// accounts have a name and a password.
 	AuthURL string
 	AuthKey string // the publishable key: every client gets it
-	Log     *slog.Logger
+	// WebDir is the built browser version of Atrium. With it, the server also connects browsers
+	// to the computers of their account; without it, both are off.
+	WebDir string
+	Log    *slog.Logger
 	// TestKDF lets tests use cheap Argon2 parameters on the fake salt path.
 }
 
@@ -54,6 +57,7 @@ type Config struct {
 //	ATRIUM_SYNC_RESET_DAYS            waiting time before "start over" works without a password or recovery key (default 30)
 //	ATRIUM_SYNC_SESSION_DAYS          a device not seen for this long is signed out (default 180)
 //	ATRIUM_SYNC_SNAPSHOT_HOURS        consistent backup copy interval (default 6, 0 is off)
+//	ATRIUM_SYNC_WEB                   folder with the browser version of Atrium (default none: off)
 //	INFARIS_AUTH_URL                  sign in with a code by email, through this Infaris Auth project
 //	INFARIS_AUTH_KEY                  its publishable key. Both also work with NEXT_PUBLIC_ in front, as Hosting sets them
 func ConfigFromEnv(get func(string) string) (Config, error) {
@@ -80,6 +84,7 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 		c.Signup = v
 	}
 	c.InviteCode = get("ATRIUM_SYNC_INVITE_CODE")
+	c.WebDir = get("ATRIUM_SYNC_WEB")
 	either := func(name string) string {
 		if v := get(name); v != "" {
 			return v

@@ -17,6 +17,7 @@ import {
 } from './AccountDialogs'
 import { EmailFlow } from './EmailFlow'
 import { syncError } from './forms'
+import { serverName } from './server'
 import { refreshSyncStatus, syncStatus } from './syncState'
 
 const MINUTE = 60_000
@@ -187,6 +188,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         />
       </Group>
 
+      <InTheBrowser status={status} />
       <Networks status={status} />
       <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
 
@@ -253,6 +255,53 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         <DeleteAccountDialog user={status.user ?? ''} onClose={() => setDialog(null)} />
       )}
     </>
+  )
+}
+
+/** Lets browsers that are signed in to the account use this computer. Off until asked for. */
+function InTheBrowser({ status }: { status: SyncStatus }) {
+  const [error, setError] = useState<string | null>(null)
+  const clients = status.web_clients ?? 0
+  const state =
+    status.web_state === 'unsupported'
+      ? 'This sync server does not have Atrium in the browser yet.'
+      : status.web_state !== 'online'
+        ? 'Connecting…'
+        : clients === 0
+          ? 'Ready. No browser is connected right now.'
+          : clients === 1
+            ? '1 browser is connected right now.'
+            : `${clients} browsers are connected right now.`
+  return (
+    <Group title="In the browser">
+      <Switch
+        id="web-access"
+        title="Open this computer in the browser"
+        hint="Read and answer your chats in any browser, after signing in to this account. This computer has to be on, with Atrium running. The sync server passes everything on encrypted."
+        checked={status.web_access ?? false}
+        onChange={(v) => {
+          setError(null)
+          getClient()
+            .syncOptions({ web_access: v })
+            .then(() => refreshSyncStatus())
+            .catch((e: unknown) => setError(syncError(e)))
+        }}
+      />
+      {status.web_access && (
+        <Row title={state}>
+          {status.web_state === 'online' && (
+            <a className="btn" href={status.server} target="_blank" rel="noreferrer">
+              Open {serverName(status.server ?? '')}
+            </a>
+          )}
+        </Row>
+      )}
+      {error && (
+        <p className="sproblem" role="alert">
+          <CircleAlert size={14} aria-hidden="true" /> {error}
+        </p>
+      )}
+    </Group>
   )
 }
 

@@ -367,6 +367,7 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 	var in struct {
 		DeviceSettings *bool `json:"device_settings"`
 		ConnectSkipped *bool `json:"connect_skipped"`
+		WebAccess      *bool `json:"web_access"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -378,6 +379,14 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	if in.ConnectSkipped != nil {
 		s.Sync.SetConnectSkipped(*in.ConnectSkipped)
+	}
+	if in.WebAccess != nil {
+		if s.Sync.WebLogin() == nil {
+			return nil, badRequest("Sign in to your Atrium account first")
+		}
+		if err := s.Sync.SetWebAccess(*in.WebAccess); err != nil {
+			return nil, err
+		}
 	}
 	return s.Sync.Status(r.Context()), nil
 }

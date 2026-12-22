@@ -9,6 +9,9 @@ of networks you use.
 Everything is encrypted on your computer before it is sent. The sync server
 stores sealed blobs and cannot read a name, a setting or a message.
 
+With an account you can also open your chats in a browser, through your own computer: see
+[web.md](web.md).
+
 ## Which server
 
 Atrium uses `https://atrium-sync.infaris.app` unless you name another one. Infaris runs
@@ -279,6 +282,7 @@ Environment:
 | `ATRIUM_SYNC_TRUSTED_PROXY` | none | Addresses or ranges (CIDR) of your proxy, comma separated; only from these is `X-Forwarded-For` believed. See "Behind a reverse proxy" |
 | `ATRIUM_SYNC_RESET_DAYS` | `30` | Waiting time of "Start over" without proof (with the password or recovery key it is 1 hour) |
 | `ATRIUM_SYNC_SNAPSHOT_HOURS` | `6` | Consistent backup copy interval, `0` is off |
+| `ATRIUM_SYNC_WEB` | | Folder with [Atrium in the browser](web.md), served on `/`. Empty: no page |
 
 Limits that always apply: wrong passwords and wrong recovery keys are delayed
 per account name and per address (an address that the account used before gets a
@@ -294,7 +298,8 @@ proxy (never of a client).
 
 ### Read-only container
 
-`core/Dockerfile` builds the image (`docker build -t atrium-sync core`); `deploy/sync/`
+`core/Dockerfile` builds the image (`docker build -t atrium-sync core`), and
+`deploy/sync/Dockerfile` the one that also has [Atrium in the browser](web.md); `deploy/sync/`
 has compose examples and an `.env.example`. The container runs as a non-root user with a read-only
 root filesystem. Only `/tmp` (tmpfs) and the one data folder are writable. SQLite
 uses write-ahead logging with temp files in memory, so it needs nothing else.
@@ -314,7 +319,8 @@ uses write-ahead logging with temp files in memory, so it needs nothing else.
   setup with automatic certificates; see "Behind a reverse proxy"). Long
   polls last at most 25 seconds and then answer, so they stay under typical proxy
   idle timeouts. If long polls keep failing the app falls back to normal polling
-  (about every 20 seconds).
+  (about every 20 seconds). [Atrium in the browser](web.md) needs WebSockets through
+  the proxy; syncing does not.
 - **Health**: `GET /healthz` (or `GET /`, for uptime monitors that check the bare address), or `atrium-sync -healthcheck` for container checks.
 
 ### Behind a reverse proxy
@@ -381,7 +387,8 @@ it holds, the sign-in times and the generic platform label of each device (for
 example "Windows computer"), and your IP address while a request is handled (kept
 in memory for rate limiting, and as a one-way hash for "known address" checks,
 not logged). Device names, networks, chat names and everything else are inside
-sealed records.
+sealed records. With [Atrium in the browser](web.md) turned on it also sees which devices
+are connected to each other and how much passes between them, not what.
 
 ## Threat model
 

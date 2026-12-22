@@ -24,10 +24,19 @@ export async function saveAttachments(list: Pick<Attachment, 'url' | 'name'>[]):
     }
   }
   for (const file of files) {
-    const link = document.createElement('a')
-    link.href = file.url
-    link.download = file.name
-    link.click()
+    try {
+      // First the bytes: a browser does not send a download through the service worker.
+      const res = await fetch(file.url)
+      if (!res.ok) throw new Error(res.statusText)
+      const url = URL.createObjectURL(await res.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = file.name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      return showToast('Could not save the file', { tone: 'error' })
+    }
   }
 }
 
