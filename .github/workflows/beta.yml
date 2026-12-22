@@ -25,9 +25,10 @@ on:
 permissions:
   contents: read
 
-# Beta and Stable share one line, so two runs never pick the same version and a beta is never
-# published behind a stable version that overtook it. A run that waited finds the newest commit
-# itself, and stops at once when an earlier run already did it.
+# A release that is being made is always finished first, whatever is merged meanwhile. The next run
+# then takes the newest commit at once, with everything merged since, and the runs that waited
+# behind it find nothing left to do. Beta and Stable share this line, so a beta is never published
+# behind a stable version that overtook it.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -82,7 +83,15 @@ jobs:
               esac
             done
           else
-            for commit in $(git rev-list --first-parent --max-count=30 origin/main); do
+            # The newest commit may still be in CI. Wait for it instead of first making a beta of
+            # an older one; when it does not get green, the newest green one before it counts.
+            newest="$(git rev-parse origin/main)"
+            for _ in $(seq 40); do
+              result="$(ci "$newest")"
+              echo "$newest ci-ok: $result"
+              case "$result" in waiting|queued|in_progress|pending) sleep 30 ;; *) break ;; esac
+            done
+            for commit in $(git rev-list --first-parent --max-count=30 "$newest"); do
               result="$(ci "$commit")"
               echo "$commit ci-ok: $result"
               if [ "$result" = "success" ]; then sha="$commit"; break; fi
