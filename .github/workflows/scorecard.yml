@@ -4,6 +4,8 @@ on:
   branch_protection_rule:
   push:
     branches: [main]
+    # It rates how the repository is set up; the weekly run covers the rest.
+    paths: [".github/**", "SECURITY.md", "core/Dockerfile"]
   schedule:
     - cron: "41 3 * * 2"
 

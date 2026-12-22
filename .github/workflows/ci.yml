@@ -15,39 +15,52 @@ permissions:
   contents: read
 
 jobs:
-  # What a pull request touches. On main everything runs, so a green commit there is really green.
+  # Which jobs the change needs, see scripts/ci-changes.mjs. A pull request is compared with its
+  # base, a commit on main with the newest commit before it that was green. So a green commit on
+  # main is really green: what an earlier, red or unfinished commit changed is tested again.
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
     outputs:
+      workflows: ${{ steps.diff.outputs.workflows }}
       core: ${{ steps.diff.outputs.core }}
       app: ${{ steps.diff.outputs.app }}
+      smoke: ${{ steps.diff.outputs.smoke }}
+      image: ${{ steps.diff.outputs.image }}
       installers: ${{ steps.diff.outputs.installers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 32 }}
           persist-credentials: false
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
-            # The Beta workflow builds and tries the installers of main.
-            printf 'core=true\napp=true\ninstallers=false\n' | tee -a "$GITHUB_OUTPUT"
-            exit 0
+          set -o pipefail
+          base=""
+          if [ "$EVENT" = "pull_request" ]; then
+            # A pull request is checked out as a merge: its first parent is the base.
+            base="HEAD^1"
+          else
+            for commit in $(git rev-list --first-parent --skip=1 --max-count=30 HEAD); do
+              result="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=ci-ok" --jq \
+                '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // "unfinished"' || echo unknown)"
+              echo "$commit ci-ok: $result"
+              if [ "$result" = "success" ]; then base="$commit"; break; fi
+            done
           fi
-          # A pull request is checked out as a merge: its first parent is the base.
-          git diff --name-only HEAD^1 HEAD | tee files.txt
-          touches() { if grep -qE "$2" files.txt; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"; }
-          touches core '^(core/|\.github/(workflows/ci\.yml|actions/))'
-          touches app '^(app/|scripts/|\.github/workflows/ci\.yml)'
-          # Everything that decides whether an installer works and whether the app can update itself.
-          touches installers '^(\.github/(workflows/build\.yml|actions/)|app/(package-lock\.json|electron-builder\.yml|build/|scripts/(before-pack|drive|smoke|update-test)|src/main/(update\.ts|util/(update|release|macSwap|installType))))'
+          node scripts/ci-changes.mjs "$base" | tee -a "$GITHUB_OUTPUT"
 
   workflows:
     name: workflows
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,6 +77,8 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
           -ignore 'unexpected key "cache-mode" for "job" section'
           -ignore 'unexpected key "queue" for "concurrency" section'
+      - name: Test the scripts of CI and the releases
+        run: node --test scripts/*.test.mjs
 
   core:
     name: core (${{ matrix.os }})
@@ -109,7 +124,8 @@ jobs:
   # the release builds quick, so the flags must be the same as there.
   cross:
     name: build ${{ matrix.target }}
-    if: github.event_name == 'push'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -157,14 +173,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Test the release scripts
-        working-directory: scripts
-        run: node --test release.test.mjs
 
   smoke:
     name: smoke (Linux, xvfb)
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -199,7 +212,7 @@ jobs:
   image:
     name: sync server image
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -235,7 +248,7 @@ jobs:
   installers:
     name: installers
     needs: changes
-    if: needs.changes.outputs.installers == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.installers == 'true'
     cache-mode: read
     uses: ./.github/workflows/build.yml
     with:
@@ -255,7 +268,7 @@ jobs:
         run: |
           echo "Results: $RESULTS"
           for r in $RESULTS; do
-            # Skipped: the pull request does not touch it.
+            # Skipped: the change cannot affect it.
             if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
               echo "A required job did not succeed."
               exit 1
