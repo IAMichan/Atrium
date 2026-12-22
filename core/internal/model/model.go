@@ -386,6 +386,16 @@ type Reaction struct {
 	Count   int      `json:"count"`
 	Me      bool     `json:"me"`
 	Senders []string `json:"senders"`
+	// People is who reacted, with a photo when there is one. In the order of Senders.
+	People []Reactor `json:"people"`
+}
+
+// Reactor is a person behind a reaction.
+type Reactor struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+	Me        bool   `json:"me"`
 }
 
 type Sender struct {
@@ -572,4 +582,101 @@ func AttachmentKind(mimeType string) string {
 		return major
 	}
 	return "file"
+}
+
+// HistoryImport says how far the import of all older messages is.
+type HistoryImport struct {
+	// State is "idle", "running", "phone" (it does not answer), "offline" or "done".
+	State string `json:"state"`
+	// Chats is how many there are; Done how many of them are complete.
+	Chats int `json:"chats"`
+	Done  int `json:"done"`
+	// Messages is how many messages of these networks are here now.
+	Messages int `json:"messages"`
+	// Waiting is how many are on this computer but not in a chat yet; those need no phone.
+	Waiting int `json:"waiting"`
+	// AskPhone says whether the running import asks the phone too.
+	AskPhone bool `json:"ask_phone,omitempty"`
+	// Chat is the title of the chat that is being read.
+	Chat string `json:"chat,omitempty"`
+}
+
+// States of HistoryImport.
+const (
+	HistoryIdle    = "idle"
+	HistoryRunning = "running"
+	HistoryPhone   = "phone"
+	HistoryOffline = "offline"
+	HistoryDone    = "done"
+)
+
+// Stats is what happened in one conversation, or in all of them together.
+type Stats struct {
+	Total   int   `json:"total"`
+	Mine    int   `json:"mine"`
+	Words   int   `json:"words"`
+	MyWords int   `json:"my_words"`
+	FirstAt int64 `json:"first_at"`
+	LastAt  int64 `json:"last_at"`
+	// Months is in order and leaves out empty ones; Hours starts at midnight, Weekdays on Monday.
+	Months   []MonthStats `json:"months"`
+	Hours    [24]int      `json:"hours"`
+	Weekdays [7]int       `json:"weekdays"`
+	Photos   int          `json:"photos"`
+	Videos   int          `json:"videos"`
+	Voice    int          `json:"voice"`
+	VoiceMS  int64        `json:"voice_ms"`
+	// Emojis are the ones used most in texts, MyEmojis those of the user.
+	Emojis   []NameCount `json:"emojis"`
+	MyEmojis []NameCount `json:"my_emojis"`
+	// Busiest is the day with the most messages; Streak the longest row of days without a gap.
+	Busiest DayCount `json:"busiest"`
+	Streak  DayCount `json:"streak"`
+	// MyReply and TheirReply are the middle time until an answer, in ms; 0 when it is not known.
+	MyReply    int64 `json:"my_reply"`
+	TheirReply int64 `json:"their_reply"`
+	// Starts is how often a talk began after six quiet hours, MyStarts how often the user did.
+	Starts   int `json:"starts"`
+	MyStarts int `json:"my_starts"`
+	// People is who wrote most, in a group.
+	People []NameCount `json:"people,omitempty"`
+}
+
+type MonthStats struct {
+	Month string `json:"month"` // 2026-12
+	Total int    `json:"total"`
+	Mine  int    `json:"mine"`
+}
+
+type NameCount struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// DayCount is a day (2026-12-22) with a number: messages on it, or days from it on.
+type DayCount struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
+}
+
+// TalkStats is one person or group in a year.
+type TalkStats struct {
+	Key       string   `json:"key"`
+	ChatIDs   []string `json:"chat_ids"`
+	Title     string   `json:"title"`
+	AvatarURL string   `json:"avatar_url,omitempty"`
+	Group     bool     `json:"group"`
+	Stats
+}
+
+// YearStats is everything the user's messages say about one year (0: all years).
+type YearStats struct {
+	Year  int   `json:"year"`
+	Years []int `json:"years"`
+	All   Stats `json:"all"`
+	// People and Groups are the ones with the most messages, most first; the counts are of all.
+	People      []TalkStats `json:"people"`
+	Groups      []TalkStats `json:"groups"`
+	PeopleCount int         `json:"people_count"`
+	GroupCount  int         `json:"group_count"`
 }

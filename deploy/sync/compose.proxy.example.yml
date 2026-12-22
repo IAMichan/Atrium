@@ -6,7 +6,10 @@
 # Its address in the private network is fixed, so ATRIUM_SYNC_TRUSTED_PROXY can name it.
 services:
   atrium-sync:
-    build: ../../core
+    # The server with Atrium in the browser. Without the page: build: ../../core
+    build:
+      context: ../..
+      dockerfile: deploy/sync/Dockerfile
     image: atrium-sync:latest
     # Exactly one instance: the data is one SQLite database.
     deploy:

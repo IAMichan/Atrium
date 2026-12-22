@@ -1,0 +1,107 @@
+package api
+
+import "net/http"
+
+// remoteRoutes is what a browser may use that is signed in to the same Atrium account and
+// connects through the sync server (internal/webaccess): reading, writing and organising
+// chats. A route that is not here is closed, so a new one has to be added on purpose.
+//
+// Left out: connecting and removing networks, AI agents, importing, backups, cleaning up
+// files, and everything about the account itself. Somebody who gets into a browser that was
+// left open must not be able to take the account or the computer over.
+var remoteRoutes = map[string]bool{
+	"GET /v1/health":                             true,
+	"GET /v1/networks":                           true,
+	"GET /v1/accounts":                           true,
+	"POST /v1/accounts/{id}/reconnect":           true,
+	"PATCH /v1/accounts/{id}":                    true,
+	"GET /v1/accounts/{id}/people":               true,
+	"POST /v1/accounts/{id}/people/find":         true,
+	"GET /v1/accounts/{id}/people/search":        true,
+	"GET /v1/accounts/{id}/spaces":               true,
+	"PUT /v1/accounts/{id}/spaces/{space}":       true,
+	"POST /v1/accounts/{id}/chats":               true,
+	"GET /v1/accounts/{id}/groups":               true,
+	"POST /v1/accounts/{id}/groups":              true,
+	"GET /v1/chats":                              true,
+	"PATCH /v1/chats":                            true,
+	"GET /v1/chats/{id}":                         true,
+	"PATCH /v1/chats/{id}":                       true,
+	"DELETE /v1/chats/{id}":                      true,
+	"POST /v1/chats/{id}/read":                   true,
+	"POST /v1/chats/{id}/unread":                 true,
+	"POST /v1/chats/{id}/typing":                 true,
+	"POST /v1/chats/{id}/history":                true,
+	"POST /v1/chats/{id}/messages":               true,
+	"GET /v1/chats/{id}/members":                 true,
+	"POST /v1/chats/{id}/members":                true,
+	"DELETE /v1/chats/{id}/members/{person}":     true,
+	"POST /v1/chats/{id}/rename":                 true,
+	"PUT /v1/chats/{id}/avatar":                  true,
+	"DELETE /v1/chats/{id}/avatar":               true,
+	"POST /v1/chats/{id}/leave":                  true,
+	"POST /v1/chats/{id}/accept":                 true,
+	"POST /v1/chats/{id}/block":                  true,
+	"POST /v1/chats/{id}/disappearing":           true,
+	"POST /v1/chats/{id}/polls":                  true,
+	"POST /v1/chats/{id}/location":               true,
+	"GET /v1/chats/{id}/receipts":                true,
+	"PUT /v1/chats/{id}/labels":                  true,
+	"GET /v1/chats/{id}/export":                  true,
+	"POST /v1/chats/{id}/scheduled":              true,
+	"GET /v1/scheduled":                          true,
+	"PATCH /v1/scheduled/{id}":                   true,
+	"DELETE /v1/scheduled/{id}":                  true,
+	"POST /v1/scheduled/{id}/send":               true,
+	"GET /v1/messages":                           true,
+	"GET /v1/messages/{id}":                      true,
+	"PATCH /v1/messages/{id}":                    true,
+	"DELETE /v1/messages/{id}":                   true,
+	"GET /v1/messages/{id}/thread":               true,
+	"GET /v1/messages/{id}/edits":                true,
+	"GET /v1/messages/{id}/reads":                true,
+	"POST /v1/messages/{id}/vote":                true,
+	"POST /v1/messages/{id}/refresh":             true,
+	"POST /v1/messages/{id}/retry-media":         true,
+	"POST /v1/messages/{id}/forward":             true,
+	"PUT /v1/messages/{id}/bookmark":             true,
+	"DELETE /v1/messages/{id}/bookmark":          true,
+	"POST /v1/messages/{id}/reactions":           true,
+	"DELETE /v1/messages/{id}/reactions/{key}":   true,
+	"GET /v1/bookmarks":                          true,
+	"POST /v1/statuses/refresh":                  true,
+	"GET /v1/contacts":                           true,
+	"GET /v1/contacts/{id}":                      true,
+	"PATCH /v1/contacts/{id}":                    true,
+	"POST /v1/contacts/merge":                    true,
+	"POST /v1/contacts/{id}/unmerge":             true,
+	"GET /v1/contacts/suggestions":               true,
+	"POST /v1/contacts/suggestions/{id}/dismiss": true,
+	"GET /v1/search":                             true,
+	"GET /v1/labels":                             true,
+	"PUT /v1/labels/{id}":                        true,
+	"DELETE /v1/labels/{id}":                     true,
+	"GET /v1/reminders":                          true,
+	"PUT /v1/reminders/{id}":                     true,
+	"DELETE /v1/reminders/{id}":                  true,
+	"GET /v1/storage":                            true,
+	"GET /v1/media/{id}":                         true,
+	"GET /v1/sync/status":                        true,
+	"POST /v1/sync/now":                          true,
+	"GET /v1/sync/chat-keys":                     true,
+	"GET /v1/sync/settings":                      true,
+	"PUT /v1/sync/settings":                      true,
+}
+
+// Remote is the API for a browser elsewhere. It has no check of its own: only the browser
+// access uses it, for somebody who proved to have the key of the account.
+func (s *Server) Remote() http.Handler {
+	mux := s.routes()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); !remoteRoutes[pattern] {
+			writeError(w, http.StatusForbidden, "only_on_computer", "This only works in the Atrium app on your computer")
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}

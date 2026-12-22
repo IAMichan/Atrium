@@ -173,6 +173,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build:web
 
   smoke:
     name: smoke (Linux, xvfb)
@@ -221,6 +222,17 @@ jobs:
           persist-credentials: false
       - name: Build the image
         run: docker build -t atrium-sync core
+      - name: Build the image with Atrium in the browser and open the page
+        run: |
+          docker build -f deploy/sync/Dockerfile -t atrium-sync-web .
+          docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8081:8080 atrium-sync-web
+          for _ in $(seq 30); do
+            if curl -fsS http://127.0.0.1:8081/ | grep -q '<div id="root">'; then exit 0; fi
+            sleep 1
+          done
+          docker logs web
+          exit 1
       - name: Run it locked down, restart it and check that it keeps its data
         run: |
           docker run -d --name sync --read-only --tmpfs /tmp --cap-drop ALL \

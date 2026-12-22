@@ -41,7 +41,7 @@ export function Dialogs() {
     case 't3':
       return <T3Dialog chatKey={dialog.key} message={dialog.message} />
     case 'forward':
-      return <ForwardDialog message={dialog.message} />
+      return <ForwardDialog message={dialog.message} more={dialog.more} />
     case 'poll':
       return <PollDialog chatId={dialog.chatId} out={dialog.out} />
     case 'location':

@@ -1,3 +1,4 @@
+import { isWebVersion } from '@/lib/web'
 import type { MailWebJob, MailWebSettings, MailWebState } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import type {
@@ -458,7 +459,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
 
   return {
     async loadMail() {
-      if (get().soloKey) return
+      // The browser version reaches the chats of a computer, not its mail.
+      if (get().soloKey || isWebVersion) return
       let boxes: Mailbox[]
       try {
         boxes = await getClient().mail.mailboxes()

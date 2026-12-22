@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AtriumClient } from '@/api/client'
+import { setClient } from '@/api/session'
+import type { AgentAppCall, Chat } from '@/api/types'
+import { actCopy } from '@/lib/agentAct'
+import { defaultPrefs } from '@/lib/prefs'
+import { answerAgentApp } from './agentApp'
+import type { Get, Set } from './slice'
+import type { AppState } from './types'
+
+let state: AppState
+const set: Set = (partial) => {
+  state = { ...state, ...(typeof partial === 'function' ? partial(state) : partial) }
+}
+const get: Get = () => state
+const answerAgentAppCall = vi.fn(async (_id: string, _body: unknown) => undefined)
+
+const ask = async (type: string, data?: AgentAppCall['data'], until = Date.now() + 1000) => {
+  await answerAgentApp({ id: 'a1', type, data, until }, get, set)
+  return answerAgentAppCall.mock.lastCall?.[1] as { result?: unknown; error?: string } | undefined
+}
+
+beforeEach(() => {
+  answerAgentAppCall.mockClear()
+  vi.stubGlobal('window', {})
+  setClient({
+    answerAgentApp: answerAgentAppCall,
+    chat: () => Promise.reject(new Error('Not found')),
+  } as unknown as AtriumClient)
+  state = {
+    prefs: defaultPrefs,
+    drafts: { 'chat:c1': { text: 'mine', at: 5 } },
+    chats: { c1: { id: 'c1', kind: 'group', title: 'Team' } as Chat },
+    showToast: vi.fn(),
+    openChat: vi.fn(),
+    openMessage: vi.fn(),
+    adoptChats: vi.fn(),
+    setPref: (key: string, value: unknown) => set({ prefs: { ...state.prefs, [key]: value } }),
+    setDraft: vi.fn(),
+  } as unknown as AppState
+})
+
+describe('what an AI agent asks of the window', () => {
+  it('changes a setting and says what it is now', async () => {
+    expect(await ask('settings.set', { settings: { compact: true } })).toEqual({
+      result: { compact: true },
+    })
+    expect(state.prefs.compact).toBe(true)
+    expect(state.showToast).toHaveBeenCalledOnce()
+  })
+
+  it('changes nothing when one of the settings is wrong', async () => {
+    const answer = await ask('settings.set', { settings: { compact: true, theme: 'pink' } })
+    expect(answer?.error).toContain('theme')
+    expect(state.prefs).toBe(defaultPrefs)
+  })
+
+  it('does nothing when nobody waits for it any more', async () => {
+    expect(
+      await ask('settings.set', { settings: { compact: true } }, Date.now() - 1),
+    ).toBeUndefined()
+    expect(state.prefs).toBe(defaultPrefs)
+  })
+
+  it('does not write over a draft of the user by accident', async () => {
+    expect((await ask('drafts.set', { chat_id: 'c1', text: 'new' }))?.error).toContain('mine')
+    expect(state.setDraft).not.toHaveBeenCalled()
+    await ask('drafts.set', { chat_id: 'c1', text: 'new', replace: true })
+    expect(state.setDraft).toHaveBeenCalledWith('chat:c1', 'new')
+    expect((await ask('drafts.get'))?.result).toEqual([
+      { chat_id: 'c1', chat: 'Team', text: 'mine', saved_at: 5 },
+    ])
+  })
+
+  it('sets the options of a chat and refuses an unknown one', async () => {
+    expect(
+      (await ask('chat.set', { chat_id: 'c1', read_privately: true, sound: 'bell' }))?.result,
+    ).toEqual({ chat_id: 'c1', read_privately: true, sound: 'bell' })
+    expect(state.prefs.chats['chat:c1']).toEqual({ incognito: true, sound: 'bell' })
+    await ask('chat.set', { chat_id: 'c1', read_privately: false, sound: 'usual' })
+    expect(state.prefs.chats).toEqual({})
+    expect((await ask('open', { chat_id: 'nope' }))?.error).toBe('Not found')
+    expect((await ask('rm -rf'))?.error).toBeTruthy()
+  })
+})
+
+describe('the question before an AI agent does something', () => {
+  it('names the chat and marks what cannot be undone', () => {
+    expect(actCopy({ kind: 'send', chat: 'Team', text: 'hi' }).title).toBe('Send this to Team?')
+    expect(actCopy({ kind: 'delete', chat: 'Team' }).danger).toBe(true)
+    expect(actCopy({ kind: 'vote', chat: 'Team' }).button).toBe('Take back')
+    expect(actCopy({ kind: 'something_new', chat: 'Team' })).toMatchObject({ danger: true })
+  })
+})

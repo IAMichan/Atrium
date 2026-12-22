@@ -54,6 +54,22 @@ func parseLater(fileID string) (networkid.MediaID, bool) {
 	return raw, err == nil && len(raw) > 0
 }
 
+// laterAge is how old a message must be before its files wait until someone looks at them. An
+// import of years would otherwise fetch every photo.
+const laterAge = 30 * 24 * time.Hour
+
+// waitForEyes keeps the files of an old message for later.
+func waitForEyes(atts []model.Attachment, ts int64) {
+	if time.Since(time.UnixMilli(ts)) < laterAge {
+		return
+	}
+	for i := range atts {
+		if atts[i].State == model.MediaQueued {
+			atts[i].State = model.MediaOnDemand
+		}
+	}
+}
+
 // laterState is what a file that is not here yet starts as.
 func laterState(size int64) string {
 	if size > laterFrom {

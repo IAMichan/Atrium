@@ -1,11 +1,14 @@
+import { StatsPage } from './stats/StatsPage'
 import { useEffect } from 'react'
 import { useActiveConversation } from '@/hooks/useConversations'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { AddAccount } from './AddAccount'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
 import { MailPage } from './mail/MailPage'
 import { MoveAccounts } from './MoveAccounts'
+import { OnComputerOnly } from './OnComputerOnly'
 import { Rail } from './Rail'
 import { Settings } from './Settings'
 import { StatusPage } from './Status'
@@ -40,7 +43,9 @@ export function Shell() {
       )}
       <div className={finding ? 'shell find-open' : 'shell'}>
         <Rail />
-        {view === 'add-account' ? (
+        {isWebVersion && (view === 'add-account' || view === 'move-accounts') ? (
+          <OnComputerOnly />
+        ) : view === 'add-account' ? (
           <AddAccount key={agentLogin} />
         ) : view === 'move-accounts' ? (
           <MoveAccounts key={agentLogin} />
@@ -50,6 +55,8 @@ export function Shell() {
           <MailPage />
         ) : view === 'status' ? (
           <StatusPage />
+        ) : view === 'stats' ? (
+          <StatsPage />
         ) : (
           <>
             <Inbox />

@@ -3,6 +3,7 @@ import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { isWebVersion } from '@/lib/web'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
@@ -70,7 +71,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   nextUnread: (s) => s.openNextUnread(),
   back: (s) => s.goBack(),
   forward: (s) => s.goForward(),
-  mail: (s) => (s.view === 'mail' ? s.setView('inbox') : s.openMail()),
+  mail: (s) => (isWebVersion ? undefined : s.view === 'mail' ? s.setView('inbox') : s.openMail()),
   newChat: (s) => s.openDialog({ type: 'new-chat' }),
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
@@ -560,6 +561,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       run: () => s.setPref('quietUntil', s.prefs.quietUntil === 0 ? -1 : 0),
     },
     {
+      id: 'stats',
+      label: 'Numbers and Wrapped',
+      keywords: 'stats statistics count year',
+      run: () => s.setView('stats'),
+    },
+    {
       id: 'add-account',
       label: 'Add an account…',
       keywords: 'connect network login whatsapp',
@@ -621,7 +628,9 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     })
   }
   const own = new Set(commands.map((c) => c.id))
-  return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
+  // The browser version reaches the chats of a computer, not its mail.
+  const shown = isWebVersion ? commands.filter((c) => !c.id.startsWith('mail')) : commands
+  return [...shown, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
 function keyOf(chat: { kind: string; contact_id?: string; id: string }): string {

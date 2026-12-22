@@ -134,7 +134,7 @@ func TestBeeperIsNotRunning(t *testing.T) {
 
 func TestNetworkID(t *testing.T) {
 	for in, want := range map[string]string{
-		"discordgo": "discord", "slackgo.T-U": "slack", "local-whatsapp": "whatsapp", "Facebook Messenger": "messenger",
+		"discordgo": "discord", "snapchat": "snapchat", "slackgo.T-U": "slack", "local-whatsapp": "whatsapp", "Facebook Messenger": "messenger",
 		"facebookgo": "messenger", "instagramgo": "instagram", "gmessages": "gmessages", "X": "twitter", "twitter": "twitter",
 		"iMessage": "", "Xbox": "", "googlechat": "", "": "",
 	} {

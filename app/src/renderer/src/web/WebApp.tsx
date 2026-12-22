@@ -1,0 +1,266 @@
+import { ChevronRight, Laptop } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { App } from '@/App'
+import { createHttpClient, type AtriumClient } from '@/api/http'
+import { setClient } from '@/api/session'
+import { Logo } from '@/components/Logo'
+import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
+import { EmailFlow } from '@/features/sync/EmailFlow'
+import { syncError } from '@/features/sync/forms'
+import { useStore } from '@/store'
+import { authInfo, computers, isSignedOut, SignIn, type AuthInfo, type Computer } from './account'
+import { MEDIA_BASE, serveMedia } from './media'
+import { sessionEnded, signOutOfBrowser } from './runtime'
+import {
+  chooseComputer,
+  chosenComputer,
+  loadSession,
+  saveSession,
+  takeNotice,
+  type WebSession,
+} from './session'
+import { Tunnel } from './tunnel'
+
+/** Atrium in the browser: sign in, reach one of your computers, and then the app itself. */
+export function WebApp() {
+  const [session, setSession] = useState(loadSession)
+  const [ready, setReady] = useState(false)
+  if (ready) return <App />
+  return (
+    <div className="app">
+      <main className="web-gate scroll">
+        {session ? (
+          <Computers session={session} onReady={() => setReady(true)} />
+        ) : (
+          <Gate onSession={setSession} />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
+  const [notice] = useState(takeNotice)
+  const [info, setInfo] = useState<AuthInfo | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [password, setPassword] = useState(false)
+  const [stay, setStay] = useState(false)
+  const keep = useRef(stay)
+  useEffect(() => {
+    keep.current = stay
+  }, [stay])
+
+  const signIn = useMemo(
+    () =>
+      new SignIn((session) => {
+        saveSession(session, keep.current)
+        onSession(session)
+      }),
+    [onSession],
+  )
+
+  // The sign-in screens of the app ask the core. There is none yet, so this answers them.
+  useEffect(() => {
+    setClient({
+      syncEmailStart: ({ email }: { email: string }) => signIn.sendCode(email),
+      syncEmailVerify: (code: string) => signIn.verify(code).then(() => ({ exists: true })),
+      syncEmailUnlock: (key: string) => signIn.withRecoveryKey(key),
+      syncPairStart: () => signIn.askComputer(),
+      syncPairStatus: () => signIn.pairStatus(),
+      syncStatus: () => Promise.reject(new Error('Not connected to a computer yet')),
+    } as unknown as AtriumClient)
+    authInfo().then(setInfo, (e: unknown) => setProblem(syncError(e)))
+  }, [signIn])
+
+  if (problem)
+    return (
+      <AuthCard title="Atrium">
+        <Problem text={problem} />
+        <button className="btn primary" type="button" onClick={() => location.reload()}>
+          Try again
+        </button>
+      </AuthCard>
+    )
+  if (!info) return <span className="spinner" role="status" aria-label="Loading" />
+  const byEmail = info.method === 'infaris' && !password
+  return (
+    <>
+      {notice && <Problem text={notice} />}
+      {byEmail ? (
+        <EmailFlow
+          server={location.origin}
+          browser
+          onPassword={info.passwords ? () => setPassword(true) : undefined}
+        />
+      ) : (
+        <PasswordForm
+          signIn={signIn}
+          onBack={info.method === 'infaris' ? () => setPassword(false) : undefined}
+        />
+      )}
+      <label className="web-stay">
+        <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
+        <span>
+          <b>Stay signed in</b>
+          <small>Only on a computer or phone that is yours.</small>
+        </span>
+      </label>
+    </>
+  )
+}
+
+function PasswordForm({ signIn, onBack }: { signIn: SignIn; onBack?: () => void }) {
+  const [user, setUser] = useState('')
+  const [password, setPassword] = useState('')
+  const { busy, error, run } = useSubmit()
+  return (
+    <AuthCard
+      title="Sign in to Atrium"
+      sub="Your chats, through your own computer."
+      onBack={onBack}
+    >
+      <form
+        className="sync-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(() => signIn.withPassword(user, password))
+        }}
+      >
+        <Field label="Account name">
+          <input
+            className="input"
+            value={user}
+            onChange={(e) => setUser(e.target.value)}
+            autoComplete="username"
+            spellCheck={false}
+            autoFocus
+          />
+        </Field>
+        <Field label="Password">
+          <input
+            className="input"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+          />
+        </Field>
+        {error && <Problem text={error} />}
+        <button className="btn primary" type="submit" disabled={busy || !user.trim() || !password}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </AuthCard>
+  )
+}
+
+const LOOK_AGAIN = 4000
+
+/** Finds the computer. With one there is nothing to choose; without one it keeps looking. */
+function Computers({ session, onReady }: { session: WebSession; onReady: () => void }) {
+  const [list, setList] = useState<Computer[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [joining, setJoining] = useState(false)
+  const busy = useRef(false)
+
+  const join = async (id: string): Promise<void> => {
+    if (busy.current) return
+    busy.current = true
+    setJoining(true)
+    try {
+      const tunnel = new Tunnel(session, id, sessionEnded)
+      await tunnel.connect()
+      chooseComputer(id)
+      await serveMedia(tunnel)
+      const client = createHttpClient({ baseUrl: MEDIA_BASE, token: '', version: '' }, tunnel)
+      await useStore.getState().connect(client)
+      onReady()
+    } catch (e) {
+      setError(syncError(e))
+      setJoining(false)
+      busy.current = false
+    }
+  }
+  const joinRef = useRef(join)
+  useEffect(() => {
+    joinRef.current = join
+  })
+
+  useEffect(() => {
+    let alive = true
+    let timer: ReturnType<typeof setTimeout>
+    const look = async (): Promise<void> => {
+      try {
+        const found = await computers(session)
+        if (!alive) return
+        setList(found)
+        const chosen = chosenComputer()
+        const pick = found.find((c) => c.id === chosen) ?? (found.length === 1 ? found[0] : null)
+        if (found.length === 0) setError(null)
+        if (pick) await joinRef.current(pick.id)
+      } catch (e) {
+        if (isSignedOut(e)) return sessionEnded()
+        if (alive) setError(syncError(e))
+      }
+      if (alive) timer = setTimeout(() => void look(), LOOK_AGAIN)
+    }
+    void look()
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [session])
+
+  const signOut = (
+    <div className="auth-links">
+      <button type="button" onClick={() => void signOutOfBrowser()}>
+        Sign out
+      </button>
+    </div>
+  )
+  if (joining || (!list && !error))
+    return (
+      <div className="stage">
+        <Logo size={52} />
+        <span className="spinner" role="status" aria-label="Connecting to your computer" />
+      </div>
+    )
+  if (!list?.length)
+    return (
+      <AuthCard
+        title="No computer to connect to"
+        sub="Your chats are on your own computer, so this page needs it to be on."
+      >
+        <ol className="web-steps">
+          <li>Turn the computer on and open Atrium.</li>
+          <li>Go to Settings, Account and sync.</li>
+          <li>Turn on “Open this computer in the browser”.</li>
+        </ol>
+        {error && <Problem text={error} />}
+        <p className="auth-switch" role="status">
+          This page goes on by itself as soon as it finds one.
+        </p>
+        {signOut}
+      </AuthCard>
+    )
+  return (
+    <AuthCard title="Choose a computer" sub="These have Atrium running right now.">
+      <div className="sync-form">
+        <div className="auth-options">
+          {list.map((c) => (
+            <button key={c.id} type="button" onClick={() => void join(c.id)}>
+              <Laptop size={20} aria-hidden="true" />
+              <span>
+                <b>{c.name}</b>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        {error && <Problem text={error} />}
+        {signOut}
+      </div>
+    </AuthCard>
+  )
+}

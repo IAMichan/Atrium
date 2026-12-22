@@ -256,7 +256,7 @@ func TestAWebMailboxThroughTheApp(t *testing.T) {
 	if j := <-jobs; j.Key != "k:1" || j.MailboxID != box.ID || j.Action != "read" {
 		t.Errorf("job: %+v", j)
 	}
-	if text, failed := c.mail("send_mail", map[string]any{"mailbox_id": box.ID, "to": []string{"x@example.com"}, "text": "a"}, nil); !failed || !strings.Contains(text, "signed out") {
+	if text, failed := c.mail("send_mail", map[string]any{"mailbox_id": box.ID, "to": []string{"x@example.com"}, "subject": "Hi", "text": "a"}, nil); !failed || !strings.Contains(text, "signed out") {
 		t.Errorf("send: %q", text)
 	}
 

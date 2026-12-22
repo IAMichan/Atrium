@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import type { DesktopSettings } from '@shared/ipc'
+import { describeSettings, parseSettings } from './agentSettings'
+import { defaultPrefs } from './prefs'
+
+const desktop: DesktopSettings = {
+  tray: true,
+  openAtLogin: false,
+  globalHotkey: '',
+  proxy: 'socks5://user@host:1',
+  autoUpdate: true,
+  betaUpdates: false,
+}
+const change = (input: unknown) => parseSettings(input, defaultPrefs, desktop)
+
+describe('settings for an AI agent', () => {
+  it('shows every setting, except what decides where messages go', () => {
+    const all = describeSettings(defaultPrefs, desktop)
+    const names = Object.keys(all)
+    const missing = [...Object.keys(defaultPrefs), ...Object.keys(desktop)].filter(
+      (name) => !names.includes(name),
+    )
+    // A new setting has to be added to the table, or to this list with a reason.
+    expect(missing.sort()).toEqual(['aiUrl', 'chats', 'panelOpen', 'proxy'])
+    expect(JSON.stringify(all)).not.toContain('socks5')
+    expect(all.quietUntil?.value).toBe('off')
+  })
+
+  it('takes back every value it shows', () => {
+    const all = describeSettings(defaultPrefs, desktop)
+    const values = Object.fromEntries(Object.entries(all).map(([name, s]) => [name, s.value]))
+    const { app, desktop: system } = change(values)
+    expect({ ...defaultPrefs, ...app }).toEqual(defaultPrefs)
+    expect({ ...desktop, ...system }).toEqual(desktop)
+  })
+
+  it('can choose the Zinc look', () => {
+    const { app } = change({ lightVariant: 'zinc', darkVariant: 'zinc' })
+    expect(app).toMatchObject({ lightVariant: 'zinc', darkVariant: 'zinc' })
+  })
+
+  it.each<{ input: unknown }>(
+    [
+      { theme: 'pink' },
+      { compact: 'yes' },
+      { undoSend: 7 },
+      { accent: 'url(x)' },
+      { inboxWidth: 9000 },
+      { quietUntil: '2020-01-01' },
+      { proxy: '' },
+      { aiUrl: 'https://evil.example' },
+      { toString: 'x' },
+      { snippets: [{ name: '', text: 'x' }] },
+      {
+        snippets: [
+          { name: 'a', text: 'x' },
+          { name: 'A', text: 'y' },
+        ],
+      },
+      { hotkeys: { nope: 'e' } },
+      { hotkeys: { archive: 'Ctrl+E' } },
+      { hotkeys: { archive: 'u' } },
+      { theme: 'dark', compact: 1 },
+      {},
+      null,
+    ].map((input) => ({ input })),
+  )('refuses $input', ({ input }) => {
+    expect(() => change(input)).toThrow()
+  })
+
+  it('merges shortcuts and keeps the id of a snippet', () => {
+    const prefs = {
+      ...defaultPrefs,
+      hotkeys: { pin: 'mod+p', mute: '' },
+      snippets: [{ id: 's1', name: 'thanks', text: 'Thanks' }],
+    }
+    const { app } = parseSettings(
+      {
+        hotkeys: { archive: 'mod+e', pin: null },
+        snippets: [
+          { name: 'Thanks', text: ' Thank you! ' },
+          { name: 'on my way', text: 'On my way' },
+        ],
+        undoSend: '10',
+      },
+      prefs,
+      null,
+    )
+    expect(app.hotkeys).toEqual({ archive: 'mod+e', mute: '' })
+    expect(app.snippets?.[0]).toEqual({ id: 's1', name: 'thanks', text: 'Thank you!' })
+    expect(app.snippets?.[1]?.name).toBe('on-my-way')
+    expect(app.undoSend).toBe(10)
+  })
+})

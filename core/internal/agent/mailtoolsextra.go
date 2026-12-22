@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
@@ -26,7 +27,7 @@ type extraInput struct {
 	UntilDate  string          `json:"before_date"`
 	RuleID     string          `json:"rule_id"`
 	Rule       json.RawMessage `json:"rule"` // checked by the core
-	Log        []int64         `json:"log"`
+	Log        []lineNumber    `json:"log"`
 	TemplateID string          `json:"template_id"`
 	Language   string          `json:"language"`
 }
@@ -44,18 +45,16 @@ func with(a, b props) props {
 var remindProp = typed("integer", "Remind the user when nobody answers in so many days. Not for web mailboxes.")
 
 func extraTool(name, title, description string, input, annotations map[string]any, run func(context.Context, *client, extraInput) (any, error)) tool {
-	return tool{
-		Name: name, Title: title, Description: description, InputSchema: input, Annotations: annotations, limit: mailLimit,
-		run: func(ctx context.Context, c *client, in toolInput) (any, error) {
-			var m extraInput
-			if len(in.raw) > 0 {
-				if err := json.Unmarshal(in.raw, &m); err != nil {
-					return nil, errors.New("one of the values has the wrong type")
-				}
-			}
-			return run(ctx, c, m)
-		},
-	}
+	return newMailTool(name, title, description, input, annotations, run)
+}
+
+// lineNumber takes 12 and "12": lists on the command line are texts.
+type lineNumber int64
+
+func (n *lineNumber) UnmarshalJSON(raw []byte) error {
+	v, err := strconv.ParseInt(strings.Trim(string(raw), `"`), 10, 64)
+	*n = lineNumber(v)
+	return err
 }
 
 // needID refuses an empty id, which would be another route.

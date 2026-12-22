@@ -1,10 +1,11 @@
 import type { CoreConnection } from '@shared/ipc'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
 import { mailClient } from './mail'
-import { openReconnectingStream } from './stream'
+import { openReconnectingStream, type StreamSocket } from './stream'
 import type {
   Account,
   AgentAccess,
+  AgentLevel,
   AgentRequest,
   Chat,
   ChatFilter,
@@ -14,6 +15,7 @@ import type {
   FileOptions,
   GroupSpec,
   Health,
+  HistoryImport,
   ImportedAccount,
   Label,
   LoginStep,
@@ -30,6 +32,7 @@ import type {
   SearchResult,
   SendMessageBody,
   Space,
+  Stats,
   Storage,
   SyncApproval,
   SyncCodeSent,
@@ -38,6 +41,7 @@ import type {
   SyncMethod,
   SyncPairStatus,
   SyncStatus,
+  YearStats,
 } from './types'
 
 type Query = Record<string, string | number | undefined>
@@ -64,8 +68,25 @@ function withQuery(path: string, query?: Query): string {
 /** Everything the UI needs from the core. */
 export type AtriumClient = ReturnType<typeof createHttpClient>
 
+/** Another way to the core than HTTP on this computer (src/web/tunnel.ts). */
+export interface Transport {
+  fetch: (
+    path: string,
+    init: {
+      method: string
+      headers: Record<string, string>
+      body?: BodyInit
+      signal?: AbortSignal
+    },
+  ) => Promise<Response>
+  listen: (since: number | undefined) => Promise<StreamSocket>
+}
+
 /** Typed client for the core's HTTP + WebSocket API. */
-export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection) {
+export function createHttpClient(
+  { baseUrl, token, mediaToken }: CoreConnection,
+  transport?: Transport,
+) {
   async function raw(method: string, path: string, options: RequestOptions = {}) {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
     let body: BodyInit | undefined = options.form ?? options.bytes
@@ -73,14 +94,17 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       headers['Content-Type'] = 'application/json'
       body = JSON.stringify(options.body)
     }
-    const response = await fetch(`${baseUrl}${withQuery(path, options.query)}`, {
-      method,
-      headers,
-      body,
-      // Lets a message that was held back still leave while the window closes.
-      keepalive: typeof body === 'string' && body.length < 60_000,
-      signal: options.signal,
-    })
+    const target = withQuery(path, options.query)
+    const response = transport
+      ? await transport.fetch(target, { method, headers, body, signal: options.signal })
+      : await fetch(`${baseUrl}${target}`, {
+          method,
+          headers,
+          body,
+          // Lets a message that was held back still leave while the window closes.
+          keepalive: typeof body === 'string' && body.length < 60_000,
+          signal: options.signal,
+        })
     if (response.ok) return response
     let code = 'http_error'
     let message = `${method} ${path} failed (${response.status})`
@@ -175,16 +199,20 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
-    setAgentAccess: (change: { enabled?: boolean; mail?: MailLevel }) =>
+    setAgentAccess: (change: { enabled?: boolean; level?: AgentLevel; mail?: MailLevel }) =>
       put<AgentAccess>('/v1/agent-access', change),
     agentRequests: () => get<AgentRequest[]>('/v1/agent-requests'),
     answerAgent: (
       id: string,
       body: { status: 'accepted' | 'done' | 'declined'; account_id?: string },
     ) => post<AgentRequest>(`/v1/agent-requests/${enc(id)}`, body),
+    /** Tells how something went that an agent asked of this window. */
+    answerAgentApp: (id: string, body: { result?: unknown; error?: string }) =>
+      post<void>(`/v1/agent-app/${enc(id)}`, body),
 
     chats: (query: { filter: ChatFilter; cursor?: string; limit?: number }) =>
       get<{ chats: Chat[]; next_cursor?: string }>('/v1/chats', { ...query }),
+    chat: (id: string) => get<Chat>(chat(id)),
     /** `mirror` repeats a pin or mute on the network itself. */
     patchChat: (id: string, body: ChatPatch, mirror = false) =>
       patch<Chat>(chat(id), mirror ? { ...body, mirror } : body),
@@ -268,6 +296,12 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
     /** Gets new Instagram stories; WhatsApp sends its updates by itself. Can take a while. */
     refreshStatuses: () => post<void>('/v1/statuses/refresh'),
+    historyImport: () => get<HistoryImport>('/v1/history'),
+    setHistoryImport: (run: boolean, askPhone = false) =>
+      post<HistoryImport>('/v1/history', { run, ask_phone: askPhone }),
+    chatStats: (ids: string[]) =>
+      get<Stats>(`/v1/stats/chats?${new URLSearchParams(ids.map((id) => ['chat_id', id]))}`),
+    yearStats: (year: number) => get<YearStats>(`/v1/stats/years/${year}`),
     bookmarks: () => get<Message[]>('/v1/bookmarks'),
 
     scheduled: () => get<Scheduled[]>('/v1/scheduled'),
@@ -365,6 +399,7 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       mail_passwords?: boolean
       /** The id of a web mailbox whose page is signed in on this computer. */
       mail_signed_in?: string
+      web_access?: boolean
     }) => put<void>('/v1/sync/options', options),
 
     /**
@@ -383,6 +418,7 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       openReconnectingStream(
         // The API token never goes into a URL: each connection gets a ticket that works once.
         async (lastSeq) => {
+          if (transport) return transport.listen(lastSeq)
           const { ticket } = await post<{ ticket: string }>('/v1/stream/ticket')
           return `${baseUrl.replace(/^http/, 'ws')}/v1/stream?ticket=${enc(ticket)}${
             lastSeq ? `&since=${lastSeq}` : ''

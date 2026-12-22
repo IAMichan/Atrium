@@ -1,3 +1,4 @@
+import '@/web/early'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/jetbrains-mono'
@@ -14,6 +15,7 @@ import './styles/pages.css'
 import './styles/customize.css'
 import './styles/sync.css'
 import './styles/status.css'
+import './styles/stats.css'
 import './styles/moments.css'
 import './styles/mail.css'
 import './styles/infaris.css'
@@ -31,10 +33,21 @@ if (window.atrium) document.documentElement.dataset.chrome = 'desktop'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
-
-void useStore.getState().connect()
+const page = createRoot(root)
+// Written out here, so the build sees that the app does not need this chunk.
+if (import.meta.env.VITE_ATRIUM_WEB === true) {
+  void import('@/web/WebApp').then(({ WebApp }) =>
+    page.render(
+      <StrictMode>
+        <WebApp />
+      </StrictMode>,
+    ),
+  )
+} else {
+  page.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+  void useStore.getState().connect()
+}

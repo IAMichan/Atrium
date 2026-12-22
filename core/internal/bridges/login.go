@@ -278,6 +278,9 @@ func (ls *loginSession) toDTO(s *bridgev2.LoginStep) *model.LoginStep {
 	out := &model.LoginStep{LoginID: ls.id, Type: string(s.Type), StepID: s.StepID, Instructions: describeStep(ls.nb.network, s)}
 	if p := s.DisplayAndWaitParams; p != nil {
 		out.Display = &model.LoginDisplay{Type: string(p.Type), Data: p.Data, ImageURL: p.ImageURL, CanCancel: p.CanCancel}
+		if ls.nb.network == "teams" {
+			out.HelpURL = teamsCodePage(s.Instructions.Text)
+		}
 	}
 	if p := s.UserInputParams; p != nil {
 		for _, f := range p.Fields {

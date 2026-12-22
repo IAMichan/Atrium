@@ -10,6 +10,7 @@ import { linkify } from '@/lib/links'
 import type { Conversation } from '@/lib/merge'
 import { formatFileSize } from '@/lib/time'
 import { PanelShell } from './SidePanel'
+import { saveAttachments } from './thread-parts/save'
 
 type Tab = 'media' | 'links' | 'files'
 
@@ -198,8 +199,7 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
       name: attachment.name || `${message.id}-${attachment.id}.${extension(attachment)}`,
     }))
     const { showToast } = useStore.getState()
-    if (!window.atrium)
-      return showToast('Saving files only works in the desktop app', { tone: 'error' })
+    if (!window.atrium) return void saveAttachments(list)
     window.atrium.saveMedia(list).then(
       (count) => count !== null && showToast(`Saved ${count} ${count === 1 ? 'file' : 'files'}`),
       () => showToast('Could not save the files', { tone: 'error' }),
@@ -332,6 +332,11 @@ function FileRow({ row, media }: { row: Row; media: MediaItem[] }) {
       className="files-item"
       href={getClient().mediaUrl(a.url)}
       download={displayName(a.name) || undefined}
+      onClick={(e) => {
+        if (window.atrium) return
+        e.preventDefault()
+        void saveAttachments([a])
+      }}
     >
       <FileIcon size={18} aria-hidden="true" />
       <span className="files-text">

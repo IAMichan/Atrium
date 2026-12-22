@@ -16,19 +16,24 @@ import { Avatar } from '@/components/Avatar'
 import { translate } from '@/lib/ai'
 import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
+import { codeIn } from '@/lib/facts'
 import { plainText, richText } from '@/lib/richtext'
 import { formatClock, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
 import { Foldable } from './thread-parts/Foldable'
-import { AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
+import { Album, AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
 import { fullDate } from './thread-parts/format'
+import { CodeButton, factsOf } from './thread-parts/Facts'
 import { isSettled, MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { PollView } from './thread-parts/PollView'
+import { ReactionList } from './thread-parts/ReactionList'
 import { FailedLine, MetaLine } from './thread-parts/Status'
 import { isViewOnce, ViewOnceCard } from './thread-parts/ViewOnce'
 
 export interface MessageRowProps {
+  /** Photos that were sent one after the other, this message first: they show as one. */
+  album?: Message[]
   message: Message
   firstInGroup?: boolean
   lastInGroup?: boolean
@@ -58,6 +63,7 @@ type Translation = { state: 'busy' | 'done' | 'error'; text: string }
 export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const {
     message: m,
+    album,
     firstInGroup = true,
     lastInGroup = true,
     timeBelow = true,
@@ -90,10 +96,40 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const showBubble = m.deleted || (m.text !== '' && !hideText)
   const big =
     !m.deleted && !m.reply_to && m.attachments.length === 0 && !m.location && isBigEmoji(m.text)
-  const content = useMemo(
-    () => (m.html ? richText(displayName(m.html)) : plainText(displayName(m.text))),
-    [m.html, m.text],
-  )
+  const content = useMemo(() => {
+    const words = factsOf(m.text, m.timestamp, m.sender.name)
+    return m.html ? richText(displayName(m.html), words) : plainText(displayName(m.text), words)
+  }, [m.html, m.text, m.timestamp, m.sender.name])
+  const code = useMemo(() => (me || m.deleted ? null : codeIn(m.text)), [me, m.deleted, m.text])
+
+  const selecting = useStore((s) => context === 'timeline' && s.selection !== null)
+  const chosen = useStore((s) => context === 'timeline' && !!s.selection?.includes(m.id))
+  const choosable = !m.deleted && settled && !isViewOnce(m)
+  const choose = (): void => {
+    if (!choosable) return
+    const ids = (album ?? [m]).map((x) => x.id)
+    const now = useStore.getState().selection ?? []
+    useStore
+      .getState()
+      .setSelection(chosen ? now.filter((id) => !ids.includes(id)) : [...now, ...ids])
+  }
+  // While selecting, a click anywhere in the row ticks it and does nothing else.
+  const onClickCapture = (event: ReactMouseEvent): void => {
+    if (!selecting || !row.current?.contains(event.target as Node)) return
+    event.preventDefault()
+    event.stopPropagation()
+    choose()
+  }
+  /** Twice in the empty space beside a message answers it; on the text it selects a word. */
+  const onDoubleClick = (event: ReactMouseEvent): void => {
+    const el = event.target as HTMLElement
+    if (selecting || !choosable || !row.current?.contains(el)) return
+    if (!el.matches('.msg, .msg-body, .msg-line, .msg-content, .msg-meta')) return
+    if (!useStore.getState().chats[m.chat_id]?.capabilities.reply) return
+    window.getSelection()?.removeAllRanges()
+    if (onReply) onReply(m)
+    else useStore.getState().setReplyTo(m)
+  }
 
   const selectionText = (): string => {
     const sel = window.getSelection()
@@ -105,6 +141,9 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     mode: MenuMode = 'menu',
     attachmentId?: string,
   ): void => setMenu({ anchor, mode, selection: selectionText(), attachmentId })
+  /** The photo of an album that a click is about; the row itself for the rest. */
+  const [about, setAbout] = useState(m.id)
+  const target = album?.find((x) => x.id === about) ?? m
 
   const onContextMenu = (event: ReactMouseEvent): void => {
     const target = event.target as HTMLElement
@@ -112,6 +151,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     if (!row.current?.contains(target) || target.closest('a, input, audio, video')) return
     if (m.deleted && m.status !== 'failed') return
     event.preventDefault()
+    setAbout((target.closest('[data-of]') as HTMLElement | null)?.dataset.of ?? m.id)
     const attachment = target.closest<HTMLElement>('[data-attachment]')?.dataset.attachment
     openMenu({ x: event.clientX, y: event.clientY }, 'menu', attachment)
   }
@@ -167,6 +207,8 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     highlighted && 'highlighted',
     m.status === 'pending' && 'pending',
     menu && 'menu-open',
+    selecting && 'selecting',
+    chosen && 'chosen',
   ]
   const who = me ? 'You' : m.sender.name
   const timeUnder = lastInGroup && timeBelow
@@ -180,11 +222,23 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       aria-label={`${who}, ${formatClock(m.timestamp)}`}
       tabIndex={-1}
       data-message={m.id}
+      onClickCapture={onClickCapture}
+      onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
       onMouseDown={onMouseDown}
       onAuxClick={onAuxClick}
       onKeyDown={onKeyDown}
     >
+      {selecting && (
+        <input
+          type="checkbox"
+          className="msg-check"
+          aria-label="Select this message"
+          checked={chosen}
+          disabled={!choosable}
+          onChange={choose}
+        />
+      )}
       {reserveAvatar && !me && (
         <span className="msg-avatar">
           {lastInGroup && (
@@ -204,7 +258,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
         <div className="msg-line">
           <div className="msg-content">
             <ForwardedLabel message={m} />
-            {!m.deleted && <AttachmentList message={m} />}
+            {!m.deleted && (album ? <Album messages={album} /> : <AttachmentList message={m} />)}
             <ContactCards message={m} />
             <ViewOnceCard message={m} />
             {!m.deleted && m.location && <LocationCard location={m.location} />}
@@ -242,6 +296,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
                 )}
               </div>
             )}
+            {code && <CodeButton code={code} />}
             {!m.deleted && m.reply_to && !showBubble && <Quote message={m} standalone />}
             {!m.deleted && m.previews?.slice(0, 2).map((p) => <LinkCard key={p.url} preview={p} />)}
           </div>
@@ -284,11 +339,12 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       </div>
       {menu && (
         <MessageMenu
-          message={m}
+          message={target}
           state={menu}
           context={context}
           onReply={onReply}
           onTranslate={startTranslation}
+          onSelect={choose}
           onMode={(mode) => setMenu({ ...menu, mode })}
           onClose={() => setMenu(null)}
         />
@@ -398,6 +454,7 @@ function Toolbar(props: {
 
 function Reactions({ message }: { message: Message }) {
   const canReact = useStore((s) => s.chats[message.chat_id]?.capabilities.react ?? false)
+  const [open, setOpen] = useState<{ el: HTMLElement; key: string } | null>(null)
   return (
     <div className="reactions">
       {message.reactions.map((r) => {
@@ -407,18 +464,25 @@ function Reactions({ message }: { message: Message }) {
             key={r.key}
             type="button"
             aria-pressed={r.me}
-            disabled={!canReact}
+            aria-haspopup="dialog"
             title={who}
-            aria-label={`${r.key}, ${r.count}${who ? `: ${who}` : ''}. ${
-              r.me ? 'Remove your reaction' : 'React with this too'
-            }`}
-            onClick={() => void useStore.getState().toggleReaction(message, r.key)}
+            aria-label={`${r.key}, ${r.count}${who ? `: ${who}` : ''}`}
+            onClick={(event) => setOpen({ el: event.currentTarget, key: r.key })}
           >
             {r.key}
             {r.count > 1 && <span>{r.count}</span>}
           </button>
         )
       })}
+      {open && message.reactions.length > 0 && (
+        <ReactionList
+          message={message}
+          anchor={open.el}
+          start={open.key}
+          canReact={canReact}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   )
 }

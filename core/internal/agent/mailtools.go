@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/mail"
@@ -67,19 +70,83 @@ func object(required []string, p props) map[string]any {
 	return s
 }
 
+func hints(readOnly, destructive bool) map[string]any {
+	return map[string]any{"readOnlyHint": readOnly, "destructiveHint": destructive}
+}
+
+// mailTool makes a tool of the table. A tool that only looks needs the level read for mail, the rest
+// ask; managed takes that away for the few that go with access itself.
 func mailTool(name, title, description string, input, annotations map[string]any, run func(context.Context, *client, mailInput) (any, error)) tool {
-	return tool{
-		Name: name, Title: title, Description: description, InputSchema: input, Annotations: annotations, limit: mailLimit,
-		run: func(ctx context.Context, c *client, in toolInput) (any, error) {
-			var m mailInput
-			if len(in.raw) > 0 {
-				if err := json.Unmarshal(in.raw, &m); err != nil {
-					return nil, errors.New("one of the values has the wrong type")
-				}
+	return newMailTool(name, title, description, input, annotations, run)
+}
+
+func newMailTool[T any](name, title, description string, input, annotations map[string]any, run func(context.Context, *client, T) (any, error)) tool {
+	t := tool{
+		group: "Mail", name: name, title: title, help: description, level: LevelAccounts, mail: MailAsk, exact: true, params: paramsOf(input),
+		run: func(ctx context.Context, c *client, a args) (any, error) {
+			raw, err := json.Marshal(a)
+			if err != nil {
+				return nil, err
 			}
-			return run(ctx, c, m)
+			var in T
+			if err = json.Unmarshal(raw, &in); err != nil {
+				return nil, errors.New("one of the values has the wrong type")
+			}
+			return run(ctx, c, in)
 		},
 	}
+	t.reads, _ = annotations["readOnlyHint"].(bool)
+	t.destroys, _ = annotations["destructiveHint"].(bool)
+	t.public = name == "send_mail" || name == "schedule_mail" || name == "unsubscribe_mail"
+	if t.reads {
+		t.mail = MailRead
+	}
+	return t
+}
+
+// managed is a tool for mailboxes themselves, not for what is in them.
+func managed(t tool) tool { t.mail = ""; return t }
+
+// paramsOf turns a schema into the parameters of the table, which the commands need too. The
+// required ones come first, in their order.
+func paramsOf(input map[string]any) []param {
+	fields, _ := input["properties"].(props)
+	required, _ := input["required"].([]string)
+	names := slices.Collect(maps.Keys(fields))
+	slices.SortFunc(names, func(a, b string) int {
+		ia, ib := slices.Index(required, a), slices.Index(required, b)
+		switch {
+		case ia >= 0 && ib >= 0:
+			return ia - ib
+		case ia >= 0:
+			return -1
+		case ib >= 0:
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+	out := make([]param, 0, len(names))
+	for _, name := range names {
+		f, _ := fields[name].(map[string]any)
+		p := param{name: name, required: slices.Contains(required, name)}
+		p.kind, _ = f["type"].(string)
+		p.help, _ = f["description"].(string)
+		p.enum, _ = f["enum"].([]string)
+		switch p.kind {
+		case "array":
+			p.kind = kindList
+			if items, ok := f["items"].(map[string]any); ok {
+				p.kind, p.schema = kindObjects, items
+			}
+		case kindObject:
+			p.schema = f
+			if p.help == "" {
+				p.help = "A JSON object."
+			}
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 const mailboxHelp = "The id from list_mailboxes."
@@ -106,12 +173,12 @@ func (in mailInput) outgoing() mail.Outgoing {
 }
 
 var mailTools = []tool{
-	mailTool("list_mailboxes", "List mailboxes",
+	managed(mailTool("list_mailboxes", "List mailboxes",
 		"The mailboxes in Atrium with their unread count and state, and in \"allowed\" what you may do with mail: off, read, ask (sending needs a yes from the user) or full.",
 		object(nil, nil), hints(true, false),
 		func(ctx context.Context, c *client, _ mailInput) (any, error) {
 			return c.call(ctx, "GET", "/mail/mailboxes", nil)
-		}),
+		})),
 	mailTool("list_mail", "List or search mail",
 		"Mail, newest first. Without mailbox_id it covers all Gmail and IMAP mailboxes together; the ones in \"not_included\" are web mailboxes, ask for those one at a time. With query it searches.",
 		object(nil, props{
@@ -194,7 +261,7 @@ var mailTools = []tool{
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
 			return c.call(ctx, "POST", "/mail/send", in.outgoing())
 		}),
-	mailTool("add_mailboxes", "Add mailboxes",
+	managed(mailTool("add_mailboxes", "Add mailboxes",
 		"Asks the user, in the Atrium window, to add mailboxes. Several web mailboxes (outlook, outlook-live, gmail-web) can go in one request; gmail and imap need a password that the user types in Atrium, so ask those one at a time. Never ask for a password. Returns a request: follow it with check_request.",
 		object([]string{"mailboxes"}, props{"mailboxes": map[string]any{
 			"type": "array", "maxItems": 20, "description": "The mailboxes.",
@@ -210,8 +277,8 @@ var mailTools = []tool{
 		}}), hints(false, false),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
 			return c.call(ctx, "POST", "/mail/requests", map[string]any{"action": ActionMailAdd, "mailboxes": in.Mailboxes})
-		}),
-	mailTool("update_mailbox", "Change a mailbox",
+		})),
+	managed(mailTool("update_mailbox", "Change a mailbox",
 		"Changes the name, color, place in the list or notifications of a mailbox. Only the user sees these.",
 		object([]string{"mailbox_id"}, props{
 			"mailbox_id": typed("string", mailboxHelp),
@@ -225,8 +292,8 @@ var mailTools = []tool{
 				return nil, errors.New("mailbox_id is missing")
 			}
 			return c.call(ctx, "PATCH", "/mail/mailboxes/"+url.PathEscape(in.MailboxID), mail.Patch{Name: in.Name, Color: in.Color, Position: in.Position, Notify: in.Notify})
-		}),
-	mailTool("reconnect_mailbox", "Reconnect a mailbox",
+		})),
+	managed(mailTool("reconnect_mailbox", "Reconnect a mailbox",
 		"Connects a Gmail or IMAP mailbox again. Does not help when the password is wrong.",
 		object([]string{"mailbox_id"}, props{"mailbox_id": typed("string", mailboxHelp)}), hints(false, false),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
@@ -234,13 +301,13 @@ var mailTools = []tool{
 				return nil, errors.New("mailbox_id is missing")
 			}
 			return c.call(ctx, "POST", "/mail/mailboxes/"+url.PathEscape(in.MailboxID)+"/reconnect", nil)
-		}),
-	mailTool("remove_mailbox", "Remove a mailbox",
+		})),
+	managed(mailTool("remove_mailbox", "Remove a mailbox",
 		"Asks the user, in the Atrium window, to confirm that a mailbox goes away from Atrium. The mail stays on the server. Returns a request: follow it with check_request.",
 		object([]string{"mailbox_id"}, props{"mailbox_id": typed("string", mailboxHelp)}), hints(false, true),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
 			return c.call(ctx, "POST", "/mail/requests", map[string]any{"action": ActionMailRemove, "mailbox_id": in.MailboxID})
-		}),
+		})),
 }
 
 func serverSchema(side string) map[string]any {

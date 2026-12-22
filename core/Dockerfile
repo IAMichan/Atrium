@@ -5,6 +5,8 @@
 # The image holds one static binary and the root certificates. It runs as a normal user,
 # works with a read-only root filesystem, and writes only to /data (the volume)
 # and /tmp (a tmpfs).
+#
+# deploy/sync/Dockerfile makes the same server with Atrium in the browser.
 
 ARG GO_VERSION=1.27
 

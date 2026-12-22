@@ -25,6 +25,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/version"
+	"github.com/IAMichan/atrium/core/internal/webhost"
 )
 
 // AppOrigin is the origin of the packaged desktop app.
@@ -102,6 +103,8 @@ type Options struct {
 	Hub       *events.Hub
 	Backend   Backend
 	Scheduler Scheduler
+	// WebHost carries requests to the web clients that the desktop app runs; nil when there are none.
+	WebHost *webhost.Host
 	// Sync is the optional account and sync engine; nil when not available.
 	Sync *sync.Engine
 	// Agent is the switch for AI agents; nil when not available.
@@ -122,6 +125,7 @@ type Server struct {
 	tickets ticketBox
 
 	agentRequests *agent.Requests
+	appCalls      appCallbox
 	beeper        *beeper.Importer
 	mailSent      sendLimit
 }
@@ -141,7 +145,9 @@ func New(o Options) (*Server, error) {
 type handlerFunc func(w http.ResponseWriter, r *http.Request) (any, error)
 
 // Handler returns the full HTTP handler including authentication.
-func (s *Server) Handler() http.Handler {
+func (s *Server) Handler() http.Handler { return s.guard(s.routes()) }
+
+func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	route := func(pattern string, fn handlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { s.respond(w, r, fn) })
@@ -171,6 +177,10 @@ func (s *Server) Handler() http.Handler {
 	route("POST /v1/chats/{id}/unread", s.markUnread)
 	route("POST /v1/chats/{id}/typing", s.typing)
 	route("POST /v1/chats/{id}/history", s.loadHistory)
+	route("GET /v1/history", s.historyImport)
+	route("POST /v1/history", s.setHistoryImport)
+	route("GET /v1/stats/chats", s.chatStats)
+	route("GET /v1/stats/years/{year}", s.yearStats)
 	route("POST /v1/chats/{id}/messages", s.sendMessage)
 	route("GET /v1/chats/{id}/members", s.members)
 	route("POST /v1/chats/{id}/members", s.addMember)
@@ -232,18 +242,19 @@ func (s *Server) Handler() http.Handler {
 	route("POST /v1/restore", s.restoreBackup)
 	route("DELETE /v1/restore", s.dropRestore)
 	s.syncRoutes(route)
+	s.webHostRoutes(route)
 	s.agentRoutes(route)
 	s.importRoutes(route)
 	s.mailRoutes(mux, route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)
-	return s.guard(mux)
+	return mux
 }
 
 // guard enforces the three access rules: loopback Host (against DNS
 // rebinding), a known Origin when there is one, and the bearer token.
-func (s *Server) guard(next http.Handler) http.Handler {
-	agents := s.agentHandler()
+func (s *Server) guard(api *http.ServeMux) http.Handler {
+	agents := s.agentHandler(api)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -269,7 +280,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		next := next
+		var next http.Handler = api
 		if s.fromAgent(r) {
 			next = agents
 		} else if !s.authorized(r) {

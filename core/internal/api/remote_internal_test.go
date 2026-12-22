@@ -1,0 +1,42 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/IAMichan/atrium/core/internal/sync"
+)
+
+// Every open route exists, so a renamed one does not stay behind in the list.
+func TestRemoteRoutesExist(t *testing.T) {
+	s := &Server{Options: Options{Sync: &sync.Engine{}}}
+	mux := s.routes()
+	for pattern := range remoteRoutes {
+		method, path, _ := strings.Cut(pattern, " ")
+		r := httptest.NewRequest(method, strings.NewReplacer("{", "", "}", "").Replace(path), nil)
+		if _, got := mux.Handler(r); got != pattern {
+			t.Errorf("%s goes to %q", pattern, got)
+		}
+	}
+}
+
+func TestRemoteKeepsTheComputerClosed(t *testing.T) {
+	s := &Server{Options: Options{Sync: &sync.Engine{}}}
+	h := s.Remote()
+	for _, c := range []string{
+		"POST /v1/logins", "DELETE /v1/accounts/a", "POST /v1/backup", "POST /v1/restore", "POST /v1/storage/clean",
+		"GET /v1/agent", "PUT /v1/agent", "GET /v1/stream", "POST /v1/stream/ticket", "PUT /v1/sync/options",
+		"POST /v1/sync/signout", "POST /v1/sync/password", "POST /v1/sync/recovery-key", "DELETE /v1/sync/account",
+		"GET /v1/sync/devices", "DELETE /v1/sync/devices/x", "GET /v1/sync/approvals", "POST /v1/sync/approvals/x/approve",
+		"GET /v1/nothing", "GET /",
+	} {
+		method, path, _ := strings.Cut(c, " ")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s: %d", c, w.Code)
+		}
+	}
+}

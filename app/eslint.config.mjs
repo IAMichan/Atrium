@@ -18,6 +18,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/renderer/web-public/*.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'scripts/*.{mjs,cjs}', '*.mts'],
     languageOptions: { globals: globals.node },
   },
@@ -29,6 +33,11 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    // Runs inside a web page, see src/main/snapchat/page.ts.
+    files: ['src/main/snapchat/inject.js'],
+    languageOptions: { globals: globals.browser },
   },
   {
     files: ['scripts/*.cjs'],

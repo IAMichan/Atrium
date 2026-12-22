@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import type { AgentRequest } from '@/api/types'
+import { actCopy } from '@/lib/agentAct'
 import { networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
+import { ActQuestion } from './AgentAct'
 import { Modal, useAction } from './dialogs/kit'
 import { MailQuestion, mailQuestionTitle } from './mail/MailQuestion'
 
@@ -16,6 +18,8 @@ export function AgentRequests() {
   const id = request?.id
   const action = request?.action
   const mail = request?.action.startsWith('mail_') ? mailQuestionTitle(request) : null
+  const act = request?.act
+  const preview = useStore((s) => s.prefs.notificationPreview)
 
   useEffect(() => {
     if (!id || document.hasFocus()) return
@@ -23,17 +27,22 @@ export function AgentRequests() {
       title: 'Your AI agent has a question',
       body:
         mail ??
-        (action === 'move'
-          ? 'Bring your accounts over?'
-          : action === 'remove'
-            ? `Remove a ${name} account?`
-            : `Add a ${name} account?`),
+        (action === 'act'
+          ? act && preview
+            ? actCopy(act).title
+            : 'It wants to do something for you.'
+          : action === 'move'
+            ? 'Bring your accounts over?'
+            : action === 'remove'
+              ? `Remove a ${name} account?`
+              : `Add a ${name} account?`),
       chatId: '',
     })
-  }, [id, action, name, mail])
+  }, [id, action, act, preview, name, mail])
 
   if (!request || busy) return null
   if (mail) return <MailQuestion key={request.id} request={request} />
+  if (request.act) return <ActQuestion key={request.id} request={request} act={request.act} />
   return <Question key={request.id} request={request} name={name} />
 }
 
@@ -57,7 +66,7 @@ function Question({ request, name }: { request: AgentRequest; name: string }) {
           : request.action === 'move'
             ? `Your AI agent asks to connect ${count} ${count === 1 ? 'account' : 'accounts'}. You can change the list first.`
             : 'Your AI agent asks for this.'
-      } You sign in here in Atrium. The agent does not see your passwords, codes or chats.`
+      } You sign in here in Atrium. The agent does not see your passwords or codes.`
 
   const yes = (): void =>
     void run(async () => {

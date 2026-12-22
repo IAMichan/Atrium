@@ -66,22 +66,11 @@ type mailCLI struct {
 	json   bool
 }
 
-func (c *mailCLI) call(ctx context.Context, name string, args map[string]any, into any) error {
-	raw, err := json.Marshal(args)
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(tools, func(t tool) bool { return t.Name == name })
-	limit := tools[i].limit
-	if limit == 0 {
-		limit = callTimeout
-	}
-	ctx, cancel := context.WithTimeout(ctx, limit)
+func (c *mailCLI) call(ctx context.Context, name string, in args, into any) error {
+	t, _ := findTool(name)
+	ctx, cancel := context.WithTimeout(ctx, mailLimit)
 	defer cancel()
-	var input toolInput
-	_ = json.Unmarshal(raw, &input)
-	input.raw = raw
-	got, err := tools[i].run(ctx, c.client, input)
+	got, err := t.run(ctx, c.client, in)
 	if err != nil || into == nil {
 		return err
 	}

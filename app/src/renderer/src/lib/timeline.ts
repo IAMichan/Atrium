@@ -24,6 +24,8 @@ export type TimelineItem =
       showSender: boolean
       /** The time stands under the message; otherwise it only shows on hover. */
       timeBelow: boolean
+      /** Photos that came one after the other: this message and the ones that follow it. */
+      album?: Message[]
     }
 
 export interface TimelineOptions {
@@ -58,6 +60,32 @@ function sameGroup(prev: Message, next: Message): boolean {
     next.timestamp - prev.timestamp < GROUP_GAP_MS
   )
 }
+
+const ALBUM_GAP_MS = 2 * 60_000
+
+/** A photo or video with nothing of its own to say, so it can stand in one picture with others. */
+function bare(m: Message): boolean {
+  return (
+    !m.deleted &&
+    m.status !== 'failed' &&
+    m.text === '' &&
+    !m.reply_to &&
+    !m.forwarded &&
+    !m.thread_count &&
+    !m.bookmarked_at &&
+    m.reactions.length === 0 &&
+    m.attachments.length > 0 &&
+    m.attachments.every(
+      (a) =>
+        (a.kind === 'image' || a.kind === 'video') &&
+        (!a.state || a.state === 'queued' || a.state === 'on_demand'),
+    )
+  )
+}
+
+/** Whether an item is about this message, also as one of the photos in an album. */
+export const holds = (item: TimelineItem, id: string | null | undefined): boolean =>
+  item.type === 'message' && (item.message.id === id || !!item.album?.some((m) => m.id === id))
 
 /** Flattens messages (oldest first) into separators and grouped message rows. */
 export function buildTimeline(messages: Message[], options: TimelineOptions): TimelineItem[] {
@@ -108,6 +136,18 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
     }
 
     const grouped = !!prev && !newDay && !newNetwork && !unreadHere && sameGroup(prev, message)
+    const above = grouped && lastMessageIndex === items.length - 1 ? items[lastMessageIndex] : null
+    if (
+      above?.type === 'message' &&
+      prev &&
+      message.timestamp - prev.timestamp < ALBUM_GAP_MS &&
+      bare(prev) &&
+      bare(message)
+    ) {
+      above.album = [...(above.album ?? [above.message]), message]
+      prev = message
+      continue
+    }
     if (grouped && lastMessageIndex >= 0) {
       const before = items[lastMessageIndex]
       if (before?.type === 'message') before.lastInGroup = false
@@ -132,7 +172,8 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
     const next = items[i + 1]
     item.timeBelow =
       item.lastInGroup &&
-      (next?.type !== 'message' || next.message.timestamp - item.message.timestamp >= GROUP_GAP_MS)
+      (next?.type !== 'message' ||
+        next.message.timestamp - (item.album?.at(-1) ?? item.message).timestamp >= GROUP_GAP_MS)
   }
   return items
 }

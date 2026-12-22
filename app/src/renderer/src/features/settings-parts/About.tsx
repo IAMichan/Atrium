@@ -16,6 +16,7 @@ const NOTICES: [string, string][] = [
     'mautrix connectors for WhatsApp, Telegram, Signal, Instagram, Messenger, LinkedIn, Slack, Discord, Google Messages, X and Bluesky',
     'AGPL-3.0',
   ],
+  ['mautrix-teams by YourSandwich (Microsoft Teams connector)', 'AGPL-3.0'],
   ['mautrix-go (bridge framework)', 'MPL-2.0'],
   ['whatsmeow (WhatsApp protocol)', 'MPL-2.0'],
 ]

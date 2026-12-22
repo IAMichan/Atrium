@@ -2,7 +2,7 @@
 
 The Atrium core (`atriumd`) serves a small HTTP and WebSocket API on your own computer. The desktop app is its main client, and your own scripts can be one too. This page lists every route, what it takes and what it returns. The code is in `core/internal/api`, the shapes are in `core/internal/model` and, for TypeScript, in `app/src/renderer/src/api/types.ts`.
 
-Everything on this page was checked against a core started with `atriumd --demo`. The optional sync account has its own routes, described in [sync.md](sync.md).
+Everything on this page was checked against a core started with `atriumd --demo`. The optional sync account has its own routes, described in [sync.md](sync.md). A browser that is signed in to that account may use part of this API; the rest answers it with `403 only_on_computer`. See [web.md](web.md).
 
 Contents: [Start and connect](#start-and-connect) · [Access rules](#access-rules) · [Conventions](#conventions) · [Routes](#routes) · [Events](#events) · [Examples](#examples)
 
@@ -98,24 +98,38 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 A step can also carry `error` (the network rejected the last answer, the same step can be retried) and `help_url`. Some networks need one-time setup before the first login (for example personal API keys for Telegram). That arrives as an ordinary `user_input` step. Every step change is also published as a `login.updated` event.
 
+### Web clients in the app
+
+For the desktop app only. Snapchat has no way in for other apps, so the desktop app runs its official web client and the core talks to that page through these routes. Without an app that asks for requests, the account reports that it needs one.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/webhost/poll` | | `{commands: [{id, network, session, op, args?}]}`. Long poll, up to 25 seconds. A request is handed out once. |
+| `POST /v1/webhost/results/{id}` | `{data?, error?}` | `204`. The answer to a request. |
+| `POST /v1/webhost/events` | `{events: [{session, type, data?}]}` | `204`. What happened on a page, in order. |
+
 ### AI agents
 
 How an agent uses this is in [ai-agents.md](ai-agents.md). The app uses these routes:
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/agent-access` | | `{enabled, command, args}`. `command` with `args` is the MCP server an agent starts. |
-| `PUT /v1/agent-access` | `{enabled}` | The same. Off removes the key and declines all open requests. |
-| `GET /v1/agent-requests` | | The open requests, oldest first: `{id, action: "add" \| "remove" \| "move", network, flow_id?, account_id?, source?, accounts?: [{network, label?}], status, created_at}`. |
-| `POST /v1/agent-requests/{id}` | `{status: "accepted" \| "done" \| "declined", account_id?}` | The request. The core only passes the answer on: the client does the sign-in or removal itself. `409 finished` when it was already finished. |
+| `GET /v1/agent-access` | | `{enabled, level, command, args}`. `level` is `accounts`, `read`, `ask` or `full`, and empty while it is off. `command` with `args` is the MCP server an agent starts. |
+| `PUT /v1/agent-access` | `{enabled, level?}` | The same. Without a level it keeps the one it has, or starts with `accounts`. Another level makes a new key and declines the open actions. Off removes the key and declines all open requests. |
+| `GET /v1/agent-requests` | | The open requests, oldest first: `{id, action: "add" \| "remove" \| "move" \| "act", network, flow_id?, account_id?, source?, accounts?: [{network, label?}], act?, status, result?, error?, created_at}`. |
+| `POST /v1/agent-requests/{id}` | `{status: "accepted" \| "done" \| "declined", account_id?}` | The request. For an `act`, `accepted` makes the core do it, once, and the answer is `done` with a `result` or `failed` with an `error`. For the others the core only passes the answer on: the client does the sign-in or removal itself. `409 finished` when it was already finished. |
+| `POST /v1/agent-app/{id}` | `{result}` or `{error}` | `204`. The answer to an `agent.app` event. `404` when nobody waits for it any more. |
+
+An `act` says in the terms of the user what will happen: `{kind, network?, chat?, from?, text?, was?, file?, name?, people?, at?, seconds?, report?}`. `text` is what will be sent, `was` the message that it changes, removes or answers.
 
 The agent key opens only these, and `403` for everything else. The API token does not open them.
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/agent/networks`, `GET /v1/agent/accounts` | | As `/v1/networks` and `/v1/accounts`. |
-| `PATCH /v1/agent/accounts/{id}` | `{custom_name}` | The account. |
-| `POST /v1/agent/accounts/{id}/reconnect` | | The account. |
+| `GET /v1/agent/status` | | As `/v1/health`, with the `level`. |
+| `/v1/agent/...` | As `/v1/...` | As `/v1/...`, for the routes in `core/internal/api/agentcalls.go`: chats, messages, media, search, contacts, labels, reminders, scheduled messages, people, groups, storage. `403 not_allowed` when the level is too low. At level `ask`, what others can notice gives `202` with a request of `action: "act"`, finished or after 25 seconds. |
+| `POST /v1/agent/files?name=` | The bytes of a file | `{media_id, name, mime, size}`, to send with `media_id`. |
+| `POST /v1/agent/app` | `{type, data}` | What the window answers. `type` is `settings.get`, `settings.set`, `chat.set`, `drafts.get`, `drafts.set`, `open`, `update.get`, `update.check` or `update.install`. `504 no_window` after 20 seconds without an answer. |
 | `POST /v1/agent/requests` | `{action: "add", network, flow_id?}` `{action: "remove", account_id}` or `{action: "move", source?: "beeper", accounts?: [{network, label?}]}` (1 to 50 accounts, unless there is a source) | The request, `waiting`. The same question twice gives the open request. At most 10 open, each waits 15 minutes for a first answer. |
 | `GET /v1/agent/requests/{id}` | | The request, when it is finished or after 25 seconds. |
 
@@ -154,6 +168,10 @@ The agent key opens only these, and `403` for everything else. The API token doe
 | `POST /v1/chats/{id}/read` | optional `{receipt: false}` | The `Chat`. With `receipt: false` the other side is not told you read it. |
 | `POST /v1/chats/{id}/unread` | optional `{mirror: true}` | The `Chat`. |
 | `POST /v1/chats/{id}/history` | | `{added, more}`. Asks the network for one batch of messages from before the oldest one that is stored, and waits for it (up to 45 seconds: WhatsApp asks the phone). `more` is `false` when the network has nothing older. |
+| `GET /v1/history` | | `HistoryImport`: `{state, chats, done, messages, waiting, ask_phone?, chat?}`, how far the import of all older messages is. `state` is `idle`, `running`, `phone` (it does not answer), `offline` or `done`; `chats` and `done` count the chats, `messages` is what is here and `waiting` what is on this computer but not in a chat yet. Only for networks that keep older messages on the user's phone (WhatsApp). |
+| `POST /v1/history` | `{run, ask_phone?}` | Starts or pauses it. Without `ask_phone` it only takes what is on this computer already; with it, WhatsApp shows a notification on the phone for every 50 messages. Answers like `GET`. It goes on after a restart. While it runs, `history.updated` events carry the same object. |
+| `GET /v1/stats/chats?chat_id=…` | | `Stats` of one conversation; repeat `chat_id` for a person on more networks. |
+| `GET /v1/stats/years/{year}` | | `{year, years, all, people, groups, people_count, group_count}`: the `Stats` of a year on the computer's clock, or of everything for `0`, with the 25 people and 25 groups with the most messages. |
 | `POST /v1/chats/{id}/typing` | `{typing: bool}` | `204`. Does nothing when the network has no typing indicators. |
 | `PUT /v1/chats/{id}/labels` | `{labels: [label_id]}` | The `Chat`. Replaces the labels. |
 | `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to, read_at?}`. How far each person has read, and when they read that message. |
@@ -215,7 +233,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | `DELETE /v1/messages/{id}/bookmark` | | The `Message`, without it. |
 | `GET /v1/bookmarks` | | List of bookmarked `Message`. |
 
-A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions`, `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
+A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions` (each with `people`: who reacted), `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
 
 An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker", mime, name, size?, width?, height?, duration_ms?, voice?, waveform?, url, state?, retry_ref?}`. `state` is left out for a stored file. Otherwise `id` and `url` are empty: `"queued"` comes in soon, `"on_demand"` is over 25 MB and waits until it is asked for, `"failed"` could not be fetched, `"too_large"` and `"low_disk"` were refused. `retry_ref` goes to `POST /v1/messages/{id}/retry-media`. Only WhatsApp has the first three; other networks download everything at once.
 
@@ -313,6 +331,7 @@ The first frame is always `hello`:
 | `chat.updated` | the `Chat` |
 | `chats.updated` | `{chats: [Chat]}`, up to 500 chats changed together (batch patch) |
 | `chat.removed` | `{id}` |
+| `history.updated` | the `HistoryImport`, at most every two seconds while an import runs. |
 | `message.upserted` | the `Message`. New, changed (edit, reaction, status, vote, deletion). Replace by `id` or `client_txn_id`. |
 | `typing` | `{chat_id, sender_name, typing}` |
 | `receipt` | the `Receipt` |
@@ -327,6 +346,7 @@ The first frame is always `hello`:
 | `scheduled.updated` | the `Scheduled` |
 | `scheduled.removed` | `{id}` |
 | `agent.request` | an agent request, on every change |
+| `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
 | `login.updated` | the `LoginStep` of a running login |
 
 Events can arrive twice, or in a different order than the messages were written (backfill brings old messages). A client should treat `message.upserted` as "set this message", and order by `timestamp`. The app does exactly that in `app/src/renderer/src/store/reducers.ts`.

@@ -96,8 +96,9 @@ const INDEX: SettingEntry[] = [
   {
     id: 'agents',
     section: 'accounts',
-    title: 'Let AI agents manage accounts',
-    words: 'mcp claude code codex assistant connect automate',
+    title: 'Let AI agents use Atrium',
+    words:
+      'mcp cli command line terminal send read messages permission claude code codex assistant connect automate',
   },
   ...appearanceEntries,
   {
@@ -105,6 +106,12 @@ const INDEX: SettingEntry[] = [
     section: 'sync',
     title: 'Sign in to sync',
     words: 'account other computer settings labels recovery key backup',
+  },
+  {
+    id: 'web-access',
+    section: 'sync',
+    title: 'Open this computer in the browser',
+    words: 'web website online phone anywhere remote',
   },
   {
     id: 'mirror',

@@ -843,7 +843,10 @@ export function RenameDialog({ chatKey }: { chatKey: string }) {
 
 export const SEND_LIMIT = 10
 
-export function ForwardDialog({ message }: { message: Message }) {
+export function ForwardDialog({ message, more = [] }: { message: Message; more?: Message[] }) {
+  const list = [message, ...more]
+  /** How many each chat has, so trying again does not send them twice. */
+  const sent = useRef(new Map<string, number>())
   const [picked, setPicked] = useState<Map<string, Chat>>(new Map())
   const { busy, error, setError, run } = useAction()
   const ids = useMemo(() => new Set(picked.keys()), [picked])
@@ -861,7 +864,13 @@ export function ForwardDialog({ message }: { message: Message }) {
     void run(async () => {
       const targets = [...picked.values()]
       const results = await Promise.allSettled(
-        targets.map((c) => getClient().forward(message.id, c.id, newTxnId())),
+        targets.map(async (c) => {
+          // One after the other, so they arrive in this order.
+          for (let i = sent.current.get(c.id) ?? 0; i < list.length; i += 1) {
+            await getClient().forward(list[i]!.id, c.id, newTxnId())
+            sent.current.set(c.id, i + 1)
+          }
+        }),
       )
       const failed = targets.filter((_, i) => results[i]?.status === 'rejected')
       if (failed.length === 0) {
@@ -882,7 +891,7 @@ export function ForwardDialog({ message }: { message: Message }) {
   return (
     <Modal
       label="Forward message"
-      title="Forward message"
+      title={more.length > 0 ? `Forward ${list.length} messages` : 'Forward message'}
       width={480}
       fill
       onClose={closeDialog}

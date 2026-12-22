@@ -58,6 +58,7 @@ import { labelsOf } from '@/lib/labels'
 import type { Conversation, InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
 import { formatRelative, formatWake } from '@/lib/time'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
@@ -769,7 +770,8 @@ function Health() {
       )}
       {online && !streamOpen && (
         <span>
-          <span className="status-dot syncing" /> Reconnecting…
+          <span className="status-dot syncing" />{' '}
+          {isWebVersion ? 'Your computer cannot be reached. Trying again…' : 'Reconnecting…'}
         </span>
       )}
       {lines.map((line) => {

@@ -397,6 +397,7 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		MailPasswords  *bool `json:"mail_passwords"`
 		// MailSignedIn is the id of a web mailbox whose page is signed in on this computer.
 		MailSignedIn string `json:"mail_signed_in"`
+		WebAccess    *bool  `json:"web_access"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -417,6 +418,14 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 	if in.MailSignedIn != "" {
 		if err := s.Sync.MailSignedIn(r.Context(), in.MailSignedIn); err != nil {
 			return nil, mailError(err)
+		}
+	}
+	if in.WebAccess != nil {
+		if s.Sync.WebLogin() == nil {
+			return nil, badRequest("Sign in to your Atrium account first")
+		}
+		if err := s.Sync.SetWebAccess(*in.WebAccess); err != nil {
+			return nil, err
 		}
 	}
 	return s.Sync.Status(r.Context()), nil

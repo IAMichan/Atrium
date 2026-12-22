@@ -36,6 +36,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/version"
+	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
 type options struct {
@@ -62,6 +63,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "cli" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		code := agent.RunCLI(ctx, agentDirs(), os.Args[2:], os.Stdin, os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
+	}
 	var o options
 	flag.StringVar(&o.dataDir, "data-dir", "", "where to keep all data (default: the OS config directory)")
 	flag.StringVar(&o.addr, "addr", "127.0.0.1:0", "loopback address to listen on")
@@ -87,17 +94,15 @@ func runMCP(args []string) error {
 	if len(args) > 0 {
 		return agent.ServeMCP(context.Background(), args[0], os.Stdin, os.Stdout)
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
+	dirs := agentDirs()
+	if len(dirs) == 0 {
+		return errors.New("cannot find the folder of this program")
 	}
-	return agent.ServeMCP(context.Background(), filepath.Dir(exe), os.Stdin, os.Stdout)
+	return agent.ServeMCP(context.Background(), dirs[0], os.Stdin, os.Stdout)
 }
 
-// agentDirs are the places of the access file: next to this program (Atrium puts a copy of it
-// there), or in the data folder of the app.
-func agentDirs() []string {
-	var dirs []string
+// agentDirs are the places with an access file: beside this program, and in the usual data folder.
+func agentDirs() (dirs []string) {
 	if exe, err := os.Executable(); err == nil {
 		dirs = append(dirs, filepath.Dir(exe))
 	}
@@ -228,11 +233,16 @@ func run(o options) error {
 	agents := agent.NewAccess(filepath.Join(o.dataDir, "agent"), exe)
 	srv, err := api.New(api.Options{
 		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Mail: mails, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		WebHost:        bridges.WebHost,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
 	if err != nil {
 		return err
 	}
+	// Optional: reading along in a browser. It connects to nothing until the person turns it on.
+	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote()}
+	go web.Run(ctx)
+
 	ln, err := net.Listen("tcp", o.addr)
 	if err != nil {
 		return err

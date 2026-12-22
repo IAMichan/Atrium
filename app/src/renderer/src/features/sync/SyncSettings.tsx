@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Group, Row } from '../settings-parts/kit'
 import { RecoveryKeyDialog } from './RecoveryKey'
 import { SignedIn } from './SignedIn'
@@ -10,8 +10,21 @@ interface Held {
   intro: string
 }
 
+const WebAccount =
+  import.meta.env.VITE_ATRIUM_WEB === true ? lazy(() => import('@/web/WebAccount')) : null
+
 /** Settings page "Account and sync". Everything on it is optional. */
 export function SyncSettings() {
+  return WebAccount ? (
+    <Suspense>
+      <WebAccount />
+    </Suspense>
+  ) : (
+    <ComputerSync />
+  )
+}
+
+function ComputerSync() {
   const status = useSyncStatus()
   const unavailable = useSyncUnavailable()
   const [key, setKey] = useState<Held | null>(null)

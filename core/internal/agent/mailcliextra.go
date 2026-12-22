@@ -579,11 +579,11 @@ func (c *mailCLI) rules(ctx context.Context, args []string) error {
 	return errors.New("use rules, rules log, rules add, rules try, rules remove or rules undo")
 }
 
-// yesNo is a flag that can also be left out.
-type yesNo struct{ value *bool }
+// triState is a flag that can also be left out.
+type triState struct{ value *bool }
 
-func (y *yesNo) String() string { return "" }
-func (y *yesNo) Set(v string) error {
+func (y *triState) String() string { return "" }
+func (y *triState) Set(v string) error {
 	if v != "yes" && v != "no" {
 		return errors.New("use yes or no")
 	}
@@ -595,7 +595,7 @@ func (y *yesNo) Set(v string) error {
 func (c *mailCLI) readRule(ctx context.Context, args []string) (map[string]any, error) {
 	fs := flag.NewFlagSet("rule", flag.ContinueOnError)
 	var from, to, subject, text many
-	var files, list yesNo
+	var files, list triState
 	fs.Var(&from, "from", "")
 	fs.Var(&to, "to", "")
 	fs.Var(&subject, "subject", "")

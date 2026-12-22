@@ -45,9 +45,13 @@ export function createAgentActions(set: Set, get: Get): AgentActions {
     },
 
     async answerAgent(request, status, accountId) {
-      const answered = await getClient().answerAgent(request.id, { status, account_id: accountId })
-      get().agentRequestChanged(answered)
-      return answered
+      const now = await getClient().answerAgent(request.id, { status, account_id: accountId })
+      get().agentRequestChanged(now)
+      // A yes to an action does it at once; the question is gone, so a problem is told here. The
+      // question about a mail tells it itself.
+      if (now.status === 'failed' && now.act)
+        get().showToast(now.error || 'That did not work', { tone: 'error' })
+      return now
     },
 
     /** The sign-in page closed. Without a new account that is a "no". */

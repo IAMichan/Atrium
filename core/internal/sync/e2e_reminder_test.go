@@ -35,6 +35,11 @@ func TestFiredReminderStaysDueOnTheOtherComputers(t *testing.T) {
 
 	// It comes due while beta is not looking (no scheduler runs there).
 	time.Sleep(400 * time.Millisecond)
+	// The clocks of the test devices stand still, and reminders use the real time. Without this, a
+	// slow setup makes the reminder look not due yet, so removed by the person.
+	for _, d := range []*device{a, b} {
+		d.now.Store(time.Now().UnixMilli())
+	}
 	if err := a.st.FireReminders(ctx); err != nil {
 		t.Fatal(err)
 	}

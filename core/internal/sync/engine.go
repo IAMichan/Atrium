@@ -85,6 +85,9 @@ type Engine struct {
 	idMu     gosync.Mutex
 	id       *identity // a person who is signing in with a code by email
 
+	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
+	webState atomic.Pointer[webState]
+
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
 	unreadable int
 	restoredAt int64
@@ -150,6 +153,7 @@ func (e *Engine) attach(c *Credentials) {
 	e.srv.skew, e.srv.now = &e.skew, e.Now
 	e.clock = merge.NewClock(c.DeviceID, e.loadStamp())
 	e.clock.SetNow(e.corrected)
+	e.shareLogin()
 	// Spread a short device tag over the stamp so ties are stable.
 }
 
@@ -727,7 +731,12 @@ type Status struct {
 	MailPasswordsAccount bool         `json:"mail_passwords_account"`
 	MailSignIn           []MailSignIn `json:"mail_sign_in"` // mailboxes to sign in to here
 
-	Warning *Warning `json:"warning,omitempty"`
+	// WebAccess is the switch for reading this computer in a browser. WebState says how it goes
+	// (see the Web constants) and WebClients how many browsers are connected.
+	WebAccess  bool     `json:"web_access"`
+	WebState   string   `json:"web_state,omitempty"`
+	WebClients int      `json:"web_clients,omitempty"`
+	Warning    *Warning `json:"warning,omitempty"`
 }
 
 // NetworkEntry is a network account of this sync account and where it is connected.
@@ -802,6 +811,12 @@ func (e *Engine) Status(ctx context.Context) Status {
 	s.MailPasswords = e.st.meta(metaSendPass) == "1"
 	s.MailPasswordsAccount = e.st.meta(metaAccountPass) == "1"
 	s.MailSignIn = e.mailSignIns(ctx)
+	if s.WebAccess = e.WebAccess(); s.WebAccess {
+		s.WebState = WebConnecting
+		if w := e.webState.Load(); w != nil {
+			s.WebState, s.WebClients = w.state, w.clients
+		}
+	}
 	return s
 }
 

@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { AgentAccess, MailLevel } from '@/api/types'
+import type { AgentAccess, AgentLevel, MailLevel } from '@/api/types'
 import { agentSetup, type AgentApp } from '@/lib/agents'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
@@ -9,20 +9,36 @@ const APPS: { value: AgentApp; label: string }[] = [
   { value: 'claude', label: 'Claude Code' },
   { value: 'codex', label: 'Codex' },
   { value: 'other', label: 'Other' },
+  { value: 'cli', label: 'Command line' },
 ]
 
-const LEVELS: { value: MailLevel; label: string }[] = [
+const MAIL_LEVELS: { value: MailLevel; label: string }[] = [
   { value: 'off', label: 'Nothing' },
   { value: 'read', label: 'Read only' },
   { value: 'ask', label: 'Ask me' },
   { value: 'full', label: 'Everything' },
 ]
 
-const LEVEL_TEXT: Record<MailLevel, string> = {
+const MAIL_HINTS: Record<MailLevel, string> = {
   off: 'Agents see which mailboxes you have, but no mail.',
   read: 'Agents can list, search and read your mail. They change nothing.',
   ask: 'Agents can also archive, delete and make drafts. Before a mail goes out, Atrium shows it to you and asks.',
   full: 'Agents can do all of that and send mail in your name without asking, at most 30 an hour. A mail that was sent cannot be taken back.',
+}
+
+const LEVELS: { value: AgentLevel; label: string }[] = [
+  { value: 'accounts', label: 'Accounts only' },
+  { value: 'read', label: 'Read' },
+  { value: 'ask', label: 'Ask me first' },
+  { value: 'full', label: 'Everything' },
+]
+
+const LEVEL_HINTS: Record<AgentLevel, string> = {
+  accounts:
+    'See, rename and reconnect your accounts, and ask to add or remove one. No chats, no messages.',
+  read: 'Also read and search all your chats and files, and see your settings. It changes nothing.',
+  ask: 'Also tidy up your chats and change settings by itself. Before it sends, edits or deletes a message, or does anything else that other people can notice, you see it here and decide.',
+  full: 'Also send, edit and delete messages in your name without asking. A message from someone else could mislead an agent, so only choose this when you trust it.',
 }
 
 /** The switch for AI agents, and what to paste to connect one. */
@@ -40,7 +56,11 @@ export function AgentSettings() {
       .catch(() => setError('Could not read this setting.'))
   }, [])
 
-  const change = async (next: { enabled?: boolean; mail?: MailLevel }): Promise<void> => {
+  const change = async (next: {
+    enabled?: boolean
+    level?: AgentLevel
+    mail?: MailLevel
+  }): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
@@ -66,19 +86,36 @@ export function AgentSettings() {
     <Group title="AI agents">
       <Switch
         id="agents"
-        title="Let AI agents manage accounts"
-        hint="An agent on this computer can see your accounts, rename and reconnect them, and ask to add or remove one. You always sign in and confirm here. It cannot read or send your chats."
+        title="Let AI agents use Atrium"
+        hint="An agent on this computer, such as Claude Code, can then work in Atrium. You choose how much. Signing in and removing an account always happen here, by you."
         checked={access?.enabled ?? false}
         disabled={!access || busy}
         onChange={(v) => void change({ enabled: v })}
       />
+      {access?.enabled && access.level && (
+        <Row
+          id="agent-level"
+          title="What agents may do"
+          hint={`${LEVEL_HINTS[access.level]} What an agent reads goes to the AI service it uses.`}
+          stacked
+        >
+          <Segmented
+            label="What agents may do"
+            value={access.level}
+            options={LEVELS}
+            onChange={(level) => {
+              if (!busy) void change({ enabled: true, level })
+            }}
+          />
+        </Row>
+      )}
       {access?.enabled && access.mail && (
         <Row
           id="agents-mail"
           title="What agents may do with your mail"
           hint={
             <>
-              {LEVEL_TEXT[access.mail]}
+              {MAIL_HINTS[access.mail]}
               {access.mail !== 'off' && (
                 <span className="agent-warning">
                   What an agent reads goes to the company behind its model. A mail can also hold
@@ -92,7 +129,7 @@ export function AgentSettings() {
           <Segmented
             label="What agents may do with your mail"
             value={access.mail}
-            options={LEVELS}
+            options={MAIL_LEVELS}
             onChange={(mail) => {
               if (!busy) void change({ mail })
             }}
@@ -105,7 +142,9 @@ export function AgentSettings() {
           hint={
             app === 'other'
               ? 'Add this to the MCP settings of your agent. Then ask it: “Add my WhatsApp to Atrium”.'
-              : 'Run this once in a terminal. Then ask your agent: “Add my WhatsApp to Atrium”.'
+              : app === 'cli'
+                ? 'Every tool is also a command, for scripts and for agents that work in a terminal. This lists them all.'
+                : 'Run this once in a terminal. Then ask your agent: “Add my WhatsApp to Atrium”.'
           }
           stacked
         >

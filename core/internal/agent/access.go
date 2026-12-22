@@ -1,8 +1,8 @@
-// Package agent lets an AI agent on this computer manage the accounts in Atrium.
+// Package agent lets an AI agent on this computer use Atrium, as far as the person allows.
 //
-// It has three parts: access (an own key, written to a file while the person allows it),
-// requests (things an agent asks for and the person answers in the app) and the MCP server
-// that agents start as `atriumd mcp`.
+// It has three parts: access (an own key and a level, written to a file while the person allows
+// it), requests (things an agent asks for and the person answers in the app) and the tools, which
+// agents reach over MCP (`atriumd mcp`) or as commands (`atriumd cli`).
 package agent
 
 import (
@@ -45,11 +45,13 @@ type Access struct {
 	mu    sync.Mutex
 	url   string
 	token string
+	level Level
 }
 
 type accessData struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
+	Level Level  `json:"level"`
 }
 
 // NewAccess keeps its files in dir. exe is the program that agents will start.
@@ -60,30 +62,60 @@ func (a *Access) Start(url string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.url = url
-	if _, err := os.Stat(filepath.Join(a.dir, accessFile)); err != nil {
+	raw, err := os.ReadFile(filepath.Join(a.dir, accessFile))
+	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
-	return a.enable()
+	// A file without a level is from before there were levels: accounts was all there was.
+	var before accessData
+	if json.Unmarshal(raw, &before) != nil || !before.Level.Valid() {
+		before.Level = LevelAccounts
+	}
+	return a.enable(before.Level)
 }
 
-// Set turns access for agents on or off.
-func (a *Access) Set(on bool) error {
+// Set turns access for agents on at a level, or off. Turning it on without a level keeps the level
+// it has, or starts with the accounts only.
+func (a *Access) Set(on bool, level Level) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if on {
-		if a.token != "" {
+		if level == "" {
+			level = LevelAccounts
+			if a.token != "" {
+				level = a.level
+			}
+		}
+		if !level.Valid() {
+			return errors.New("unknown level")
+		}
+		if a.token != "" && a.level == level {
 			return nil
 		}
-		return a.enable()
+		return a.enable(level)
 	}
-	a.token = ""
+	a.token, a.level = "", ""
 	if err := os.Remove(filepath.Join(a.dir, accessFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
+}
+
+// mailIncludes says whether the level have allows what needs the other one.
+func mailIncludes(have, need string) bool {
+	return slices.Index(MailLevels, have) >= slices.Index(MailLevels, need)
+}
+
+// mailLevelIn reads the choice from the folder with the access file.
+func mailLevelIn(dir string) string {
+	raw, err := os.ReadFile(filepath.Join(dir, levelFile))
+	if level := strings.TrimSpace(string(raw)); err == nil && slices.Contains(MailLevels, level) {
+		return level
+	}
+	return MailOff
 }
 
 // MailLevel is what the person allows. Without a choice, and without access, it is nothing.
@@ -96,11 +128,7 @@ func (a *Access) MailLevel() string {
 
 // ChosenMailLevel is the choice, also while access is off.
 func (a *Access) ChosenMailLevel() string {
-	raw, err := os.ReadFile(filepath.Join(a.dir, levelFile))
-	if level := strings.TrimSpace(string(raw)); err == nil && slices.Contains(MailLevels, level) {
-		return level
-	}
-	return MailOff
+	return mailLevelIn(a.dir)
 }
 
 // SetMailLevel stores the choice.
@@ -114,7 +142,7 @@ func (a *Access) SetMailLevel(level string) error {
 	return writeFile(filepath.Join(a.dir, levelFile), []byte(level))
 }
 
-func (a *Access) enable() error {
+func (a *Access) enable(level Level) error {
 	if a.url == "" {
 		return errors.New("the API is not listening yet")
 	}
@@ -132,14 +160,14 @@ func (a *Access) enable() error {
 		return err
 	}
 	token := base64.RawURLEncoding.EncodeToString(b)
-	raw, err := json.Marshal(accessData{URL: a.url, Token: token})
+	raw, err := json.Marshal(accessData{URL: a.url, Token: token, Level: level})
 	if err != nil {
 		return err
 	}
 	if err = writeFile(filepath.Join(a.dir, accessFile), raw); err != nil {
 		return err
 	}
-	a.token = token
+	a.token, a.level = token, level
 	return nil
 }
 
@@ -149,6 +177,13 @@ func (a *Access) Enabled() bool {
 	return a.token != ""
 }
 
+// Level is what agents may do now; empty while access is off.
+func (a *Access) Level() Level {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.level
+}
+
 // Allows says whether token is the agent key. Always false while access is off.
 func (a *Access) Allows(token string) bool {
 	a.mu.Lock()
@@ -156,7 +191,7 @@ func (a *Access) Allows(token string) bool {
 	return a.token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(a.token)) == 1
 }
 
-// Command is the program an agent starts, with the argument "mcp".
+// Command is the program an agent starts, with the argument "mcp" or "cli".
 func (a *Access) Command() string {
 	name := "atriumd"
 	if runtime.GOOS == "windows" {

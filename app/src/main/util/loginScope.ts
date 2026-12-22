@@ -42,6 +42,20 @@ export function pageAllowed(pageUrl: string, allowed: string[]): boolean {
   }
 }
 
+/**
+ * The address a sign-in ended on, when that is what the network asked for. It is taken from the
+ * navigation itself: the window can still show the page before it for a moment.
+ */
+export function redirectValue(
+  url: string,
+  name: string,
+  pattern: RegExp | null,
+  allowed: string[],
+): string | null {
+  if (!pattern?.test(url) || !pageAllowed(url, allowed)) return null
+  return name ? new URL(url).searchParams.get(name) : url
+}
+
 /** Window title that always shows where the user is typing. */
 export function loginTitle(pageUrl: string): string {
   try {

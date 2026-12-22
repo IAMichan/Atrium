@@ -1,6 +1,7 @@
 import { useT3 } from '@/lib/t3'
 import {
   AlarmClock,
+  ListChecks,
   Bookmark,
   BookmarkMinus,
   Copy,
@@ -46,6 +47,7 @@ interface Props {
   /** Replaces the default reply, for a reply box that is not the main composer. */
   onReply?: (message: Message) => void
   onTranslate: () => void
+  onSelect: () => void
   onMode: (mode: MenuMode) => void
   onClose: () => void
 }
@@ -59,6 +61,7 @@ export function MessageMenu({
   context,
   onReply,
   onTranslate,
+  onSelect,
   onMode,
   onClose,
 }: Props) {
@@ -161,6 +164,9 @@ export function MessageMenu({
     add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>
       openDialog({ type: 't3', key: chatKey, message }),
     )
+  }
+  if (context === 'timeline' && live && settled && !isViewOnce(message)) {
+    add('select', <ListChecks size={15} />, 'Select', () => onSelect())
   }
   sep('s1')
   if (live && hasText) add('copy', <Copy size={15} />, 'Copy text', copy(message.text))

@@ -22,11 +22,30 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky and Discord are built in. Signal works in a build you make yourself ([signal.md](signal.md)). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord, Signal and Snapchat are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can my account be banned?
 
 It can. Atrium is not an official app of any network. Networks may limit, lock or ban accounts that use unofficial clients, and some do. Start with an account you can afford to lose, do not send in bulk, and keep the official app on your phone. Atrium cannot remove this risk.
+
+## What works with Microsoft Teams?
+
+Direct, group and meeting chats, and the channels of your teams, with files, reactions, edits, mentions and older messages. Channels start under Low priority, so they do not fill your inbox. Calls and meetings do not work. A sticker goes as a picture, a poll as a numbered list and a location as a map link. Atrium cannot see whether others read your message.
+
+Work, school and personal accounts can sign in. Personal accounts are the least tested. Atrium signs in as the Teams app itself, so nobody has to register an app at Microsoft, but your organisation can see the sign-in in its logs and can block it. For an account of your employer or a customer, ask first whether an unofficial client is allowed: the messages are kept in a plain database on your computer (see [privacy.md](privacy.md)).
+
+The connector is a community project, [YourSandwich/mautrix-teams](https://github.com/YourSandwich/mautrix-teams), not one of the mautrix team. Atrium pins the exact version it uses.
+
+## How does Snapchat work?
+
+Snapchat only lets its own apps in. So Atrium runs the official [Snapchat for Web](https://www.snapchat.com/web) in the background, signed in as you, and reads your chats from it. That has some limits:
+
+- You can read, send, answer and delete text messages, and react with the reactions that Snapchat has. Photos, videos and voice messages that stay in a chat show in Atrium, but you cannot send them. Text drawn on a video is missing. Stickers and shared stories show as a line that says to open Snapchat.
+- A Snap shows as a card. Atrium never opens it, so the sender does not hear that you did.
+- Messages go away when Snapchat removes them after reading (a day, by default). In a chat that deletes after viewing, they stay five minutes. Saving a message in Snapchat after it came in does not keep it in Atrium.
+- It needs the Atrium desktop app; the core alone cannot do it.
+- When Snapchat changes its website, it can stop working until Atrium has an update.
+- Snapchat does not allow unofficial apps and can restrict an account for it.
 
 ## Is Atrium made by, or approved by, any of these networks?
 
@@ -36,9 +55,9 @@ No. Names and logos belong to their owners and are only used to show which netwo
 
 Telegram wants every app to use its own `api_id` and `api_hash`. You make them yourself, for free, at my.telegram.org. Atrium asks once and keeps them on your computer.
 
-## Why is Signal not in the downloads?
+## Why is Signal missing in my own build?
 
-Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. [signal.md](signal.md) has a script for Windows.
+Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. The installers have it; [signal.md](signal.md) has the scripts to do the same.
 
 ## Does Atrium use Matrix?
 
@@ -60,13 +79,17 @@ Yes. The core has a documented local API: [api.md](api.md). Start `atriumd`, rea
 
 Yes. Choose **Bring accounts over from another app** in Settings, Accounts. You sign in to each network once more, one after another. See [switching.md](switching.md).
 
-## Can my AI agent set up my accounts?
+## Can my AI agent use Atrium?
 
-Yes, once you turn on **Let AI agents manage accounts** in Settings, Accounts. You still sign in and confirm in Atrium. See [ai-agents.md](ai-agents.md).
+Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, Accounts. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
 
 ## Is there a phone app?
 
 No. See the [roadmap](../ROADMAP.md).
+
+## Can I use it in a browser?
+
+Yes, with an Atrium account and your computer on. See [web.md](web.md).
 
 ## How do I run the core without the app?
 
