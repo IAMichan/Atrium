@@ -11,7 +11,7 @@ const WINDOWS = svg(
   '<path fill="#f25022" d="M1 1h10.5v10.5H1z"/><path fill="#7fba00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00a4ef" d="M1 12.5h10.5V23H1z"/><path fill="#ffb900" d="M12.5 12.5H23V23H12.5z"/>',
 )
 
-/** The same buttons as in the README (docs/images/download-*.svg), with the size when known. */
+/** A download button. The README has its own, without sizes (docs/images/download-*.svg). */
 export function buttonUrl(system, kind, size) {
   const logo = {
     Mac: 'apple&logoColor=black',

@@ -51,7 +51,7 @@ App (Node)
   lucide-react (icons)                         ISC
   emojibase-data (emoji data)                  MIT
   Inter, via @fontsource-variable/inter        SIL Open Font License 1.1
-  Network logos (app/src/renderer/src/lib/logos.ts)
+  Network logos (app/src/renderer/src/lib/logos.ts, docs/images/networks)
     Paths from Simple Icons                    CC0-1.0
     LinkedIn and Slack marks do not come from Simple Icons; see logos.ts
 
