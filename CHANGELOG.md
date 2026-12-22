@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
+- When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.
 - When a network cannot deliver something, the chat says so in plain words, in Dutch too, and not in the connector's own terms.
 - On a Mac, Atrium no longer keeps loading after an update while macOS waits for access to the keychain.

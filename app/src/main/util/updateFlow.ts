@@ -5,6 +5,8 @@ import type { PickedRelease } from './release'
 
 export const FIRST_CHECK_MS = 15_000
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
+/** While a download waits to be installed, so it stays the newest one. */
+export const READY_CHECK_MS = 30 * 60 * 1000
 /** After an automatic check or download that failed. */
 export const RETRY_MS = 10 * 60 * 1000
 
@@ -73,7 +75,9 @@ export class UpdateFlow {
   private schedule(delay: number): void {
     this.timer = setTimeout(() => {
       void this.start().finally(() => {
-        if (this.auto) this.schedule(this.failed ? RETRY_MS : CHECK_EVERY_MS)
+        if (!this.auto) return
+        const waiting = this.state.status === 'ready'
+        this.schedule(this.failed ? RETRY_MS : waiting ? READY_CHECK_MS : CHECK_EVERY_MS)
       })
     }, delay)
     this.timer.unref?.()
@@ -165,6 +169,16 @@ export class UpdateFlow {
       install.kind !== 'manual' &&
       install.installOnQuit
     )
+  }
+
+  /**
+   * What a person asks for: looks once more first, so a release that came out after the download
+   * goes in now instead of in a second update after the restart.
+   */
+  async installNewest(): Promise<void> {
+    if (this.state.status !== 'ready') return
+    await this.start()
+    await this.install(true)
   }
 
   /** Only a finished download can be installed. `restart` brings the app back afterwards. */
