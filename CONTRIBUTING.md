@@ -94,4 +94,6 @@ Contributions are licensed under AGPL-3.0-only, like the rest of the project.
 
 Releases make themselves. After every green CI on `main` that changed `app` or `core`, the Release workflow builds a beta, installs and starts every installer on Windows, macOS and Linux, publishes the beta and checks the published files. With the repository variable `AUTO_RELEASE` set to `true` it then does the same for the release itself, from the same commit; without it the run stops after the beta. If anything fails, it stops and the last release stays the latest one.
 
+The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. The "install and start" job also updates each system to a throwaway next version before anything is published.
+
 Commit titles set the version: `feat:` raises the middle number, anything else the last one. Maintainers can also start **Actions, Release, Run workflow** and choose the number, or push a tag such as `v0.2.0-beta.1`.

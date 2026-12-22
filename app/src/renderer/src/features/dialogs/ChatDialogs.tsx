@@ -624,6 +624,7 @@ export function AddMemberDialog({ chatId }: { chatId: string }) {
         const done = chosen.length - left.length
         throw new Error(
           `${done > 0 ? `Added ${done} of ${chosen.length}. ` : ''}${errorMessage(e, 'Could not add everyone.')}`,
+          { cause: e },
         )
       }
       closeDialog()

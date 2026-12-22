@@ -9,7 +9,8 @@ src/main/util  pure helpers (URL checks, file names, versions, settings), unit t
 src/preload    the bridge that is exposed to the page as window.atrium
 src/shared     the contract (ipc.ts) and the content security policy
 src/renderer   the interface
-scripts        drive.mjs (drives the app over DevTools), smoke.mjs, screenshots.mjs, make-icons.cjs
+scripts        drive.mjs (drives the app over DevTools), smoke.mjs, screenshots.mjs, make-icons.cjs,
+                make-installer-art.cjs
 ```
 
 ## Run it
@@ -55,6 +56,21 @@ npm run dist:linux              # AppImage and deb
 npx electron-builder --win --dir   # only the unpacked app, quick to test
 ```
 
+## Updates
+
+`src/main/update.ts` picks the newest release on GitHub (someone on a beta also gets newer betas) and then does what this kind of copy can do:
+
+| Copy                                                    | What happens                                                                                                                                                                                          |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows installer (.exe)                                | electron-updater downloads and checks it; installs on "Restart to update" or on quit. Installed for all users, Windows asks for permission and it does not install on quit.                           |
+| Linux AppImage                                          | electron-updater replaces the file.                                                                                                                                                                   |
+| macOS                                                   | Own steps, because the builds are not signed by Apple: download the zip, check it against `SHA256SUMS` and with `codesign --verify`, swap the app and keep the old one until the new one is in place. |
+| .msi, portable, .deb, a Mac app that cannot be replaced | Says that a version is available and opens the download.                                                                                                                                              |
+
+The checks prove that a file is the one on the release and arrived whole, not who made it.
+
+To try it, `scripts/update-test.mjs` serves a folder with a next version on 127.0.0.1 and updates an installed copy. A packaged app only listens to `ATRIUM_UPDATE_FEED=http://127.0.0.1:<port>` when started with `--atrium-dev`. Read the top of the script before running it on your own computer: the updated app restarts with its normal profile.
+
 The result is in `release/`. To install without a wizard use `Atrium-win-x64.exe /S`
 (add `/D=<folder>` as the last argument to choose the folder). In Git Bash run it with
 `MSYS_NO_PATHCONV=1` or from PowerShell: Git Bash rewrites `/S` into a path, the installer then
@@ -75,7 +91,15 @@ cookies and loads code only from its asar. To debug the main process use a dev b
 `--remote-debugging-port` and `--atrium-dev`.
 
 The icons come from the logo in `src/renderer/src/components/Logo.tsx`. After changing it, run
-`npm run icons` (uses Electron itself, nothing to install) to rewrite `build/` and `resources/`.
+`npm run icons` (uses Electron itself, nothing to install) to rewrite `build/` and `resources/`, and
+`npm run installer-art` for the pictures of the installers.
+
+**The installers.** The pages of the Windows wizard (and of the uninstaller) are in
+[build/installer.nsh](build/installer.nsh), with their texts in English, Dutch, German, French and
+Spanish. electron-builder still does the installing itself. The Mac disk image is set up under `dmg` in
+`electron-builder.yml`; the places of the icons there must match the picture. To try the wizard without
+touching an Atrium you use, build with another `appId` and `productName`: an installer with the same
+`appId` replaces the installed one.
 
 ## What lives where
 

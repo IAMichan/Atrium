@@ -5,15 +5,15 @@ Atrium is local-first. This page says exactly what is stored where and what leav
 ## What leaves your computer
 
 1. **Traffic to the networks you connect.** WhatsApp, Telegram, Slack and the others are reached directly from your computer by the connector for that network, like their own apps would. The network sees what it sees from any client of that kind: your account, your messages, your IP address (or the one of your proxy), and that the client is not the official one.
-2. **Three things you turn on yourself:**
+2. **Looking for updates.** On by default. Shortly after it starts and then every few hours, Atrium asks GitHub for the releases of this project. When there is a newer one it downloads it from GitHub (where this kind of copy can install it itself). The request names the app and its version and carries no account, install or user id; as with any web request, GitHub sees your IP address. Turn it off with **Update automatically** in Settings, About: then Atrium only asks when you press "Check for updates".
+3. **Two things you turn on yourself:**
    - **AI helpers** (translate, summarise, transcribe a voice message). Only when you add your own key and use one of them. The text of that message or chat, or the audio of that voice message, goes to the address you set in Settings (OpenAI-compatible; your own local model on this computer or network works too). Nothing is sent otherwise.
    - **GIF search.** Only when you add your own key. What you type goes to the GIF service, and the chosen GIF is downloaded from it.
-   - **Update check.** Only when you press "Check for updates" in Settings, About. It asks GitHub for the latest release of this project and sends nothing but a request with the app version in the user agent.
-3. **Optional sync account.** Off unless you create one. It goes through a server you choose. That server sees encrypted records, the account name you chose, when you sign in, how large the account is and the address your requests come from (for limiting attempts; not logged). It cannot read names, settings or drafts. Network sessions, message history and attachments are not synced. See [sync.md](sync.md).
+4. **Optional sync account.** Off unless you create one. It goes through a server you choose. That server sees encrypted records, the account name you chose, when you sign in, how large the account is and the address your requests come from (for limiting attempts; not logged). It cannot read names, settings or drafts. Network sessions, message history and attachments are not synced. See [sync.md](sync.md).
 
 That is all. There is no Atrium account you have to create, no server of ours that the app contacts, no analytics, no crash reports and no ads. The app does not load images or fonts from the internet: its content security policy only allows the local core.
 
-If you set a proxy in Settings, the connections to the networks and the three optional things above go through it. The connection between the app and the core on your own computer never does.
+If you set a proxy in Settings, the connections to the networks, the update check and download, and the two optional things above go through it. The connection between the app and the core on your own computer never does.
 
 ## What is stored on your computer
 
@@ -28,8 +28,10 @@ The app keeps its files in its data folder: `%APPDATA%\Atrium` on Windows, `~/Li
 | AI and GIF keys | `secrets.json` | Encrypted by your system keychain. If the system has none, the app refuses to save them. |
 | Settings, drafts, snippets, shortcuts | The web storage of the app window | No message history. Drafts are the text you started typing. With a sync account, most of these (not the address of an AI service, not keys) also go to your sync server, encrypted. |
 | Sync sign-in (session and the key of your sync account) | `core/sync/credentials.json` | Sealed with DPAPI on Windows, so a copy on another Windows user or computer is useless. On macOS and Linux it is only readable by your user (mode 0600), with no keychain use yet. Anything running as you can read it. |
-| Window position and desktop settings (tray, start at login, shortcut, proxy) | `window-state.json`, `desktop-settings.json` | A proxy password, if you set one, is part of that address: prefer a proxy without one. |
+| Window position and desktop settings (tray, start at login, shortcut, proxy, automatic updates) | `window-state.json`, `desktop-settings.json` | A proxy password, if you set one, is part of that address: prefer a proxy without one. |
 | Logs | Printed by the core while the app runs | Meant to hold no message text, tokens or phone numbers. Check before you share one. |
+
+A downloaded update waits outside the data folder until it is installed: in `%LOCALAPPDATA%\atrium-app-updater` on Windows, in `~/.cache/atrium-app-updater` on Linux and beside the app on macOS. It holds no data of yours.
 
 Atrium does not encrypt the data folder. Use full disk encryption (BitLocker, FileVault, LUKS) so a lost laptop is not a lost inbox.
 

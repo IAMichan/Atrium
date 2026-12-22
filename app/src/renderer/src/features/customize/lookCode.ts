@@ -1,4 +1,4 @@
-import { accentHex } from '@/lib/palette'
+import { accentHex, DEFAULT_ACCENT } from '@/lib/palette'
 import type { Prefs } from '@/lib/prefs'
 
 /**
@@ -70,7 +70,7 @@ export const LOOK_KEYS = [
 
 export function encodeLook(prefs: Prefs): string {
   const words = FIELDS.map((f) => `${f.word}=${f.out(prefs)}`)
-  const accent = accentHex(prefs.accent) ? prefs.accent : 'indigo'
+  const accent = accentHex(prefs.accent) ? prefs.accent : DEFAULT_ACCENT
   return [PREFIX, ...words, `accent=${accent}`, `inbox=${Math.round(prefs.inboxWidth)}`].join(' ')
 }
 

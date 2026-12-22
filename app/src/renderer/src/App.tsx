@@ -10,6 +10,7 @@ import { Conversation } from './features/Conversation'
 import { Overlays } from './features/Overlays'
 import { SyncBridge } from './features/sync'
 import { Shell, TitleBar } from './features/Shell'
+import { UpdateNotice } from './features/UpdateNotice'
 
 const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
@@ -33,6 +34,7 @@ export function App() {
       ) : (
         <Shell />
       )}
+      {!solo && <UpdateNotice />}
       <Overlays />
       <SyncBridge />
     </div>

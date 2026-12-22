@@ -56,7 +56,7 @@ export function openReconnectingStream(
         handlers.onEvent(event)
       } catch (error) {
         // One bad event must not stop the stream, but it must not go unnoticed either.
-        console.error(`Could not handle ${event.type}`, error)
+        console.error('Could not handle an event', event.type, error)
       }
     }
     ws.onclose = retry

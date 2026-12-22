@@ -146,7 +146,7 @@ export function openLoginWindow(
   async function runChecked(code: string): Promise<unknown> {
     if (!pageAllowed(win.webContents.getURL(), allowed)) return null
     const before = navigations
-    let result: unknown = null
+    let result: unknown
     try {
       result = await win.webContents.mainFrame.executeJavaScript(guardedScript(code, allowed))
     } catch {

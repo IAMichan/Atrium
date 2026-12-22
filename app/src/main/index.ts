@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app, globalShortcut } from 'electron'
+import { IPC } from '../shared/ipc'
 import { CoreSupervisor } from './core'
 import { DesktopSettingsStore } from './desktop'
 import { registerIpc } from './ipcHandlers'
@@ -9,6 +10,7 @@ import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
 import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
 import { TrayIcon } from './tray'
+import { Updates } from './update'
 import { Windows } from './windows'
 
 const devUrl = (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null
@@ -39,6 +41,7 @@ const desktop = new DesktopSettingsStore({
   toggleWindow: () => windows.toggleMain(),
   setCoreEnv: (env) => core.setEnv(env),
   restartCore: () => void core.restart(),
+  setAutoUpdate: (on) => updates.setAuto(on),
 })
 const windows = new Windows({
   devUrl,
@@ -48,6 +51,11 @@ const windows = new Windows({
   onSessionEnd: () => {
     quitting = true
   },
+})
+
+const updates = new Updates({
+  core,
+  changed: (state) => windows.broadcast(IPC.updateState, state),
 })
 
 registerAppScheme()
@@ -68,7 +76,7 @@ if (!app.requestSingleInstanceLock()) {
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     hardenDefaultSession(!!devOrigin, origins)
     serveApp(join(__dirname, '../renderer'))
-    registerIpc({ core, windows, desktop, secrets: new Secrets(), origins })
+    registerIpc({ core, windows, desktop, secrets: new Secrets(), updates, origins })
     installMenu(() => windows.mainWindow, !!devOrigin)
     await windows.loadState()
     // The proxy must be known before the core starts.
@@ -80,9 +88,15 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (!isMac && !desktop.tray) app.quit()
   })
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
     quitting = true
-    core.stop()
+    if (updates.installsOnQuit()) {
+      // A downloaded update goes in now; it stops the core first and then quits again.
+      event.preventDefault()
+      void updates.installOnQuit()
+      return
+    }
+    void core.stop()
   })
   app.on('will-quit', () => globalShortcut.unregisterAll())
 }

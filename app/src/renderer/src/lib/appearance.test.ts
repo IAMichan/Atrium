@@ -12,7 +12,7 @@ describe('lookOf', () => {
     expect(look).toMatchObject({
       scheme: 'light',
       variant: 'default',
-      accent: 'indigo',
+      accent: 'teal',
       density: 'comfortable',
       messageStyle: 'bubbles',
       corners: 'soft',
@@ -43,7 +43,7 @@ describe('lookOf', () => {
       showAvatars: 'no',
     } as never)
     expect(look).toMatchObject({
-      accent: 'indigo',
+      accent: 'teal',
       messageStyle: 'bubbles',
       corners: 'soft',
       chatBackground: 'none',
@@ -71,6 +71,6 @@ describe('older stored settings', () => {
       setItem: () => undefined,
     })
     const prefs = loadPrefs()
-    expect(prefs).toMatchObject({ theme: 'dark', compact: true, accent: 'indigo', clock: 'system' })
+    expect(prefs).toMatchObject({ theme: 'dark', compact: true, accent: 'teal', clock: 'system' })
   })
 })

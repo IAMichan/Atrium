@@ -80,6 +80,7 @@ jobs:
     needs: core
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: linux, arch: x64, core: linux-amd64, runner: ubuntu-latest }
@@ -129,7 +130,33 @@ jobs:
             app/release/Atrium-*.zip
             app/release/Atrium-*.AppImage
             app/release/Atrium-*.deb
+            app/release/Atrium-*.exe.blockmap
+            app/release/latest.yml
+            app/release/latest-linux.yml
           if-no-files-found: error
+      # A throwaway next version, only for the update test below. Never published: its artifact
+      # name does not match what publish.yml collects.
+      - name: Package the next version
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.os == 'mac' && '--mac zip' || matrix.os == 'win' && '--win nsis' || '--linux AppImage' }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          next="$(node -e 'const [base, beta] = process.env.VERSION.split("-"); const [a, b, c] = base.split("."); console.log(beta ? base + "-beta.999" : [a, b, Number(c) + 1000].join("."))')"
+          echo "$next" > ../next-version.txt
+          # shellcheck disable=SC2086
+          npx electron-builder $TARGET "--$ARCH" --publish never -c.extraMetadata.version="$next" -c.directories.output=release-next
+          cp ../next-version.txt release-next/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.version }}-next-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            app/release-next/Atrium-*
+            app/release-next/latest*.yml
+            app/release-next/next-version.txt
+          if-no-files-found: error
+          retention-days: 1
 
   try:
     name: install and start on ${{ matrix.os }} ${{ matrix.arch }}
@@ -142,7 +169,8 @@ jobs:
         include:
           - { os: linux, arch: x64, runner: ubuntu-latest }
           - { os: win, arch: x64, runner: windows-latest }
-          - { os: mac, arch: x64, runner: macos-latest }
+          # A real Intel Mac: on Apple silicon the first start is slowed down by translation.
+          - { os: mac, arch: x64, runner: macos-15-intel }
           - { os: mac, arch: arm64, runner: macos-latest }
     env:
       ATRIUM_VERSION: ${{ inputs.version }}
@@ -158,6 +186,10 @@ jobs:
         with:
           name: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}
           path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.version }}-next-${{ matrix.os }}-${{ matrix.arch }}
+          path: next
 
       - name: Windows installer, .msi and portable
         if: matrix.os == 'win'
@@ -225,3 +257,36 @@ jobs:
           echo "== AppImage"
           chmod +x files/Atrium-linux-x64.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 ATRIUM_EXE="$PWD/files/Atrium-linux-x64.AppImage" try
+
+      - name: Update the Windows installation to the next version
+        if: matrix.os == 'win'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:RUNNER_TEMP\atrium-update"
+          $p = Start-Process files\Atrium-win-x64.exe -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode) { throw "installer: exit code $($p.ExitCode)" }
+          $env:ATRIUM_UPDATE_OLD = "$PWD\files"
+          node app/scripts/update-test.mjs "$dir\Atrium.exe" next (Get-Content next\next-version.txt)
+          if ($LASTEXITCODE) { throw 'the update does not work' }
+          Start-Process (Get-Item "$dir\Uninstall*.exe").FullName -ArgumentList '/S' -Wait
+
+      - name: Update the Mac app to the next version
+        if: matrix.os == 'mac'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/update"
+          ditto -xk "files/Atrium-mac-$ARCH.zip" "$RUNNER_TEMP/update"
+          # The real path: /tmp and friends are links, and the process list shows the target.
+          app="$(cd "$RUNNER_TEMP/update/Atrium.app" && pwd -P)"
+          node app/scripts/update-test.mjs "$app/Contents/MacOS/Atrium" next "$(cat next/next-version.txt)"
+
+      - name: Update the AppImage to the next version
+        if: matrix.os == 'linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/update"
+          cp files/Atrium-linux-x64.AppImage "$RUNNER_TEMP/update/"
+          chmod +x "$RUNNER_TEMP/update/Atrium-linux-x64.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" \
+            node app/scripts/update-test.mjs "$RUNNER_TEMP/update/Atrium-linux-x64.AppImage" next "$(cat next/next-version.txt)"

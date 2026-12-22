@@ -18,7 +18,7 @@ In a database on your computer. [privacy.md](privacy.md) lists every file and ev
 
 ## Does Atrium send anything to you?
 
-No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, and to three services if you choose to use them: an AI service of your choice, a GIF service and GitHub for the update check.
+No. It has no analytics, no crash reports and no telemetry. It only talks to the networks you connect, to GitHub to look for a new version (you can turn that off in Settings, About), and, if you choose to use them, to an AI service of your choice and a GIF service.
 
 ## Which networks work?
 

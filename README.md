@@ -8,14 +8,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-mac-arm64.dmg"><img alt="Download for Mac (.dmg)" src="docs/images/download-mac.svg"></a>
-  <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-win-x64.exe"><img alt="Download for Windows (.exe)" src="docs/images/download-windows.svg"></a>
-  <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-linux-x64.AppImage"><img alt="Download for Linux (.AppImage)" src="docs/images/download-linux.svg"></a>
+  <a href="https://github.com/IAMichan/atrium/releases"><img alt="Download for Mac (.dmg)" src="docs/images/download-mac.svg"></a>
+  <a href="https://github.com/IAMichan/atrium/releases"><img alt="Download for Windows (.exe)" src="docs/images/download-windows.svg"></a>
+  <a href="https://github.com/IAMichan/atrium/releases"><img alt="Download for Linux (.AppImage)" src="docs/images/download-linux.svg"></a>
 </p>
 <p align="center">
-  <strong>Mac:</strong> Apple Silicon (M1 or newer), macOS 13 Ventura or newer · <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-mac-arm64.zip">.zip instead</a> · <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-mac-x64.dmg">Intel Mac</a><br>
-  <strong>Windows:</strong> <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-win-x64.msi">.msi instead</a> · <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-win-x64-portable.exe">portable</a> · <strong>Linux:</strong> <a href="https://github.com/IAMichan/atrium/releases/latest/download/Atrium-linux-x64.deb">.deb instead</a><br>
-  <a href="https://github.com/IAMichan/atrium/releases/latest/download/SHA256SUMS">SHA-256 checksums</a> · <a href="https://github.com/IAMichan/atrium/releases">all releases</a>
+  <strong>Mac:</strong> Apple Silicon (M1 or newer), macOS 13 Ventura or newer · <a href="https://github.com/IAMichan/atrium/releases">.zip instead</a> · <a href="https://github.com/IAMichan/atrium/releases">Intel Mac</a><br>
+  <strong>Windows:</strong> <a href="https://github.com/IAMichan/atrium/releases">.msi instead</a> · <a href="https://github.com/IAMichan/atrium/releases">portable</a> · <strong>Linux:</strong> <a href="https://github.com/IAMichan/atrium/releases">.deb instead</a><br>
+  <a href="https://github.com/IAMichan/atrium/releases">SHA-256 checksums</a> · <a href="https://github.com/IAMichan/atrium/releases">all releases</a>
 </p>
 
 <p align="center">
@@ -65,7 +65,7 @@ Atrium uses the open-source [mautrix](https://github.com/mautrix) bridgev2 conne
 
 ## Install
 
-Use the buttons at the top, or pick a file from the [releases page](https://github.com/IAMichan/atrium/releases). Each release has a `SHA256SUMS` file and build provenance attestations. Builds are not signed by Apple or Microsoft yet, so your system warns you the first time: on Windows choose *More info*, then *Run anyway*; on a Mac open Atrium once, then choose *Open Anyway* under System Settings, Privacy & Security.
+There are only betas for now. The buttons at the top open the [releases page](https://github.com/IAMichan/atrium/releases); the newest beta is the first one there. Each release has a `SHA256SUMS` file and build provenance attestations. Builds are not signed by Apple or Microsoft yet, so your system warns you the first time: on Windows choose *More info*, then *Run anyway*; on a Mac open Atrium once, then choose *Open Anyway* under System Settings, Privacy & Security.
 
 ### Build from source
 
@@ -97,7 +97,7 @@ To try the UI without any network: `cd app && npm run dev:web` serves the interf
 
 ## Privacy and security
 
-- Chats, contacts and media stay on your device. Atrium has no telemetry and no update pings; update checks only happen when you press the button.
+- Chats, contacts and media stay on your device. Atrium has no telemetry. It asks GitHub for a new version now and then, without any id; you can turn that off in Settings, About.
 - The core listens on `127.0.0.1` only and requires a random bearer token. Browser logins run in an isolated session that is discarded afterwards.
 - Optional keys you enter (GIPHY, AI) are encrypted with your operating system keychain.
 - The database is not encrypted at rest yet. Use full-disk encryption.

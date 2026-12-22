@@ -143,6 +143,11 @@ jobs:
           gh release download "$TAG" --dir files
           cd files
           sha256sum --check --strict SHA256SUMS
+          # What installed copies read to update themselves.
+          for file in latest.yml latest-linux.yml Atrium-win-x64.exe.blockmap; do
+            grep -q "  $file\$" SHA256SUMS
+            gh attestation verify "$file" --repo "$GH_REPO"
+          done
           for file in Atrium-*; do gh attestation verify "$file" --repo "$GH_REPO"; done
       - name: Every link in the notes works
         run: |

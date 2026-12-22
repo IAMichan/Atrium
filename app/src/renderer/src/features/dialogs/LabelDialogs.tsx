@@ -154,7 +154,7 @@ const defaultHours = (): LabelHours => ({ days: WEEKDAYS, from: '09:00', to: '17
 export function LabelDialog({ label }: { label?: Label }) {
   const labels = useStore((s) => s.labels)
   const [name, setName] = useState(label?.name ?? '')
-  const [color, setColor] = useState(label?.color ?? LABEL_COLORS[0] ?? '#4F46E5')
+  const [color, setColor] = useState(label?.color ?? LABEL_COLORS[0] ?? '#0EA5E9')
   const [icon, setIcon] = useState(label?.icon || 'tag')
   const [hours, setHours] = useState<LabelHours | null>(label?.hours ?? null)
   const [hide, setHide] = useState(label?.hide_from_inbox ?? false)

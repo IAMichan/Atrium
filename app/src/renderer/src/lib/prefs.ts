@@ -1,4 +1,5 @@
 import type { ThemeMode } from '@shared/ipc'
+import { DEFAULT_ACCENT } from './palette'
 import type { SoundId } from './sound'
 
 export interface Snippet {
@@ -72,6 +73,8 @@ export interface Prefs {
 }
 
 const KEY = 'atrium.prefs'
+/** Stored next to the settings. Before 2 the default accent was indigo and was saved as if chosen. */
+const DEFAULTS_VERSION = 2
 
 export const defaultPrefs: Prefs = {
   theme: 'system',
@@ -80,7 +83,7 @@ export const defaultPrefs: Prefs = {
   panelOpen: true,
   lightVariant: 'default',
   darkVariant: 'default',
-  accent: 'indigo',
+  accent: DEFAULT_ACCENT,
   messageStyle: 'bubbles',
   bubbleWidth: 'normal',
   corners: 'soft',
@@ -157,9 +160,13 @@ export function loadPrefs(): Prefs {
   for (const [name, fallback] of Object.entries(defaultPrefs)) {
     if (sameKind(fallback, stored[name])) prefs[name] = stored[name]
   }
+  if (stored.defaultsVersion !== DEFAULTS_VERSION && prefs.accent === 'indigo') {
+    prefs.accent = DEFAULT_ACCENT
+  }
   return prefs as unknown as Prefs
 }
-export const savePrefs = (prefs: Prefs): void => write(KEY, prefs)
+export const savePrefs = (prefs: Prefs): void =>
+  write(KEY, { ...prefs, defaultsVersion: DEFAULTS_VERSION })
 
 /** Calls back when another window of the app changed the settings. */
 export function watchPrefs(onChange: (prefs: Prefs) => void): void {

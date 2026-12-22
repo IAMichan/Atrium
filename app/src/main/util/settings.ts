@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   openAtLogin: false,
   globalHotkey: '',
   proxy: '',
+  autoUpdate: true,
 }
 
 const MODIFIERS = new Set([
@@ -146,6 +147,7 @@ export function parseSettings(raw: unknown): DesktopSettings & { proxyEnc: strin
     openAtLogin: value.openAtLogin === true,
     globalHotkey: isValidAccelerator(hotkey) ? hotkey : '',
     proxy: proxy && !('error' in parseProxy(proxy)) ? proxy : '',
+    autoUpdate: value.autoUpdate !== false,
     proxyEnc: typeof value.proxyEnc === 'string' ? value.proxyEnc : '',
   }
 }
@@ -155,7 +157,7 @@ export function parsePatch(raw: unknown): Partial<DesktopSettings> | { error: st
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Invalid settings.' }
   const patch: Partial<DesktopSettings> = {}
   for (const [key, value] of Object.entries(raw)) {
-    if (key === 'tray' || key === 'openAtLogin') {
+    if (key === 'tray' || key === 'openAtLogin' || key === 'autoUpdate') {
       if (typeof value !== 'boolean') return { error: 'Invalid settings.' }
       patch[key] = value
     } else if (key === 'globalHotkey') {

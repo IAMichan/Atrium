@@ -1,0 +1,152 @@
+/** The states of an update, without electron: what to check, when to download, when to install. */
+import type { UpdateState } from '../../shared/ipc'
+import type { Install } from './installType'
+import type { PickedRelease } from './release'
+
+export const FIRST_CHECK_MS = 15_000
+export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
+
+export interface FlowDeps {
+  install: Install
+  /** Whether this copy may check by itself; off in development and under test. */
+  timed: boolean
+  /** The newest release that is newer than this one, or null. Throws when it cannot tell. */
+  find(): Promise<PickedRelease | null>
+  /** Downloads and checks everything; after this only `apply` is left. */
+  download(release: PickedRelease, progress: (percent: number) => void): Promise<void>
+  /** Stops the core, installs and quits. Rejects when the app stays on this version. */
+  apply(release: PickedRelease, restart: boolean): Promise<void>
+  /** Temporary files of an update that is done with. */
+  cleanUp(): Promise<void>
+  changed(state: UpdateState): void
+}
+
+const CHECK_FAILED = 'Could not check. Look at your internet connection and try again.'
+const DOWNLOAD_FAILED = 'The download did not work. Try again later.'
+const INSTALL_FAILED = 'Could not install the update. Download it from GitHub instead.'
+
+export class UpdateFlow {
+  private state: UpdateState
+  private auto = false
+  private release: PickedRelease | null = null
+  private ready: PickedRelease | null = null
+  private busy: Promise<void> | null = null
+  private timer: NodeJS.Timeout | null = null
+
+  constructor(private readonly deps: FlowDeps) {
+    this.state = { status: 'idle', auto: false }
+  }
+
+  getState(): UpdateState {
+    return this.state
+  }
+
+  /** The page of the newest release found, for a person who installs it by hand. */
+  get found(): PickedRelease | null {
+    return this.release
+  }
+
+  private set(next: DistributiveOmit<UpdateState, 'auto'>): void {
+    this.state = { ...next, auto: this.auto }
+    this.deps.changed(this.state)
+  }
+
+  /** On: check soon after the start and then every few hours. Off: only when asked. */
+  setAuto(on: boolean): void {
+    this.auto = on
+    this.state = { ...this.state, auto: on }
+    this.deps.changed(this.state)
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    if (on && this.deps.timed) this.schedule(FIRST_CHECK_MS)
+  }
+
+  private schedule(delay: number): void {
+    this.timer = setTimeout(() => {
+      void this.check().finally(() => {
+        if (this.auto) this.schedule(CHECK_EVERY_MS)
+      })
+    }, delay)
+    this.timer.unref?.()
+  }
+
+  stop(): void {
+    this.auto = false
+    if (this.timer) clearTimeout(this.timer)
+  }
+
+  /** Asking twice at once is one check. */
+  check(): Promise<void> {
+    if (this.state.status === 'installing') return Promise.resolve()
+    this.busy ??= this.run().finally(() => (this.busy = null))
+    return this.busy
+  }
+
+  private async run(): Promise<void> {
+    // A downloaded update stays offered while looking for a newer one.
+    const ready = this.ready
+    if (!ready) this.set({ status: 'checking' })
+    let release: PickedRelease | null
+    try {
+      release = await this.deps.find()
+    } catch {
+      if (!ready) this.set({ status: 'error', message: CHECK_FAILED })
+      return
+    }
+    if (ready && (!release || release.version === ready.version)) return
+    this.release = release
+    if (!release) {
+      this.set({ status: 'current' })
+      await this.deps.cleanUp().catch(() => undefined)
+      return
+    }
+    const { version } = release
+    const { install } = this.deps
+    if (install.kind === 'manual') {
+      this.set({ status: 'available', version, reason: install.reason })
+      return
+    }
+    this.ready = null
+    this.set({ status: 'downloading', version, percent: 0 })
+    try {
+      await this.deps.download(release, (percent) => {
+        const whole = Math.max(0, Math.min(100, Math.floor(percent)))
+        if (this.state.status === 'downloading' && whole !== this.state.percent) {
+          this.set({ status: 'downloading', version, percent: whole })
+        }
+      })
+    } catch {
+      this.set({ status: 'error', message: DOWNLOAD_FAILED, version })
+      return
+    }
+    this.ready = release
+    this.set({ status: 'ready', version })
+  }
+
+  /** Whether quitting now should install first. */
+  installsOnQuit(): boolean {
+    const { install } = this.deps
+    return (
+      this.auto &&
+      this.state.status === 'ready' &&
+      install.kind !== 'manual' &&
+      install.installOnQuit
+    )
+  }
+
+  /** Only a finished download can be installed. `restart` brings the app back afterwards. */
+  async install(restart: boolean): Promise<void> {
+    const release = this.ready
+    if (!release || this.state.status !== 'ready') return
+    this.set({ status: 'installing', version: release.version })
+    try {
+      await this.deps.apply(release, restart)
+    } catch {
+      this.ready = null
+      this.set({ status: 'error', message: INSTALL_FAILED, version: release.version })
+      throw new Error(INSTALL_FAILED)
+    }
+  }
+}
+
+type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never

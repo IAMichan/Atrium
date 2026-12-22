@@ -918,3 +918,19 @@
 .connect .fine.link-btn {
   margin-top: 4px;
 }
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.update-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.update-progress.idle {
+  visibility: hidden;
+}

@@ -52,6 +52,7 @@ export class CoreSupervisor {
   private failures = 0
   private stopping = false
   private restartTimer: NodeJS.Timeout | null = null
+  private leaving: Promise<void> = Promise.resolve()
   private extraEnv: Record<string, string> = {}
   private waiters: Array<{ resolve: (c: CoreConnection) => void; reject: (e: Error) => void }> = []
 
@@ -96,18 +97,20 @@ export class CoreSupervisor {
     if (!this.stopping) this.spawnCore()
   }
 
-  stop(): void {
+  /** Resolves when the core has left, so its files and database are free. */
+  stop(): Promise<void> {
     this.stopping = true
     if (this.restartTimer) clearTimeout(this.restartTimer)
-    void this.shutDown()
+    return this.shutDown()
   }
 
   /** Closing stdin asks the core to exit cleanly (`--with-parent`); killing is the fallback. */
   private shutDown(): Promise<void> {
     const child = this.child
     this.child = null
-    if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
-    return new Promise((resolve) => {
+    // Already on its way out: wait for that one.
+    if (!child || child.exitCode !== null || child.signalCode !== null) return this.leaving
+    this.leaving = new Promise((resolve) => {
       const timer = setTimeout(() => child.kill(), STOP_GRACE_MS)
       child.once('exit', () => {
         clearTimeout(timer)
@@ -115,6 +118,7 @@ export class CoreSupervisor {
       })
       child.stdin?.end()
     })
+    return this.leaving
   }
 
   private setStatus(status: CoreStatus): void {

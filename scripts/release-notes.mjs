@@ -30,8 +30,7 @@ export function releaseNotes({ tag, repo, sizeOf, changes }) {
   const link = (text, file) => `<a href="${base}/${file}">${text}</a> (${size(file)})`
   const sums = `<a href="${base}/SHA256SUMS">SHA-256 checksums</a>`
   const beta = tag.includes('-')
-    ? '> **This is a beta**, for trying out what is next. Most people want the [latest release](https://github.com/' +
-      `${repo}/releases/latest).\n\n`
+    ? '> **This is a beta**, for trying out what is next. Expect rough edges.\n\n'
     : ''
   return `${beta}<p align="center">
   ${button('Mac', '.dmg', 'Atrium-mac-arm64.dmg')}

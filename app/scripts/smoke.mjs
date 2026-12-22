@@ -25,15 +25,15 @@ const assert = (condition, message) => {
 
 // A hung app must not hang CI.
 const watchdog = setTimeout(() => {
-  console.error('FAIL  smoke test took longer than two minutes')
+  console.error('FAIL  smoke test took longer than four minutes')
   process.exit(1)
-}, 120_000)
+}, 240_000)
 
 const page = await launch({
   port: Number(process.env.ATRIUM_PORT ?? 9333),
   exe: process.env.ATRIUM_EXE ? resolve(process.env.ATRIUM_EXE) : undefined,
-  // A portable build unpacks itself first, which takes about half a minute.
-  timeout: process.env.ATRIUM_EXE ? 70_000 : 20_000,
+  // A portable build unpacks itself first, and macOS scans a new app before its first start.
+  timeout: process.env.ATRIUM_EXE ? 150_000 : 20_000,
 }).catch((error) => {
   console.error(`FAIL  the app did not start: ${error.message}`)
   process.exit(1)
@@ -60,7 +60,10 @@ try {
     assert(/^\d+\.\d+/.test(info.version), `odd version ${info.version}`)
     const want = process.env.ATRIUM_VERSION
     assert(!want || info.version === want, `version ${info.version}, expected ${want}`)
-    assert(info.keys === 'globalHotkey,openAtLogin,proxy,tray', `odd settings ${info.keys}`)
+    assert(
+      info.keys === 'autoUpdate,globalHotkey,openAtLogin,proxy,tray',
+      `odd settings ${info.keys}`,
+    )
     assert(info.refused, 'a wrong shortcut was accepted')
   })
 

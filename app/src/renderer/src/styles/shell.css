@@ -873,3 +873,26 @@
     padding: 0 8px 0 14px;
   }
 }
+
+/* A new version waits. Out of the flow, so nothing moves; a toast may lie over it for a moment. */
+.update-notice {
+  position: fixed;
+  bottom: 12px;
+  left: 72px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: calc(100vw - 84px);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-base);
+}
+
+.update-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

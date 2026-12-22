@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { UpdateState } from '../../shared/ipc'
+import type { Install } from './installType'
+import type { PickedRelease } from './release'
+import { CHECK_EVERY_MS, FIRST_CHECK_MS, UpdateFlow, type FlowDeps } from './updateFlow'
+
+const release = (version: string): PickedRelease => ({
+  version,
+  tag: `v${version}`,
+  url: '',
+  assets: new Map(),
+})
+
+function flow(over: Partial<FlowDeps> = {}) {
+  const states: UpdateState[] = []
+  const deps = {
+    install: { kind: 'nsis', installOnQuit: true } as Install,
+    timed: true,
+    find: vi.fn(async (): Promise<PickedRelease | null> => release('2.0.0')),
+    download: vi.fn(async (_r: PickedRelease, progress: (percent: number) => void) => {
+      progress(40.2)
+      progress(40.9)
+      progress(100)
+    }),
+    apply: vi.fn(async () => undefined),
+    cleanUp: vi.fn(async () => undefined),
+    changed: (state: UpdateState) => states.push(state),
+    ...over,
+  }
+  return { deps, states, subject: new UpdateFlow(deps) }
+}
+const statuses = (states: UpdateState[]): string[] => states.map((s) => s.status)
+
+afterEach(() => vi.useRealTimers())
+
+describe('UpdateFlow', () => {
+  it('goes from checking to downloading to ready', async () => {
+    const { subject, states } = flow()
+    await subject.check()
+    expect(statuses(states)).toEqual([
+      'checking',
+      'downloading',
+      'downloading',
+      'downloading',
+      'ready',
+    ])
+    expect(states.map((s) => ('percent' in s ? s.percent : null))).toContain(40)
+  })
+
+  it('is up to date when there is nothing newer, and tidies up', async () => {
+    const { subject, deps } = flow({ find: vi.fn(async () => null) })
+    await subject.check()
+    expect(subject.getState().status).toBe('current')
+    expect(deps.cleanUp).toHaveBeenCalled()
+  })
+
+  it('reports a failed check and a failed download', async () => {
+    const offline = flow({ find: vi.fn(async () => Promise.reject(new Error('offline'))) })
+    await offline.subject.check()
+    expect(offline.subject.getState().status).toBe('error')
+
+    const damaged = flow({
+      download: vi.fn(async () => Promise.reject(new Error('sha512 checksum mismatch'))),
+    })
+    await damaged.subject.check()
+    expect(damaged.subject.getState()).toMatchObject({ status: 'error', version: '2.0.0' })
+    await damaged.subject.install(true)
+    expect(damaged.deps.apply).not.toHaveBeenCalled()
+  })
+
+  it('only names a version a copy cannot install', async () => {
+    const { subject, deps } = flow({
+      install: { kind: 'manual', reason: 'msi', file: 'Atrium-win-x64.msi' },
+    })
+    await subject.check()
+    expect(subject.getState()).toMatchObject({ status: 'available', reason: 'msi' })
+    expect(deps.download).not.toHaveBeenCalled()
+    await subject.install(true)
+    expect(deps.apply).not.toHaveBeenCalled()
+  })
+
+  it('keeps a downloaded update while looking for a newer one', async () => {
+    const find = vi.fn(async (): Promise<PickedRelease | null> => release('2.0.0'))
+    const { subject, deps } = flow({ find })
+    await subject.check()
+    find.mockRejectedValueOnce(new Error('offline'))
+    await subject.check()
+    expect(subject.getState()).toMatchObject({ status: 'ready', version: '2.0.0' })
+    await subject.check()
+    expect(deps.download).toHaveBeenCalledTimes(1)
+    find.mockResolvedValueOnce(release('2.1.0'))
+    await subject.check()
+    expect(subject.getState()).toMatchObject({ status: 'ready', version: '2.1.0' })
+  })
+
+  it('asks once when asked twice', async () => {
+    const { subject, deps } = flow()
+    await Promise.all([subject.check(), subject.check()])
+    expect(deps.find).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks a little after the start and then every few hours, only when on', async () => {
+    vi.useFakeTimers()
+    const { subject, deps } = flow({ find: vi.fn(async () => null) })
+    subject.setAuto(true)
+    expect(deps.find).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_MS)
+    await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS)
+    expect(deps.find).toHaveBeenCalledTimes(2)
+    subject.setAuto(false)
+    await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS * 2)
+    expect(deps.find).toHaveBeenCalledTimes(2)
+  })
+
+  it('never installs by itself; on quit only when on', async () => {
+    const { subject, deps } = flow({ timed: false })
+    await subject.check()
+    expect(deps.apply).not.toHaveBeenCalled()
+    expect(subject.installsOnQuit()).toBe(false)
+    subject.setAuto(true)
+    expect(subject.installsOnQuit()).toBe(true)
+    await subject.install(false)
+    expect(deps.apply).toHaveBeenCalledWith(expect.anything(), false)
+    expect(subject.installsOnQuit()).toBe(false)
+  })
+
+  it('says so when installing fails', async () => {
+    const { subject } = flow({ apply: vi.fn(async () => Promise.reject(new Error('no'))) })
+    await subject.check()
+    await expect(subject.install(true)).rejects.toThrow('Could not install')
+    expect(subject.getState().status).toBe('error')
+  })
+})

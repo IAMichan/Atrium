@@ -1,13 +1,14 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { UpdateInfo } from '@shared/ipc'
 import { Logo } from '@/components/Logo'
+import { useUpdate } from '@/hooks/useUpdate'
 import { LICENSE_NAME, REPO_URL } from '@/lib/app'
+import { updateText } from '@/lib/update'
 import { useStore } from '@/store'
-import { Group, Problem, Row, hasBridge } from './kit'
+import { Group, Row, Switch } from './kit'
 
 const NOTICES: [string, string][] = [
-  ['Electron, React, zustand, qrcode, virtua, emojibase-data', 'MIT'],
+  ['Electron, electron-updater, React, zustand, qrcode, virtua, emojibase-data', 'MIT'],
   ['lucide-react (icons)', 'ISC'],
   ['Inter (typeface)', 'SIL Open Font License 1.1'],
   [
@@ -21,31 +22,11 @@ const NOTICES: [string, string][] = [
 export function AboutSettings() {
   const health = useStore((s) => s.health)
   const [version, setVersion] = useState('')
-  const [update, setUpdate] = useState<
-    | { state: 'idle' }
-    | { state: 'checking' }
-    | { state: 'none' }
-    | { state: 'found'; info: UpdateInfo }
-    | { state: 'error'; text: string }
-  >({ state: 'idle' })
   const [notices, setNotices] = useState(false)
 
   useEffect(() => {
     void window.atrium?.getAppVersion().then(setVersion)
   }, [])
-
-  const check = async (): Promise<void> => {
-    setUpdate({ state: 'checking' })
-    try {
-      const info = await window.atrium!.checkForUpdate()
-      setUpdate(info ? { state: 'found', info } : { state: 'none' })
-    } catch {
-      setUpdate({
-        state: 'error',
-        text: 'Could not check. Look at your internet connection and try again.',
-      })
-    }
-  }
 
   return (
     <>
@@ -59,39 +40,7 @@ export function AboutSettings() {
         </p>
       </div>
       <Group>
-        {hasBridge('checkForUpdate') && (
-          <Row
-            id="update"
-            title="Updates"
-            hint={
-              update.state === 'none'
-                ? 'You have the newest version.'
-                : update.state === 'found'
-                  ? `Version ${update.info.version} is available.`
-                  : 'Atrium asks GitHub for the newest release. Nothing else is sent.'
-            }
-          >
-            {update.state === 'found' ? (
-              <a className="btn primary" href={update.info.url} target="_blank" rel="noreferrer">
-                Download
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="btn"
-                disabled={update.state === 'checking'}
-                onClick={() => void check()}
-              >
-                {update.state === 'checking' ? 'Checking…' : 'Check for updates'}
-              </button>
-            )}
-          </Row>
-        )}
-        {update.state === 'error' && (
-          <div className="srow">
-            <Problem text={update.text} />
-          </div>
-        )}
+        <Updates />
         <Row
           id="licence"
           title="Licence"
@@ -137,6 +86,66 @@ export function AboutSettings() {
           )}
         </div>
       </Group>
+    </>
+  )
+}
+
+function Updates() {
+  const state = useUpdate()
+  if (!state) return null
+  const busy = ['checking', 'downloading', 'installing'].includes(state.status)
+  const primary =
+    state.status === 'ready'
+      ? { label: 'Restart to update', run: () => window.atrium!.installUpdate() }
+      : state.status === 'available'
+        ? { label: 'Download', run: () => window.atrium!.openUpdateDownload() }
+        : null
+  return (
+    <>
+      <Row id="update" title="Updates" hint={updateText(state)} stacked>
+        {/* Read aloud when the state changes, not at every percent. */}
+        <span className="sr-only" role="status" aria-live="polite">
+          {state.status === 'downloading' ? 'Downloading the update' : updateText(state)}
+        </span>
+        {/* Keeps its place when hidden, so the buttons below do not move. */}
+        <progress
+          className={`update-progress${state.status === 'downloading' ? '' : ' idle'}`}
+          aria-label="Download progress"
+          max={100}
+          value={state.status === 'downloading' ? state.percent : 0}
+        />
+        <div className="update-actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => void window.atrium!.checkForUpdate()}
+          >
+            Check for updates
+          </button>
+          {primary && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => void primary.run().catch(() => undefined)}
+            >
+              {primary.label}
+            </button>
+          )}
+        </div>
+        {state.status === 'error' && state.version && (
+          <a className="btn" href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
+            Open releases
+          </a>
+        )}
+      </Row>
+      <Switch
+        id="auto-update"
+        title="Update automatically"
+        hint="Looks for a new version now and then and downloads it. It installs when you restart or quit."
+        checked={state.auto}
+        onChange={(v) => void window.atrium!.setDesktopSettings({ autoUpdate: v })}
+      />
     </>
   )
 }

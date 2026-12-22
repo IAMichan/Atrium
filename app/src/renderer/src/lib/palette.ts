@@ -128,17 +128,18 @@ export interface AccentPreset {
 }
 
 export const ACCENTS: readonly AccentPreset[] = [
-  { id: 'indigo', label: 'Indigo', hex: '#4f46e5' },
-  { id: 'blue', label: 'Blue', hex: '#2563eb' },
   { id: 'teal', label: 'Teal', hex: '#0d9488' },
+  { id: 'blue', label: 'Blue', hex: '#2563eb' },
   { id: 'green', label: 'Green', hex: '#16a34a' },
   { id: 'amber', label: 'Amber', hex: '#f59e0b' },
   { id: 'orange', label: 'Orange', hex: '#ea580c' },
   { id: 'rose', label: 'Rose', hex: '#e11d48' },
+  { id: 'indigo', label: 'Indigo', hex: '#4f46e5' },
   { id: 'graphite', label: 'Graphite', hex: '#4b5563' },
 ]
 
-export const DEFAULT_ACCENT = 'indigo'
+export const DEFAULT_ACCENT = 'teal'
+export const DEFAULT_ACCENT_HEX = '#0d9488'
 
 /** A preset id or a "#rrggbb" colour; anything else is not an accent. */
 export function accentHex(accent: string): string | null {

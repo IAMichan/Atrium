@@ -47,6 +47,15 @@ describe('loadPrefs', () => {
     expect(loadPrefs()).toEqual({ ...defaultPrefs, theme: 'light' })
   })
 
+  it('moves the old indigo default to the new one, but keeps indigo chosen later', () => {
+    data['atrium.prefs'] = JSON.stringify({ accent: 'indigo' })
+    expect(loadPrefs().accent).toBe('teal')
+    data['atrium.prefs'] = JSON.stringify({ accent: 'rose' })
+    expect(loadPrefs().accent).toBe('rose')
+    savePrefs(prefs({ accent: 'indigo' }))
+    expect(loadPrefs().accent).toBe('indigo')
+  })
+
   it.each(['{', 'not json', '', 'null', '[]', '5', '"text"', 'true'])(
     'survives damaged storage %j',
     (raw) => {

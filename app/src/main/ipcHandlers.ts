@@ -19,7 +19,7 @@ import { isSecretName, type Secrets } from './secrets'
 import { confirmationFor } from './util/confirmChange'
 import { originForKey } from './util/keyOrigin'
 import { parsePatch } from './util/settings'
-import { checkForUpdate } from './update'
+import type { Updates } from './update'
 import { truncate } from './util/text'
 import { isTrustedPage } from './util/urls'
 import type { Windows } from './windows'
@@ -29,6 +29,7 @@ export interface IpcDeps {
   windows: Windows
   desktop: DesktopSettingsStore
   secrets: Secrets
+  updates: Updates
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
   origins: string[]
 }
@@ -76,7 +77,7 @@ function isInFront(win: BrowserWindow | null): boolean {
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  const { core, windows, desktop, secrets, origins } = deps
+  const { core, windows, desktop, secrets, updates, origins } = deps
 
   function handle<A extends unknown[], R>(
     channel: string,
@@ -186,7 +187,11 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),
   )
-  handle(IPC.checkForUpdate, () => checkForUpdate())
+  // None of these takes an argument: the page cannot name a version, address or file.
+  handle(IPC.getUpdateState, () => updates.getState())
+  handle(IPC.checkForUpdate, () => updates.check())
+  handle(IPC.installUpdate, () => updates.installNow())
+  handle(IPC.openUpdateDownload, () => updates.openDownload())
 
   core.onStatus((status) => windows.broadcast(IPC.coreStatus, status))
   nativeTheme.on('updated', () => windows.updateChrome())

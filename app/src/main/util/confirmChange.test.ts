@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { DesktopSettings } from '../../shared/ipc'
 import { confirmationFor } from './confirmChange'
 
-const base: DesktopSettings = { tray: false, openAtLogin: false, globalHotkey: '', proxy: '' }
+const base: DesktopSettings = {
+  tray: false,
+  openAtLogin: false,
+  globalHotkey: '',
+  proxy: '',
+  autoUpdate: true,
+}
 
 describe('confirmationFor', () => {
   it('asks for a new proxy and shows its host, not its password', () => {

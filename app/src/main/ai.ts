@@ -193,9 +193,9 @@ export async function aiTranscribe(
     })
   } catch (error) {
     if (error instanceof HttpError && error.kind === 'too-large') {
-      throw new Error('This audio is too large to transcribe (25 MB at most).')
+      throw new Error('This audio is too large to transcribe (25 MB at most).', { cause: error })
     }
-    throw new Error('Could not read this voice message. Try again.')
+    throw new Error('Could not read this voice message. Try again.', { cause: error })
   }
   if (audio.status !== 200) throw new Error('Could not read this voice message. Try again.')
 

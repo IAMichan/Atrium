@@ -48,9 +48,12 @@ async function api(path: string, params: Record<string, string>, key: string): P
     return JSON.parse(result.body.toString('utf8')) as unknown
   } catch (error) {
     if (error instanceof HttpError) {
-      throw new Error('Could not reach GIPHY. Check your connection and try again.')
+      throw new Error('Could not reach GIPHY. Check your connection and try again.', {
+        cause: error,
+      })
     }
-    if (error instanceof SyntaxError) throw new Error('GIPHY sent an answer Atrium cannot read.')
+    if (error instanceof SyntaxError)
+      throw new Error('GIPHY sent an answer Atrium cannot read.', { cause: error })
     throw error
   }
 }
@@ -138,6 +141,7 @@ export async function downloadGif(secrets: Secrets, id: unknown): Promise<ArrayB
         error.kind === 'too-large'
           ? 'That GIF is too large to send.'
           : 'Could not download the GIF. Try again.',
+        { cause: error },
       )
     }
     throw error

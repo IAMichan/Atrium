@@ -1,48 +1,390 @@
-import { app } from 'electron'
+/** Updating the app: which release, how it gets here and how it is installed. */
+import { execFile } from 'node:child_process'
+import { accessSync, constants, createWriteStream, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { app, net, session, shell, type Session } from 'electron'
+import { AppImageUpdater, CancellationToken, NsisUpdater, type AppUpdater } from 'electron-updater'
 import { REPO_URL } from '../shared/repo'
-import type { UpdateInfo } from '../shared/ipc'
-import { HttpError, httpRequest } from './http'
-import { isNewer } from './util/semver'
+import type { UpdateState } from '../shared/ipc'
+import type { CoreSupervisor } from './core'
+import { httpRequest } from './http'
+import { applyProxy, proxyLogin } from './proxy'
+import { detectInstall, type Install } from './util/installType'
+import {
+  cleanStaging,
+  prepareBundle,
+  swapBundle,
+  type Staged,
+  type SwapTools,
+} from './util/macSwap'
+import { pickUpdate, releasesPath, type PickedRelease } from './util/release'
+import {
+  MAX_DOWNLOAD_BYTES,
+  fileHash,
+  isAllowedDownload,
+  metadataName,
+  refuseMetadata,
+  sumFor,
+  testFeed,
+} from './util/updateFiles'
+import { UpdateFlow } from './util/updateFlow'
 import { githubRepo } from './util/urls'
+import { DEV_FLAG } from './util/devFlags'
 
-/** The newest published release when it is newer than this version; null when none or offline. */
-export async function checkForUpdate(): Promise<UpdateInfo | null> {
+const PARTITION = 'electron-updater'
+
+const feed = testFeed(process.argv, process.env)
+/** All an update request says about this computer. */
+const userAgent = (): string => `Atrium/${app.getVersion()}`
+
+/** A folder can be written when a file can really be made in it (Windows permissions lie). */
+function writable(folder: string): boolean {
+  try {
+    accessSync(folder, constants.W_OK)
+    rmSync(mkdtempSync(join(folder, '.atrium-probe-')), { recursive: true })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The newest release that is newer than this version. Throws when GitHub cannot be asked. */
+async function findRelease(): Promise<PickedRelease | null> {
   const repo = githubRepo(REPO_URL)
   if (!repo) return null
-  let result
-  try {
-    result = await httpRequest({
-      url: `https://api.github.com/repos/${repo.owner}/${repo.name}/releases/latest`,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': `Atrium/${app.getVersion()}`,
-      },
-      timeoutMs: 10_000,
-      maxBytes: 1024 * 1024,
-    })
-  } catch (error) {
-    if (error instanceof HttpError) return null
-    throw error
-  }
+  const base = feed ?? `https://api.github.com/repos/${repo.owner}/${repo.name}`
+  const result = await httpRequest({
+    url: `${base}${releasesPath(app.getVersion())}`,
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': userAgent() },
+    timeoutMs: 20_000,
+    maxBytes: 4 * 1024 * 1024,
+  })
+  // No stable release yet.
   if (result.status === 404) return null
-  if (result.status !== 200)
-    throw new Error('Could not check for updates right now. Try again later.')
-  try {
-    const release = JSON.parse(result.body.toString('utf8')) as {
-      tag_name?: unknown
-      html_url?: unknown
-      draft?: unknown
-      prerelease?: unknown
+  if (result.status !== 200) throw new Error(`GitHub answered ${result.status}`)
+  return pickUpdate(JSON.parse(result.body.toString('utf8')), app.getVersion(), REPO_URL)
+}
+
+const fileUrl = (release: PickedRelease, name: string): string =>
+  `${feed ? `${feed}/download` : `${REPO_URL}/releases/download`}/${encodeURIComponent(release.tag)}/${name}`
+
+/** The session of all update downloads: our release files and GitHub's storage, nothing else. */
+async function downloadSession(): Promise<Session> {
+  const ses = session.fromPartition(PARTITION, { cache: false })
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !isAllowedDownload(details.url, REPO_URL, feed) })
+  })
+  await applyProxy(ses)
+  return ses
+}
+
+/** Streams a release file to disk, or returns it as text when no file is given. */
+async function download(
+  url: string,
+  options: { file?: string; limit: number; progress?: (bytes: number) => void },
+): Promise<string> {
+  const ses = await downloadSession()
+  return new Promise((resolve, reject) => {
+    const request = net.request({ url, session: ses, redirect: 'follow' })
+    request.setHeader('User-Agent', userAgent())
+    const out = options.file ? createWriteStream(options.file, { flags: 'wx' }) : null
+    const text: Buffer[] = []
+    let size = 0
+    let idle: NodeJS.Timeout | null = null
+    const fail = (error: Error): void => {
+      if (idle) clearTimeout(idle)
+      request.abort()
+      out?.destroy()
+      reject(error)
     }
-    if (release.draft === true || typeof release.tag_name !== 'string') return null
-    const version = release.tag_name.replace(/^v/, '')
-    const url = `${REPO_URL}/releases/tag/${encodeURIComponent(release.tag_name)}`
-    // Only ever point at our own repository, whatever the answer says.
-    if (typeof release.html_url === 'string' && !release.html_url.startsWith(`${REPO_URL}/`)) {
-      return null
+    const alive = (): void => {
+      if (idle) clearTimeout(idle)
+      idle = setTimeout(() => fail(new Error('The download stalled.')), 60_000)
     }
-    return isNewer(version, app.getVersion()) ? { version, url } : null
-  } catch {
-    return null
+    out?.on('error', fail)
+    request.on('login', (authInfo, callback) => {
+      const login = proxyLogin(authInfo)
+      if (login) callback(login.user, login.password)
+      else callback()
+    })
+    request.on('error', fail)
+    request.on('response', (response) => {
+      if (response.statusCode !== 200) return fail(new Error(`Status ${response.statusCode}`))
+      response.on('data', (chunk: Buffer) => {
+        alive()
+        size += chunk.length
+        if (size > options.limit) return fail(new Error('The download is too large.'))
+        if (out) out.write(chunk)
+        else text.push(chunk)
+        options.progress?.(size)
+      })
+      response.on('error', (error: Error) => fail(error))
+      response.on('aborted', () => fail(new Error('The connection was cut off.')))
+      response.on('end', () => {
+        if (idle) clearTimeout(idle)
+        const done = (): void => resolve(Buffer.concat(text).toString('utf8'))
+        if (out) out.end(done)
+        else done()
+      })
+    })
+    alive()
+    request.end()
+  })
+}
+
+interface Installer {
+  download(release: PickedRelease, progress: (percent: number) => void): Promise<void>
+  /** Installs what was downloaded and quits the app. */
+  install(restart: boolean): Promise<void>
+  cleanUp(): Promise<void>
+}
+
+/** NSIS and AppImage: electron-updater, pointed at the files of the chosen release. */
+class ElectronUpdaterInstaller implements Installer {
+  private updater: AppUpdater | null = null
+  private downloaded: { file: string; sha512: string } | null = null
+
+  constructor(private readonly kind: 'nsis' | 'appimage') {}
+
+  private create(): AppUpdater {
+    if (this.updater) return this.updater
+    // Not electron-updater's own pick: it can mistake an AppImage for a .deb.
+    const updater = this.kind === 'nsis' ? new NsisUpdater() : new AppImageUpdater()
+    updater.logger = null
+    updater.autoDownload = false
+    // This app installs on quit itself, after the core has stopped.
+    updater.autoInstallOnAppQuit = false
+    updater.allowDowngrade = false
+    updater.disableWebInstaller = true
+    // electron-updater gives every install a random id and sends it along. Atrium does not.
+    Object.assign(updater, {
+      stagingUserIdPromise: { value: Promise.resolve('') },
+      isUserWithinRollout: () => true,
+      computeFinalHeaders: (headers: Record<string, string>) => {
+        delete headers['x-user-staging-id']
+        headers['User-Agent'] = userAgent()
+        return headers
+      },
+    })
+    updater.on('login', (authInfo, callback) => {
+      const login = proxyLogin(authInfo)
+      if (login) callback(login.user, login.password)
+      else (callback as () => void)()
+    })
+    updater.on('error', () => undefined)
+    this.updater = updater
+    return updater
+  }
+
+  async download(release: PickedRelease, progress: (percent: number) => void): Promise<void> {
+    if (!release.assets.has(metadataName(process.platform))) {
+      throw new Error('This release has no update information.')
+    }
+    await downloadSession()
+    const updater = this.create()
+    this.downloaded = null
+    updater.setFeedURL({
+      provider: 'generic',
+      url: fileUrl(release, '').replace(/\/$/, ''),
+      // GitHub's storage answers one range at a time.
+      useMultipleRangeRequest: false,
+    })
+    const result = await updater.checkForUpdates()
+    if (!result?.isUpdateAvailable) throw new Error('The release offers no newer version.')
+    const refused = refuseMetadata(result.updateInfo, release.version)
+    if (refused) throw new Error(refused)
+
+    const token = new CancellationToken()
+    const onProgress = (info: { percent: number; transferred: number }): void => {
+      if (info.transferred > MAX_DOWNLOAD_BYTES) token.cancel()
+      else progress(info.percent)
+    }
+    let file = ''
+    const onDone = (event: { downloadedFile: string }): void => {
+      file = event.downloadedFile
+    }
+    updater.on('download-progress', onProgress)
+    updater.on('update-downloaded', onDone)
+    try {
+      await updater.downloadUpdate(token)
+    } finally {
+      updater.removeListener('download-progress', onProgress)
+      updater.removeListener('update-downloaded', onDone)
+    }
+    const wanted = result.updateInfo.files.find((f) => file.endsWith(f.url))
+    if (!file || !wanted) throw new Error('Nothing was downloaded.')
+    this.downloaded = { file, sha512: wanted.sha512 }
+  }
+
+  async install(restart: boolean): Promise<void> {
+    const updater = this.updater
+    const downloaded = this.downloaded
+    if (!updater || !downloaded) throw new Error('Nothing to install.')
+    // The file waited on disk since the download: check it again right before it runs.
+    if ((await fileHash(downloaded.file, 'sha512', 'base64')) !== downloaded.sha512) {
+      await rm(downloaded.file, { force: true })
+      throw new Error('The download changed on disk.')
+    }
+    let failed: Error | null = null
+    const onError = (error: Error): void => {
+      failed = error
+    }
+    updater.on('error', onError)
+    ;(updater as NsisUpdater).quitAndInstall(true, restart)
+    updater.removeListener('error', onError)
+    if (failed) throw failed
+  }
+
+  async cleanUp(): Promise<void> {
+    // Removes the pending folder with the installer of an update that is already in.
+    const updater = this.create() as unknown as {
+      getOrCreateDownloadHelper(): Promise<{ clear(): Promise<void> }>
+    }
+    await (await updater.getOrCreateDownloadHelper()).clear()
+  }
+}
+
+const run = promisify(execFile)
+const tools: SwapTools = {
+  run: async (command, args) => (await run(command, args, { maxBuffer: 1024 * 1024 })).stdout,
+}
+
+/** macOS: the zip of the release, checked and swapped in place (see util/macSwap). */
+class MacInstaller implements Installer {
+  private staged: Staged | null = null
+
+  constructor(private readonly bundle: string) {}
+
+  async download(release: PickedRelease, progress: (percent: number) => void): Promise<void> {
+    const name = `Atrium-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`
+    const size = release.assets.get(name)
+    if (!size || size > MAX_DOWNLOAD_BYTES || !release.assets.has('SHA256SUMS')) {
+      throw new Error('This release has no download for this Mac.')
+    }
+    const sums = await download(fileUrl(release, 'SHA256SUMS'), { limit: 64 * 1024 })
+    const sha256 = sumFor(sums, name)
+    if (!sha256) throw new Error('The release lists no checksum for this file.')
+    this.staged = null
+    this.staged = await prepareBundle(
+      {
+        bundle: this.bundle,
+        version: release.version,
+        current: app.getVersion(),
+        sha256,
+        download: async (file) => {
+          await download(fileUrl(release, name), {
+            file,
+            limit: size,
+            progress: (bytes) => progress((bytes / size) * 100),
+          })
+        },
+      },
+      tools,
+    )
+  }
+
+  async install(restart: boolean): Promise<void> {
+    if (!this.staged) throw new Error('Nothing to install.')
+    await swapBundle(this.bundle, this.staged, tools)
+    // Starts the new bundle at the same path once this process has left, with the same arguments.
+    if (restart) app.relaunch()
+    app.quit()
+  }
+
+  cleanUp(): Promise<void> {
+    return cleanStaging(this.bundle)
+  }
+}
+
+export interface UpdatesDeps {
+  core: CoreSupervisor
+  changed(state: UpdateState): void
+}
+
+export class Updates {
+  private readonly install: Install
+  private readonly flow: UpdateFlow
+
+  constructor(deps: UpdatesDeps) {
+    this.install = detectInstall({
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      execPath: process.execPath,
+      env: process.env,
+      exists: existsSync,
+      writable,
+    })
+    const install = this.install
+    const installer =
+      install.kind === 'manual'
+        ? null
+        : install.kind === 'mac'
+          ? new MacInstaller(install.bundle)
+          : new ElectronUpdaterInstaller(install.kind)
+    this.flow = new UpdateFlow({
+      install,
+      // A copy under test stays offline unless it has its own update server.
+      timed: app.isPackaged && !(process.argv.includes(DEV_FLAG) && !feed),
+      find: findRelease,
+      download: (release, progress) => installer!.download(release, progress),
+      apply: async (_release, restart) => {
+        // The database must be closed and atriumd must not hold its own file.
+        await deps.core.stop()
+        try {
+          await installer!.install(restart)
+        } catch (error) {
+          deps.core.start()
+          throw error
+        }
+      },
+      cleanUp: async () => installer?.cleanUp(),
+      changed: deps.changed,
+    })
+  }
+
+  getState(): UpdateState {
+    return this.flow.getState()
+  }
+
+  setAuto(on: boolean): void {
+    this.flow.setAuto(on)
+  }
+
+  check(): Promise<void> {
+    return this.flow.check()
+  }
+
+  installNow(): Promise<void> {
+    return this.flow.install(true)
+  }
+
+  installsOnQuit(): boolean {
+    return this.flow.installsOnQuit()
+  }
+
+  /** Quitting goes on whether or not the update went in. */
+  async installOnQuit(): Promise<void> {
+    await this.flow.install(false).catch(() => app.quit())
+  }
+
+  async openDownload(): Promise<void> {
+    const release = this.flow.found
+    if (!release) return
+    const install = this.install
+    const file =
+      install.kind === 'manual'
+        ? install.file
+        : install.kind === 'mac'
+          ? `Atrium-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg`
+          : null
+    // Addresses are built here from our repository and a checked tag, never taken from outside.
+    await shell.openExternal(
+      file && release.assets.has(file)
+        ? `${REPO_URL}/releases/download/${encodeURIComponent(release.tag)}/${file}`
+        : release.url,
+    )
   }
 }

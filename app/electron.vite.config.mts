@@ -23,7 +23,11 @@ function cspMeta(): Plugin {
 }
 
 export default defineConfig({
-  main: { plugins: [externalizeDepsPlugin()], resolve: { alias } },
+  // No node_modules are packaged: what the main process needs at run time is bundled into it.
+  main: {
+    plugins: [externalizeDepsPlugin({ exclude: ['electron-updater'] })],
+    resolve: { alias },
+  },
   preload: { plugins: [externalizeDepsPlugin()], resolve: { alias } },
   renderer: {
     build: { minify: true },

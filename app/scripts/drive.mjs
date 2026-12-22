@@ -49,18 +49,56 @@ export async function launch({
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   })
+  let ended = ''
+  child.on('error', (error) => (ended = error.message))
+  child.on('exit', (code, signal) => (ended ||= `the app stopped with ${signal ?? `code ${code}`}`))
 
+  const page = await attach(port, timeout, () => ended).catch((error) => {
+    child.kill()
+    throw error
+  })
+  const { send } = page
+
+  Object.assign(page, {
+    pid: child.pid,
+    profile,
+    /** Resolves when the app has left. */
+    exited: new Promise((resolve) => child.once('exit', resolve)),
+    async close() {
+      const gone = new Promise((resolve) => child.once('exit', resolve))
+      void send('Browser.close').catch(() => undefined)
+      await Promise.race([gone, sleep(5000)])
+      child.kill()
+      await sleep(500)
+      if (own) return
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 })
+      } catch (error) {
+        // A virus scanner can hold a file for a while; a left-over folder is no failed test.
+        console.warn(`could not remove ${profile}: ${error.code}`)
+      }
+    },
+  })
+  return page
+}
+
+/** Drives an app that already listens on this DevTools port. */
+export async function attach(port, timeout = 20_000, ended = () => '') {
   let target
+  let seen = []
   for (let i = 0; i < timeout / 200 && !target; i += 1) {
     await sleep(200)
     const list = await fetch(`http://127.0.0.1:${port}/json`)
       .then((r) => r.json())
       .catch(() => [])
+    seen = list.map((t) => `${t.type} ${t.url}`)
     target = list.find((t) => t.type === 'page' && t.url.startsWith('atrium://'))
   }
   if (!target) {
-    child.kill()
-    throw new Error('The app window did not open')
+    const state = ended() || 'the app is still running'
+    throw new Error(
+      `The app window did not open in ${timeout / 1000} s (${state}; pages: ${seen.join(', ') || 'none'})`,
+    )
   }
 
   const socket = new WebSocket(target.webSocketDebuggerUrl)
@@ -71,6 +109,13 @@ export async function launch({
   let id = 0
   const pending = new Map()
   const problems = []
+  // A call that is still open when the app leaves never gets an answer, so say so.
+  const closed = () => socket.readyState !== WebSocket.OPEN
+  const gone = () => new Error('the app closed')
+  socket.onclose = () => {
+    for (const { reject } of pending.values()) reject(gone())
+    pending.clear()
+  }
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data)
     if (message.id) {
@@ -88,6 +133,7 @@ export async function launch({
   }
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (closed()) return reject(gone())
       id += 1
       pending.set(id, { resolve, reject })
       socket.send(JSON.stringify({ id, method, params }))
@@ -106,9 +152,8 @@ export async function launch({
     return result.value
   }
 
-  const page = {
-    pid: child.pid,
-    profile,
+  return {
+    send,
     problems,
     evaluate,
     sleep,
@@ -116,6 +161,7 @@ export async function launch({
       const end = Date.now() + timeout
       while (Date.now() < end) {
         if (await evaluate(`!!(${expression})`).catch(() => false)) return
+        if (closed()) throw gone()
         await sleep(50)
       }
       throw new Error(`Timed out waiting for ${expression}`)
@@ -162,20 +208,5 @@ export async function launch({
       const { data } = await send('Page.captureScreenshot', { format: 'png' })
       writeFileSync(file, Buffer.from(data, 'base64'))
     },
-    async close() {
-      const gone = new Promise((resolve) => child.once('exit', resolve))
-      void send('Browser.close').catch(() => undefined)
-      await Promise.race([gone, sleep(5000)])
-      child.kill()
-      await sleep(500)
-      if (own) return
-      try {
-        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 })
-      } catch (error) {
-        // A virus scanner can hold a file for a while; a left-over folder is no failed test.
-        console.warn(`could not remove ${profile}: ${error.code}`)
-      }
-    },
   }
-  return page
 }
