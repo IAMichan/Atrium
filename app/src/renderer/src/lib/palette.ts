@@ -3,7 +3,7 @@
  * step) so the first paint is right before any script runs; the accent maths here needs them.
  */
 export type Scheme = 'light' | 'dark'
-export type Variant = 'default' | 'warm' | 'dim' | 'black' | 'infaris'
+export type Variant = 'default' | 'warm' | 'dim' | 'black' | 'infaris' | 'zinc'
 
 export interface Palette {
   scheme: Scheme
@@ -156,21 +156,90 @@ export const PALETTES: Record<string, Palette> = {
       warn: '#b65200',
     },
   },
+  // Black or near-white with neutral greys and one blue, in the manner of T3 Code.
+  zinc: {
+    scheme: 'dark',
+    variant: 'zinc',
+    tokens: {
+      ...dark,
+      bg: '#000000',
+      rail: '#000000',
+      'rail-active': '#1b1b1b',
+      border: '#1f1f1f',
+      'border-strong': '#2e2e2e',
+      text: '#f5f5f5',
+      soft: '#c4c4c4',
+      muted: '#a1a1a1',
+      field: '#191a1d',
+      hover: '#131314',
+      bubble: '#1e1e1e',
+      danger: '#ff6467',
+      'danger-soft': '#260e0f',
+      ok: '#00d492',
+      warn: '#ffb900',
+    },
+  },
+  'zinc-light': {
+    scheme: 'light',
+    variant: 'zinc',
+    tokens: {
+      ...light,
+      bg: '#fcfcfc',
+      rail: '#fafafa',
+      'rail-active': '#ffffff',
+      border: '#e4e4e7',
+      'border-strong': '#d4d4d8',
+      text: '#18181b',
+      soft: '#3f3f46',
+      muted: '#63636c',
+      field: '#f4f4f5',
+      hover: '#f4f4f5',
+      bubble: '#ebebed',
+      danger: '#c10007',
+      'danger-soft': '#fdf0f0',
+      ok: '#007a55',
+      warn: '#bb4d00',
+    },
+  },
 }
 
-/** The accent and corners that belong to the Infaris look. */
+/** The accents that belong to the Infaris and Zinc looks. */
 export const INFARIS_ACCENT = '#e5382b'
+export const ZINC_ACCENT = '#1b4ed8'
 
-export type PaletteId = 'light' | 'warm' | 'dark' | 'dim' | 'black' | 'infaris' | 'infaris-light'
+/** With its own accent, a look uses these exact fills instead of derived ones. */
+export const OWN_FILLS: Partial<
+  Record<Variant, { accent: string } & Record<Scheme, { accent: string; hover: string }>>
+> = {
+  infaris: {
+    accent: INFARIS_ACCENT,
+    light: { accent: INFARIS_ACCENT, hover: '#d12f22' },
+    dark: { accent: INFARIS_ACCENT, hover: '#d12f22' },
+  },
+  zinc: {
+    accent: ZINC_ACCENT,
+    light: { accent: ZINC_ACCENT, hover: '#325fdc' },
+    dark: { accent: '#346bf1', hover: '#2f60d9' },
+  },
+}
+
+export type PaletteId =
+  'light' | 'warm' | 'dark' | 'dim' | 'black' | 'infaris' | 'infaris-light' | 'zinc' | 'zinc-light'
 
 /** The palette for a resolved scheme and the variant the user chose for it. */
 export function paletteFor(scheme: Scheme, variant: Variant): Palette {
   const id =
     scheme === 'light'
-      ? ({ warm: 'warm', infaris: 'infaris-light' } as Partial<Record<Variant, PaletteId>>)[variant]
-      : ({ dim: 'dim', black: 'black', infaris: 'infaris' } as Partial<Record<Variant, PaletteId>>)[
-          variant
-        ]
+      ? (
+          { warm: 'warm', infaris: 'infaris-light', zinc: 'zinc-light' } as Partial<
+            Record<Variant, PaletteId>
+          >
+        )[variant]
+      : (
+          { dim: 'dim', black: 'black', infaris: 'infaris', zinc: 'zinc' } as Partial<
+            Record<Variant, PaletteId>
+          >
+        )[variant]
   return PALETTES[id ?? scheme] as Palette
 }
 

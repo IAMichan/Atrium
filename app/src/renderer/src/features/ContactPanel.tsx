@@ -1,3 +1,4 @@
+import { AccountTag } from '@/components/AccountTag'
 import {
   Bell,
   BellOff,
@@ -132,7 +133,7 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
       {dm && contact && (
         <section>
           <h3 className="section-label">Accounts</h3>
-          <Identities contact={contact} />
+          <Identities contact={contact} chats={conversation.chats} />
           <button className="link-btn panel-merge" onClick={() => openDialog({ type: 'merge' })}>
             <UserPlus size={14} aria-hidden="true" /> Merge with another contact
           </button>
@@ -330,7 +331,7 @@ function DisappearingRow(props: {
   )
 }
 
-function Identities({ contact }: { contact: Contact }) {
+function Identities({ contact, chats }: { contact: Contact; chats: Chat[] }) {
   const canSplit = contact.identities.length > 1
   return (
     <ul className="identities">
@@ -338,6 +339,10 @@ function Identities({ contact }: { contact: Contact }) {
         <Identity
           key={`${identity.account_id}:${identity.remote_id}`}
           network={identity.network}
+          // The account of yours this person writes with here: the one of the open chat.
+          accountId={
+            chats.find((c) => c.network === identity.network)?.account_id ?? identity.account_id
+          }
           name={identity.name}
           handle={identity.handle}
           onUnmerge={
@@ -359,6 +364,7 @@ function Identities({ contact }: { contact: Contact }) {
 
 function Identity(props: {
   network: string
+  accountId: string
   name: string
   handle?: string
   onUnmerge?: () => void
@@ -374,6 +380,7 @@ function Identity(props: {
           {networkName}
           {props.handle && props.handle !== shown ? ` · ${props.handle}` : ''}
         </span>
+        <AccountTag accountId={props.accountId} />
       </span>
       {props.onUnmerge && (
         <button

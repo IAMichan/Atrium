@@ -1,3 +1,5 @@
+import { AccountTag } from '@/components/AccountTag'
+import { viaName } from '@/lib/accounts'
 import {
   Check,
   ChevronDown,
@@ -201,6 +203,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const mediaPicker = useRef<HTMLInputElement>(null)
   const emojiButton = useRef<HTMLButtonElement>(null)
   const network = useNetwork(chat.network)
+  // "WhatsApp · Work" when there are several WhatsApp accounts: which one this goes out from.
+  const via = useStore((s) => viaName(s.accounts, chat.account_id, network.name))
   const typing = useTypingSignal(chat, typingAllowed)
   const recorder = useRecorder()
   const {
@@ -567,13 +571,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const placeholder =
     files.length > 0
       ? 'Add a caption'
-      : merged
-        ? `Message ${who} via ${network.name}`
+      : merged || via !== network.name
+        ? `Message ${who} via ${via}`
         : `Message ${who}`
 
   return (
     <div className="composer-wrap" ref={root}>
-      {dragging && <div className="drop-hint">Drop to send via {network.name}</div>}
+      {dragging && <div className="drop-hint">Drop to send via {via}</div>}
       <ScheduledStrip chatIds={conversation.chatIds} />
       {incognito && <PrivateLine conversationKey={key} />}
       {note && (
@@ -725,11 +729,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
                   <button
                     type="button"
                     className="via"
-                    aria-label={`Send via ${network.name}, change`}
-                    title={`Sending via ${network.name}`}
+                    aria-label={`Send via ${via}, change`}
+                    title={`Sending via ${via}`}
                     {...p}
                   >
                     <NetworkBadge id={chat.network} size={16} />
+                    <AccountTag accountId={chat.account_id} dot />
                     <ChevronDown size={13} aria-hidden="true" />
                   </button>
                 )}
@@ -888,6 +893,7 @@ function ViaItem(props: { chat: Chat; selected: boolean; onPick: () => void }) {
   const { chat, selected, onPick } = props
   const { name } = useNetwork(chat.network)
   const account = useStore((s) => s.accounts[chat.account_id])
+  const via = useStore((s) => viaName(s.accounts, chat.account_id, name))
   return (
     <button
       type="button"
@@ -895,7 +901,8 @@ function ViaItem(props: { chat: Chat; selected: boolean; onPick: () => void }) {
       onClick={onPick}
       aria-current={selected || undefined}
     >
-      <NetworkBadge id={chat.network} size={16} /> {name}
+      <NetworkBadge id={chat.network} size={16} /> <AccountTag accountId={chat.account_id} dot />{' '}
+      {via}
       <span className="hint">
         {selected ? <Check size={14} aria-label="Selected" /> : account?.handle}
       </span>

@@ -12,8 +12,8 @@ const MAX_LENGTH = 400
 
 const CHOICES = {
   theme: ['system', 'light', 'dark'],
-  light: ['default', 'warm', 'infaris'],
-  dark: ['default', 'dim', 'black', 'infaris'],
+  light: ['default', 'warm', 'infaris', 'zinc'],
+  dark: ['default', 'dim', 'black', 'infaris', 'zinc'],
   text: ['small', 'normal', 'large', 'huge'],
   density: ['comfortable', 'compact'],
   messages: ['bubbles', 'flat'],

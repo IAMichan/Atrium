@@ -118,6 +118,8 @@ export interface UiState {
   settingsSection: SettingsSection
   tab: InboxTab
   networkFilter: NetworkID | null
+  /** One account of the filtered network, when the user has several there. */
+  accountFilter: string | null
   labelFilter: string | null
   activeKey: string | null
   /** Unread count when the active conversation was opened; places the "New" divider. */
@@ -167,7 +169,8 @@ export interface Actions {
   signIn(network: NetworkID): void
   openSettings(section?: SettingsSection): void
   setTab(tab: InboxTab): void
-  setNetworkFilter(network: NetworkID | null): void
+  /** Shows one network only, or with an account only that account of it. */
+  setNetworkFilter(network: NetworkID | null, account?: string | null): void
   setLabelFilter(label: string | null): void
   setPanelOpen(open: boolean): void
   setPaletteOpen(open: boolean): void

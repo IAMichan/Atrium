@@ -55,7 +55,12 @@ export function createUiActions(set: Set, get: Get): UiActions {
         .then((page) => get().adoptChats(page.chats))
         .catch(() => get().showToast('Could not load archived chats', { tone: 'error' }))
     },
-    setNetworkFilter: (networkFilter) => set({ networkFilter, view: 'inbox' }),
+    setNetworkFilter: (networkFilter, account) =>
+      set({
+        networkFilter,
+        accountFilter: networkFilter ? (account ?? null) : null,
+        view: 'inbox',
+      }),
     setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox' }),
     setPanelOpen: (panelOpen) => {
       set({ panelOpen, side: null })

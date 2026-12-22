@@ -107,7 +107,7 @@ func (in *intent) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.Eve
 		if err != nil {
 			return nil
 		}
-		if in.mx.isSelf(ctx, in.ghost, "") {
+		if in.mx.isSelf(ctx, in.ghost, in.mx.receiverOf(ctx, roomID)) {
 			return nil
 		}
 		if err = in.mx.m.store.SetReceipt(ctx, chatID, string(in.ghost), ts, readTime(readAt)); err != nil {

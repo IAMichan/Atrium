@@ -147,8 +147,13 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
       }
       const key = conversationKeyOfChat(get(), chatId)
       if (!key) return
-      const filter = get().networkFilter
-      if (filter && get().chats[chatId]?.network !== filter) set({ networkFilter: null })
+      const { networkFilter, accountFilter } = get()
+      const chat = get().chats[chatId]
+      if (
+        (networkFilter && chat?.network !== networkFilter) ||
+        (accountFilter && chat?.account_id !== accountFilter)
+      )
+        set({ networkFilter: null, accountFilter: null })
       get().openConversation(key)
     },
 

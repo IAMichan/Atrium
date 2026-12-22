@@ -1,3 +1,4 @@
+import { accountLabel, sharesNetwork } from '@/lib/accounts'
 import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -347,8 +348,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         ) {
           const key = conversationKeyOfChat(state, chat.id) ?? ''
           playSound(state.prefs.chats[key]?.sound ?? state.prefs.sound)
+          // With two accounts on one network, the title says which one the message came in on.
+          const account = state.accounts[chat.account_id]
           window.atrium?.notify({
-            title: chat.title,
+            title:
+              account && sharesNetwork(state.accounts, account)
+                ? `${chat.title} · ${accountLabel(account)}`
+                : chat.title,
             body: notificationText(message, state.prefs.notificationPreview),
             chatId: chat.id,
           })

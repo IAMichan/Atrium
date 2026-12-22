@@ -1,8 +1,10 @@
 import { CircleDashed, Inbox, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Account } from '@/api/types'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
+import { accountLabel, accountMark } from '@/lib/accounts'
 import { isMuted, isSnoozed } from '@/lib/chats'
 import { accountLevel, accountStatusText } from '@/lib/health'
 import { keysOf, showCombo } from '@/lib/hotkeys'
@@ -16,6 +18,23 @@ import { useStatusGroups } from './Status'
 interface Tip {
   text: string
   top: number
+}
+
+interface RailNetwork {
+  id: string
+  /** Set when the network has several accounts and this button is for one of them. */
+  account: string | null
+  name: string
+  /** The first letter of the account, to tell its button apart. */
+  mark: string
+  /** The colour of the account, the same as everywhere else it is shown. */
+  color?: string
+  problem: string | null
+}
+
+function initialOf(label: string): string {
+  const letter = [...label.replace(/^[^\p{L}\p{N}]+/u, '')][0] ?? ''
+  return letter.toLocaleUpperCase()
 }
 
 interface ButtonProps {
@@ -83,6 +102,7 @@ export function Rail() {
   const labels = useStore((s) => s.labels)
   const chats = useStore((s) => s.chats)
   const networkFilter = useStore((s) => s.networkFilter)
+  const accountFilter = useStore((s) => s.accountFilter)
   const labelFilter = useStore((s) => s.labelFilter)
   const view = useStore((s) => s.view)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
@@ -102,15 +122,38 @@ export function Rail() {
     setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }))
   }, [])
 
+  // One button per network; a network with several accounts gets one per account, so each can be
+  // read on its own.
   const networkList = useMemo(() => {
-    const byNetwork = new Map<string, string | null>()
+    const byNetwork = new Map<string, Account[]>()
     for (const account of Object.values(accounts)) {
-      const name = networkInfo(networks, account.network).name
-      const problem =
-        accountLevel(account) === 'warn' ? accountStatusText(account, name, now) : null
-      byNetwork.set(account.network, byNetwork.get(account.network) ?? problem)
+      const list = byNetwork.get(account.network)
+      if (list) list.push(account)
+      else byNetwork.set(account.network, [account])
     }
-    return [...byNetwork.entries()].map(([id, problem]) => ({ id, problem }))
+    const out: RailNetwork[] = []
+    for (const [id, list] of byNetwork) {
+      const name = networkInfo(networks, id).name
+      const problemOf = (account: Account): string | null =>
+        accountLevel(account) === 'warn' ? accountStatusText(account, name, now) : null
+      if (list.length === 1) {
+        out.push({ id, account: null, name, mark: '', problem: problemOf(list[0] as Account) })
+        continue
+      }
+      list.sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0) || a.id.localeCompare(b.id))
+      for (const account of list) {
+        const label = accountLabel(account)
+        out.push({
+          id,
+          account: account.id,
+          name: label ? `${name} · ${label}` : name,
+          mark: initialOf(label),
+          color: accountMark(accounts, account.id)?.color,
+          problem: problemOf(account),
+        })
+      }
+    }
+    return out
   }, [accounts, networks, now])
 
   const labelList = useMemo(
@@ -121,6 +164,7 @@ export function Rail() {
 
   const unread = useMemo(() => {
     const byNetwork = new Map<string, number>()
+    const byAccount = new Map<string, number>()
     const byLabel = new Map<string, number>()
     let total = 0
     for (const chat of Object.values(chats)) {
@@ -129,9 +173,10 @@ export function Rail() {
       if (chat.request || chat.low_priority || isStatusChat(chat)) continue
       total += 1
       byNetwork.set(chat.network, (byNetwork.get(chat.network) ?? 0) + 1)
+      byAccount.set(chat.account_id, (byAccount.get(chat.account_id) ?? 0) + 1)
       for (const id of chat.labels) byLabel.set(id, (byLabel.get(id) ?? 0) + 1)
     }
-    return { total, byNetwork, byLabel }
+    return { total, byNetwork, byAccount, byLabel }
   }, [chats, now])
 
   const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
@@ -185,20 +230,25 @@ export function Rail() {
             onTip={setTip}
           />
         )}
-        {networkList.map(({ id, problem }) => {
-          const { name } = networkInfo(networks, id)
+        {networkList.map(({ id, account, name, mark, color, problem }) => {
+          const pressed = inbox && networkFilter === id && accountFilter === account
           return (
             <RailButton
-              key={id}
+              key={account ?? id}
               label={name}
               tip={problem ?? name}
-              pressed={inbox && networkFilter === id}
-              unread={unread.byNetwork.get(id)}
+              pressed={pressed}
+              unread={account ? unread.byAccount.get(account) : unread.byNetwork.get(id)}
               warn={!!problem}
-              onClick={() => setNetworkFilter(networkFilter === id && inbox ? null : id)}
+              onClick={() => (pressed ? setNetworkFilter(null) : setNetworkFilter(id, account))}
               onTip={setTip}
             >
               <NetworkBadge id={id} size={24} />
+              {mark && (
+                <span className="rail-account" style={{ background: color }} aria-hidden="true">
+                  {mark}
+                </span>
+              )}
             </RailButton>
           )
         })}

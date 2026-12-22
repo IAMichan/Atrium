@@ -1,3 +1,4 @@
+import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
@@ -531,6 +532,16 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'network filter',
       run: () => s.setNetworkFilter(id),
     })
+    const several = Object.values(s.accounts).filter((a) => a.network === id)
+    if (several.length < 2) continue
+    for (const account of several) {
+      commands.push({
+        id: `account-${account.id}`,
+        label: `Show only ${viaName(s.accounts, account.id, name)}`,
+        keywords: 'account network filter',
+        run: () => s.setNetworkFilter(id, account.id),
+      })
+    }
   }
   for (const label of Object.values(s.labels)) {
     commands.push({

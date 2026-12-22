@@ -1,3 +1,4 @@
+import { AccountTag } from '@/components/AccountTag'
 import {
   Archive,
   ArchiveRestore,
@@ -28,7 +29,7 @@ import { mergeTimeline } from '@/store/selectors'
 import { useNarrow } from '@/hooks/useNarrow'
 import { Composer } from './Composer'
 import { ContactPanel } from './ContactPanel'
-import { accountLabel } from '@/lib/accounts'
+import { accountLabel, viaName } from '@/lib/accounts'
 import { useMembers } from './members'
 import { ChatMenu } from './RowMenu'
 import { Sheet } from './Sheet'
@@ -209,7 +210,16 @@ function useSubtitle(conversation: Convo): string {
   )
   const names = conversation.networks.map((id) => networkInfo(networks, id).name)
   if (typing) return group ? `${typing} is typing…` : 'typing…'
-  if (conversation.chats.length > 1) return `${joinNames(names)}, merged`
+  if (conversation.chats.length > 1) {
+    const ways = [
+      ...new Set(
+        conversation.chats.map((c) =>
+          viaName(accounts, c.account_id, networkInfo(networks, c.network).name),
+        ),
+      ),
+    ]
+    return `${joinNames(ways)}, merged`
+  }
   const kind = { dm: '', group: 'Group on ', channel: 'Channel on ', status: '' }[conversation.kind]
   const account = accounts[primary?.account_id ?? '']
   const sameNetwork = Object.values(accounts).filter((a) => a.network === account?.network).length
@@ -261,7 +271,12 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
         />
         <span className="chat-title">
           <h2 className="truncate">{title}</h2>
-          <span className="truncate">{subtitle}</span>
+          <span className="truncate">
+            {[...new Set(conversation.chats.map((c) => c.account_id))].map((id) => (
+              <AccountTag key={id} accountId={id} dot />
+            ))}
+            {subtitle}
+          </span>
         </span>
       </button>
       {conversation.chats.length > 1 && (
@@ -273,6 +288,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
             <LaneButton
               key={chat.id}
               network={chat.network}
+              accountId={chat.account_id}
               pressed={lane === chat.id}
               onClick={() => onLane(chat.id)}
             />
@@ -364,8 +380,14 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
   )
 }
 
-function LaneButton(props: { network: string; pressed: boolean; onClick: () => void }) {
-  const { name } = useNetwork(props.network)
+function LaneButton(props: {
+  network: string
+  accountId: string
+  pressed: boolean
+  onClick: () => void
+}) {
+  const network = useNetwork(props.network)
+  const name = useStore((s) => viaName(s.accounts, props.accountId, network.name))
   return (
     <button
       className="lane"
@@ -375,6 +397,7 @@ function LaneButton(props: { network: string; pressed: boolean; onClick: () => v
       onClick={props.onClick}
     >
       <NetworkBadge id={props.network} size={16} />
+      <AccountTag accountId={props.accountId} dot />
     </button>
   )
 }
