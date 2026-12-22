@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/IAMichan/atrium/core/internal/infarisauth"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
 )
 
@@ -80,7 +81,7 @@ type server struct {
 }
 
 func newServer(base, token string) *server {
-	return &server{base: base, token: token, hc: &http.Client{Timeout: 40 * time.Second}}
+	return &server{base: base, token: token, hc: &http.Client{Timeout: 40 * time.Second, CheckRedirect: infarisauth.SameHost}}
 }
 
 func (s *server) do(ctx context.Context, method, path string, in, out any, hdr ...string) error {

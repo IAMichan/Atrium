@@ -42,7 +42,7 @@ func NewVerifier(projectURL string) (*Verifier, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Verifier{base: base, ref: ref, hc: &http.Client{Timeout: 10 * time.Second}}, nil
+	return &Verifier{base: base, ref: ref, hc: &http.Client{Timeout: 10 * time.Second, CheckRedirect: SameHost}}, nil
 }
 
 // URL is the project URL, which is also the issuer.

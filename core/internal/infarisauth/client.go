@@ -69,7 +69,16 @@ func NewClient(projectURL, key string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{base: base, key: key, hc: &http.Client{Timeout: 20 * time.Second}}, nil
+	return &Client{base: base, key: key, hc: &http.Client{Timeout: 20 * time.Second, CheckRedirect: SameHost}}, nil
+}
+
+// SameHost is a CheckRedirect that stays on the host that was asked. Otherwise a server
+// could send the core, and the token it carries, to any address this computer can reach.
+func SameHost(req *http.Request, via []*http.Request) error {
+	if first := via[0].URL; req.URL.Host != first.Host || req.URL.Scheme != first.Scheme || len(via) >= 5 {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 // Settings are the public settings of a project.
