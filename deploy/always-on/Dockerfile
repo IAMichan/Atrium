@@ -13,7 +13,8 @@ COPY core/third_party ./third_party
 RUN go mod download
 COPY core/ ./
 ENV CGO_ENABLED=0
-RUN go build -trimpath -ldflags="-s -w" -o /out/atriumd ./cmd/atriumd \
+# nodynamic: without it the WebP library makes the program need a system linker, which scratch has not.
+RUN go build -trimpath -tags nodynamic -ldflags="-s -w" -o /out/atriumd ./cmd/atriumd \
  && mkdir -p /out/data /out/tmp && chown 10001:10001 /out/data && chmod 700 /out/data && chmod 1777 /out/tmp
 
 FROM scratch
