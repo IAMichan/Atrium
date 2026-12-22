@@ -2,7 +2,7 @@
 # repository root:
 #   docker build -t atrium-sync core
 #
-# The image holds one static binary and nothing else. It runs as a normal user,
+# The image holds one static binary and the root certificates. It runs as a normal user,
 # works with a read-only root filesystem, and writes only to /data (the volume)
 # and /tmp (a tmpfs).
 
@@ -19,6 +19,8 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/atrium-sync ./cmd/atrium-sync \
  && mkdir -p /out/data && chown 10001:10001 /out/data && chmod 700 /out/data
 
 FROM scratch
+# Checking a sign-in fetches the keys of Infaris Auth over https.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/atrium-sync /atrium-sync
 COPY --from=build --chown=10001:10001 /out/data /data
 USER 10001:10001

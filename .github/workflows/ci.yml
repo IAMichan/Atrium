@@ -222,6 +222,7 @@ jobs:
             return 1
           }
           healthy
+          docker cp sync:/etc/ssl/certs/ca-certificates.crt - > /dev/null # to reach Infaris Auth
           docker run --rm -v sync-data:/data:ro busybox ls /data | tee files.txt
           test -s files.txt
           docker restart sync
