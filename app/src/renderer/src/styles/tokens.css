@@ -204,6 +204,52 @@
   --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 64px rgba(0, 0, 0, 0.8);
 }
 
+:root[data-theme='dark'][data-variant='infaris'] {
+  --bg: #0b0a08;
+  --rail: #191714;
+  --rail-active: #282623;
+  --border: #2a2825;
+  --border-strong: #45413d;
+  --text: #fbfaf8;
+  --soft: #c9c5bf;
+  --muted: #a4a09c;
+  --field: #211f1c;
+  --hover: #211f1c;
+  --bubble: #211f1c;
+  --danger: #ff7172;
+  --danger-soft: #2c1513;
+  --ok: #00d492;
+  --warn: #ffb900;
+  --scrim: rgba(11, 10, 8, 0.7);
+  --shadow-xs: none;
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'][data-variant='infaris'] {
+  --bg: #fefdfb;
+  --rail: #fcf9f7;
+  --rail-active: #fffffe;
+  --border: #e7e5e2;
+  --border-strong: #cfccc6;
+  --text: #0c0a08;
+  --soft: #4a4743;
+  --muted: #68645f;
+  --field: #f2efec;
+  --hover: #f6f4f2;
+  --bubble: #f6f4f2;
+  --danger: #c41d1f;
+  --danger-soft: #fdf1f0;
+  --ok: #008154;
+  --warn: #b65200;
+  --scrim: rgba(12, 10, 8, 0.36);
+  --shadow-xs: none;
+  --shadow-sm: 0 0 0 1px #e7e5e2;
+  --shadow-pop: 0 0 0 1px #e7e5e2, 0 8px 20px rgba(12, 10, 8, 0.1);
+  --shadow-dialog: 0 0 0 1px #e7e5e2, 0 16px 48px rgba(12, 10, 8, 0.18);
+}
+
 /* First paint before the script has set data-theme: follow the system, no flash. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {

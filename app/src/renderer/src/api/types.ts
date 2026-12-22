@@ -108,9 +108,12 @@ export interface MessagePreview {
   is_me: boolean
   text: string
   timestamp: number
+  /** How far your own message got; absent for messages of others. */
+  status?: MessageStatus
 }
 
-export type ChatKind = 'dm' | 'group' | 'channel'
+/** 'status' collects the updates of everyone on an account; it is not a conversation. */
+export type ChatKind = 'dm' | 'group' | 'channel' | 'status'
 
 export interface Chat {
   id: string
@@ -207,6 +210,16 @@ export interface Receipt {
   name: string
   avatar_url?: string
   read_up_to: number
+  /** When they read that message, if the network said so. */
+  read_at?: number
+}
+
+export interface MessageRead {
+  person_id: string
+  name: string
+  avatar_url?: string
+  /** Absent when it is known that they read it, but not when. */
+  read_at?: number
 }
 
 export interface LabelHours {

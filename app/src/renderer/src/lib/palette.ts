@@ -3,7 +3,7 @@
  * step) so the first paint is right before any script runs; the accent maths here needs them.
  */
 export type Scheme = 'light' | 'dark'
-export type Variant = 'default' | 'warm' | 'dim' | 'black'
+export type Variant = 'default' | 'warm' | 'dim' | 'black' | 'infaris'
 
 export interface Palette {
   scheme: Scheme
@@ -111,14 +111,67 @@ export const PALETTES: Record<string, Palette> = {
       'danger-soft': '#240f11',
     },
   },
+  // Warm graphite and paper of the Infaris house style, for its red accent.
+  infaris: {
+    scheme: 'dark',
+    variant: 'infaris',
+    tokens: {
+      ...dark,
+      bg: '#0b0a08',
+      rail: '#191714',
+      'rail-active': '#282623',
+      border: '#2a2825',
+      'border-strong': '#45413d',
+      text: '#fbfaf8',
+      soft: '#c9c5bf',
+      muted: '#a4a09c',
+      field: '#211f1c',
+      hover: '#211f1c',
+      bubble: '#211f1c',
+      danger: '#ff7172',
+      'danger-soft': '#2c1513',
+      ok: '#00d492',
+      warn: '#ffb900',
+    },
+  },
+  'infaris-light': {
+    scheme: 'light',
+    variant: 'infaris',
+    tokens: {
+      ...light,
+      bg: '#fefdfb',
+      rail: '#fcf9f7',
+      'rail-active': '#fffffe',
+      border: '#e7e5e2',
+      'border-strong': '#cfccc6',
+      text: '#0c0a08',
+      soft: '#4a4743',
+      muted: '#68645f',
+      field: '#f2efec',
+      hover: '#f6f4f2',
+      bubble: '#f6f4f2',
+      danger: '#c41d1f',
+      'danger-soft': '#fdf1f0',
+      ok: '#008154',
+      warn: '#b65200',
+    },
+  },
 }
 
-export type PaletteId = 'light' | 'warm' | 'dark' | 'dim' | 'black'
+/** The accent and corners that belong to the Infaris look. */
+export const INFARIS_ACCENT = '#e5382b'
+
+export type PaletteId = 'light' | 'warm' | 'dark' | 'dim' | 'black' | 'infaris' | 'infaris-light'
 
 /** The palette for a resolved scheme and the variant the user chose for it. */
 export function paletteFor(scheme: Scheme, variant: Variant): Palette {
-  if (scheme === 'light') return PALETTES[variant === 'warm' ? 'warm' : 'light'] as Palette
-  return PALETTES[variant === 'dim' ? 'dim' : variant === 'black' ? 'black' : 'dark'] as Palette
+  const id =
+    scheme === 'light'
+      ? ({ warm: 'warm', infaris: 'infaris-light' } as Partial<Record<Variant, PaletteId>>)[variant]
+      : ({ dim: 'dim', black: 'black', infaris: 'infaris' } as Partial<Record<Variant, PaletteId>>)[
+          variant
+        ]
+  return PALETTES[id ?? scheme] as Palette
 }
 
 export interface AccentPreset {

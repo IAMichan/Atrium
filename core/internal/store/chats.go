@@ -29,7 +29,7 @@ SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.ot
 	COALESCE(c.muted_until, 0), COALESCE(c.snoozed_until, 0),
 	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only,
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
-	lm.sender_name, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted`
+	lm.sender_name, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status`
 
 const chatJoins = `
 LEFT JOIN identities i ON i.network = c.network AND i.remote_id = c.other_remote_id AND c.kind = 'dm'
@@ -44,7 +44,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 	var avatar, contactName, contactAvatar string
 	var archived, pinned, low, mentionsOnly, request, blocked, readOnly int
 	var caps, labels string
-	var lmSender, lmText, lmKind, lmAtt sql.NullString
+	var lmSender, lmText, lmKind, lmAtt, lmStatus sql.NullString
 	var lmMe, lmDeleted sql.NullInt64
 	var lmTS sql.NullInt64
 	err := sc.Scan(&c.ID, &c.RoomID, &c.AccountID, &c.Network, &c.Kind, &c.Title, &avatar, &c.OtherRemoteID,
@@ -52,7 +52,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		&c.UnreadCount, &c.Mentions, &c.LastActivityAt, &archived, &pinned, &low,
 		&c.MutedUntil, &c.SnoozedUntil,
 		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &labels,
-		&lmSender, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted)
+		&lmSender, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +89,9 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 			text = attachmentLabel(lmAtt.String)
 		}
 		c.LastMessage = &model.MessagePreview{SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64}
+		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
+			c.LastMessage.Status = lmStatus.String
+		}
 	}
 	return &c, nil
 }

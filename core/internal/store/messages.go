@@ -401,7 +401,11 @@ func (s *Store) SetMessageStatus(ctx context.Context, id, status, errMsg string)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, nil
 	}
-	return s.emitMessage(ctx, id)
+	m, err := s.emitMessage(ctx, id)
+	if err == nil {
+		_, _ = s.emitChat(ctx, m.ChatID) // the inbox shows how far the last message got
+	}
+	return m, err
 }
 
 // MarkOutgoingRead marks the user's messages up to ts as read by the other side.
@@ -423,6 +427,9 @@ func (s *Store) MarkOutgoingRead(ctx context.Context, chatID string, ts int64) e
 			return err
 		}
 		_, _ = s.emitMessage(ctx, id)
+	}
+	if len(ids) > 0 {
+		_, _ = s.emitChat(ctx, chatID) // the inbox shows how far the last message got
 	}
 	return nil
 }

@@ -1,11 +1,12 @@
 import type { ThemeMode } from '@shared/ipc'
-import { ACCENTS, accentHex } from '@/lib/palette'
+import { ACCENTS, accentHex, INFARIS_ACCENT } from '@/lib/palette'
 import { defaultPrefs, savePrefs, type Prefs } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { LOOK_KEYS } from './lookCode'
 
 /** One tile in the theme picker. */
-export type ThemeChoice = 'system' | 'light' | 'warm' | 'dark' | 'dim' | 'black'
+export type ThemeChoice =
+  'system' | 'light' | 'warm' | 'dark' | 'dim' | 'black' | 'infaris' | 'infaris-light'
 
 export const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -14,6 +15,8 @@ export const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [
   { id: 'dark', label: 'Dark' },
   { id: 'dim', label: 'Dim' },
   { id: 'black', label: 'Black' },
+  { id: 'infaris', label: 'Infaris' },
+  { id: 'infaris-light', label: 'Infaris light' },
 ]
 
 /** Changes several settings at once, in one store update (so the look changes in one frame). */
@@ -25,21 +28,50 @@ export function updatePrefs(patch: Partial<Prefs>): void {
 
 export function currentChoice(prefs: Prefs): ThemeChoice {
   if (prefs.theme === 'system') return 'system'
-  if (prefs.theme === 'light') return prefs.lightVariant === 'warm' ? 'warm' : 'light'
-  return prefs.darkVariant === 'dim' ? 'dim' : prefs.darkVariant === 'black' ? 'black' : 'dark'
+  if (prefs.theme === 'light') {
+    if (prefs.lightVariant === 'infaris') return 'infaris-light'
+    return prefs.lightVariant === 'warm' ? 'warm' : 'light'
+  }
+  return prefs.darkVariant === 'default' ? 'dark' : prefs.darkVariant
+}
+
+/** Infaris is a whole look: both schemes, the red accent and straight corners. */
+const infaris = (theme: ThemeMode): Partial<Prefs> => ({
+  theme,
+  lightVariant: 'infaris',
+  darkVariant: 'infaris',
+  accent: INFARIS_ACCENT,
+  corners: 'square',
+})
+
+const PATCHES: Record<ThemeChoice, Partial<Prefs>> = {
+  system: { theme: 'system' },
+  light: { theme: 'light', lightVariant: 'default' },
+  warm: { theme: 'light', lightVariant: 'warm' },
+  dark: { theme: 'dark', darkVariant: 'default' },
+  dim: { theme: 'dark', darkVariant: 'dim' },
+  black: { theme: 'dark', darkVariant: 'black' },
+  infaris: infaris('dark'),
+  'infaris-light': infaris('light'),
 }
 
 export function chooseTheme(choice: ThemeChoice): void {
-  const patch: Partial<Prefs> =
-    choice === 'system'
-      ? { theme: 'system' }
-      : choice === 'light'
-        ? { theme: 'light', lightVariant: 'default' }
-        : choice === 'warm'
-          ? { theme: 'light', lightVariant: 'warm' }
-          : choice === 'dark'
-            ? { theme: 'dark', darkVariant: 'default' }
-            : { theme: 'dark', darkVariant: choice }
+  const { prefs } = useStore.getState()
+  let patch = PATCHES[choice]
+  const leaves =
+    choice !== 'system' &&
+    !choice.startsWith('infaris') &&
+    (prefs.lightVariant === 'infaris' || prefs.darkVariant === 'infaris')
+  if (leaves) {
+    // What came with the look goes with it, unless it was changed in the meantime.
+    patch = {
+      lightVariant: 'default',
+      darkVariant: 'default',
+      ...(prefs.accent === INFARIS_ACCENT && { accent: defaultPrefs.accent }),
+      ...(prefs.corners === 'square' && { corners: defaultPrefs.corners }),
+      ...patch,
+    }
+  }
   updatePrefs(patch)
   window.atrium?.setTheme(patch.theme as ThemeMode)
 }

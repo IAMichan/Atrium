@@ -69,6 +69,18 @@ export function formatDayLabel(ts: number, now: number): string {
   return (sameYear ? dayMonthLong : dayMonthYearLong).format(ts)
 }
 
+/** "2 s", "5 min", "3 h" or "2 days": how much later something happened. */
+export function formatSpan(ms: number): string {
+  return ms < MINUTE ? `${Math.max(1, Math.round(ms / 1000))} s` : formatQuiet(ms)
+}
+
+/** When something happened, for a line of its own: "14:12", "yesterday 14:12", "12 March 14:12". */
+export function formatMoment(ts: number, now: number): string {
+  const days = dayDiff(ts, now)
+  if (days <= 0) return formatClock(ts)
+  return `${days === 1 ? 'yesterday' : formatDayLabel(ts, now)} ${formatClock(ts)}`
+}
+
 /** "14 min", "2 h", "3 days" for how long something has been quiet. */
 export function formatQuiet(ms: number): string {
   if (ms < MINUTE) return 'a moment'

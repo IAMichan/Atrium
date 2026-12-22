@@ -13,10 +13,12 @@ import type { Message, Receipt } from '@/api/types'
 import { NetworkBadge, useNetwork } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import type { Conversation } from '@/lib/merge'
+import { findMoments, type Moment } from '@/lib/moments'
 import { buildTimeline, findFirstUnreadId, type TimelineItem } from '@/lib/timeline'
 import { useStore } from '@/store'
 import { MessageRow } from './MessageRow'
 import { HistoryStart } from './thread-parts/HistoryStart'
+import { Moments } from './thread-parts/Moments'
 
 const NEAR_BOTTOM = 80
 const LOAD_OLDER_AT = 600
@@ -35,7 +37,7 @@ function useSeenBy(conversation: Conversation, messages: Message[]): Map<string,
     () => conversation.chats.filter((c) => c.kind !== 'dm').map((c) => c.id),
     [conversation.chats],
   )
-  const idsKey = groupIds.join(',')
+  const idsKey = conversation.chatIds.join(',')
   useEffect(() => {
     if (idsKey) useStore.getState().loadReceipts(idsKey.split(','))
   }, [idsKey])
@@ -102,6 +104,14 @@ export function Timeline({ conversation, messages, merged }: Props) {
 
   const last = messages.findLast((m) => !(hideDeleted && m.deleted))
   const statusId = last?.sender.is_me && !last.deleted ? last.id : undefined
+  // When the other person read your last message; a group shows its faces instead.
+  const readAt = useStore((s) => {
+    if (!statusId || !last || conversation.kind !== 'dm') return undefined
+    const theirs = Object.values(s.receipts[last.chat_id] ?? {}).filter(
+      (r) => r.read_up_to >= last.timestamp && r.read_at,
+    )
+    return theirs.length > 0 ? Math.max(...theirs.map((r) => r.read_at as number)) : undefined
+  })
 
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<VirtualizerHandle>(null)
@@ -228,6 +238,30 @@ export function Timeline({ conversation, messages, merged }: Props) {
     return () => window.removeEventListener('pointerup', up)
   }, [])
 
+  const moments = useMemo(() => findMoments(items), [items])
+  const [reading, setReading] = useState(-1)
+  /** The last moment that started above the middle of the window. */
+  const followMoment = useCallback(() => {
+    const handle = list.current
+    if (!handle || moments.length === 0) return
+    const middle = handle.findItemIndex(handle.scrollOffset + handle.viewportSize / 2)
+    const at = atBottom.current
+      ? moments.length - 1
+      : moments.findLastIndex((m) => m.index <= middle)
+    setReading(Math.max(0, at))
+  }, [moments])
+  useEffect(followMoment, [followMoment])
+
+  const jumpTo = useCallback((moment: Moment) => {
+    opening.current = false
+    atBottom.current = false
+    const go = (): void =>
+      list.current?.scrollToIndex(moment.index, { align: 'start', offset: -48 })
+    go()
+    // Twice: the second pass corrects for rows that were only estimated during the first.
+    setTimeout(go, 60)
+  }, [])
+
   const maybeLoadOlder = useCallback(() => {
     const el = scroller.current
     if (el && el.scrollTop < LOAD_OLDER_AT) void useStore.getState().loadOlder(key)
@@ -245,6 +279,7 @@ export function Timeline({ conversation, messages, merged }: Props) {
     else if (movedUp && byReader) atBottom.current = false
     setShowJump(!atBottom.current)
     if (near) setNewBelow(0)
+    followMoment()
     maybeLoadOlder()
   }
 
@@ -365,6 +400,9 @@ export function Timeline({ conversation, messages, merged }: Props) {
                 highlighted={item.type === 'message' && item.message.id === highlightId}
                 dm={conversation.kind === 'dm'}
                 showStatus={item.type === 'message' && item.message.id === statusId}
+                readAt={
+                  item.type === 'message' && item.message.id === statusId ? readAt : undefined
+                }
                 seenBy={item.type === 'message' ? seenBy.get(item.message.id) : undefined}
               />
             ))}
@@ -383,6 +421,7 @@ export function Timeline({ conversation, messages, merged }: Props) {
           )}
         </div>
       </div>
+      <Moments moments={moments} current={reading} now={now} onJump={jumpTo} />
       <div className="sr-only" role="status" aria-live="polite">
         {heard}
       </div>
@@ -410,10 +449,11 @@ interface ItemProps {
   highlighted: boolean
   dm: boolean
   showStatus: boolean
+  readAt?: number
   seenBy?: Receipt[]
 }
 
-function Item({ item, highlighted, dm, showStatus, seenBy }: ItemProps) {
+function Item({ item, highlighted, dm, showStatus, readAt, seenBy }: ItemProps) {
   switch (item.type) {
     case 'day':
       return <div className="separator">{item.label}</div>
@@ -440,6 +480,7 @@ function Item({ item, highlighted, dm, showStatus, seenBy }: ItemProps) {
           reserveAvatar={!dm}
           highlighted={highlighted}
           showStatus={showStatus}
+          readAt={readAt}
           seenBy={seenBy}
         />
       )

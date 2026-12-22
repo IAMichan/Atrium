@@ -87,6 +87,10 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 		_ = w.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
+	if _, err = w.ExecContext(ctx, extraTables); err != nil {
+		_ = w.Close()
+		return nil, fmt.Errorf("extra tables: %w", err)
+	}
 	r, err := sql.Open(driverName, dsn(path, true))
 	if err != nil {
 		_ = w.Close()
@@ -142,6 +146,20 @@ func (s *Store) Close() error {
 	s.bg.Wait()
 	return errors.Join(s.r.Close(), s.w.Close())
 }
+
+// extraTables stand apart from the numbered migrations: nothing else depends on them, so a
+// database with them still opens in a version that does not know them.
+//
+// read_times says when someone read the messages after after_ts up to and including up_to.
+const extraTables = `
+CREATE TABLE IF NOT EXISTS read_times (
+	chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	person_id TEXT NOT NULL,
+	up_to     INTEGER NOT NULL,
+	after_ts  INTEGER NOT NULL,
+	read_at   INTEGER NOT NULL,
+	PRIMARY KEY (chat_id, person_id, up_to)
+) WITHOUT ROWID;`
 
 // slowIndexes are built after start: on a database with hundreds of
 // thousands of messages each takes seconds, which must not delay the API.

@@ -183,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	route("PATCH /v1/messages/{id}", s.editMessage)
 	route("GET /v1/messages/{id}/thread", s.thread)
 	route("GET /v1/messages/{id}/edits", s.edits)
+	route("GET /v1/messages/{id}/reads", s.reads)
 	route("POST /v1/messages/{id}/vote", s.vote)
 	route("POST /v1/messages/{id}/refresh", s.refreshPoll)
 	route("POST /v1/messages/{id}/retry-media", s.retryMedia)

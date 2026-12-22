@@ -225,6 +225,14 @@ var chats = []chat{
 		{ago: 5 * day, from: "sg-ravi", text: "Next up: something short, we never finish the long ones"},
 		{ago: 5*day - 1*hr, from: "sg-emma", text: "Voting closes on Friday"},
 	}},
+	{network: "whatsapp", kind: model.KindStatus, title: "Status updates", readOnly: true, lines: []line{
+		{ago: 21 * hr, from: "wa-mum", text: "First tulips of the year"},
+		{ago: 7 * hr, from: "wa-tom", text: "Training moved to 19:30, bring a light"},
+		{ago: 5 * hr, from: "wa-lisa", text: "Golden hour", photo: true},
+		{ago: 4*hr + 40*min, from: "wa-lisa", text: "Worth the climb"},
+		{ago: 40 * min, from: "wa-sanne", photo: true},
+		{ago: 38 * min, from: "wa-sanne", text: "Packing for the lake house"},
+	}},
 }
 
 // Sim implements the API backend on top of the seeded store.
@@ -433,10 +441,17 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 			return err
 		}
 	}
-	if c.kind == "group" && c.title != crowdTitle {
-		for i, m := range people[c.network] {
-			if err = s.store.SetReceipt(ctx, ch.ID, m.id, now.Add(-c.lines[max(0, len(c.lines)-1-i)].ago).UnixMilli()); err != nil {
-				return err
+	readers := people[c.network]
+	if c.kind == "dm" {
+		readers = []person{{id: c.other}}
+	}
+	if c.kind != model.KindStatus && c.title != crowdTitle {
+		for i, m := range readers {
+			for _, l := range c.lines[:max(1, len(c.lines)-i)] {
+				at := now.Add(-l.ago)
+				if err = s.store.SetReceipt(ctx, ch.ID, m.id, at.UnixMilli(), at.Add(time.Duration(i+1)*time.Minute).UnixMilli()); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -582,6 +597,9 @@ func (s *Sim) send(ctx context.Context, ch *model.Chat, out model.Outgoing, n st
 	for i, st := range []string{model.StatusSent, model.StatusDelivered, model.StatusRead} {
 		s.after(time.Duration(300+900*i)*time.Millisecond, func(ctx context.Context) {
 			_, _ = s.store.SetMessageStatus(ctx, n.ID, st, "")
+			if st == model.StatusRead && ch.Kind == "dm" {
+				_ = s.store.SetReceipt(ctx, ch.ID, ch.OtherRemoteID, msg.Timestamp, time.Now().UnixMilli())
+			}
 		})
 	}
 	if ch.Kind == "dm" && !ch.Blocked {

@@ -1,0 +1,200 @@
+/* Lines beside the timeline: places to jump to, with what was said there */
+.timeline-wrap {
+  container-type: inline-size;
+}
+
+.moments {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  translate: 0 -50%;
+}
+
+.moment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 12px;
+  padding-left: 10px;
+}
+
+.moment > span:first-child {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+  transition:
+    width var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.moment[data-near='2'] > span:first-child {
+  width: 11px;
+}
+
+.moment[data-near='1'] > span:first-child {
+  width: 15px;
+}
+
+.moment[aria-current] > span:first-child {
+  width: 16px;
+  background: var(--soft);
+}
+
+.moment[data-near='0'] > span:first-child {
+  width: 20px;
+  background: var(--text);
+}
+
+.moment-card {
+  position: absolute;
+  top: -10px;
+  left: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: min(320px, calc(100cqw - 60px));
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  text-align: left;
+  pointer-events: none;
+  animation: fade var(--dur-fast) linear;
+}
+
+.moment-card.up {
+  top: auto;
+  bottom: -10px;
+}
+
+.moment-card b {
+  font-weight: var(--fw-semibold);
+}
+
+.moment-card > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.moment-card time {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 560px) {
+  .moments {
+    display: none;
+  }
+}
+
+/* Who read a message, and when */
+.msg-meta button.state:hover,
+button.seen:hover {
+  color: var(--text);
+}
+
+.bubble-time {
+  display: none;
+}
+
+.info-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.info-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.info-facts dt {
+  color: var(--muted);
+}
+
+.info-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-head {
+  margin: 20px 0 6px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+}
+
+.info-reads {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.info-reads li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.info-reads .truncate {
+  flex: 1;
+}
+
+.info-reads time {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The inbox: quieter where nothing is new, clearer where something is */
+.row-preview {
+  color: var(--muted);
+}
+
+.row.unread .row-preview {
+  color: var(--soft);
+}
+
+.row.unread .row-time {
+  color: var(--link);
+}
+
+.row-kind.sent.read {
+  color: var(--link);
+}
+
+.row-kind.sent.failed {
+  color: var(--danger);
+}
+
+.row-more {
+  background: transparent;
+  box-shadow: none;
+}
+
+.row-more:hover {
+  background: var(--rail-active);
+}
+
+.tabs button[aria-pressed='true'] {
+  background: var(--field);
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}

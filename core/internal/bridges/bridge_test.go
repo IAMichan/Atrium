@@ -374,6 +374,27 @@ func TestLogoutRemovesEverything(t *testing.T) {
 	}
 }
 
+// The bridge reports connection states from a queue, so one can come in after signing out.
+func TestLateStateDoesNotBringAnAccountBack(t *testing.T) {
+	m, st, _, account := startFake(t)
+	ctx := context.Background()
+	nb, err := m.net("signal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Logout(ctx, account); err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range []status.BridgeStateEvent{status.StateConnected, status.StateLoggedOut} {
+		if err = nb.mx.SendBridgeStatus(ctx, &status.BridgeState{StateEvent: event, RemoteID: fakeLogin}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if accounts, _ := st.ListAccounts(ctx); len(accounts) != 0 {
+		t.Errorf("%d accounts came back", len(accounts))
+	}
+}
+
 // Every connector that is compiled in starts without an account and offers its login methods.
 func TestEveryConnectorStarts(t *testing.T) {
 	dir := t.TempDir()

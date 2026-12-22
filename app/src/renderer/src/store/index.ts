@@ -5,6 +5,7 @@ import { createConversationActions } from './conversations'
 import { createLoginActions } from './login'
 import { createPeopleActions } from './people'
 import { createSendingActions } from './sending'
+import { createStatusActions, loadStatusSeen } from './status'
 import { createUiActions } from './ui'
 import { emptyData } from './reducers'
 import type { AppState } from './types'
@@ -39,6 +40,7 @@ export const useStore = create<AppState>()((set, get) => {
     ahead: [],
     soloKey: new URLSearchParams(location.search).get('chat'),
     drafts: loadDrafts(),
+    statusSeen: loadStatusSeen(),
     held: {},
     lightbox: null,
     toast: null,
@@ -54,6 +56,7 @@ export const useStore = create<AppState>()((set, get) => {
     ...createSendingActions(set, get),
     ...createPeopleActions(set, get),
     ...createLoginActions(set, get),
+    ...createStatusActions(set, get),
   }
 })
 

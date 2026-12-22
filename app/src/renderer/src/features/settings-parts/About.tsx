@@ -10,7 +10,7 @@ import { Group, Row, Switch } from './kit'
 const NOTICES: [string, string][] = [
   ['Electron, electron-updater, React, zustand, qrcode, virtua, emojibase-data', 'MIT'],
   ['lucide-react (icons)', 'ISC'],
-  ['Inter (typeface)', 'SIL Open Font License 1.1'],
+  ['Inter, Instrument Sans, JetBrains Mono (typefaces)', 'SIL Open Font License 1.1'],
   [
     'mautrix connectors for WhatsApp, Telegram, Signal, Instagram, Messenger, LinkedIn, Slack, Discord, Google Messages, X and Bluesky',
     'AGPL-3.0',

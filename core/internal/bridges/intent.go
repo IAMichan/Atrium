@@ -90,7 +90,7 @@ func (in *intent) SendState(ctx context.Context, roomID id.RoomID, evtType event
 	return &mautrix.RespSendEvent{EventID: newEventID()}, nil
 }
 
-func (in *intent) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.EventID, _ time.Time) error {
+func (in *intent) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.EventID, readAt time.Time) error {
 	chatID := store.ChatIDFromRoom(string(roomID))
 	if in.kind == kindMe {
 		_, err := in.mx.m.store.MarkChatRead(ctx, chatID)
@@ -104,12 +104,21 @@ func (in *intent) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.Eve
 		if in.mx.isSelf(ctx, in.ghost, "") {
 			return nil
 		}
-		if err = in.mx.m.store.SetReceipt(ctx, chatID, string(in.ghost), ts); err != nil {
+		if err = in.mx.m.store.SetReceipt(ctx, chatID, string(in.ghost), ts, readTime(readAt)); err != nil {
 			return err
 		}
 		return in.mx.m.store.MarkOutgoingRead(ctx, chatID, ts)
 	}
 	return nil
+}
+
+// readTime is the time of a receipt in milliseconds. A network that gives none, or one in the
+// future, means just now.
+func readTime(at time.Time) int64 {
+	if now := time.Now(); at.IsZero() || at.Year() < 2000 || at.After(now) {
+		return now.UnixMilli()
+	}
+	return at.UnixMilli()
 }
 
 func (in *intent) MarkStreamOrderRead(ctx context.Context, roomID id.RoomID, _ int64, ts time.Time) error {

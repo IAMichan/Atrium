@@ -145,6 +145,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     get().adoptChats(older)
     set((s) => applyEvents(s, duringLoad))
     openWanted() // a window for one chat can be waiting for an older one
+    await get().loadStatuses()
     await behind
   }
 

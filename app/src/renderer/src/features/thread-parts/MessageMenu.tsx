@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Forward,
+  Info,
   Languages,
   MessagesSquare,
   Pencil,
@@ -204,6 +205,10 @@ export function MessageMenu({
       () => useStore.setState((s) => ({ messages: dropFailed(s.messages, message) })),
       { danger: true },
     )
+  }
+
+  if (live && settled) {
+    add('info', <Info size={15} />, 'Info', () => openDialog({ type: 'message-info', message }))
   }
 
   const canReact = live && settled && caps?.react

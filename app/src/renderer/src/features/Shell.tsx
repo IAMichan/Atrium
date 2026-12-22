@@ -6,6 +6,7 @@ import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
 import { Rail } from './Rail'
 import { Settings } from './Settings'
+import { StatusPage } from './Status'
 
 /** The drag area at the top of the window. A window that shows one chat names it here. */
 export function TitleBar() {
@@ -40,6 +41,8 @@ export function Shell() {
           <AddAccount />
         ) : view === 'settings' ? (
           <Settings />
+        ) : view === 'status' ? (
+          <StatusPage />
         ) : (
           <>
             <Inbox />

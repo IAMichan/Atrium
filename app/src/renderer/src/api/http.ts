@@ -15,6 +15,7 @@ import type {
   LoginStep,
   MergeSuggestion,
   Message,
+  MessageRead,
   Network,
   Outgoing,
   Person,
@@ -190,6 +191,7 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     message: (id: string) => get<Message>(message(id)),
     thread: (id: string) => get<Message[]>(message(id, '/thread')),
     edits: (id: string) => get<Edit[]>(message(id, '/edits')),
+    reads: (id: string) => get<MessageRead[]>(message(id, '/reads')),
     sendMessage: (chatId: string, body: SendMessageBody) =>
       post<Message>(chat(chatId, '/messages'), body),
     sendFile: (

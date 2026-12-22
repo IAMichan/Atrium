@@ -8,6 +8,8 @@ import {
   ChevronRight,
   Clock,
   Check,
+  CheckCheck,
+  CircleAlert,
   File as FileIcon,
   ListFilter,
   MapPin,
@@ -425,17 +427,38 @@ const KINDS: [RegExp, LucideIcon][] = [
 ]
 
 function previewOf(c: Conversation, typing: string | undefined) {
-  if (typing) return { text: c.kind === 'dm' ? 'typing…' : `${typing} is typing…`, icon: null }
+  if (typing)
+    return {
+      text: c.kind === 'dm' ? 'typing…' : `${typing} is typing…`,
+      icon: null,
+      sent: undefined,
+    }
   const last = c.lastMessage
-  if (!last) return { text: '', icon: null }
+  if (!last) return { text: '', icon: null, sent: undefined }
   const body = last.text.replace(/\s+/g, ' ').trim()
   const icon = KINDS.find(([pattern]) => pattern.test(body))?.[1] ?? null
   const who = last.is_me
-    ? 'You: '
+    ? last.status
+      ? ''
+      : 'You: '
     : c.kind === 'dm'
       ? ''
       : `${(last.sender_name || '').split(' ')[0] ?? ''}: `.replace(/^: $/, '')
-  return { text: displayName(`${who}${body}`), icon }
+  return { text: displayName(`${who}${body}`), icon, sent: last.is_me ? last.status : undefined }
+}
+
+const SENT = {
+  pending: { icon: Clock, label: 'Sending' },
+  sent: { icon: Check, label: 'Sent' },
+  delivered: { icon: CheckCheck, label: 'Delivered' },
+  read: { icon: CheckCheck, label: 'Read' },
+  failed: { icon: CircleAlert, label: 'Not sent' },
+}
+
+/** In front of your own last message, instead of "You:": how far it got. */
+function SentMark({ state }: { state: keyof typeof SENT }) {
+  const { icon: Icon, label } = SENT[state]
+  return <Icon size={13} className={`row-kind sent ${state}`} aria-label={`You, ${label}`} />
 }
 
 interface RowProps {
@@ -509,7 +532,10 @@ const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
                     <b className="row-draft">Draft:</b> {draftText}
                   </>
                 ) : (
-                  preview.text
+                  <>
+                    {preview.sent && <SentMark state={preview.sent} />}
+                    {preview.text}
+                  </>
                 )}
               </span>
             )}
@@ -535,6 +561,7 @@ const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
                   </>
                 ) : (
                   <>
+                    {preview.sent && <SentMark state={preview.sent} />}
                     {PreviewIcon && (
                       <PreviewIcon size={12} className="row-kind" aria-hidden="true" />
                     )}

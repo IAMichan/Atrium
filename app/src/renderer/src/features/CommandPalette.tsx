@@ -8,6 +8,7 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { useActiveConversation, useAllConversations } from '@/hooks/useConversations'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
+import { isStatusChat } from '@/lib/status'
 import { formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
 import { useStore } from '@/store'
@@ -403,7 +404,9 @@ export function CommandPalette() {
         if (jumps.length >= MAX_JUMPS) break
         if (needles.every((n) => words.some((w) => w.startsWith(n)))) jumps.push(jumpRow(c))
       }
-      for (const chat of search.chats.filter((c) => !known.has(c.id)).slice(0, MAX_JUMPS)) {
+      for (const chat of search.chats
+        .filter((c) => !known.has(c.id) && !isStatusChat(c))
+        .slice(0, MAX_JUMPS)) {
         jumps.push({
           id: `chat:${chat.id}`,
           run: () => {

@@ -20,6 +20,10 @@ import (
 // drop name suffixes such as "(WA)", because Atrium shows the network itself,
 // and turn on the features the app has a view for.
 //
+// WhatsApp sends its history in blocks. The connector makes the chats once no block came in for
+// dispatch_wait; its default of a minute left a new account empty for that long. Messages of a
+// block that comes later still arrive, through the backfill of older messages.
+//
 // archive_tag m.lowpriority is what localMX understands as "archived".
 //
 // disable_view_once keeps photos and videos that may be opened once out of the store: the sender
@@ -36,6 +40,7 @@ archive_tag: m.lowpriority
 extev_polls: true
 disable_view_once: true
 animated_sticker: {target: disable}
+history_sync: {dispatch_wait: 5s}
 `),
 	})
 	Register(Connector{

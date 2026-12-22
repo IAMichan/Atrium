@@ -1,0 +1,246 @@
+/* Status updates: a page of portraits and a full-window viewer */
+.status-page {
+  display: block;
+}
+
+.status-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-8) 64px;
+}
+
+.status-body h1 {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.status-body header p {
+  margin-top: var(--space-1);
+  color: var(--muted);
+}
+
+.status-body h2 {
+  margin-bottom: var(--space-3);
+  color: var(--soft);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.status-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--paper) 45%, #14161b);
+  color: #fff;
+  text-align: left;
+}
+
+.status-tile > img,
+.status-tile > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale var(--dur-slow) var(--ease);
+}
+
+.status-tile:hover > img,
+.status-tile:hover > video {
+  scale: 1.03;
+}
+
+.status-tile:focus-visible {
+  outline-offset: 2px;
+}
+
+.status-words {
+  position: absolute;
+  inset: 72px var(--space-3) 60px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+
+.status-name {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+}
+
+.status-name.on-media {
+  padding-top: 40px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+}
+
+.status-name b {
+  font-weight: var(--fw-semibold);
+}
+
+.status-name span {
+  color: rgb(255 255 255 / 0.82);
+  font-size: var(--fs-sm);
+}
+
+.status-ring {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(15 17 21 / 0.55);
+}
+
+.status-ring svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+
+.status-ring circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.45);
+  stroke-width: 2.5;
+}
+
+.status-ring circle.new {
+  stroke: #7ee2a8;
+}
+
+.status-viewer {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-frame {
+  position: relative;
+  display: grid;
+  width: min(calc((100vh - var(--titlebar) - 48px) * 9 / 16), calc(100vw - 160px));
+  aspect-ratio: 9 / 16;
+  max-height: calc(100vh - var(--titlebar) - 48px);
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--paper) 45%, #14161b);
+}
+
+.status-frame:has(> img),
+.status-frame:has(> video) {
+  background: #000;
+}
+
+.status-frame > img,
+.status-frame > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.status-bars {
+  position: absolute;
+  inset: 10px 12px auto;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.status-bars span {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+.status-bars span[data-done='true'] {
+  background: #fff;
+}
+
+.status-bars i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.status-who {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 22px var(--space-2) 28px var(--space-3);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.6), transparent);
+}
+
+.status-who b {
+  font-weight: var(--fw-semibold);
+}
+
+.status-who > span:not(.avatar) {
+  flex: 1;
+  color: rgb(255 255 255 / 0.8);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.status-text {
+  padding: 72px var(--space-6);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-medium);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  user-select: text;
+}
+
+.status-text.small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-md);
+}
+
+.status-caption {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 40%;
+  padding: 40px var(--space-5) var(--space-5);
+  overflow-y: auto;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: text;
+}

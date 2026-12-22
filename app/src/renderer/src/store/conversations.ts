@@ -123,6 +123,10 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
     },
 
     openChat(chatId) {
+      if (get().chats[chatId]?.kind === 'status') {
+        set({ view: 'status' })
+        return
+      }
       const key = conversationKeyOfChat(get(), chatId)
       if (!key) return
       const filter = get().networkFilter
@@ -132,6 +136,7 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
 
     async openMessage(message) {
       get().openChat(message.chat_id)
+      if (get().chats[message.chat_id]?.kind === 'status') return
       const key = get().activeKey
       const conversation = key ? conversationByKey(get(), key, Date.now()) : null
       if (!key || !conversation) return

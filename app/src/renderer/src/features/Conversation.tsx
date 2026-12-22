@@ -210,7 +210,7 @@ function useSubtitle(conversation: Convo): string {
   const names = conversation.networks.map((id) => networkInfo(networks, id).name)
   if (typing) return group ? `${typing} is typing…` : 'typing…'
   if (conversation.chats.length > 1) return `${joinNames(names)}, merged`
-  const kind = { dm: '', group: 'Group on ', channel: 'Channel on ' }[conversation.kind]
+  const kind = { dm: '', group: 'Group on ', channel: 'Channel on ', status: '' }[conversation.kind]
   const account = accounts[primary?.account_id ?? '']
   const sameNetwork = Object.values(accounts).filter((a) => a.network === account?.network).length
   const via = sameNetwork > 1 && account ? ` · ${accountLabel(account)}` : ''

@@ -115,6 +115,8 @@ A step can also carry `error` (the network rejected the last answer, the same st
 
 `GET /v1/chats` takes `filter` (`inbox` is the default, `unread`, `later`, `archived` or `all`), `network`, `limit` (default 200, at most 1000) and `cursor`. It answers `{chats, next_cursor?}`. Pinned chats come first, then by last activity. Use `next_cursor` as `cursor` for the next page.
 
+`Chat.kind` is `dm`, `group` or `status`. A `status` chat holds the status updates (stories) of everyone on an account, one message per update; show it apart from the conversations. `POST /v1/chats/{id}/read` with `receipt: false` looks at them without telling the people who posted them.
+
 | Route | Body | Answer |
 | --- | --- | --- |
 | `GET /v1/chats/{id}` | | The `Chat`. |
@@ -125,7 +127,7 @@ A step can also carry `error` (the network rejected the last answer, the same st
 | `POST /v1/chats/{id}/history` | | `{added, more}`. Asks the network for one batch of messages from before the oldest one that is stored, and waits for it (up to 45 seconds: WhatsApp asks the phone). `more` is `false` when the network has nothing older. |
 | `POST /v1/chats/{id}/typing` | `{typing: bool}` | `204`. Does nothing when the network has no typing indicators. |
 | `PUT /v1/chats/{id}/labels` | `{labels: [label_id]}` | The `Chat`. Replaces the labels. |
-| `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to}`. How far each person has read. |
+| `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to, read_at?}`. How far each person has read, and when they read that message. |
 | `GET /v1/chats/{id}/export` | query `format=txt` (default) or `json` | The whole chat as a file, streamed. `json` is `{"chat": {...}, "messages": [...]}`. |
 | `GET /v1/chats/{id}/members` | | List of `Person`. The user comes first, then admins, then by name. |
 | `POST /v1/chats/{id}/members` | `{person_id}` | The `Chat`. Needs `capabilities.invite`. |
@@ -174,6 +176,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | `PATCH /v1/messages/{id}` | `{text}` | The edited `Message`. Only your own, needs `capabilities.edit`. |
 | `DELETE /v1/messages/{id}` | | `204`. Only your own, needs `capabilities.delete`. Deleting twice is fine. |
 | `GET /v1/messages/{id}/edits` | | List of `{text, replaced_at}`, the earlier versions. |
+| `GET /v1/messages/{id}/reads` | | List of `{person_id, name, avatar_url?, read_at?}`: who has read the message, latest first. `read_at` is left out when it is known that they read it but not when. |
 | `GET /v1/messages/{id}/thread` | | The messages of the thread. |
 | `POST /v1/messages/{id}/reactions` | `{key}` | The `Message`. `key` is an emoji, at most 64 bytes. Needs `capabilities.react`. |
 | `DELETE /v1/messages/{id}/reactions/{key}` | | The `Message`. URL-encode the emoji. |

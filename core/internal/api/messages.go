@@ -237,6 +237,10 @@ func (s *Server) edits(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.Store.Edits(r.Context(), r.PathValue("id"))
 }
 
+func (s *Server) reads(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.Store.MessageReads(r.Context(), r.PathValue("id"))
+}
+
 func (s *Server) receipts(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.Store.Receipts(r.Context(), r.PathValue("id"))
 }

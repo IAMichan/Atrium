@@ -20,7 +20,7 @@ import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
 import type { DataState } from './reducers'
 
 export type CoreUiStatus = 'connecting' | 'ready' | 'restarting' | 'failed'
-export type View = 'inbox' | 'add-account' | 'settings'
+export type View = 'inbox' | 'status' | 'add-account' | 'settings'
 export type SettingsSection =
   | 'accounts'
   | 'sync'
@@ -79,6 +79,7 @@ export type DialogState =
   | { type: 'forward'; message: Message }
   | { type: 'remind'; message: Message }
   | { type: 'edits'; message: Message }
+  | { type: 'message-info'; message: Message }
   | { type: 'labels'; key: string }
   | { type: 'label'; label?: Label }
   | { type: 'rename'; key: string }
@@ -132,6 +133,8 @@ export interface UiState {
   /** Set in a window that shows a single conversation. */
   soloKey: string | null
   drafts: Record<string, Draft>
+  /** Until when the status updates of each person were looked at. */
+  statusSeen: Record<string, number>
   /** Messages that can still be taken back, with the time they go out. */
   held: Record<string, number>
   lightbox: Lightbox | null
@@ -242,6 +245,11 @@ export interface Actions {
   removeChat(run: Promise<void>, chatId: string, done: string): Promise<void>
   saveReminder(reminder: Partial<Reminder>): Promise<void>
   patchChats(chatIds: string[], patch: ChatPatch): Promise<void>
+
+  /** Loads the status updates of the last day. */
+  loadStatuses(): Promise<void>
+  /** Remembers that the updates of someone were looked at. Nobody is told. */
+  seeStatus(senderId: string, at: number): void
 
   mergeContacts(contactIds: string[]): Promise<void>
   unmerge(contactId: string, identity: { account_id: string; remote_id: string }): Promise<void>

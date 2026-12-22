@@ -2,25 +2,38 @@ import { Check, CheckCheck, CircleAlert, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Message, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
-import { formatClock } from '@/lib/time'
+import { formatClock, formatMoment } from '@/lib/time'
 import { useStore } from '@/store'
 
 const MAX_SEEN = 5
 
+const showInfo = (message: Message): void =>
+  useStore.getState().openDialog({ type: 'message-info', message })
+
 /** Small faces under a message in a group: who has read up to here. */
-export function SeenBy({ people }: { people: Receipt[] }) {
+export function SeenBy({ people, message }: { people: Receipt[]; message: Message }) {
   if (people.length === 0) return null
+  const now = Date.now()
   const names = people.map((p) => p.name)
+  const readBy = people
+    .map((p) => (p.read_at ? `${p.name}, ${formatMoment(p.read_at, now)}` : p.name))
+    .join('\n')
   const shown = people.slice(0, MAX_SEEN)
   return (
-    <div className="seen" role="img" aria-label={`Seen by ${names.join(', ')}`}>
+    <button
+      type="button"
+      className="seen"
+      aria-label={`Seen by ${names.join(', ')}. Show when`}
+      title={readBy}
+      onClick={() => showInfo(message)}
+    >
       {shown.map((p) => (
-        <span key={p.person_id} title={p.name}>
+        <span key={p.person_id}>
           <Avatar name={p.name} seed={p.person_id} url={p.avatar_url} size={16} />
         </span>
       ))}
       {people.length > MAX_SEEN && <span className="seen-more">+{people.length - MAX_SEEN}</span>}
-    </div>
+    </button>
   )
 }
 
@@ -57,11 +70,13 @@ const LABEL = { pending: 'Sending', sent: 'Sent', delivered: 'Delivered', read: 
 export function MetaLine({
   message,
   withState,
+  readAt,
   seenBy,
   showTime = true,
 }: {
   message: Message
   withState: boolean
+  readAt?: number
   seenBy?: Receipt[]
   showTime?: boolean
 }) {
@@ -74,18 +89,19 @@ export function MetaLine({
   const group = seenBy && seenBy.length > 0
   return (
     <span className="msg-meta">
-      {showTime && time}
+      {showTime && <span className="meta-time">{time}</span>}
       {state && !group && (
-        <span className={`state ${state}`}>
+        <button type="button" className={`state ${state}`} onClick={() => showInfo(message)}>
           {state === 'sent' ? (
             <Check size={12} aria-hidden="true" />
           ) : (
             <CheckCheck size={12} aria-hidden="true" />
           )}
           {LABEL[state]}
-        </span>
+          {state === 'read' && readAt ? ` ${formatMoment(readAt, Date.now())}` : ''}
+        </button>
       )}
-      {group && <SeenBy people={seenBy} />}
+      {group && <SeenBy people={seenBy} message={message} />}
     </span>
   )
 }

@@ -10,6 +10,7 @@ import {
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
 import { LabelDialog, LabelsDialog } from './dialogs/LabelDialogs'
 import { BookmarksDialog, EditsDialog, RemindersDialog } from './dialogs/ListDialogs'
+import { MessageInfoDialog } from './dialogs/MessageInfo'
 import { SpacesDialog } from './dialogs/SpacesDialog'
 import { RemindDialog, RescheduleDialog, ScheduleDialog, SnoozeDialog } from './dialogs/TimeDialogs'
 
@@ -55,6 +56,8 @@ export function Dialogs() {
       return <RescheduleDialog id={dialog.id} />
     case 'edits':
       return <EditsDialog message={dialog.message} />
+    case 'message-info':
+      return <MessageInfoDialog message={dialog.message} />
     case 'labels':
       return <LabelsDialog chatKey={dialog.key} />
     case 'label':

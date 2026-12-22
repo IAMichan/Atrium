@@ -126,7 +126,13 @@ type MessagePreview struct {
 	IsMe       bool   `json:"is_me"`
 	Text       string `json:"text"`
 	Timestamp  int64  `json:"timestamp"`
+	// Status is how far the user's own message got; empty for messages of others.
+	Status string `json:"status,omitempty"`
 }
+
+// KindStatus is the kind of the chat that collects the status updates (stories) of everyone on an
+// account. The other kinds are "dm" and "group".
+const KindStatus = "status"
 
 type Chat struct {
 	ID             string           `json:"id"`
@@ -288,6 +294,17 @@ type Receipt struct {
 	AvatarURL string `json:"avatar_url,omitempty"`
 	// ReadUpTo is the timestamp of the newest message they have read.
 	ReadUpTo int64 `json:"read_up_to"`
+	// ReadAt is when they read that message; 0 when the network did not say.
+	ReadAt int64 `json:"read_at,omitempty"`
+}
+
+// MessageRead is one person who has read a message.
+type MessageRead struct {
+	PersonID  string `json:"person_id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+	// ReadAt is 0 when it is only known that they read it, not when.
+	ReadAt int64 `json:"read_at,omitempty"`
 }
 
 // Label groups chats across networks.

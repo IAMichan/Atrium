@@ -81,6 +81,10 @@ type Manager struct {
 	logins map[string]*loginSession
 	ctx    context.Context
 
+	// accountMu keeps a late connection state from bringing back an account that
+	// is being removed, see SendBridgeStatus.
+	accountMu sync.Mutex
+
 	// started has a channel per network that closes once that network has started
 	// or failed to. Filled by Start before anything reads it.
 	started map[string]chan struct{}
@@ -361,5 +365,7 @@ func (m *Manager) Logout(ctx context.Context, accountID string) error {
 	if ul != nil {
 		ul.Logout(ctx)
 	}
+	m.accountMu.Lock()
+	defer m.accountMu.Unlock()
 	return m.store.DeleteAccount(ctx, accountID)
 }

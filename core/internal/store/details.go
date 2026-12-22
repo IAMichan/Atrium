@@ -204,20 +204,29 @@ func (s *Store) RoomsWithoutCaps(ctx context.Context, accountID string) ([]strin
 // --- receipts ----------------------------------------------------------------
 
 const receiptSelect = `
-SELECT r.chat_id, r.person_id, COALESCE(i.name, ''), COALESCE(i.avatar, ''), r.ts FROM receipts r
+SELECT r.chat_id, r.person_id, COALESCE(i.name, ''), COALESCE(i.avatar, ''), r.ts, COALESCE(t.read_at, 0) FROM receipts r
 JOIN chats c ON c.id = r.chat_id
+LEFT JOIN read_times t ON t.chat_id = r.chat_id AND t.person_id = r.person_id AND t.up_to = r.ts
 LEFT JOIN identities i ON i.network = c.network AND i.remote_id = r.person_id`
 
 func scanReceipt(sc interface{ Scan(...any) error }) (model.Receipt, error) {
 	var r model.Receipt
 	var avatar string
-	err := sc.Scan(&r.ChatID, &r.PersonID, &r.Name, &avatar, &r.ReadUpTo)
+	err := sc.Scan(&r.ChatID, &r.PersonID, &r.Name, &avatar, &r.ReadUpTo, &r.ReadAt)
 	r.AvatarURL = model.MediaURL(avatar)
 	return r, err
 }
 
-// SetReceipt records that someone has read up to ts.
-func (s *Store) SetReceipt(ctx context.Context, chatID, personID string, ts int64) error {
+// SetReceipt records that someone has read up to the message of time ts, and when they did
+// (readAt, 0 when not known).
+func (s *Store) SetReceipt(ctx context.Context, chatID, personID string, ts, readAt int64) error {
+	// Of the first receipt of a person only the message it names is sure: older ones may have been
+	// read long before Atrium was there.
+	before := ts - 1
+	err := s.w.QueryRowContext(ctx, `SELECT ts FROM receipts WHERE chat_id = ? AND person_id = ?`, chatID, personID).Scan(&before)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
 	res, err := s.w.ExecContext(ctx, `
 		INSERT INTO receipts (chat_id, person_id, ts) SELECT id, ?, ? FROM chats WHERE id = ?
 		ON CONFLICT (chat_id, person_id) DO UPDATE SET ts = excluded.ts WHERE excluded.ts > receipts.ts`, personID, ts, chatID)
@@ -226,6 +235,13 @@ func (s *Store) SetReceipt(ctx context.Context, chatID, personID string, ts int6
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil
+	}
+	if readAt > 0 {
+		if _, err = s.w.ExecContext(ctx, `
+			INSERT OR IGNORE INTO read_times (chat_id, person_id, up_to, after_ts, read_at) VALUES (?, ?, ?, ?, ?)`,
+			chatID, personID, ts, before, readAt); err != nil {
+			return err
+		}
 	}
 	r, err := scanReceipt(s.w.QueryRowContext(ctx, receiptSelect+` WHERE r.chat_id = ? AND r.person_id = ?`, chatID, personID))
 	if err == nil {
@@ -247,6 +263,32 @@ func (s *Store) Receipts(ctx context.Context, chatID string) ([]model.Receipt, e
 		if err != nil {
 			return nil, err
 		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// MessageReads lists who has read a message and when, latest first.
+func (s *Store) MessageReads(ctx context.Context, messageID string) ([]model.MessageRead, error) {
+	rows, err := s.r.QueryContext(ctx, `
+		SELECT r.person_id, COALESCE(i.name, ''), COALESCE(i.avatar, ''), COALESCE(t.read_at, 0) FROM messages m
+		JOIN chats c ON c.id = m.chat_id
+		JOIN receipts r ON r.chat_id = m.chat_id AND r.ts >= m.ts
+		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = r.person_id
+		LEFT JOIN read_times t ON t.chat_id = r.chat_id AND t.person_id = r.person_id AND t.up_to >= m.ts AND t.after_ts < m.ts
+		WHERE m.id = ? AND r.person_id <> m.sender_id ORDER BY 4 DESC, 2`, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []model.MessageRead{}
+	for rows.Next() {
+		var r model.MessageRead
+		var avatar string
+		if err = rows.Scan(&r.PersonID, &r.Name, &avatar, &r.ReadAt); err != nil {
+			return nil, err
+		}
+		r.AvatarURL = model.MediaURL(avatar)
 		out = append(out, r)
 	}
 	return out, rows.Err()

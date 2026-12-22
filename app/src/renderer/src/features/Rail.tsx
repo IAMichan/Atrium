@@ -1,4 +1,4 @@
-import { Inbox, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
+import { CircleDashed, Inbox, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
@@ -7,9 +7,11 @@ import { isMuted, isSnoozed } from '@/lib/chats'
 import { accountLevel, accountStatusText } from '@/lib/health'
 import { keysOf, showCombo } from '@/lib/hotkeys'
 import { networkInfo } from '@/lib/networks'
+import { isStatusChat } from '@/lib/status'
 import { resolveTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
+import { useStatusGroups } from './Status'
 
 interface Tip {
   text: string
@@ -65,6 +67,16 @@ function RailButton({
   )
 }
 
+/** On its own, so a new update renders this button and not the whole rail. */
+function StatusButton(props: Pick<ButtonProps, 'pressed' | 'onClick' | 'onTip'>) {
+  const fresh = useStatusGroups().filter((g) => g.firstNew >= 0).length
+  return (
+    <RailButton {...props} label="Status" unread={fresh}>
+      <CircleDashed size={18} />
+    </RailButton>
+  )
+}
+
 export function Rail() {
   const accounts = useStore((s) => s.accounts)
   const networks = useStore((s) => s.networks)
@@ -114,13 +126,15 @@ export function Rail() {
     for (const chat of Object.values(chats)) {
       if (chat.unread_count === 0 || chat.archived || isMuted(chat, now) || isSnoozed(chat, now))
         continue
-      if (chat.request || chat.low_priority) continue
+      if (chat.request || chat.low_priority || isStatusChat(chat)) continue
       total += 1
       byNetwork.set(chat.network, (byNetwork.get(chat.network) ?? 0) + 1)
       for (const id of chat.labels) byLabel.set(id, (byLabel.get(id) ?? 0) + 1)
     }
     return { total, byNetwork, byLabel }
   }, [chats, now])
+
+  const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
 
   useEffect(measure, [measure, networkList.length, labelList.length])
   useEffect(() => {
@@ -164,6 +178,13 @@ export function Rail() {
         >
           <Inbox size={18} />
         </RailButton>
+        {hasStatus && (
+          <StatusButton
+            pressed={view === 'status'}
+            onClick={() => setView(view === 'status' ? 'inbox' : 'status')}
+            onTip={setTip}
+          />
+        )}
         {networkList.map(({ id, problem }) => {
           const { name } = networkInfo(networks, id)
           return (

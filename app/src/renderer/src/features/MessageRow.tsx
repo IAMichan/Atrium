@@ -15,7 +15,7 @@ import { translate } from '@/lib/ai'
 import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
 import { plainText, richText } from '@/lib/richtext'
-import { formatClock } from '@/lib/time'
+import { formatClock, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
 import { AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
@@ -43,6 +43,8 @@ export interface MessageRowProps {
   context?: 'timeline' | 'panel'
   /** Show delivery state (sent, delivered, read) in the line under the message. */
   showStatus?: boolean
+  /** When the other person read it, for the message that shows its state. */
+  readAt?: number
   /** Group chats: who has read up to this message. */
   seenBy?: Receipt[]
   onReply?: (message: Message) => void
@@ -61,6 +63,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     highlighted = false,
     context = 'timeline',
     showStatus = false,
+    readAt,
     seenBy,
     onReply,
   } = props
@@ -196,10 +199,16 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
                   <button
                     type="button"
                     className="edited"
+                    title={`Edited after ${formatSpan(m.edited_at - m.timestamp)}`}
                     onClick={() => useStore.getState().openDialog({ type: 'edits', message: m })}
                   >
                     edited
                   </button>
+                )}
+                {!m.deleted && !big && (
+                  <time className="bubble-time" aria-hidden="true">
+                    {formatClock(m.timestamp)}
+                  </time>
                 )}
               </div>
             )}
@@ -234,7 +243,13 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
         )}
         {m.status === 'failed' && <FailedLine message={m} />}
         {showMeta && !m.deleted && (
-          <MetaLine message={m} withState={showStatus} seenBy={seenBy} showTime={timeUnder} />
+          <MetaLine
+            message={m}
+            withState={showStatus}
+            readAt={readAt}
+            seenBy={seenBy}
+            showTime={timeUnder}
+          />
         )}
       </div>
       {menu && (

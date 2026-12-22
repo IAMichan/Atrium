@@ -2,6 +2,7 @@ import type { Chat, ChatKind, Contact, Label, MessagePreview, NetworkID } from '
 import { isMuted, isSnoozed } from './chats'
 import { isLabelQuiet } from './labels'
 import type { Draft } from './prefs'
+import { isStatusChat } from './status'
 
 export interface Conversation {
   key: string
@@ -147,6 +148,7 @@ export function buildConversations(
   const groups: Chat[][] = []
   const byContact = new Map<string, Chat[]>()
   for (const chat of chats) {
+    if (isStatusChat(chat)) continue
     const contactId = chat.kind === 'dm' ? chat.contact_id : undefined
     const list = contactId ? byContact.get(contactId) : undefined
     if (list) {

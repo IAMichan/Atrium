@@ -15,6 +15,7 @@ import {
   ACCENTS,
   accentHex,
   DEFAULT_ACCENT_HEX,
+  INFARIS_ACCENT,
   PALETTES,
   paletteFor,
   type Palette,
@@ -191,6 +192,8 @@ function ThemePicker() {
       dark: of('dark'),
       dim: of('dim'),
       black: of('black'),
+      infaris: { ...of('infaris'), accent: INFARIS_ACCENT },
+      'infaris-light': { ...of('infaris-light'), accent: INFARIS_ACCENT },
     }
   }, [hex])
   const art = (id: ThemeChoice): ReactNode => {

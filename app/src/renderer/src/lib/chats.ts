@@ -1,5 +1,6 @@
 import type { Chat, Label, Message } from '@/api/types'
 import { isLabelQuiet } from './labels'
+import { isStatusChat } from './status'
 
 export function isMuted(chat: Chat, now: number): boolean {
   const until = chat.muted_until
@@ -29,7 +30,8 @@ export function shouldNotify(ctx: NotifyContext): boolean {
   if (!ctx.enabled || ctx.windowFocused || !ctx.isNew || !chat) return false
   if (message.sender.is_me || message.deleted) return false
   if (message.kind === 'system' || message.kind === 'notice') return false
-  if (chat.request || chat.blocked || chat.low_priority || chat.archived) return false
+  if (isStatusChat(chat) || chat.request || chat.blocked || chat.low_priority || chat.archived)
+    return false
   if (chat.mentions_only && chat.mentions === 0) return false
   if (chat.labels.some((id) => ctx.labels[id] && isLabelQuiet(ctx.labels[id], ctx.now)))
     return false
@@ -44,7 +46,14 @@ export function unreadBadgeTotal(
 ): number {
   let total = 0
   for (const chat of chats) {
-    if (chat.archived || chat.request || chat.low_priority || isMuted(chat, now)) continue
+    if (
+      isStatusChat(chat) ||
+      chat.archived ||
+      chat.request ||
+      chat.low_priority ||
+      isMuted(chat, now)
+    )
+      continue
     if (chat.labels.some((id) => labels[id] && isLabelQuiet(labels[id], now))) continue
     total += chat.unread_count
   }
