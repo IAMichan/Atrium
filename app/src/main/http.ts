@@ -9,6 +9,8 @@ export interface HttpOptions {
   /** The request is cut off when the answer is bigger than this. */
   maxBytes: number
   session?: Session
+  /** Gives a redirect back as the answer, with its `location`, instead of failing. */
+  reportRedirect?: boolean
 }
 
 export interface HttpResult {
@@ -67,7 +69,12 @@ export function httpRequest(options: HttpOptions): Promise<HttpResult> {
         callback(proxyCredentials.user, proxyCredentials.password)
       } else callback()
     })
-    request.on('redirect', () => request.abort())
+    request.on('redirect', (status, _method, location) => {
+      if (options.reportRedirect) {
+        done(null, { status, headers: { location }, body: Buffer.alloc(0) })
+      }
+      request.abort()
+    })
     request.on('error', (error) => done(new HttpError(error.message, 'network')))
     request.on('abort', () => done(new HttpError('The request was cancelled.', 'network')))
     request.on('response', (response) => {

@@ -19,7 +19,13 @@ import {
   type Staged,
   type SwapTools,
 } from './util/macSwap'
-import { pickUpdate, releasesInFeed, releasesPath, type PickedRelease } from './util/release'
+import {
+  pickUpdate,
+  releaseInAddress,
+  releasesInFeed,
+  releasesPath,
+  type PickedRelease,
+} from './util/release'
 import {
   MAX_DOWNLOAD_BYTES,
   fileHash,
@@ -52,38 +58,57 @@ function writable(folder: string): boolean {
 
 /** The newest release that is newer than this version. Throws when GitHub cannot be asked. */
 async function findRelease(betas: boolean): Promise<PickedRelease | null> {
+  try {
+    return await findInApi(betas)
+  } catch (error) {
+    // The website often still answers when the API does not: its hourly limit, a fault, a filter.
+    return findOnSite(betas).catch((second: unknown) => {
+      throw error instanceof UnclearAnswer ? error : second
+    })
+  }
+}
+
+async function findInApi(betas: boolean): Promise<PickedRelease | null> {
   const repo = githubRepo(REPO_URL)
   if (!repo) return null
   const base = feed ?? `https://api.github.com/repos/${repo.owner}/${repo.name}`
   const result = await httpRequest({
     url: `${base}${releasesPath(betas)}`,
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': userAgent() },
-    timeoutMs: 20_000,
+    timeoutMs: 10_000,
     maxBytes: 4 * 1024 * 1024,
   })
   // No stable release yet.
   if (result.status === 404) return null
-  if (result.status === 403 || result.status === 429) return findInFeed(betas)
   if (result.status !== 200) throw new UnclearAnswer(`GitHub answered ${result.status}`)
   return pickUpdate(JSON.parse(result.body.toString('utf8')), app.getVersion(), REPO_URL, betas)
 }
 
-/** The way around GitHub's hourly limit (see releasesInFeed). */
-async function findInFeed(betas: boolean): Promise<PickedRelease | null> {
+/** The way around the API and its hourly limit (see releasesInFeed). */
+async function findOnSite(betas: boolean): Promise<PickedRelease | null> {
+  const site = feed ?? REPO_URL
   const result = await httpRequest({
-    url: `${feed ?? REPO_URL}/releases.atom`,
+    url: `${site}/releases.atom`,
     headers: { Accept: 'application/atom+xml', 'User-Agent': userAgent() },
-    timeoutMs: 20_000,
+    timeoutMs: 10_000,
     maxBytes: 4 * 1024 * 1024,
   })
   if (result.status !== 200) throw new UnclearAnswer(`GitHub answered ${result.status}`)
   const releases = releasesInFeed(result.body.toString('utf8'), REPO_URL)
   const picked = pickUpdate(releases, app.getVersion(), REPO_URL, betas)
-  // The feed only holds the last ten, so betas can push a stable release out of it.
-  if (!picked && !betas) {
-    throw new UnclearAnswer('No stable release in the feed')
-  }
-  return picked
+  if (picked || betas) return picked
+  // The feed only holds the last ten, so betas can push a stable release out of it. This page
+  // sends the browser on to the newest stable one.
+  const latest = await httpRequest({
+    url: `${site}/releases/latest`,
+    headers: { 'User-Agent': userAgent() },
+    timeoutMs: 10_000,
+    maxBytes: 4 * 1024 * 1024,
+    reportRedirect: true,
+  })
+  if (latest.status !== 302) throw new UnclearAnswer(`GitHub answered ${latest.status}`)
+  const tag = releaseInAddress(latest.headers.location ?? '', REPO_URL)
+  return tag ? pickUpdate(tag, app.getVersion(), REPO_URL, betas) : null
 }
 
 const fileUrl = (release: PickedRelease, name: string): string =>

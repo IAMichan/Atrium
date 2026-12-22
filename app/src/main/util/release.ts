@@ -79,3 +79,9 @@ export function releasesInFeed(xml: string, repoUrl: string): { tag_name: string
     .slice(1)
     .map((part) => ({ tag_name: part.slice(0, part.indexOf('"')) }))
 }
+
+/** The release an address of our own repository points at; null for any other address. */
+export function releaseInAddress(address: string, repoUrl: string): { tag_name: string } | null {
+  const start = `${repoUrl}/releases/tag/`
+  return address.startsWith(start) ? { tag_name: address.slice(start.length) } : null
+}

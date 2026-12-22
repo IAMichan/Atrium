@@ -5,6 +5,8 @@ import type { PickedRelease } from './release'
 
 export const FIRST_CHECK_MS = 15_000
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
+/** After an automatic check or download that failed. */
+export const RETRY_MS = 10 * 60 * 1000
 
 export interface FlowDeps {
   install: Install
@@ -35,6 +37,9 @@ export class UpdateFlow {
   private release: PickedRelease | null = null
   private ready: PickedRelease | null = null
   private busy: Promise<void> | null = null
+  /** Whether a person waits for the answer; an automatic check fails in silence. */
+  private asked = false
+  private failed = false
   private timer: NodeJS.Timeout | null = null
 
   constructor(private readonly deps: FlowDeps) {
@@ -67,8 +72,8 @@ export class UpdateFlow {
 
   private schedule(delay: number): void {
     this.timer = setTimeout(() => {
-      void this.check().finally(() => {
-        if (this.auto) this.schedule(CHECK_EVERY_MS)
+      void this.start().finally(() => {
+        if (this.auto) this.schedule(this.failed ? RETRY_MS : CHECK_EVERY_MS)
       })
     }, delay)
     this.timer.unref?.()
@@ -81,8 +86,16 @@ export class UpdateFlow {
 
   /** Asking twice at once is one check. */
   check(): Promise<void> {
+    this.asked = true
+    return this.start()
+  }
+
+  private start(): Promise<void> {
     if (this.state.status === 'installing') return Promise.resolve()
-    this.busy ??= this.run().finally(() => (this.busy = null))
+    this.busy ??= this.run().finally(() => {
+      this.busy = null
+      this.asked = false
+    })
     return this.busy
   }
 
@@ -99,13 +112,17 @@ export class UpdateFlow {
   private async run(): Promise<void> {
     // A downloaded update stays offered while looking for a newer one.
     const ready = this.ready
+    const before = this.state
+    this.failed = false
     if (!ready) this.set({ status: 'checking' })
     let release: PickedRelease | null
     try {
       release = await this.deps.find()
     } catch (error) {
+      this.failed = true
+      if (ready) return
       const message = error instanceof UnclearAnswer ? CHECK_UNCLEAR : CHECK_FAILED
-      if (!ready) this.set({ status: 'error', message })
+      this.set(this.asked ? { status: 'error', message } : before)
       return
     }
     if (ready && (!release || release.version === ready.version)) return
@@ -131,6 +148,7 @@ export class UpdateFlow {
         }
       })
     } catch {
+      this.failed = true
       this.set({ status: 'error', message: DOWNLOAD_FAILED, version })
       return
     }

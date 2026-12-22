@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickUpdate, releasesInFeed, releasesPath } from './release'
+import { pickUpdate, releaseInAddress, releasesInFeed, releasesPath } from './release'
 
 const repo = 'https://github.com/o/r'
 const release = (tag: string, extra = {}) => ({
@@ -87,5 +87,15 @@ describe('releasesInFeed', () => {
     const picked = pickUpdate(found, '0.1.0-beta.1', 'https://github.com/o/r', true)
     expect(picked).toMatchObject({ version: '0.1.0-beta.3', assets: null })
     expect(releasesInFeed('<html>', 'https://github.com/o/r')).toEqual([])
+  })
+})
+
+describe('releaseInAddress', () => {
+  it('reads the tag of our own release only', () => {
+    const url = 'https://github.com/o/r'
+    expect(releaseInAddress(`${url}/releases/tag/v1.2.0`, url)).toEqual({ tag_name: 'v1.2.0' })
+    // Where GitHub sends you when there is no stable release yet.
+    expect(releaseInAddress(`${url}/releases`, url)).toBeNull()
+    expect(releaseInAddress('https://example.com/o/r/releases/tag/v9.0.0', url)).toBeNull()
   })
 })
