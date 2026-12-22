@@ -46,6 +46,7 @@ import {
   type PendingFile,
 } from './thread-parts/ComposerParts'
 import { PickerPanel } from './thread-parts/PickerPanel'
+import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
 import {
   completeShortcode,
@@ -221,8 +222,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const over = maxLength > 0 ? [...text].length - maxLength : 0
   const hasContent = text.trim() !== '' || files.length > 0
   const canSend = over <= 0 && hasContent
-  const canRecord =
-    caps.voice && caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
+  // A network without voice messages gets the recording as an audio file.
+  const canRecord = caps.attachments && !editing && typeof MediaRecorder !== 'undefined'
   const merged = conversation.chats.length > 1 && canSwitch && !editing
 
   // A reply belongs to the network it quotes.
@@ -481,6 +482,22 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     if (el) insertText(el, emoji)
   }
 
+  const sendPackSticker = async (sticker: PackSticker): Promise<void> => {
+    try {
+      const file = await stickerFile(sticker)
+      void sendFile(
+        chat.id,
+        file,
+        '',
+        { reply_to: replyTo?.id },
+        { sticker: true, width: STICKER_SIZE, height: STICKER_SIZE },
+      )
+      setReplyTo(null)
+    } catch {
+      showToast('Could not send the sticker', { tone: 'error' })
+    }
+  }
+
   const sendGif = (file: File, size: { width: number; height: number }): void => {
     setPicker(false)
     void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, size)
@@ -514,7 +531,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       recording.file,
       '',
       { reply_to: replyTo?.id },
-      { voice: true, duration_ms: recording.durationMs, waveform: recording.waveform },
+      { voice: caps.voice, duration_ms: recording.durationMs, waveform: recording.waveform },
     )
     setRecording(null)
     setReplyTo(null)
@@ -813,6 +830,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               setPicker(false)
               void sendSticker(chat.id, sticker)
             }}
+            onPackSticker={(sticker) => {
+              setPicker(false)
+              void sendPackSticker(sticker)
+            }}
           />
         </Floating>
       )}
@@ -857,16 +878,15 @@ function PlusMenu(props: {
           </button>
         </>
       )}
-      {chat.capabilities.polls && (
-        <button type="button" className="menu-item" onClick={props.onPoll}>
-          <Vote size={15} /> Poll
-        </button>
-      )}
-      {chat.capabilities.location && (
-        <button type="button" className="menu-item" onClick={props.onLocation}>
-          <MapPin size={15} /> Location
-        </button>
-      )}
+      {/* A network without polls or locations gets them as text. */}
+      <button type="button" className="menu-item" onClick={props.onPoll}>
+        <Vote size={15} /> Poll
+        {!chat.capabilities.polls && <span className="hint">As text</span>}
+      </button>
+      <button type="button" className="menu-item" onClick={props.onLocation}>
+        <MapPin size={15} /> Location
+        {!chat.capabilities.location && <span className="hint">As a link</span>}
+      </button>
       <button
         type="button"
         className="menu-item"
