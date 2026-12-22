@@ -3,7 +3,7 @@ import {
   accentHex,
   DEFAULT_ACCENT,
   DEFAULT_ACCENT_HEX,
-  INFARIS_ACCENT,
+  OWN_FILLS,
   paletteFor,
   type Scheme,
   type Variant,
@@ -90,8 +90,8 @@ export function readableFont(): string | null {
 
 export function lookOf(prefs: Partial<Prefs>): Look {
   const scheme = resolveScheme(pick(prefs.theme, ['system', 'light', 'dark'], 'system'))
-  const light = pick(prefs.lightVariant, ['default', 'warm', 'infaris'], 'default')
-  const dark = pick(prefs.darkVariant, ['default', 'dim', 'black', 'infaris'], 'default')
+  const light = pick(prefs.lightVariant, ['default', 'warm', 'infaris', 'zinc'], 'default')
+  const dark = pick(prefs.darkVariant, ['default', 'dim', 'black', 'infaris', 'zinc'], 'default')
   const width = Number(prefs.inboxWidth)
   const font = pick(prefs.font, ['inter', 'system', 'readable'], 'inter')
   return {
@@ -177,10 +177,11 @@ export function applyAppearance(prefs: Prefs): Look {
       accentHex(look.accent) ?? DEFAULT_ACCENT_HEX,
       paletteFor(look.scheme, look.variant),
     )
-    // The red of the Infaris look is a brand colour: there it is used as it is.
-    const brand = look.variant === 'infaris' && look.accent === INFARIS_ACCENT
-    root.style.setProperty('--accent', brand ? INFARIS_ACCENT : tokens.accent)
-    root.style.setProperty('--accent-hover', brand ? '#d12f22' : tokens.hover)
+    // The colour that belongs to a look is used as it is there.
+    const own = OWN_FILLS[look.variant]
+    const fill = own?.accent === look.accent ? own[look.scheme] : tokens
+    root.style.setProperty('--accent', fill.accent)
+    root.style.setProperty('--accent-hover', fill.hover)
     root.style.setProperty('--accent-soft', tokens.soft)
     root.style.setProperty('--on-accent', tokens.onAccent)
     root.style.setProperty('--on-accent-soft', tokens.onAccentSoft)

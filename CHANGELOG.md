@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Lines beside a chat that jump to where the conversation picked up again, with a preview of what was said.
 - When a message was read and by whom, the time between sending and editing, and how far your last message got in the inbox.
 - An Infaris look in Settings, Appearance: warm graphite or paper, one red and straight corners.
+- A Zinc look in Settings, Appearance, in the manner of T3 Code: black or near-white, neutral greys, one blue, a two-line message field and your own messages in grey.
 - Network logos can be quiet: one colour, without a coloured tile. They are in their own colours unless you pick Quiet in Settings, Appearance, Logo colours.
 - Desktop app (Electron, React) and local core `atriumd` (Go, SQLite) with built-in connectors for WhatsApp, Telegram, Instagram, Messenger, Slack, LinkedIn, Google Messages, X and Bluesky. Not yet tested with real accounts on every network.
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.
@@ -48,10 +49,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New installers. The Windows wizard has one page with the choices, in the look of the app and in five languages; the Mac disk image shows where to drag Atrium.
 - New logo: an arch that folds into a speech bubble. The default accent is teal instead of indigo, also for existing installs that still had the old default; indigo stays available in Appearance.
 - A new WhatsApp account shows its chats sooner: Atrium starts 5 seconds instead of a minute after the last block of history.
+- Two accounts on one network stay apart. One person who writes to both is two conversations, not one merged chat. Each account has its own button in the side bar to show only its chats. Each account has a colour of its own, and the inbox, the conversation, the timeline, the composer, the contact panel, notifications and the palette show which account a chat is on.
 - Faster under load: no more hiccup when a notification sound plays, one message no longer renders the whole inbox, chats open and typing responds quicker, and the stored chats show without waiting for the networks to start ([docs/performance.md](docs/performance.md)).
 
 ### Fixed
 
+- With two accounts on one network in the same group, a message from the one no longer shows up as your own in the chat of the other. It counts as unread and sends a notification again, and the member list shows the other account as a member.
 - The sync server answers health checks on its bare address too, so an uptime monitor no longer reports a working server as down.
 - A photo or video that did not load once no longer stays on "Not available". Atrium loads it again by itself, and after a few tries a click does it.
 - WhatsApp: older photos, videos, stickers and files that your phone sends again now show up. Atrium stored them but left an empty line in the chat. What an earlier version left out is put back by itself.

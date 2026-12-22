@@ -57,7 +57,7 @@ type localMX struct {
 	rooms  map[id.RoomID]*room
 	ghosts map[networkid.UserID]*intent
 
-	selfCache sync.Map // networkid.UserID -> bool
+	selfCache sync.Map // receiver + "\x00" + networkid.UserID -> bool
 
 	resolveMu  sync.Mutex
 	resolving  map[id.RoomID]bool
@@ -775,9 +775,12 @@ func (mx *localMX) saveGhost(ctx context.Context, ghostID networkid.UserID, name
 	}
 }
 
-// isSelf reports whether a ghost is the user themself on the network.
+// isSelf reports whether a ghost is the user themself. With a receiver it asks only that
+// account: someone with two accounts on one network is, seen from the one, another person when
+// they write from the other, say in a group both are in. Without one it asks every account.
 func (mx *localMX) isSelf(ctx context.Context, ghostID networkid.UserID, receiver networkid.UserLoginID) bool {
-	if v, ok := mx.selfCache.Load(ghostID); ok {
+	key := string(receiver) + "\x00" + string(ghostID)
+	if v, ok := mx.selfCache.Load(key); ok {
 		return v.(bool)
 	}
 	var logins []*bridgev2.UserLogin
@@ -798,8 +801,16 @@ func (mx *localMX) isSelf(ctx context.Context, ghostID networkid.UserID, receive
 			break
 		}
 	}
-	mx.selfCache.Store(ghostID, self)
+	mx.selfCache.Store(key, self)
 	return self
+}
+
+// receiverOf is the account a room belongs to, "" when that is not known (yet).
+func (mx *localMX) receiverOf(ctx context.Context, roomID id.RoomID) networkid.UserLoginID {
+	if portal, err := mx.br.GetPortalByMXID(ctx, roomID); err == nil && portal != nil {
+		return portal.Receiver
+	}
+	return ""
 }
 
 func mediaIDFromURI(uri id.ContentURIString) string {

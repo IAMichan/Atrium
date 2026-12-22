@@ -16,6 +16,7 @@ import {
   accentHex,
   DEFAULT_ACCENT_HEX,
   INFARIS_ACCENT,
+  OWN_FILLS,
   PALETTES,
   paletteFor,
   type Palette,
@@ -42,7 +43,7 @@ export const appearanceEntries: SettingEntry[] = [
     id: 'theme',
     section: 'appearance',
     title: 'Theme',
-    words: 'light dark system warm dim black night',
+    words: 'light dark system warm dim black night infaris zinc t3 code',
   },
   {
     id: 'accent',
@@ -200,6 +201,8 @@ function ThemePicker() {
       black: of('black'),
       infaris: { ...of('infaris'), accent: INFARIS_ACCENT },
       'infaris-light': { ...of('infaris-light'), accent: INFARIS_ACCENT },
+      zinc: { ...of('zinc'), accent: OWN_FILLS.zinc?.dark.accent ?? hex },
+      'zinc-light': { ...of('zinc-light'), accent: OWN_FILLS.zinc?.light.accent ?? hex },
     }
   }, [hex])
   const art = (id: ThemeChoice): ReactNode => {

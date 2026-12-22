@@ -1,0 +1,454 @@
+/*
+ * The Zinc look, in the manner of T3 Code: a black or near-white page, neutral greys, one blue,
+ * small round controls, a two-storey message field and your own messages in grey. Answers have no
+ * bubble. Colours are in tokens.css. Sizes only use the --r-* scale, so straight corners still work.
+ */
+:root[data-variant='zinc'] {
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --tracking-body: 0;
+  --tracking-tight: 0;
+  --tracking-caps: 0;
+  --focus: var(--link);
+  --head: 52px;
+}
+
+/* Raised: the message field, menus, dialogs and cards. */
+:root[data-theme='dark'][data-variant='zinc'] {
+  --raised: #111111;
+}
+
+:root[data-theme='light'][data-variant='zinc'] {
+  --raised: #ffffff;
+}
+
+:root[data-variant='zinc'][data-font='inter'] {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Controls are 8px round, rows and tabs 6px, menu items 4px, big surfaces 16px. */
+:root[data-variant='zinc'][data-corners='soft'] {
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+}
+
+:root[data-variant='zinc'] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:root[data-variant='zinc'] ::-webkit-scrollbar-thumb,
+:root[data-variant='zinc'] ::-webkit-scrollbar-thumb:hover {
+  border-width: 0;
+}
+
+:root[data-variant='zinc'] .section-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  text-transform: none;
+}
+
+/* Focus: a ring inside the control, so it never touches its neighbours */
+:root[data-variant='zinc']
+  :is(button, a, .btn, .input, .row, [role='switch'], [role='radio']):focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Buttons and fields ---- */
+:root[data-variant='zinc'] .btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: var(--r-lg);
+  background: var(--rail-active);
+  box-shadow: var(--shadow-xs);
+}
+
+:root[data-variant='zinc'] .btn:hover:not(:disabled) {
+  background: var(--field);
+}
+
+:root[data-variant='zinc'] .btn:active:not(:disabled) {
+  box-shadow: none;
+}
+
+:root[data-variant='zinc'] .btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.16),
+    0 1px 2px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+:root[data-variant='zinc'] .btn.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+:root[data-variant='zinc'] .btn.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+  background: var(--danger-soft);
+}
+
+:root[data-variant='zinc'] .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-lg);
+  color: var(--muted);
+}
+
+:root[data-variant='zinc'] .icon-btn.small {
+  width: 28px;
+  height: 28px;
+}
+
+:root[data-variant='zinc'] .icon-btn.incognito.on {
+  width: auto;
+  color: var(--link);
+}
+
+:root[data-variant='zinc'] .input {
+  height: 32px;
+  border-radius: var(--r-lg);
+}
+
+:root[data-variant='zinc'] textarea.input {
+  height: auto;
+}
+
+:root[data-variant='zinc'] .toggle input {
+  border-radius: var(--r-pill);
+}
+
+:root[data-variant='zinc'] .kbd {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+/* ---- Sidebar: rail and inbox are one surface, rows are quiet until you need them ---- */
+:root[data-variant='zinc'] .rail {
+  border-right-color: transparent;
+}
+
+:root[data-variant='zinc'] .rail-btn {
+  width: 36px;
+  height: 36px;
+}
+
+:root[data-variant='zinc'] .rail-btn[aria-pressed='true'] {
+  box-shadow: none;
+}
+
+:root[data-variant='zinc'] .rail-new {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+}
+
+:root[data-variant='zinc'] .inbox {
+  background: var(--rail);
+}
+
+:root[data-variant='zinc'] .inbox-head {
+  gap: 6px;
+  padding: 10px 8px 8px;
+}
+
+:root[data-variant='zinc'] .inbox-title {
+  height: 32px;
+  padding: 0 10px;
+}
+
+:root[data-variant='zinc'] .inbox-title h1 {
+  font-size: var(--fs-md);
+  letter-spacing: 0;
+}
+
+:root[data-variant='zinc'] .inbox-search {
+  height: 32px;
+  border-radius: var(--r-md);
+  background: none;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-variant='zinc'] .inbox-search:hover {
+  background: var(--hover);
+}
+
+:root[data-variant='zinc'] :is(.tabs button, .tab-more) {
+  padding: 4px 10px;
+  border-radius: var(--r-md);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-variant='zinc'] :is(.tabs button, .tab-more):hover {
+  background: var(--hover);
+}
+
+:root[data-variant='zinc'] :is(.tabs button, .tab-more)[aria-pressed='true'] {
+  background: var(--rail-active);
+  color: var(--text);
+}
+
+:root[data-variant='zinc'] .row {
+  --ring: var(--rail);
+  gap: 10px;
+  margin-bottom: 1px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+}
+
+:root[data-variant='zinc'] .row:is(:hover, .cursor) {
+  --ring: var(--hover);
+}
+
+:root[data-variant='zinc'] .row.active {
+  --ring: var(--rail-active);
+  background: var(--rail-active);
+}
+
+/* White on near-white needs an edge. */
+:root[data-theme='light'][data-variant='zinc']
+  :is(.row.active, .rail-btn, .tabs button, .tab-more, .settings-tab):is(
+    .active,
+    [aria-pressed='true'],
+    [aria-current]
+  ) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* A chat you have read steps back; one that waits for you stands out. */
+:root[data-variant='zinc'] .row:not(.unread, .active) .row-name {
+  color: var(--soft);
+  font-weight: var(--fw-regular);
+}
+
+:root[data-variant='zinc'] .row:is(.unread, .active) .row-name {
+  font-weight: var(--fw-medium);
+}
+
+:root[data-variant='zinc'] .row-preview {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+:root[data-variant='zinc'] .row-preview.typing {
+  color: var(--link);
+}
+
+:root[data-variant='zinc'] .row-more {
+  background: var(--rail-active);
+}
+
+:root[data-variant='zinc'] .count:not(.quiet) {
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--link);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-variant='zinc'] .count.quiet {
+  border-radius: var(--r-sm);
+  background: var(--field);
+  color: var(--muted);
+}
+
+/* ---- Conversation ---- */
+:root[data-variant='zinc'] :is(.chat-head, .side-head) {
+  height: var(--head);
+  border-bottom-color: transparent;
+}
+
+:root[data-variant='zinc'] .sheet-scrim {
+  inset-block-start: var(--head);
+}
+
+:root[data-variant='zinc'] .sheet {
+  top: var(--head);
+}
+
+:root[data-variant='zinc'] .chat-title h2 {
+  font-weight: var(--fw-medium);
+}
+
+/* No line under the header: messages fade out below it. */
+:root[data-variant='zinc'] .timeline-wrap::before {
+  position: absolute;
+  inset: 0 6px auto 0;
+  z-index: 1;
+  height: 20px;
+  background: linear-gradient(var(--bg), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+/* Your own messages: grey, with everything inside in the colours of the page. */
+:root[data-variant='zinc'][data-message-style='bubbles'] .msg.me .bubble:not(.big, .deleted) {
+  --accent: var(--bubble);
+  --on-accent: var(--text);
+  --on-accent-soft: var(--muted);
+  background: var(--bubble);
+}
+
+:root[data-variant='zinc'][data-message-style='bubbles'] .msg.me .bubble a {
+  color: var(--link);
+}
+
+/* What others say is text on the page, not a bubble. */
+:root[data-variant='zinc'][data-message-style='bubbles'] .msg.them .bubble:not(.big, .deleted) {
+  padding: 3px 0;
+  border-radius: var(--r-sm);
+  background: none;
+}
+
+:root[data-variant='zinc'][data-message-style='bubbles'] .msg.them .msg-sender {
+  margin-left: 0;
+}
+
+:root[data-variant='zinc'][data-message-style='bubbles'] .msg .bubble {
+  line-height: 1.55;
+}
+
+:root[data-variant='zinc'] .reactions button {
+  border-radius: var(--r-pill);
+}
+
+/* ---- Message field: the text on top, the tools below, a round send button ---- */
+:root[data-variant='zinc'] .composer {
+  border-color: var(--border);
+  border-radius: var(--r-xl);
+  background: var(--raised);
+  box-shadow: var(--shadow-xs);
+}
+
+:root[data-variant='zinc'] .composer:focus-within {
+  border-color: var(--border-strong);
+}
+
+:root[data-variant='zinc'] .composer-row:not(.recording) {
+  flex-wrap: wrap;
+  padding: 8px;
+}
+
+:root[data-variant='zinc'] .composer-row textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding: 6px 8px 8px;
+}
+
+/* The first tool stays left, the rest moves to the right. */
+:root[data-variant='zinc'] .composer-row > textarea + * {
+  margin-left: auto;
+}
+
+:root[data-variant='zinc'] .tool-btn {
+  border-radius: var(--r-lg);
+}
+
+:root[data-variant='zinc'] .send {
+  border-radius: var(--r-pill);
+}
+
+:root[data-variant='zinc'] :is(.composer-context, .composer-file) {
+  border-radius: var(--r-lg);
+}
+
+/* ---- Menus, dialogs, tips ---- */
+:root[data-variant='zinc'] :is(.menu, .suggest) {
+  padding: 4px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--raised) 84%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-variant='zinc'] .menu-item {
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+
+:root[data-variant='zinc'] :is(.menu-item, .palette-row, .suggest-item) {
+  border-radius: var(--r-sm);
+}
+
+:root[data-variant='zinc']
+  :is(
+    .menu-item:hover:not(:disabled),
+    .menu-item:focus-visible,
+    .suggest-item[aria-selected='true']
+  ) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+:root[data-variant='zinc'] .menu-item > svg {
+  color: var(--muted);
+}
+
+:root[data-variant='zinc'] .menu-item.danger > svg {
+  color: inherit;
+}
+
+:root[data-variant='zinc'] :is(.dialog, .update-notice, .toast) {
+  background: var(--raised);
+}
+
+:root[data-variant='zinc'] .palette-row {
+  min-height: 34px;
+}
+
+:root[data-variant='zinc'] .palette-row:is([aria-selected='true'], :hover) {
+  background: var(--field);
+}
+
+:root[data-variant='zinc'] .rail-tip,
+:root[data-variant='zinc'] .tip::after {
+  border-radius: var(--r-md);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+
+:root[data-variant='zinc'] .toast {
+  border-radius: var(--r-lg);
+  color: var(--text);
+}
+
+:root[data-variant='zinc'] .toast button {
+  color: var(--link);
+}
+
+/* ---- Settings ---- */
+:root[data-variant='zinc'] .settings nav {
+  background: var(--rail);
+}
+
+:root[data-variant='zinc'] .settings-tab {
+  padding: 6px 8px;
+  color: var(--muted);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-variant='zinc'] .settings-tab:is(:hover, [aria-current]) {
+  color: var(--text);
+}
+
+:root[data-variant='zinc'] .settings-tab[aria-current] {
+  background: var(--rail-active);
+}
+
+:root[data-variant='zinc'] .srows {
+  border-radius: calc(var(--r-lg) + 4px);
+  background: var(--raised);
+}
+
+:root[data-variant='zinc'] .segmented button[aria-pressed='true'] {
+  background: var(--rail-active);
+}
+
+:root[data-variant='zinc'] .panel-actions .btn {
+  gap: 6px;
+  padding: 0 8px;
+}

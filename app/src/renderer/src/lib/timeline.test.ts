@@ -163,6 +163,18 @@ describe('buildTimeline: dividers', () => {
     expect(items[0]).toMatchObject({ network: 'whatsapp', dayLabel: 'Today' })
   })
 
+  it('separates two accounts of one network in a merged timeline', () => {
+    const items = buildTimeline(
+      [
+        message('1', { timestamp: at(15, 9), account_id: 'a1' }),
+        message('2', { timestamp: at(15, 9, 1), account_id: 'a2' }),
+      ],
+      options({ separateNetworks: true }),
+    )
+    expect(shape(items)).toEqual(['network', 'm:1', 'network', 'm:2'])
+    expect(items[2]).toMatchObject({ network: 'whatsapp', accountId: 'a2' })
+  })
+
   it('a system line is a notice and ends the group', () => {
     const items = buildTimeline(
       [

@@ -1,3 +1,5 @@
+import { AccountTag } from '@/components/AccountTag'
+import { viaName } from '@/lib/accounts'
 import {
   Archive,
   ArrowDownToLine,
@@ -120,6 +122,8 @@ export function Inbox() {
   const loaded = useStore((s) => s.loaded)
   const loadError = useStore((s) => s.loadError)
   const networkFilter = useStore((s) => s.networkFilter)
+  const accountFilter = useStore((s) => s.accountFilter)
+  const accounts = useStore((s) => s.accounts)
   const labelFilter = useStore((s) => s.labelFilter)
   const label = useStore((s) => (s.labelFilter ? s.labels[s.labelFilter] : undefined))
   const networks = useStore((s) => s.networks)
@@ -139,6 +143,7 @@ export function Inbox() {
       const waiting = c.unread > 0 && c.snoozedUntil === null
       if (waiting && !c.archived && !c.muted) out.unread += 1
       if (networkFilter && !c.networks.includes(networkFilter)) continue
+      if (accountFilter && !c.accountIds.includes(accountFilter)) continue
       if (drafts.has(c.key)) out.drafts += 1
       if (c.archived) continue
       if (c.request) out.requests += 1
@@ -148,7 +153,7 @@ export function Inbox() {
       }
     }
     return out
-  }, [all, draftKeys, networkFilter])
+  }, [all, draftKeys, networkFilter, accountFilter])
   const { unread } = counts
 
   const items = useMemo<Item[]>(() => {
@@ -198,10 +203,12 @@ export function Inbox() {
 
   const extra = MORE.some((m) => m.id === tab)
   const network = networkFilter ? networkInfo(networks, networkFilter) : null
+  const networkTitle =
+    network && accountFilter ? viaName(accounts, accountFilter, network.name) : network?.name
   const filtered = extra || !!networkFilter || !!labelFilter
   const title = extra
     ? TITLES[tab]
-    : (label?.name ?? network?.name ?? (tab === 'archived' ? 'Archived' : 'Inbox'))
+    : (label?.name ?? networkTitle ?? (tab === 'archived' ? 'Archived' : 'Inbox'))
   const backToAll = (): void => {
     setTab('all')
     setNetworkFilter(null)
@@ -527,6 +534,9 @@ const Row = memo(function Row({ conversation: c, tabbable, onMenu }: RowProps) {
             <span className="row-name truncate">
               <bdi>{displayName(title)}</bdi>
             </span>
+            {c.accountIds.map((id) => (
+              <AccountTag key={id} accountId={id} dot={compact} />
+            ))}
             {compact && (
               <span className="row-preview truncate">
                 {draftText ? (

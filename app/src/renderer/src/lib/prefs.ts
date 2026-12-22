@@ -35,8 +35,8 @@ export interface Prefs {
   panelOpen: boolean
 
   /** Look. Unknown or damaged values fall back in lib/appearance.ts. */
-  lightVariant: 'default' | 'warm' | 'infaris'
-  darkVariant: 'default' | 'dim' | 'black' | 'infaris'
+  lightVariant: 'default' | 'warm' | 'infaris' | 'zinc'
+  darkVariant: 'default' | 'dim' | 'black' | 'infaris' | 'zinc'
   /** A preset id or "#rrggbb". */
   accent: string
   messageStyle: MessageStyle

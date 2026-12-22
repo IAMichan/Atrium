@@ -222,6 +222,35 @@
   font-weight: 500;
 }
 
+/* Which of several accounts of one network a chat is on. */
+.account-tag {
+  --account: var(--muted);
+  display: inline-flex;
+  flex-shrink: 1;
+  align-items: center;
+  min-width: 0;
+  max-width: 40%;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  /* The colour of the account, mixed toward the text so it reads in light and dark alike. */
+  background: color-mix(in srgb, var(--account) 16%, transparent);
+  color: color-mix(in oklab, var(--account) 70%, var(--text));
+  font-size: 10.5px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.01em;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.account-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .row.unread .row-name {
   font-weight: 600;
 }
@@ -475,6 +504,24 @@
   bottom: 6px;
   width: 11px;
   height: 11px;
+}
+
+/* The first letter of one of several accounts of a network. */
+.rail-account {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border: 2px solid var(--rail);
+  border-radius: 8px;
+  background: var(--text);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  text-align: center;
 }
 
 .rail-tip {

@@ -28,6 +28,7 @@ export const useStore = create<AppState>()((set, get) => {
     settingsSection: 'accounts',
     tab: 'all',
     networkFilter: null,
+    accountFilter: null,
     labelFilter: null,
     activeKey: null,
     openedUnread: 0,

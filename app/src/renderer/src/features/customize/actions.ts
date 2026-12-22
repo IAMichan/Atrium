@@ -1,12 +1,21 @@
 import type { ThemeMode } from '@shared/ipc'
-import { ACCENTS, accentHex, INFARIS_ACCENT } from '@/lib/palette'
+import { ACCENTS, accentHex, INFARIS_ACCENT, OWN_FILLS, ZINC_ACCENT } from '@/lib/palette'
 import { defaultPrefs, savePrefs, type Prefs } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { LOOK_KEYS } from './lookCode'
 
 /** One tile in the theme picker. */
 export type ThemeChoice =
-  'system' | 'light' | 'warm' | 'dark' | 'dim' | 'black' | 'infaris' | 'infaris-light'
+  | 'system'
+  | 'light'
+  | 'warm'
+  | 'dark'
+  | 'dim'
+  | 'black'
+  | 'infaris'
+  | 'infaris-light'
+  | 'zinc'
+  | 'zinc-light'
 
 export const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -17,6 +26,8 @@ export const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [
   { id: 'black', label: 'Black' },
   { id: 'infaris', label: 'Infaris' },
   { id: 'infaris-light', label: 'Infaris light' },
+  { id: 'zinc', label: 'Zinc' },
+  { id: 'zinc-light', label: 'Zinc light' },
 ]
 
 /** Changes several settings at once, in one store update (so the look changes in one frame). */
@@ -30,6 +41,7 @@ export function currentChoice(prefs: Prefs): ThemeChoice {
   if (prefs.theme === 'system') return 'system'
   if (prefs.theme === 'light') {
     if (prefs.lightVariant === 'infaris') return 'infaris-light'
+    if (prefs.lightVariant === 'zinc') return 'zinc-light'
     return prefs.lightVariant === 'warm' ? 'warm' : 'light'
   }
   return prefs.darkVariant === 'default' ? 'dark' : prefs.darkVariant
@@ -44,6 +56,15 @@ const infaris = (theme: ThemeMode): Partial<Prefs> => ({
   corners: 'square',
 })
 
+/** Zinc is a whole look too: both schemes, its blue and round corners. */
+const zinc = (theme: ThemeMode): Partial<Prefs> => ({
+  theme,
+  lightVariant: 'zinc',
+  darkVariant: 'zinc',
+  accent: ZINC_ACCENT,
+  corners: 'soft',
+})
+
 const PATCHES: Record<ThemeChoice, Partial<Prefs>> = {
   system: { theme: 'system' },
   light: { theme: 'light', lightVariant: 'default' },
@@ -53,22 +74,22 @@ const PATCHES: Record<ThemeChoice, Partial<Prefs>> = {
   black: { theme: 'dark', darkVariant: 'black' },
   infaris: infaris('dark'),
   'infaris-light': infaris('light'),
+  zinc: zinc('dark'),
+  'zinc-light': zinc('light'),
 }
 
 export function chooseTheme(choice: ThemeChoice): void {
   const { prefs } = useStore.getState()
   let patch = PATCHES[choice]
-  const leaves =
-    choice !== 'system' &&
-    !choice.startsWith('infaris') &&
-    (prefs.lightVariant === 'infaris' || prefs.darkVariant === 'infaris')
-  if (leaves) {
+  // Infaris and Zinc set both schemes, so either of the two names the look that is on.
+  const whole = [prefs.lightVariant, prefs.darkVariant].find((v) => v in OWN_FILLS)
+  if (whole && choice !== 'system' && !choice.startsWith(whole)) {
     // What came with the look goes with it, unless it was changed in the meantime.
     patch = {
       lightVariant: 'default',
       darkVariant: 'default',
-      ...(prefs.accent === INFARIS_ACCENT && { accent: defaultPrefs.accent }),
-      ...(prefs.corners === 'square' && { corners: defaultPrefs.corners }),
+      ...(prefs.accent === OWN_FILLS[whole]?.accent && { accent: defaultPrefs.accent }),
+      ...(whole === 'infaris' && prefs.corners === 'square' && { corners: defaultPrefs.corners }),
       ...patch,
     }
   }
