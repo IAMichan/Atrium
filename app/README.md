@@ -9,7 +9,8 @@ src/main/util  pure helpers (URL checks, file names, versions, settings), unit t
 src/preload    the bridge that is exposed to the page as window.atrium
 src/shared     the contract (ipc.ts) and the content security policy
 src/renderer   the interface
-scripts        drive.mjs (drives the app over DevTools), smoke.mjs, screenshots.mjs, make-icons.cjs
+scripts        drive.mjs (drives the app over DevTools), smoke.mjs, screenshots.mjs, make-icons.cjs,
+                make-installer-art.cjs
 ```
 
 ## Run it
@@ -90,7 +91,15 @@ cookies and loads code only from its asar. To debug the main process use a dev b
 `--remote-debugging-port` and `--atrium-dev`.
 
 The icons come from the logo in `src/renderer/src/components/Logo.tsx`. After changing it, run
-`npm run icons` (uses Electron itself, nothing to install) to rewrite `build/` and `resources/`.
+`npm run icons` (uses Electron itself, nothing to install) to rewrite `build/` and `resources/`, and
+`npm run installer-art` for the pictures of the installers.
+
+**The installers.** The pages of the Windows wizard (and of the uninstaller) are in
+[build/installer.nsh](build/installer.nsh), with their texts in English, Dutch, German, French and
+Spanish. electron-builder still does the installing itself. The Mac disk image is set up under `dmg` in
+`electron-builder.yml`; the places of the icons there must match the picture. To try the wizard without
+touching an Atrium you use, build with another `appId` and `productName`: an installer with the same
+`appId` replaces the installed one.
 
 ## What lives where
 

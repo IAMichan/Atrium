@@ -57,10 +57,15 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
+# The pages of the wizard are in build/installer.nsh, its picture comes from
+# scripts/make-installer-art.cjs. It has its own way to choose a folder, so
+# allowToChangeInstallationDirectory (a separate page) stays off.
 nsis:
   oneClick: false
   perMachine: false
-  allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
+  # Every language here needs its texts in build/installer.nsh. Others get English.
+  installerLanguages: [en_US, nl_NL, de_DE, fr_FR, es_ES]
   deleteAppDataOnUninstall: false
 portable:
   artifactName: ${productName}-${os}-${arch}-portable.${ext}
@@ -79,6 +84,21 @@ mac:
   target:
     - target: dmg
     - target: zip
+# The window you see after opening the disk image. The places match the picture, which comes from
+# scripts/make-installer-art.cjs; the @2x picture next to it is used on Retina screens.
+dmg:
+  title: ${productName}
+  background: build/dmg-background.png
+  iconSize: 112
+  iconTextSize: 13
+  contents:
+    - x: 170
+      y: 196
+      type: file
+    - x: 490
+      y: 196
+      type: link
+      path: /Applications
 linux:
   icon: build/icon.png
   category: Network;InstantMessaging;Chat
