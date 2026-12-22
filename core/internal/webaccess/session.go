@@ -82,10 +82,7 @@ func newSession(h *Host, conn *websocket.Conn, ch *crypt.Channel) *session {
 }
 
 func (s *session) send(ctx context.Context, kind byte, id uint32, content []byte) error {
-	msg := make([]byte, headSize, headSize+len(content))
-	msg[0] = kind
-	binary.BigEndian.PutUint32(msg[1:], id)
-	msg = append(msg, content...)
+	msg := append(binary.BigEndian.AppendUint32([]byte{kind}, id), content...)
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	// Not the context of the exchange: a message that was sealed has to go out, or the browser
