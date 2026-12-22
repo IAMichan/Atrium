@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Esc closes the open chat, also from the message field. What you typed stays as a draft.
+- Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
 - Status updates have their own page, with a full-window viewer, instead of a chat in the inbox. Looking at one tells nobody.
 - Read privately by default: one switch in Settings, Privacy hides that you read and type in every chat, also new ones. You can still choose differently for one chat.

@@ -97,16 +97,18 @@ export function LabelSettings() {
             </div>
           </div>
         ))}
+        <div className="srow srow-foot">
+          <button
+            type="button"
+            className="btn"
+            id="s-new-label"
+            onClick={() => useStore.getState().openDialog({ type: 'label' })}
+          >
+            <Plus size={15} aria-hidden="true" /> New label
+          </button>
+        </div>
       </Group>
       {error && <Problem text={error} />}
-      <button
-        type="button"
-        className="btn"
-        id="s-new-label"
-        onClick={() => useStore.getState().openDialog({ type: 'label' })}
-      >
-        <Plus size={15} /> New label
-      </button>
     </>
   )
 }

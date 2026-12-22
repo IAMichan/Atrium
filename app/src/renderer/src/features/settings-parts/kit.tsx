@@ -1,5 +1,19 @@
 import { td } from '@/lib/i18n'
-import { CircleAlert } from 'lucide-react'
+import {
+  Bell,
+  CircleAlert,
+  Info,
+  Keyboard,
+  Lock,
+  Monitor,
+  Palette,
+  PenLine,
+  RefreshCw,
+  Sparkles,
+  Tag,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SettingsSection } from '@/store/types'
 
@@ -25,10 +39,48 @@ export const SECTION_TITLES: Record<SettingsSection, string> = {
   about: 'About',
 }
 
-export function Group({ title, children }: { title?: string; children: ReactNode }) {
+export const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
+  accounts: Users,
+  sync: RefreshCw,
+  appearance: Palette,
+  privacy: Lock,
+  notifications: Bell,
+  writing: PenLine,
+  labels: Tag,
+  shortcuts: Keyboard,
+  extras: Sparkles,
+  system: Monitor,
+  about: Info,
+}
+
+/** One line under the title of a page: what you find there. */
+export const SECTION_HINTS: Partial<Record<SettingsSection, string>> = {
+  accounts: 'The networks you chat on.',
+  sync: 'Optional: the same settings and labels on all your computers.',
+  appearance: 'Colours, sizes and layout. You see every change at once.',
+  privacy: 'What others can see about you.',
+  notifications: 'When Atrium asks for your attention, and how.',
+  writing: 'Take a message back, and insert text you use often.',
+  labels: 'Group chats from every network, such as Work or Family.',
+  shortcuts: 'Click a shortcut to change it. Single letters only work when you are not typing.',
+  extras:
+    'AI and GIFs. Optional and off by default: nothing leaves your computer until you add a key.',
+  system: 'Startup, language, backups and storage.',
+}
+
+export function Group({
+  title,
+  hint,
+  children,
+}: {
+  title?: string
+  hint?: string
+  children: ReactNode
+}) {
   return (
     <section className="sgroup">
-      {title && <h3 className="section-label">{title}</h3>}
+      {title && <h3>{title}</h3>}
+      {hint && <p className="fine">{hint}</p>}
       <div className="srows">{children}</div>
     </section>
   )
@@ -153,9 +205,9 @@ export function TextSetting({
     if (!problem) onCommit(next)
   }
   return (
-    <Row id={id} title={title} hint={hint} stacked>
+    <Row id={id} title={title} hint={hint}>
       <input
-        className="input"
+        className="input field"
         type={type}
         value={text}
         placeholder={placeholder}

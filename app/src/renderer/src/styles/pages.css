@@ -214,27 +214,98 @@
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: 2px;
-  width: 220px;
-  padding: 16px 12px;
+  width: 232px;
+  padding: 14px 12px;
+  overflow-y: auto;
   border-right: 1px solid var(--border);
 }
 
-.settings nav .btn {
-  align-self: flex-start;
+.settings nav > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: 10px;
 }
 
 .settings nav h1 {
-  margin: 20px 10px 10px;
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.settings-search {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--r-md);
+  background: var(--field);
+  color: var(--muted);
+}
+
+.settings-search > svg {
+  flex-shrink: 0;
+}
+
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+}
+
+.settings-search button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+}
+
+.settings-search button:hover {
+  color: var(--text);
+}
+
+.settings-search:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--link);
+}
+
+.settings-search:focus-within .kbd {
+  visibility: hidden;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 14px;
+}
+
+.settings-group-title {
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
 }
 
 .settings-tab {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: var(--r-md);
   color: var(--soft);
+  text-align: left;
+}
+
+.settings-tab > svg {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
 .settings-tab:hover {
@@ -244,25 +315,49 @@
 .settings-tab[aria-current] {
   background: var(--field);
   color: var(--text);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
+.settings-tab[aria-current] > svg {
+  color: var(--link);
+}
+
+/* The space for the scrollbar is always there, so pages do not jump sideways. */
 .settings-body {
   flex: 1;
-  padding: 28px 40px;
+  min-width: 0;
+  padding: 24px 32px;
+  scrollbar-gutter: stable;
 }
 
 .settings-body > div {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  max-width: 600px;
+  gap: var(--space-6);
+  max-width: 680px;
+  margin: 0 auto;
+  padding-bottom: 32px;
+}
+
+.settings-body > div > header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .settings-body h2 {
-  font-size: var(--fs-lg);
-  font-weight: 600;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.settings-body > div > header p {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.settings-body .btn {
+  align-self: flex-start;
 }
 
 .cards {
@@ -398,50 +493,20 @@
 }
 
 /* Settings pages */
-.settings nav {
-  overflow-y: auto;
-}
-
-.settings-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 34px;
-  margin: 0 0 10px;
-  padding: 0 10px;
-  border-radius: var(--r-md);
-  background: var(--field);
-  color: var(--muted);
-}
-
-.settings-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--text);
-}
-
-.settings-search:focus-within {
-  box-shadow: inset 0 0 0 1.5px var(--link);
-}
-
-.settings-body > div {
-  align-items: stretch;
-  max-width: 640px;
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-
-.settings-body .btn {
-  align-self: flex-start;
-}
-
 .sgroup {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.sgroup > h3 {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.sgroup > h3 + .fine {
+  margin: -4px 0 2px;
+  text-wrap: pretty;
 }
 
 .srows {
@@ -456,8 +521,9 @@
 .srow {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: var(--space-4);
+  min-height: 52px;
+  padding: 10px 16px;
   border-radius: inherit;
   transition: background-color var(--dur-slow) var(--ease);
 }
@@ -465,6 +531,30 @@
 .srow + .srow {
   border-top: 1px solid var(--border);
   border-radius: 0;
+}
+
+/* Buttons that belong to the list above them */
+.srow-foot {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.srow .input.field {
+  width: 260px;
+  height: 34px;
+}
+
+/* In a small window a wide control goes under its text. */
+@media (max-width: 980px) {
+  .srow:not(.toggle, .account, .stacked):has(> .srow-control > :is(.segmented, .sounds, .field)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+
+    .srow-control {
+      align-items: flex-start;
+    }
+  }
 }
 
 .srow.stacked {
@@ -658,31 +748,38 @@
 
 .search-results {
   margin: 0;
-  padding: 0;
+  padding: 4px;
   list-style: none;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
 }
 
-.search-results li + li {
-  border-top: 1px solid var(--border);
-}
-
-.search-results button {
+.search-results li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  width: 100%;
-  padding: 12px 16px;
-  text-align: left;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  cursor: pointer;
 }
 
-.search-results button:hover {
-  background: var(--hover);
+.search-results li[aria-selected='true'] {
+  background: var(--field);
+}
+
+.search-results svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.search-results b {
+  flex: 1;
+  font-weight: var(--fw-medium);
 }
 
 .search-results span {
+  flex-shrink: 0;
   color: var(--muted);
   font-size: var(--fs-sm);
 }

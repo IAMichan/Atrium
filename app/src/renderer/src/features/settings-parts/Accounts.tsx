@@ -32,6 +32,24 @@ export function AccountsSettings() {
         ) : (
           list.map((a) => <AccountRow key={a.id} account={a} />)
         )}
+        <div className="srow srow-foot">
+          <button
+            className="btn"
+            type="button"
+            id="s-add-account"
+            onClick={() => useStore.getState().setView('add-account')}
+          >
+            <Plus size={15} aria-hidden="true" /> Add account
+          </button>
+          <button
+            className="btn quiet"
+            type="button"
+            id="s-move-accounts"
+            onClick={() => useStore.getState().setView('move-accounts')}
+          >
+            Bring accounts over from another app
+          </button>
+        </div>
       </Group>
       <Group title="On the network itself">
         <Switch
@@ -42,22 +60,6 @@ export function AccountsSettings() {
           onChange={(v) => useStore.getState().setPref('mirror', v)}
         />
       </Group>
-      <button
-        className="btn"
-        type="button"
-        id="s-add-account"
-        onClick={() => useStore.getState().setView('add-account')}
-      >
-        <Plus size={15} /> Add account
-      </button>{' '}
-      <button
-        className="btn"
-        type="button"
-        id="s-move-accounts"
-        onClick={() => useStore.getState().setView('move-accounts')}
-      >
-        Bring accounts over from another app
-      </button>
       <AgentSettings />
     </>
   )
@@ -139,14 +141,21 @@ function AccountRow({ account }: { account: Account }) {
           </b>
         )}
         <span className="truncate">
+          {level === 'ok' && (
+            <>
+              <span className="status-dot ok" /> {accountStatusText(account, name, now)} ·{' '}
+            </>
+          )}
           {name}
           {account.custom_name && account.display_name ? ` · ${account.display_name}` : ''}
           {account.handle && account.handle !== title ? ` · ${account.handle}` : ''}
           {chatCount > 0 ? ` · ${chatCount} ${chatCount === 1 ? 'chat' : 'chats'}` : ''}
         </span>
-        <span>
-          <span className={`status-dot ${level}`} /> {accountStatusText(account, name, now)}
-        </span>
+        {level !== 'ok' && (
+          <span>
+            <span className={`status-dot ${level}`} /> {accountStatusText(account, name, now)}
+          </span>
+        )}
         {level === 'warn' && account.state_message && <span>{td(account.state_message)}</span>}
         {error && <Problem text={error} />}
       </div>
@@ -190,7 +199,7 @@ function AccountRow({ account }: { account: Account }) {
           ))}
         <button
           type="button"
-          className="btn"
+          className="btn quiet"
           onClick={() =>
             useStore.getState().openDialog({
               type: 'confirm',

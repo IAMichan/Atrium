@@ -426,7 +426,6 @@
 }
 
 :root[data-variant='zinc'] .settings-tab {
-  padding: 6px 8px;
   color: var(--muted);
   font-weight: var(--fw-medium);
 }
