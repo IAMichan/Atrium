@@ -2,6 +2,9 @@ import { session, shell, type WebContents } from 'electron'
 import { buildCsp } from '../shared/csp'
 import { isTrustedPage } from './util/urls'
 
+/** Writing to the clipboard; reading it is another permission. */
+const COPY = 'clipboard-sanitized-write'
+
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 export function openExternalSafely(url: string): void {
@@ -31,8 +34,9 @@ export function lockDownNavigation(contents: WebContents, ownOrigins: string[]):
 }
 
 /**
- * Default session: everything is denied except the microphone for the app's own pages (voice
- * messages). In dev, Vite serves the page, so add the CSP here.
+ * Default session: everything is denied except, for the app's own pages, the microphone (voice
+ * messages) and putting text or an image on the clipboard. Reading the clipboard stays denied.
+ * In dev, Vite serves the page, so add the CSP here.
  */
 export function hardenDefaultSession(dev: boolean, ownOrigins: string[]): void {
   const ses = session.defaultSession
@@ -42,14 +46,17 @@ export function hardenDefaultSession(dev: boolean, ownOrigins: string[]): void {
     !types || types.every((type) => type === 'audio')
   ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
     const types = (details as { mediaTypes?: string[] }).mediaTypes
-    callback(permission === 'media' && own(details.requestingUrl) && audioOnly(types))
+    callback(
+      own(details.requestingUrl) &&
+        (permission === COPY || (permission === 'media' && audioOnly(types))),
+    )
   })
   ses.setPermissionCheckHandler((_wc, permission, origin, details) => {
     const type = (details as { mediaType?: string }).mediaType
     return (
-      permission === 'media' &&
       own(details.requestingUrl || origin) &&
-      (!type || type === 'audio' || type === 'unknown')
+      (permission === COPY ||
+        (permission === 'media' && (!type || type === 'audio' || type === 'unknown')))
     )
   })
   if (!dev) return

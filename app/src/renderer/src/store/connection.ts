@@ -1,8 +1,17 @@
+import { accountLabel, sharesNetwork } from '@/lib/accounts'
 import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { createHttpClient, type AtriumClient } from '@/api/http'
 import { getClient, setClient } from '@/api/session'
-import type { Chat, ChatFilter, LoginStep, Message, Reminder, StreamEvent } from '@/api/types'
+import type {
+  AgentRequest,
+  Chat,
+  ChatFilter,
+  LoginStep,
+  Message,
+  Reminder,
+  StreamEvent,
+} from '@/api/types'
 import { shouldNotify } from '@/lib/chats'
 import { isQuiet } from '@/lib/prefs'
 import { playSound } from '@/lib/sound'
@@ -231,6 +240,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     async loadAll() {
       const client = getClient()
       loadsInFlight += 1
+      if (!get().soloKey) void get().loadAgentRequests()
       try {
         if (!get().loaded) {
           await firstLoad(client)
@@ -295,6 +305,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         }
         return
       }
+      if (event.type === 'agent.request') {
+        if (!state.soloKey) state.agentRequestChanged(event.data as AgentRequest)
+        return
+      }
       if (event.type === 'reminder.fired' && !state.soloKey) {
         const reminder = event.data as Reminder
         const text = reminder.note || reminder.text || 'You asked to be reminded'
@@ -334,8 +348,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         ) {
           const key = conversationKeyOfChat(state, chat.id) ?? ''
           playSound(state.prefs.chats[key]?.sound ?? state.prefs.sound)
+          // With two accounts on one network, the title says which one the message came in on.
+          const account = state.accounts[chat.account_id]
           window.atrium?.notify({
-            title: chat.title,
+            title:
+              account && sharesNetwork(state.accounts, account)
+                ? `${chat.title} · ${accountLabel(account)}`
+                : chat.title,
             body: notificationText(message, state.prefs.notificationPreview),
             chatId: chat.id,
           })

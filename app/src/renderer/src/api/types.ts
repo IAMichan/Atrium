@@ -47,6 +47,8 @@ export interface Account {
   state: AccountState
   state_message?: string
   last_event_at?: number
+  /** When the account was added, in milliseconds. */
+  created_at?: number
   /** A name the user gave this account; shown next to the network. */
   custom_name?: string
 }
@@ -421,6 +423,37 @@ export interface StreamEvent {
   seq: number
   type: string
   data: unknown
+}
+
+/** An account found in another app. `network` is empty when Atrium does not know it. */
+export interface ImportedAccount {
+  network: NetworkID
+  name: string
+  label?: string
+  phone?: string
+  username?: string
+}
+
+/** The switch for AI agents, and the program an agent starts. */
+export interface AgentAccess {
+  enabled: boolean
+  command: string
+  args: string[]
+}
+
+/** Something an AI agent asks for and the person answers. */
+export interface AgentRequest {
+  id: string
+  action: 'add' | 'remove' | 'move'
+  /** Empty for a move, which can have many networks. */
+  network: NetworkID
+  flow_id?: string
+  account_id?: string
+  /** For a move: the app to read the accounts from, or the accounts the agent named. */
+  source?: 'beeper'
+  accounts?: { network: NetworkID; label?: string }[]
+  status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired'
+  created_at: number
 }
 
 export interface Health {

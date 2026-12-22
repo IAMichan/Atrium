@@ -1,5 +1,5 @@
 import { getClient } from '@/api/session'
-import { privacyOf, saveDrafts, savePrefs } from '@/lib/prefs'
+import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { conversationByKey, visibleConversations } from './selectors'
 import type { Get, Set } from './slice'
@@ -23,6 +23,7 @@ type UiActions = Pick<
   | 'openNextUnread'
   | 'setChatPref'
   | 'toggleIncognito'
+  | 'setPrivateByDefault'
   | 'setDraft'
   | 'setLightbox'
   | 'setReplyTo'
@@ -32,6 +33,9 @@ type UiActions = Pick<
   | 'dismissToast'
   | 'moveCursor'
   | 'openCursor'
+  | 'select'
+  | 'clearSelection'
+  | 'dropFiles'
   | 'closeOverlays'
   | 'setTheme'
   | 'toggleTheme'
@@ -40,6 +44,8 @@ type UiActions = Pick<
 
 let toastId = 0
 
+const NONE: readonly string[] = []
+
 export function createUiActions(set: Set, get: Get): UiActions {
   return {
     setView: (view) => set({ view, signInTo: null }),
@@ -47,15 +53,21 @@ export function createUiActions(set: Set, get: Get): UiActions {
     openSettings: (section) =>
       set((s) => ({ view: 'settings', settingsSection: section ?? s.settingsSection })),
     setTab(tab) {
-      set({ tab, view: 'inbox' })
+      set({ tab, view: 'inbox', selected: NONE })
       if (tab !== 'archived') return
       void getClient()
         .chats({ filter: 'archived', limit: 200 })
         .then((page) => get().adoptChats(page.chats))
         .catch(() => get().showToast('Could not load archived chats', { tone: 'error' }))
     },
-    setNetworkFilter: (networkFilter) => set({ networkFilter, view: 'inbox' }),
-    setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox' }),
+    setNetworkFilter: (networkFilter, account) =>
+      set({
+        networkFilter,
+        accountFilter: networkFilter ? (account ?? null) : null,
+        view: 'inbox',
+        selected: NONE,
+      }),
+    setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox', selected: NONE }),
     setPanelOpen: (panelOpen) => {
       set({ panelOpen, side: null })
       get().setPref('panelOpen', panelOpen)
@@ -84,6 +96,34 @@ export function createUiActions(set: Set, get: Get): UiActions {
     openCursor() {
       const key = get().cursorKey
       if (key) get().openConversation(key)
+    },
+
+    select(key, range) {
+      const s = get()
+      const from = s.cursorKey ?? s.activeKey
+      if (range && from) {
+        const keys = visibleConversations(s, Date.now()).map((c) => c.key)
+        const [a, b] = [keys.indexOf(from), keys.indexOf(key)]
+        if (a >= 0 && b >= 0) {
+          // The cursor stays where the range began, so another Shift click changes its end.
+          set({ cursorKey: from, selected: keys.slice(Math.min(a, b), Math.max(a, b) + 1) })
+          return
+        }
+      }
+      set({
+        cursorKey: key,
+        selected: s.selected.includes(key)
+          ? s.selected.filter((k) => k !== key)
+          : [...s.selected, key],
+      })
+    },
+
+    clearSelection: () => set({ selected: NONE }),
+
+    dropFiles(key, files) {
+      if (files.length === 0) return
+      get().openConversation(key)
+      set({ dropped: { key, files } })
     },
 
     goBack() {
@@ -118,6 +158,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
       if (s.lightbox) set({ lightbox: null })
       else if (s.paletteOpen) set({ paletteOpen: false })
       else if (s.dialog) set({ dialog: null })
+      else if (s.view === 'inbox' && s.selected.length > 0) set({ selected: NONE })
       else if (s.replyTo || s.editing) set({ replyTo: null, editing: null })
       else if (s.side) set({ side: null })
       else if (s.view !== 'inbox') set({ view: 'inbox' })
@@ -143,8 +184,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
     },
 
     setChatPref(key, patch) {
-      const { chats } = get().prefs
-      get().setPref('chats', { ...chats, [key]: { ...chats[key], ...patch } })
+      get().setPref('chats', withChatPref(get().prefs, key, patch))
     },
 
     toggleIncognito(key) {
@@ -152,12 +192,17 @@ export function createUiActions(set: Set, get: Get): UiActions {
       const conversation = target ? conversationByKey(get(), target, Date.now()) : null
       if (!target || !conversation) return
       const hidden = !privacyOf(get().prefs, target).receipts
-      get().setChatPref(target, { incognito: !hidden })
+      get().setPref('chats', withIncognito(get().prefs, target, !hidden))
       get().showToast(
         hidden
           ? `${conversation.title} can see when you read and type`
           : `Reading ${conversation.title} privately: no read receipts, no typing`,
       )
+    },
+
+    setPrivateByDefault(on) {
+      get().setPref('hideReceipts', on)
+      get().setPref('hideTyping', on)
     },
 
     setDraft(key, text) {

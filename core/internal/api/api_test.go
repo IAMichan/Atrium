@@ -12,6 +12,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/api"
 	"github.com/IAMichan/atrium/core/internal/demo"
 	"github.com/IAMichan/atrium/core/internal/events"
@@ -34,6 +35,11 @@ func serveIn(t *testing.T) (ts *httptest.Server, dir string) {
 // serveWith is serve with a chance to change the media store (limits) before it is used.
 func serveWith(t *testing.T, tune func(*media.Store)) *httptest.Server {
 	t.Helper()
+	return serveOptions(t, tune, nil)
+}
+
+func serveOptions(t *testing.T, tune func(*media.Store), agents *agent.Access) *httptest.Server {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	dir := t.TempDir()
 	hub := events.NewHub()
@@ -53,7 +59,7 @@ func serveWith(t *testing.T, tune func(*media.Store)) *httptest.Server {
 		t.Fatal(err)
 	}
 	srv, err := api.New(api.Options{Log: zerolog.Nop(), Store: st, Media: md, Hub: hub, Backend: backend,
-		Scheduler: schedule.New(zerolog.Nop(), st, backend), Token: token, Demo: true, DataDir: dir})
+		Scheduler: schedule.New(zerolog.Nop(), st, backend), Token: token, Demo: true, DataDir: dir, Agent: agents})
 	if err != nil {
 		t.Fatal(err)
 	}

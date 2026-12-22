@@ -20,6 +20,7 @@ export const HOTKEYS = [
   { id: 'reply', label: 'Write a message', keys: 'r', group: 'Write' },
   { id: 'attach', label: 'Attach a file', keys: 'mod+o', group: 'Write' },
   { id: 'voice', label: 'Record a voice message', keys: 'mod+shift+r', group: 'Write' },
+  { id: 'select', label: 'Select chat', keys: 'x', group: 'Tidy up' },
   { id: 'archive', label: 'Archive', keys: 'e', group: 'Tidy up' },
   { id: 'later', label: 'Remind me later', keys: 'h', group: 'Tidy up' },
   { id: 'unread', label: 'Mark as unread', keys: 'u', group: 'Tidy up' },

@@ -315,7 +315,7 @@ uses write-ahead logging with temp files in memory, so it needs nothing else.
   polls last at most 25 seconds and then answer, so they stay under typical proxy
   idle timeouts. If long polls keep failing the app falls back to normal polling
   (about every 20 seconds).
-- **Health**: `GET /healthz`, or `atrium-sync -healthcheck` for container checks.
+- **Health**: `GET /healthz` (or `GET /`, for uptime monitors that check the bare address), or `atrium-sync -healthcheck` for container checks.
 
 ### Behind a reverse proxy
 

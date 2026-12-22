@@ -1,9 +1,11 @@
+import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
+import { privateByDefault } from '@/lib/prefs'
 import { resolveTheme } from '@/lib/theme'
 import { snoozePresets } from '@/lib/time'
 import type { AppState } from '@/store'
@@ -70,7 +72,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
   voice: composerEvent('atrium:voice'),
+  select: (s) => {
+    const key = targetKey(s)
+    if (key) s.select(key)
+  },
   archive: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('archive')
     const key = targetKey(s)
     const c = key ? conversationByKey(s, key, Date.now()) : null
     if (!c) return
@@ -85,11 +92,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     s.openDialog({ type: 'snooze', key })
   },
   unread: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('read')
     markKeyboardNav()
     s.markUnread()
   },
   pin: (s) => s.togglePin(),
-  mute: (s) => s.toggleMute(),
+  mute: (s) => (s.selected.length > 0 ? s.changeSelected('mute') : s.toggleMute()),
   low: (s) => {
     markKeyboardNav()
     s.toggleLowPriority()
@@ -345,6 +353,7 @@ const SHOW: [string, string, Parameters<AppState['setTab']>[0]][] = [
 
 export function appCommands(s: AppState, now = Date.now()): Command[] {
   const dark = resolveTheme(s.prefs.theme) === 'dark'
+  const hidden = privateByDefault(s.prefs)
   const hk = (id: HotkeyId): string => shortcutOf(s, id)
   const commands: Command[] = [
     {
@@ -425,6 +434,19 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
         }),
     },
     {
+      id: 'private-default',
+      label: hidden ? 'Stop reading privately by default' : 'Read privately by default',
+      keywords: 'incognito private every chat receipts typing hidden',
+      run: () => {
+        s.setPrivateByDefault(!hidden)
+        s.showToast(
+          hidden
+            ? 'Others can see when you read and type, except in chats you read privately'
+            : 'Reading privately by default: no read receipts, no typing',
+        )
+      },
+    },
+    {
       id: 'theme',
       label: dark ? 'Switch to light mode' : 'Switch to dark mode',
       shortcut: hk('theme'),
@@ -481,6 +503,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       run: () => s.setView('add-account'),
     },
     {
+      id: 'move-accounts',
+      label: 'Bring accounts over from Beeper or another app…',
+      keywords: 'import switch migrate transfer move texts franz ferdium',
+      run: () => s.setView('move-accounts'),
+    },
+    {
       id: 'settings',
       label: 'Settings',
       shortcut: hk('settings'),
@@ -510,6 +538,16 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'network filter',
       run: () => s.setNetworkFilter(id),
     })
+    const several = Object.values(s.accounts).filter((a) => a.network === id)
+    if (several.length < 2) continue
+    for (const account of several) {
+      commands.push({
+        id: `account-${account.id}`,
+        label: `Show only ${viaName(s.accounts, account.id, name)}`,
+        keywords: 'account network filter',
+        run: () => s.setNetworkFilter(id, account.id),
+      })
+    }
   }
   for (const label of Object.values(s.labels)) {
     commands.push({

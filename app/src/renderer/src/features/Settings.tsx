@@ -52,6 +52,18 @@ const INDEX: SettingEntry[] = [
     title: 'Add account',
     words: 'connect sign in whatsapp telegram network',
   },
+  {
+    id: 'move-accounts',
+    section: 'accounts',
+    title: 'Bring accounts over from another app',
+    words: 'beeper import switch migrate transfer move texts',
+  },
+  {
+    id: 'agents',
+    section: 'accounts',
+    title: 'Let AI agents manage accounts',
+    words: 'mcp claude code codex assistant connect automate',
+  },
   ...appearanceEntries,
   {
     id: 'sync',
@@ -64,6 +76,12 @@ const INDEX: SettingEntry[] = [
     section: 'accounts',
     title: 'Repeat pin, mute and unread on the network',
     words: 'sync phone whatsapp pin mute',
+  },
+  {
+    id: 'read-privately',
+    section: 'privacy',
+    title: 'Read privately by default',
+    words: 'incognito private always every chat receipts typing',
   },
   {
     id: 'hide-receipts',

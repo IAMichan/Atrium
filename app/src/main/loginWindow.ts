@@ -16,6 +16,8 @@ import type { CookieField, CookieSource, LoginWindowParams, LoginWindowResult } 
 const POLL_MS = 1000
 const SETTLE_MS = 300
 const TIMEOUT_MS = 10 * 60 * 1000
+/** A script that gives up after this long was waiting for the user, not broken from the start. */
+const WAITED_MS = 5000
 
 function safeRegex(pattern: string | undefined): RegExp | null {
   if (!pattern) return null
@@ -143,13 +145,14 @@ export function openLoginWindow(
    * origin again inside the page when it runs, and the answer is dropped when the page navigated
    * while it was away.
    */
-  async function runChecked(code: string): Promise<unknown> {
+  async function runChecked(code: string, failed?: () => void): Promise<unknown> {
     if (!pageAllowed(win.webContents.getURL(), allowed)) return null
     const before = navigations
     let result: unknown
     try {
       result = await win.webContents.mainFrame.executeJavaScript(guardedScript(code, allowed))
     } catch {
+      if (navigations === before) failed?.()
       return null
     }
     if (navigations !== before || !pageAllowed(win.webContents.getURL(), allowed)) return null
@@ -160,12 +163,17 @@ export function openLoginWindow(
    * The script of the network may wait inside the page until there is something to give (Discord:
    * until the sign-in or the captcha is done). It runs once per page then: starting it again on
    * every poll would draw the captcha over and over. A navigation throws a waiting script away.
+   * A captcha that expired or failed stays dead on its page, so the page loads again for a new one.
    */
   let waiting: { page: number; answer: Promise<unknown> } | null = null
   async function extract(code: string): Promise<unknown> {
     if (waiting?.page !== navigations) {
       const page = navigations
-      const answer = runChecked(code)
+      const started = Date.now()
+      const answer = runChecked(code, () => {
+        if (!finished && !win.isDestroyed() && Date.now() - started > WAITED_MS)
+          win.webContents.reload()
+      })
       waiting = { page, answer }
       const release = (): void => {
         if (waiting?.answer === answer) waiting = null

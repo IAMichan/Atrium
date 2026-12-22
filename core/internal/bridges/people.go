@@ -165,6 +165,7 @@ func (m *Manager) Members(ctx context.Context, chat *model.Chat) ([]model.Person
 	if err != nil {
 		return nil, err
 	}
+	receiver := nb.mx.receiverOf(ctx, roomID)
 	for i := range people {
 		p := &people[i]
 		p.Admin = admin[p.ID]
@@ -177,7 +178,13 @@ func (m *Manager) Members(ctx context.Context, chat *model.Chat) ([]model.Person
 		if p.Name == "" {
 			p.Name = firstNonEmpty(p.Handle, "Unknown")
 		}
-		p.IsMe = p.IsMe || nb.mx.isSelf(ctx, networkid.UserID(p.ID), "")
+		// The store knows every account of the user on the network as "me". In a chat that is only
+		// its own account: another account of theirs is a member like anyone else.
+		if receiver != "" {
+			p.IsMe = nb.mx.isSelf(ctx, networkid.UserID(p.ID), receiver)
+		} else {
+			p.IsMe = p.IsMe || nb.mx.isSelf(ctx, networkid.UserID(p.ID), "")
+		}
 	}
 	model.SortMembers(people)
 	return people, nil

@@ -1,3 +1,4 @@
+import { viaName } from '@/lib/accounts'
 import { Clock, CornerDownLeft, Search, SlidersHorizontal, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
@@ -391,7 +392,13 @@ export function CommandPalette() {
           <span className="palette-label truncate">{c.title || 'Unnamed chat'}</span>
           <span className="palette-hint">
             {c.archived ? 'Archived · ' : ''}
-            {joinNames(c.networks.map((id) => networkInfo(networks, id).name))}
+            {joinNames([
+              ...new Set(
+                c.chats.map((chat) =>
+                  viaName(s.accounts, chat.account_id, networkInfo(networks, chat.network).name),
+                ),
+              ),
+            ])}
           </span>
         </>
       ),

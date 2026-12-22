@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { QUICK_REACTIONS } from '@/lib/app'
 import {
   loadEmoji,
@@ -15,6 +15,65 @@ import {
 
 const COLUMNS = 8
 const TONE_SWATCHES = ['#f5c518', '#f7d7b5', '#e2b98f', '#c48e63', '#8d5a36', '#4b3022']
+
+interface Cell {
+  /** Stays the same when the skin tone changes. */
+  id: string
+  emoji: string
+  label: string
+}
+
+interface CellsProps {
+  cells: Cell[]
+  scroller: RefObject<HTMLDivElement | null>
+  onPick: (emoji: string) => void
+}
+
+/** Rows of emoji, each drawn when it comes near the visible part. */
+function EmojiCells({ cells, ...rest }: CellsProps) {
+  const rows: Cell[][] = []
+  for (let i = 0; i < cells.length; i += COLUMNS) rows.push(cells.slice(i, i + COLUMNS))
+  return rows.map((row, i) => <EmojiRow key={i} cells={row} {...rest} />)
+}
+
+/**
+ * The first time an emoji is laid out in a session takes milliseconds, so all of them at once
+ * freeze the window for seconds. The buttons are always there, for the keyboard, screen readers and
+ * the scroll height; only the emoji inside them wait.
+ */
+function EmojiRow({ cells, scroller, onPick }: CellsProps) {
+  const [near, setNear] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (near || !box.current) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true)
+      },
+      { root: scroller.current, rootMargin: '70px 0px' },
+    )
+    observer.observe(box.current)
+    return () => observer.disconnect()
+  }, [near, scroller])
+
+  return (
+    <div className="emoji-grid" ref={box}>
+      {cells.map((c) => (
+        <button
+          type="button"
+          key={c.id}
+          className="emoji-cell"
+          title={c.label}
+          aria-label={c.label}
+          onClick={() => onPick(c.emoji)}
+        >
+          {near && c.emoji}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 interface Props {
   onPick: (emoji: string) => void
@@ -74,7 +133,8 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
   const jump = (id: string): void => {
     const box = scroller.current
     const target = box?.querySelector<HTMLElement>(`[data-section="${id}"]`)
-    if (box && target) box.scrollTo({ top: target.offsetTop - box.offsetTop, behavior: 'smooth' })
+    // Not smooth: that would draw every emoji on the way.
+    if (box && target) box.scrollTo({ top: target.offsetTop })
     setActive(id)
   }
 
@@ -82,7 +142,7 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
     const box = scroller.current
     if (!box) return
     const sections = [...box.querySelectorAll<HTMLElement>('[data-section]')]
-    const here = sections.findLast((s) => s.offsetTop - box.offsetTop <= box.scrollTop + 12)
+    const here = sections.findLast((s) => s.offsetTop <= box.scrollTop + 12)
     if (here?.dataset.section) setActive(here.dataset.section)
   }
 
@@ -105,21 +165,13 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
     setToneOpen(false)
   }
 
-  const cell = (entry: EmojiEntry): React.ReactNode => {
-    const emoji = withSkin(entry, tone)
-    return (
-      <button
-        type="button"
-        key={entry.emoji}
-        className="emoji-cell"
-        title={entry.label}
-        aria-label={entry.label}
-        onClick={() => pick(emoji)}
-      >
-        {emoji}
-      </button>
-    )
-  }
+  const grid = (entries: EmojiEntry[]): React.ReactNode => (
+    <EmojiCells
+      cells={entries.map((e) => ({ id: e.emoji, emoji: withSkin(e, tone), label: e.label }))}
+      scroller={scroller}
+      onPick={pick}
+    />
+  )
 
   return (
     <div className="emoji-picker">
@@ -217,32 +269,24 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
           results.length === 0 ? (
             <p className="emoji-note">No emoji for “{query.trim()}”.</p>
           ) : (
-            <div className="emoji-grid">{results.map(cell)}</div>
+            grid(results)
           )
         ) : (
           <>
             {recent.length > 0 && (
               <section data-section="recent">
                 <h3>Recent</h3>
-                <div className="emoji-grid">
-                  {recent.map((e) => (
-                    <button
-                      type="button"
-                      key={e}
-                      className="emoji-cell"
-                      aria-label={e}
-                      onClick={() => pick(e)}
-                    >
-                      {e}
-                    </button>
-                  ))}
-                </div>
+                <EmojiCells
+                  cells={recent.map((e) => ({ id: e, emoji: e, label: e }))}
+                  scroller={scroller}
+                  onPick={pick}
+                />
               </section>
             )}
             {data.groups.map((g) => (
               <section key={g.key} data-section={g.key}>
                 <h3>{g.name}</h3>
-                <div className="emoji-grid">{g.entries.map(cell)}</div>
+                {grid(g.entries)}
               </section>
             ))}
           </>

@@ -1,5 +1,6 @@
 import type { ThemeMode } from '@shared/ipc'
 import type {
+  AgentRequest,
   Attachment,
   Chat,
   ChatPatch,
@@ -20,7 +21,7 @@ import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
 import type { DataState } from './reducers'
 
 export type CoreUiStatus = 'connecting' | 'ready' | 'restarting' | 'failed'
-export type View = 'inbox' | 'status' | 'add-account' | 'settings'
+export type View = 'inbox' | 'status' | 'add-account' | 'move-accounts' | 'settings'
 export type SettingsSection =
   | 'accounts'
   | 'sync'
@@ -117,6 +118,8 @@ export interface UiState {
   settingsSection: SettingsSection
   tab: InboxTab
   networkFilter: NetworkID | null
+  /** One account of the filtered network, when the user has several there. */
+  accountFilter: string | null
   labelFilter: string | null
   activeKey: string | null
   /** Unread count when the active conversation was opened; places the "New" divider. */
@@ -124,6 +127,10 @@ export interface UiState {
   /** Message to scroll to and flash once it is in the timeline. */
   highlightId: string | null
   cursorKey: string | null
+  /** Chats picked in the inbox to change together. */
+  selected: readonly string[]
+  /** Files dropped on a chat in the inbox, until its message field takes them. */
+  dropped: { key: string; files: File[] } | null
   panelOpen: boolean
   paletteOpen: boolean
   dialog: DialogState | null
@@ -148,6 +155,10 @@ export interface UiState {
   /** Chats of which the network has nothing older than what is here. */
   historyEnd: Record<string, true>
   login: LoginState
+  /** What AI agents asked and is not finished yet, oldest first. */
+  agentRequests: AgentRequest[]
+  /** The request whose sign-in page is open. */
+  agentLogin: AgentRequest | null
   prefs: Prefs
 }
 
@@ -162,7 +173,8 @@ export interface Actions {
   signIn(network: NetworkID): void
   openSettings(section?: SettingsSection): void
   setTab(tab: InboxTab): void
-  setNetworkFilter(network: NetworkID | null): void
+  /** Shows one network only, or with an account only that account of it. */
+  setNetworkFilter(network: NetworkID | null, account?: string | null): void
   setLabelFilter(label: string | null): void
   setPanelOpen(open: boolean): void
   setPaletteOpen(open: boolean): void
@@ -177,6 +189,11 @@ export interface Actions {
   setCursor(key: string | null): void
   moveCursor(delta: 1 | -1): void
   openCursor(): void
+  /** Adds a chat to the selection or takes it out; with range, everything from the cursor to it. */
+  select(key: string, range?: boolean): void
+  clearSelection(): void
+  /** Opens a chat with these files in its message field. Nothing is sent. */
+  dropFiles(key: string, files: File[]): void
   goBack(): void
   goForward(): void
   openNextUnread(): void
@@ -187,9 +204,13 @@ export interface Actions {
   setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void
   setChatPref(key: string, patch: ChatPrefs): void
   toggleIncognito(key?: string): void
+  /** Read privately in every chat that has no choice of its own. */
+  setPrivateByDefault(on: boolean): void
   setDraft(key: string, text: string): void
 
   openConversation(key: string, how?: 'history'): void
+  /** Back to the empty pane. Returns false when no chat was open or the window is for one chat. */
+  closeConversation(): boolean
   openChat(chatId: string): void
   /** Opens the conversation of a search hit and pages back until the message is loaded. */
   openMessage(message: Pick<Message, 'id' | 'chat_id'>): Promise<void>
@@ -242,6 +263,8 @@ export interface Actions {
   toggleMute(key?: string): void
   toggleLowPriority(key?: string): void
   archiveRead(): void
+  /** Changes every selected chat that is still in the list, then ends the selection. */
+  changeSelected(change: 'archive' | 'read' | 'mute'): void
   setLabels(key: string, labels: string[]): Promise<void>
   /** Runs a change on the network and puts the resulting chat in place. */
   changeChat(run: Promise<Chat>, done?: string): Promise<boolean>
@@ -270,6 +293,16 @@ export interface Actions {
   followLogin(signal: AbortSignal): Promise<void>
   cancelLogin(): Promise<void>
   finishLogin(): Promise<void>
+
+  loadAgentRequests(): Promise<void>
+  agentRequestChanged(request: AgentRequest): void
+  acceptAgentLogin(request: AgentRequest): Promise<void>
+  answerAgent(
+    request: AgentRequest,
+    status: 'accepted' | 'done' | 'declined',
+    accountId?: string,
+  ): Promise<void>
+  endAgentLogin(request: AgentRequest): void
 }
 
 export type AppState = DataState & UiState & Actions

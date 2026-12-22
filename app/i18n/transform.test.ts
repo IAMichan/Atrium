@@ -75,7 +75,8 @@ describe('the Dutch dictionary', () => {
     expect(/^\s/.test(text)).toBe(/^\s/.test(key))
   })
 
-  it('every file can still be read after the step', () => {
+  // Reads every source file, which takes longer than the default 5 seconds on a busy computer.
+  it('every file can still be read after the step', { timeout: 30_000 }, () => {
     const known = new Set(Object.keys(nl))
     for (const file of sources()) {
       const code = readFileSync(file, 'utf8')

@@ -67,7 +67,3 @@ export function healthLines(
       }
     })
 }
-
-export function connectedCount(accounts: Account[]): number {
-  return accounts.filter((a) => accountLevel(a) === 'ok').length
-}

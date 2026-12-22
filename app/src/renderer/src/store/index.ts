@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { loadDrafts, loadPrefs } from '@/lib/prefs'
+import { createAgentActions } from './agents'
 import { createConnectionActions } from './connection'
 import { createConversationActions } from './conversations'
 import { createLoginActions } from './login'
@@ -27,11 +28,14 @@ export const useStore = create<AppState>()((set, get) => {
     settingsSection: 'accounts',
     tab: 'all',
     networkFilter: null,
+    accountFilter: null,
     labelFilter: null,
     activeKey: null,
     openedUnread: 0,
     highlightId: null,
     cursorKey: null,
+    selected: [],
+    dropped: null,
     panelOpen: prefs.panelOpen,
     paletteOpen: false,
     dialog: null,
@@ -50,6 +54,8 @@ export const useStore = create<AppState>()((set, get) => {
     timelines: {},
     historyEnd: {},
     login: { step: null, network: null, busy: false, error: null },
+    agentRequests: [],
+    agentLogin: null,
     prefs,
     ...createConnectionActions(set, get),
     ...createUiActions(set, get),
@@ -58,6 +64,7 @@ export const useStore = create<AppState>()((set, get) => {
     ...createPeopleActions(set, get),
     ...createLoginActions(set, get),
     ...createStatusActions(set, get),
+    ...createAgentActions(set, get),
   }
 })
 

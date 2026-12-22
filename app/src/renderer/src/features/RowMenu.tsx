@@ -11,6 +11,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  ListChecks,
   LogOut,
   Mail,
   MailOpen,
@@ -99,9 +100,12 @@ const Separator = () => <div className="menu-sep" role="separator" />
 export function ChatMenu({
   conversation: c,
   close,
+  inList = false,
 }: {
   conversation: Conversation
   close: () => void
+  /** Opened from the inbox, where chats can be selected. */
+  inList?: boolean
 }) {
   const [view, setView] = useState<View>('main')
   const root = useRef<HTMLDivElement>(null)
@@ -199,6 +203,14 @@ export function ChatMenu({
     <div ref={root}>
       {c.request && (
         <Item icon={UserCheck} label="Accept request" onClick={done(() => acceptRequest(c))} />
+      )}
+      {inList && (
+        <Item
+          icon={ListChecks}
+          label="Select"
+          hotkey="select"
+          onClick={done(() => s.select(c.key))}
+        />
       )}
       {hasOwnWindow() && (
         <Item icon={AppWindow} label="Open in own window" onClick={done(() => openOwnWindow(c))} />
