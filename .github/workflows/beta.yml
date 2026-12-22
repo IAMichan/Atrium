@@ -110,7 +110,7 @@ jobs:
             # A new feature since the last release raises the middle number, a fix the last one.
             stable="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' 2>/dev/null || true)"
             git log --format=%s "${stable:+$stable..}HEAD" > titles.txt
-            if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT=minor; else WANT=patch; fi
+            if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT="minor"; else WANT="patch"; fi
           fi
           node scripts/next-version.mjs "$WANT" $auto < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
           echo "go=true" >> "$GITHUB_OUTPUT"
