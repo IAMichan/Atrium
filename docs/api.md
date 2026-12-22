@@ -77,7 +77,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/accounts` | | List of `Account`: `{id, network, display_name, handle, avatar_url?, custom_name?, state, state_message?, last_event_at?}`. `custom_name` is a name the user gave the account; show it next to the network wherever two accounts of one network exist. `state` is `connecting`, `connected`, `backfilling`, `transient_disconnect`, `bad_credentials`, `logged_out` or `unknown`. |
+| `GET /v1/accounts` | | List of `Account`: `{id, network, display_name, handle, avatar_url?, custom_name?, state, state_message?, last_event_at?, created_at}`, oldest first. `custom_name` is a name the user gave the account; show it next to the network wherever two accounts of one network exist. `created_at` is when the account was added, in milliseconds. `state` is `connecting`, `connected`, `backfilling`, `transient_disconnect`, `bad_credentials`, `logged_out` or `unknown`. |
 | `PATCH /v1/accounts/{id}` | `{custom_name}` | The account. At most 40 characters on one line, empty clears. |
 | `POST /v1/accounts/{id}/reconnect` | | The account. |
 | `DELETE /v1/accounts/{id}` | | `204`. Logs out and removes the local data of this account. |

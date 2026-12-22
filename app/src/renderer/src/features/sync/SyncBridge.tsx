@@ -56,7 +56,12 @@ class NameBook implements Names {
     this.toLocal.clear()
     this.toStable.clear()
     const state = useStore.getState()
-    for (const c of buildConversations(Object.values(chats), state.contacts, Date.now())) {
+    for (const c of buildConversations(
+      Object.values(chats),
+      state.contacts,
+      Date.now(),
+      state.accounts,
+    )) {
       const names = c.chatIds.map((id) => this.byChat[id]).filter((k): k is string => !!k)
       const first = names.sort()[0]
       if (!first) continue

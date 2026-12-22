@@ -47,6 +47,8 @@ export interface Account {
   state: AccountState
   state_message?: string
   last_event_at?: number
+  /** When the account was added, in milliseconds. */
+  created_at?: number
   /** A name the user gave this account; shown next to the network. */
   custom_name?: string
 }
