@@ -1,0 +1,192 @@
+import { getClient } from '@/api/session'
+import type { MailBody, OutgoingMail } from '@/api/mail'
+import {
+  addPeople,
+  forwardSubject,
+  forwardText,
+  parseMailto,
+  quoteMail,
+  replyPeople,
+  replySubject,
+} from '@/lib/mail'
+import type { MailDraft } from '@/lib/mailDrafts'
+import { formatClock } from '@/lib/time'
+import { useStore } from '@/store'
+import { errorMessage } from '../dialogs/kit'
+
+/** What most mail servers take, and the core too. */
+export const MAX_FILES_SIZE = 25 * 1024 * 1024
+
+const longDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+/** "22 December 2026 at 14:05" */
+export const mailWhen = (ts: number): string => `${longDate.format(ts)} at ${formatClock(ts)}`
+
+export type AnswerKind = 'reply' | 'replyAll' | 'forward'
+
+export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
+  const s = useStore.getState()
+  // One answer per mail: go on with the one that was started.
+  const started = s.mail.drafts.find(
+    (d) => d.state === 'writing' && (kind === 'forward' ? d.forward === id : d.replyTo === id),
+  )
+  if (started && kind !== 'replyAll') return s.resumeMail(started.id)
+  const m = await s.loadMailBody(id)
+  if (!m) return s.showToast('This mail could not be opened', { tone: 'error' })
+  const box = s.mail.boxes.find((b) => b.id === m.mailbox_id)
+  if (kind === 'forward') {
+    const files = (m.attachments ?? []).filter((a) => !a.inline)
+    s.startMail({
+      mailboxId: m.mailbox_id,
+      subject: forwardSubject(m.subject),
+      text: forwardText(m, mailWhen(m.date)),
+      forward: id,
+      forwardFiles: files.map((f) => f.name),
+    })
+    return
+  }
+  const people = replyPeople(m, box?.email ?? '', kind === 'replyAll')
+  if (started) {
+    s.patchDraft(started.id, {
+      to: addPeople(started.to, people.to),
+      cc: addPeople(started.cc, people.cc),
+    })
+    return s.resumeMail(started.id)
+  }
+  s.startMail({
+    mailboxId: m.mailbox_id,
+    ...people,
+    subject: replySubject(m.subject),
+    text: quoteMail(m, mailWhen(m.date)),
+    replyTo: id,
+  })
+}
+
+/** Goes on with a draft from the server. Sending or saving it replaces the old one. */
+export function continueDraft(m: MailBody): void {
+  const s = useStore.getState()
+  const started = s.mail.drafts.find((d) => d.replaces === m.id)
+  if (started) return s.resumeMail(started.id)
+  const files = (m.attachments ?? []).filter((a) => !a.inline)
+  s.startMail({
+    mailboxId: m.mailbox_id,
+    to: m.to ?? [],
+    cc: m.cc ?? [],
+    subject: m.subject,
+    text: m.text ?? '',
+    replaces: m.id,
+    ...(files.length > 0 ? { forward: m.id, forwardFiles: files.map((f) => f.name) } : {}),
+  })
+}
+
+export function openMailto(url: string): void {
+  const fields = parseMailto(url)
+  if (fields) useStore.getState().startMail(fields)
+}
+
+const base64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const url = reader.result as string
+      resolve(url.slice(url.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`))
+    reader.readAsDataURL(file)
+  })
+
+async function outgoing(d: MailDraft): Promise<OutgoingMail> {
+  return {
+    mailbox_id: d.mailboxId,
+    to: d.to,
+    cc: d.cc,
+    bcc: d.bcc,
+    subject: d.subject,
+    text: d.text,
+    reply_to_id: d.replyTo,
+    forward_id: d.forward,
+    files: await Promise.all(
+      d.files.map(async (f) => ({
+        name: f.name,
+        type: f.type || 'application/octet-stream',
+        data: await base64(f),
+      })),
+    ),
+  }
+}
+
+const draftOf = (id: string): MailDraft | undefined =>
+  useStore.getState().mail.drafts.find((d) => d.id === id)
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/** Sends a draft, after the time to take it back. The composer closes at once. */
+export function sendMail(id: string): void {
+  const s = useStore.getState()
+  const wait = s.prefs.undoSend * 1000
+  useStore.setState((x) => ({ mail: { ...x.mail, composing: null } }))
+  if (wait === 0) return void deliver(id)
+  s.patchDraft(id, { state: 'held', sendAt: Date.now() + wait, problem: undefined })
+  timers.set(
+    id,
+    setTimeout(() => void deliver(id), wait),
+  )
+  s.showToast(`Sending in ${s.prefs.undoSend} seconds`, { undo: () => takeBack(id) })
+}
+
+/** Opens a held mail again. Too late once the core has it. */
+export function takeBack(id: string): void {
+  const s = useStore.getState()
+  if (draftOf(id)?.state !== 'held') return s.showToast('This mail has already gone out')
+  clearTimeout(timers.get(id))
+  timers.delete(id)
+  s.patchDraft(id, { state: 'writing', sendAt: undefined })
+  s.resumeMail(id)
+}
+
+async function deliver(id: string): Promise<void> {
+  const s = useStore.getState()
+  const d = draftOf(id)
+  timers.delete(id)
+  if (!d || d.state === 'sending') return
+  s.patchDraft(id, { state: 'sending', sendAt: undefined, problem: undefined })
+  try {
+    await getClient().mail.send(await outgoing(d))
+  } catch (error) {
+    s.patchDraft(id, {
+      state: 'writing',
+      problem: errorMessage(error, 'The mail could not be sent. Try again.'),
+    })
+    s.showToast('Your mail was not sent', {
+      tone: 'error',
+      action: { label: 'Open', run: () => useStore.getState().resumeMail(id) },
+    })
+    return
+  }
+  forgetOld(d)
+  s.dropDraft(id)
+  s.showToast('Sent')
+}
+
+/** The draft on the server that was sent or saved anew goes to the trash. */
+function forgetOld(d: MailDraft): void {
+  if (!d.replaces) return
+  getClient()
+    .mail.move([d.replaces], { role: 'trash' })
+    .catch(() => undefined)
+}
+
+/** Puts a draft in the drafts folder of its mailbox, where other mail programs see it too. */
+export async function saveToServer(id: string): Promise<void> {
+  const s = useStore.getState()
+  const d = draftOf(id)
+  if (!d) return
+  await getClient().mail.saveDraft(await outgoing(d))
+  forgetOld(d)
+  s.dropDraft(id)
+  s.showToast('Saved in your drafts')
+}

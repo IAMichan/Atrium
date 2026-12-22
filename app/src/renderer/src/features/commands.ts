@@ -2,6 +2,7 @@ import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
+import { showMailKey, type MailKey } from '@/lib/mailKeys'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
@@ -11,6 +12,7 @@ import { snoozePresets } from '@/lib/time'
 import type { AppState } from '@/store'
 import { conversationByKey } from '@/store/selectors'
 import type { SettingsSection } from '@/store/types'
+import { mailActions, targetMails } from './mail/keys'
 import {
   acceptRequest,
   can,
@@ -68,6 +70,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   nextUnread: (s) => s.openNextUnread(),
   back: (s) => s.goBack(),
   forward: (s) => s.goForward(),
+  mail: (s) => (s.view === 'mail' ? s.setView('inbox') : s.openMail()),
   newChat: (s) => s.openDialog({ type: 'new-chat' }),
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
@@ -326,6 +329,29 @@ export function conversationCommands(
   return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
+const MAIL_COMMANDS: [MailKey, string, string?][] = [
+  ['reply', 'Reply'],
+  ['replyAll', 'Reply to all'],
+  ['forward', 'Forward'],
+  ['archive', 'Archive'],
+  ['trash', 'Move to the trash', 'delete remove'],
+  ['junk', 'Move to junk', 'spam'],
+  ['unread', 'Mark as read or unread'],
+  ['star', 'Add or remove the star', 'flag'],
+]
+
+/** Commands about the open mail, or the selected ones. */
+export function mailCommands(s: AppState): Command[] {
+  if (s.view !== 'mail' || targetMails(s).length === 0) return []
+  return MAIL_COMMANDS.map(([key, label, keywords]) => ({
+    id: `mail-${key}`,
+    label,
+    keywords: `mail email ${keywords ?? ''}`,
+    shortcut: showMailKey(key, s.prefs.hotkeys),
+    run: () => mailActions[key](s),
+  }))
+}
+
 const SETTINGS: [SettingsSection, string][] = [
   ['accounts', 'Accounts'],
   ['appearance', 'Appearance'],
@@ -369,6 +395,43 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'broadcast many',
       run: () => s.openDialog({ type: 'broadcast' }),
     },
+    {
+      id: 'mail',
+      label: s.view === 'mail' ? 'Back to the chats' : 'Mail',
+      shortcut: hk('mail'),
+      keywords: 'email inbox outlook gmail',
+      run: () => hotkeyActions.mail(s),
+    },
+    {
+      id: 'mail-new',
+      label: 'New mail…',
+      shortcut: s.view === 'mail' ? showMailKey('compose', s.prefs.hotkeys) : undefined,
+      keywords: 'email write compose send',
+      run: () => void s.startMail({}),
+    },
+    {
+      id: 'mail-search',
+      label: 'Search mail…',
+      shortcut: s.view === 'mail' ? showMailKey('search', s.prefs.hotkeys) : undefined,
+      keywords: 'email find',
+      run: () => {
+        s.openMail({ mailbox: null, folder: null })
+        // The field is there once the screen is.
+        requestAnimationFrame(() => requestAnimationFrame(() => mailActions.search(s)))
+      },
+    },
+    {
+      id: 'mail-add',
+      label: 'Add a mailbox…',
+      keywords: 'email outlook gmail imap account',
+      run: () => s.openDialog({ type: 'mail-add' }),
+    },
+    ...s.mail.boxes.map<Command>((b) => ({
+      id: `mailbox-${b.id}`,
+      label: `Open mailbox ${b.name}`,
+      keywords: `email ${b.email}`,
+      run: () => s.openMail({ mailbox: b.id, folder: null }),
+    })),
     {
       id: 'next-unread',
       label: 'Go to the next unread chat',

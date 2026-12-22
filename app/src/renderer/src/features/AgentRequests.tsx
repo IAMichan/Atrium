@@ -3,6 +3,7 @@ import type { AgentRequest } from '@/api/types'
 import { networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { Modal, useAction } from './dialogs/kit'
+import { MailQuestion, mailQuestionTitle } from './mail/MailQuestion'
 
 /** Asks the person about what an AI agent wants, one question at a time. */
 export function AgentRequests() {
@@ -14,22 +15,25 @@ export function AgentRequests() {
   const name = useStore((s) => (request ? networkInfo(s.networks, request.network).name : ''))
   const id = request?.id
   const action = request?.action
+  const mail = request?.action.startsWith('mail_') ? mailQuestionTitle(request) : null
 
   useEffect(() => {
     if (!id || document.hasFocus()) return
     window.atrium?.notify({
       title: 'Your AI agent has a question',
       body:
-        action === 'move'
+        mail ??
+        (action === 'move'
           ? 'Bring your accounts over?'
           : action === 'remove'
             ? `Remove a ${name} account?`
-            : `Add a ${name} account?`,
+            : `Add a ${name} account?`),
       chatId: '',
     })
-  }, [id, action, name])
+  }, [id, action, name, mail])
 
   if (!request || busy) return null
+  if (mail) return <MailQuestion key={request.id} request={request} />
   return <Question key={request.id} request={request} name={name} />
 }
 
@@ -62,7 +66,9 @@ function Question({ request, name }: { request: AgentRequest; name: string }) {
       await answerAgent(request, 'done')
       showToast(`Removed ${who ?? `the ${name} account`}`)
     })
-  const no = (): void => void run(() => answerAgent(request, 'declined'))
+  const no = (): void => {
+    void run(async () => void (await answerAgent(request, 'declined')))
+  }
 
   return (
     <Modal

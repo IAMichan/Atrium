@@ -1,5 +1,6 @@
 import type { CoreConnection } from '@shared/ipc'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
+import { mailClient } from './mail'
 import { openReconnectingStream } from './stream'
 import type {
   Account,
@@ -16,6 +17,7 @@ import type {
   ImportedAccount,
   Label,
   LoginStep,
+  MailLevel,
   MergeSuggestion,
   Message,
   MessageRead,
@@ -110,7 +112,21 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
   const account = (id: string, rest = ''): string => `/v1/accounts/${enc(id)}${rest}`
   const login = (id: string, rest = ''): string => `/v1/logins/${enc(id)}${rest}`
 
+  const mediaPath = (path: string, query?: Query): string =>
+    `${baseUrl}${withQuery(path, { token: mediaToken ?? token, ...query })}`
+
   return {
+    mail: mailClient({
+      get,
+      post,
+      put,
+      patch,
+      del,
+      postQuery: (path, query) => request('POST', path, { query }),
+      blob: async (path) => (await raw('GET', path)).blob(),
+      mediaUrl: mediaPath,
+    }),
+
     health: () => get<Health>('/v1/health'),
     networks: () => get<Network[]>('/v1/networks'),
     storage: () => get<Storage>('/v1/storage'),
@@ -159,7 +175,8 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
-    setAgentAccess: (enabled: boolean) => put<AgentAccess>('/v1/agent-access', { enabled }),
+    setAgentAccess: (change: { enabled?: boolean; mail?: MailLevel }) =>
+      put<AgentAccess>('/v1/agent-access', change),
     agentRequests: () => get<AgentRequest[]>('/v1/agent-requests'),
     answerAgent: (
       id: string,
@@ -342,8 +359,13 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     syncPutSettings: (changes: Record<string, unknown>) =>
       put<void>('/v1/sync/settings', { changes }),
     syncChatKeys: () => get<Record<string, string>>('/v1/sync/chat-keys'),
-    syncOptions: (options: { device_settings?: boolean; connect_skipped?: boolean }) =>
-      put<void>('/v1/sync/options', options),
+    syncOptions: (options: {
+      device_settings?: boolean
+      connect_skipped?: boolean
+      mail_passwords?: boolean
+      /** The id of a web mailbox whose page is signed in on this computer. */
+      mail_signed_in?: string
+    }) => put<void>('/v1/sync/options', options),
 
     /**
      * Turns a relative media URL into one a browser element can load. With a width in CSS pixels
@@ -353,10 +375,10 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     mediaUrl: (url: string, width?: number): string =>
       /^(data|blob|https?):/.test(url)
         ? url
-        : `${baseUrl}${withQuery(url, {
-            token: mediaToken ?? token,
-            ...(width ? { w: String(Math.ceil(width * (window.devicePixelRatio || 1))) } : {}),
-          })}`,
+        : mediaPath(
+            url,
+            width ? { w: String(Math.ceil(width * (window.devicePixelRatio || 1))) } : undefined,
+          ),
     openStream: (handlers: StreamHandlers): StreamHandle =>
       openReconnectingStream(
         // The API token never goes into a URL: each connection gets a ticket that works once.

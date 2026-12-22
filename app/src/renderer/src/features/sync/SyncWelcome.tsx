@@ -13,7 +13,7 @@ export function SyncWelcome() {
     <div className="sync-welcome">
       <div>
         <b>Already use Atrium on another computer?</b>
-        <span>Sign in to bring your settings, labels and chat names here. This is optional.</span>
+        <span>Sign in to bring your settings, labels and mailboxes here. This is optional.</span>
       </div>
       <button
         className="btn"

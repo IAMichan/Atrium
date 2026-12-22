@@ -9,6 +9,8 @@ import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
+import { MailBridge } from './features/mail/MailBridge'
+import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
 import { SyncBridge } from './features/sync'
 import { Shell, TitleBar } from './features/Shell'
@@ -37,9 +39,11 @@ export function App() {
       )}
       {!solo && <UpdateNotice />}
       {!solo && <AgentRequests />}
+      {!solo && <MailDialogs />}
       <Overlays />
       <SyncBridge />
       <SystemHooks />
+      {!solo && <MailBridge />}
     </div>
   )
 }
@@ -110,7 +114,12 @@ function SystemHooks(): null {
   }, [unread, solo])
 
   useEffect(
-    () => window.atrium?.onNotificationClick((chatId) => useStore.getState().openChat(chatId)),
+    () =>
+      window.atrium?.onNotificationClick((id) => {
+        const s = useStore.getState()
+        if (/^mail(box)?:/.test(id)) s.openMailLink(id)
+        else s.openChat(id)
+      }),
     [],
   )
 

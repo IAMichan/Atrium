@@ -14,7 +14,7 @@ import { formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
 import { useStore } from '@/store'
 import { useAiReady } from './chatActions'
-import { appCommands, conversationCommands, matches, type Command } from './commands'
+import { appCommands, conversationCommands, mailCommands, matches, type Command } from './commands'
 import { searchWords, Snippet } from './Snippet'
 
 const SEARCH_DELAY_MS = 120
@@ -529,7 +529,11 @@ export function CommandPalette() {
       }
     }
 
-    const conversation = active && !filtered ? filter(conversationCommands(s, active, now, ai)) : []
+    // In the mail screen the commands are about the mail there, not about the chat behind it.
+    const mail = s.view === 'mail'
+    const here = mail ? mailCommands(s) : active ? conversationCommands(s, active, now, ai) : []
+    const hereLabel = mail ? 'This mail' : active?.title || 'This chat'
+    const conversation = filtered ? [] : filter(here)
     const app = filtered ? [] : filter(appCommands(s, now))
     const result: Group[] =
       t || filtered
@@ -537,18 +541,16 @@ export function CommandPalette() {
             { label: 'Search', rows: hints },
             { label: 'Remind me', rows: later },
             { label: 'Chats and people', rows: jumps },
-            { label: active?.title || 'This chat', rows: conversation },
+            { label: hereLabel, rows: conversation },
             { label: 'Atrium', rows: app },
             { label: 'Start a chat', rows: startChat },
             { label: 'Messages', rows: messages },
           ]
         : [
             { label: 'Search', rows: hints },
+            ...(mail ? [{ label: hereLabel, rows: conversation }] : []),
             { label: 'Recent', rows: jumps },
-            {
-              label: active?.title || 'This chat',
-              rows: active ? filter(conversationCommands(s, active, now, ai)).slice(0, 7) : [],
-            },
+            ...(mail ? [] : [{ label: hereLabel, rows: conversation.slice(0, 7) }]),
             { label: 'Atrium', rows: filter(appCommands(s, now)).slice(0, 8) },
           ]
     return result.filter((g) => g.rows.length > 0)

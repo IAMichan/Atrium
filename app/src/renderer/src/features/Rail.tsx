@@ -1,4 +1,4 @@
-import { CircleDashed, Inbox, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
+import { CircleDashed, Inbox, Mail, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/api/types'
 import { Logo } from '@/components/Logo'
@@ -92,6 +92,25 @@ function StatusButton(props: Pick<ButtonProps, 'pressed' | 'onClick' | 'onTip'>)
   return (
     <RailButton {...props} label="Status" unread={fresh}>
       <CircleDashed size={18} />
+    </RailButton>
+  )
+}
+
+/** On its own, so new mail renders this button and not the whole rail. */
+function MailButton(props: Pick<ButtonProps, 'pressed' | 'onTip'>) {
+  const unread = useStore((s) => s.mail.boxes.reduce((n, b) => n + b.unread, 0))
+  const warn = useStore((s) => s.mail.boxes.some((b) => b.state === 'needs_password'))
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  return (
+    <RailButton
+      {...props}
+      label="Mail"
+      tip={`Mail  ${showCombo(keysOf('mail', hotkeys))}`}
+      unread={unread}
+      warn={warn}
+      onClick={() => useStore.getState().openMail()}
+    >
+      <Mail size={18} />
     </RailButton>
   )
 }
@@ -223,6 +242,7 @@ export function Rail() {
         >
           <Inbox size={18} />
         </RailButton>
+        <MailButton pressed={view === 'mail'} onTip={setTip} />
         {hasStatus && (
           <StatusButton
             pressed={view === 'status'}
