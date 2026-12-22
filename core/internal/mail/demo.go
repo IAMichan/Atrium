@@ -29,6 +29,9 @@ var demoInbox = map[string][]demoMail{
 	},
 }
 
+// demoLists are the senders of newsletters.
+var demoLists = map[string]*listInfo{"news@running.example": {ID: "news.running.example", Name: "Running club", Mail: "mailto:leave@running.example?subject=unsubscribe"}}
+
 func (s *Service) seedDemo(ctx context.Context) error {
 	boxes := []Mailbox{
 		{ID: "mdemo-work", Kind: KindIMAP, Provider: ProviderIMAP, Name: "Work", Email: "alex@studio.example", Color: "#2563eb"},
@@ -50,7 +53,7 @@ func (s *Service) seedDemo(ctx context.Context) error {
 		for i, d := range demoInbox[m.ID] {
 			if err := s.demoPut(ctx, m.ID, RoleInbox, uint32(i+1), Message{
 				Subject: d.subject, From: Address{d.from, d.email}, To: []Address{{"Alex", m.Email}}, Date: now.Add(-d.ago).UnixMilli(),
-				Unread: d.unread, Starred: d.starred, Text: d.text, html: d.html,
+				Unread: d.unread, Starred: d.starred, Text: d.text, html: d.html, headed: true, list: demoLists[d.email],
 			}); err != nil {
 				return err
 			}

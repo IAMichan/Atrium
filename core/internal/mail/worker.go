@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -52,8 +53,10 @@ type worker struct {
 	// Only for the goroutine of run.
 	c        *imapclient.Client
 	selected string
-	plain    bool // the server sends body structures that cannot be read
-	synced   map[string]time.Time
+	// inboxNext is the UIDNEXT of the inbox when it was last looked at.
+	inboxNext imap.UID
+	plain     bool // the server sends body structures that cannot be read
+	synced    map[string]time.Time
 }
 
 type job struct {
@@ -122,7 +125,7 @@ func (w *worker) run(ctx context.Context) {
 		err := w.session(ctx)
 		if w.c != nil {
 			_ = w.c.Close()
-			w.c, w.selected = nil, ""
+			w.c, w.selected, w.inboxNext = nil, "", 0
 		}
 		if ctx.Err() != nil {
 			return
@@ -151,7 +154,7 @@ func (w *worker) run(ctx context.Context) {
 	}
 }
 
-var errNoSecret = errors.New("the password is not in the keychain any more; fill it in again")
+var errNoSecret = errors.New("Atrium has no password for this mailbox on this computer; fill it in")
 
 func (w *worker) session(ctx context.Context) error {
 	password, err := w.s.secrets.get(w.box.ID, w.box.SecretIn)
@@ -186,6 +189,7 @@ func (w *worker) session(ctx context.Context) error {
 		return err
 	}
 	w.setState(StateConnected, "")
+	w.s.nudge() // some things with a time wait for a connection
 	inbox, err := w.s.db.folderByRole(ctx, w.box.ID, RoleInbox)
 	if err != nil {
 		return err
@@ -227,6 +231,11 @@ func (w *worker) session(ctx context.Context) error {
 		var more bool
 		if err = step(func() error { more, err = w.fetchSome(ctx, inbox); return err }); err != nil {
 			return err
+		}
+		if !more {
+			if err = step(func() error { more, err = w.fetchHeads(ctx); return err }); err != nil {
+				return err
+			}
 		}
 		if more {
 			continue
@@ -320,7 +329,24 @@ func (w *worker) pokeAgain() {
 }
 
 // open selects a folder. The answer is only there when it was not open yet.
+//
+// The server says nothing about the inbox while another folder is open, and every job can be the one
+// that opens the inbox again. So whoever does that also looks whether something came in meanwhile.
 func (w *worker) open(f Folder) (*imap.SelectData, error) {
+	data, err := w.enter(f)
+	if err != nil || data == nil || f.Role != RoleInbox || data.UIDNext <= w.inboxNext {
+		return data, err
+	}
+	w.inboxNext = data.UIDNext
+	var top sql.NullInt64
+	if err := w.s.db.r.QueryRow(`SELECT MAX(uid) FROM messages WHERE folder_id = ?`, f.ID).Scan(&top); err == nil && int64(data.UIDNext) > top.Int64+1 {
+		w.pokeAgain()
+	}
+	return data, nil
+}
+
+// enter is open for syncFolder, which looks for new mail by itself.
+func (w *worker) enter(f Folder) (*imap.SelectData, error) {
 	if w.selected == f.path {
 		return nil, nil
 	}
@@ -491,9 +517,12 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 	if w.selected == f.path && full {
 		w.selected = ""
 	}
-	data, err := w.open(f)
+	data, err := w.enter(f)
 	if err != nil {
 		return err
+	}
+	if data != nil && f.Role == RoleInbox {
+		w.inboxNext = data.UIDNext
 	}
 	// The folder may have changed since the caller read it.
 	if f, err = w.s.db.folder(ctx, f.ID); err != nil {
@@ -539,11 +568,12 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 		}
 	default:
 		var set imap.UIDSet
-		set.AddRange(top+1, 0) // 0 is "*"
+		// Not up to "*": that is always the last message, also when it is not new. The library takes
+		// one it did not ask for as news of the server, and then this would never stop looking.
+		set.AddRange(top+1, math.MaxUint32)
 		if fresh, err = w.fetch(ctx, f, set); err != nil {
 			return err
 		}
-		// "*" is always the last message, also when it is not new.
 		fresh = slices.DeleteFunc(fresh, func(m Message) bool { return imap.UID(m.uid) <= top })
 	}
 	added, err := w.s.db.putMessages(ctx, fresh)
@@ -566,8 +596,12 @@ func (w *worker) syncFolder(ctx context.Context, f Folder, full bool) error {
 	if changed {
 		w.s.publishChanged(w.box.ID, f.ID)
 	}
+	w.s.answered(ctx, f, fresh)
 	if f.Role == RoleInbox && !first {
-		w.s.publishNew(ctx, w.box.ID, fresh)
+		told, err := w.s.applyRules(ctx, w, f, added)
+		fresh, loud := told.sort(fresh)
+		w.s.publishNew(ctx, w.box.ID, fresh, loud)
+		return err
 	}
 	return nil
 }
@@ -672,7 +706,7 @@ func (w *worker) count(ctx context.Context, f Folder, total int) error {
 
 // fetch gets the headers of messages, not their content.
 func (w *worker) fetch(ctx context.Context, f Folder, set imap.NumSet) ([]Message, error) {
-	options := &imap.FetchOptions{UID: true, Flags: true, Envelope: true, InternalDate: true, RFC822Size: true}
+	options := &imap.FetchOptions{UID: true, Flags: true, Envelope: true, InternalDate: true, RFC822Size: true, BodySection: []*imap.FetchItemBodySection{headerSection}}
 	if !w.plain {
 		options.BodyStructure = &imap.FetchItemBodyStructure{Extended: true}
 	}
@@ -705,6 +739,9 @@ func (w *worker) message(f Folder, m *imapclient.FetchMessageBuffer) Message {
 	if e := m.Envelope; e != nil {
 		out.Subject = oneLine(e.Subject)
 		out.messageID = e.MessageID
+		if len(e.InReplyTo) > 0 {
+			out.inReplyTo = e.InReplyTo[0]
+		}
 		if from := addressesOf(e.From); len(from) > 0 {
 			out.From = from[0]
 		}
@@ -716,6 +753,7 @@ func (w *worker) message(f Folder, m *imapclient.FetchMessageBuffer) Message {
 			out.Date = e.Date.UnixMilli()
 		}
 	}
+	out.apply(readHeaders(headerBytes(m)))
 	if m.BodyStructure != nil {
 		out.Attachments = filesOf(m.BodyStructure)
 		out.HasFiles = hasFiles(out.Attachments)
@@ -778,8 +816,8 @@ func partsOf(bs imap.BodyStructure) (files []Attachment, texts []textPart) {
 
 // fetchSome downloads a few of the newest messages of the inbox, so that they open at once.
 func (w *worker) fetchSome(ctx context.Context, inbox Folder) (more bool, err error) {
-	rows, err := w.s.db.r.QueryContext(ctx, `SELECT id, uid, size FROM (SELECT id, uid, size, has_body, date FROM messages WHERE folder_id = ? ORDER BY date DESC, id DESC LIMIT ?)
-		WHERE has_body = 0 AND size <= ? ORDER BY date DESC LIMIT ?`, inbox.ID, prefetch, prefetchMax, bodyBatch)
+	rows, err := w.s.db.r.QueryContext(ctx, `SELECT id, uid, size FROM (SELECT id, uid, size, has_body, sort FROM messages WHERE folder_id = ? ORDER BY sort DESC, id DESC LIMIT ?)
+		WHERE has_body = 0 AND size <= ? ORDER BY sort DESC LIMIT ?`, inbox.ID, prefetch, prefetchMax, bodyBatch)
 	if err != nil {
 		return false, err
 	}

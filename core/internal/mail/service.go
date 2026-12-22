@@ -54,6 +54,13 @@ type Service struct {
 	ctx     context.Context
 	workers map[string]*worker
 	web     map[string]string // state of web mailboxes, as the app reports it
+	busy    map[string]bool   // mail of the outbox and reminders that something happens to
+	looked  map[string]bool   // unsure mail that was looked for in the sent mail
+	stop    context.CancelFunc
+
+	nudged chan struct{}
+	wg     sync.WaitGroup // what Close waits for
+	people knownPeople
 }
 
 // Open opens the mail database. Nothing connects before Start.
@@ -66,6 +73,7 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo,
 		secrets: &secrets{file: filepath.Join(o.Dir, "mail-passwords.json")},
 		workers: map[string]*worker{}, web: map[string]string{},
+		busy: map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
 	}
 	s.jobs = newJobs(func(j Job) { o.Hub.Publish("mail.job", j) })
 	return s, nil
@@ -73,11 +81,19 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 
 // Start connects every mailbox. They stop when ctx ends.
 func (s *Service) Start(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
 	s.mu.Lock()
-	s.ctx = ctx
+	s.ctx, s.stop = ctx, cancel
 	s.mu.Unlock()
 	if s.demo {
-		return s.seedDemo(ctx)
+		if err := s.seedDemo(ctx); err != nil {
+			return err
+		}
+	}
+	s.wg.Add(1)
+	go s.runClock(ctx)
+	if s.demo {
+		return nil
 	}
 	list, err := s.db.mailboxes(ctx)
 	if err != nil {
@@ -122,6 +138,9 @@ func (s *Service) Close() error {
 	s.mu.Lock()
 	workers := s.workers
 	s.workers = map[string]*worker{}
+	if s.stop != nil {
+		s.stop()
+	}
 	s.mu.Unlock()
 	for _, w := range workers {
 		w.cancel()
@@ -129,6 +148,7 @@ func (s *Service) Close() error {
 	for _, w := range workers {
 		<-w.done
 	}
+	s.wg.Wait()
 	return s.db.close()
 }
 
@@ -224,10 +244,11 @@ func (s *Service) publishChanged(mailboxID, folderID string) {
 	s.hub.PublishLatest("mail.changed", folderID, map[string]string{"mailbox_id": mailboxID, "folder_id": folderID})
 }
 
-// publishNew tells about mail that just came in, for a notification.
-func (s *Service) publishNew(ctx context.Context, mailboxID string, list []Message) {
+// publishNew tells about mail that just came in, for a notification. The ones in loud get one also
+// when the mailbox is silent.
+func (s *Service) publishNew(ctx context.Context, mailboxID string, list []Message, loud map[string]bool) {
 	list = slices.DeleteFunc(slices.Clone(list), func(m Message) bool {
-		return !m.Unread || time.Since(time.UnixMilli(m.Date)) > 24*time.Hour
+		return !m.Unread && !loud[m.ID] || time.Since(time.UnixMilli(m.Date)) > 24*time.Hour
 	})
 	if len(list) == 0 {
 		return
@@ -239,7 +260,25 @@ func (s *Service) publishNew(ctx context.Context, mailboxID string, list []Messa
 	for i := range list {
 		list[i].Attachments = nil
 	}
-	s.hub.Publish("mail.new", map[string]any{"mailbox_id": mailboxID, "notify": m.Notify, "messages": list[max(0, len(list)-20):]})
+	tell := func(notify bool, list []Message) {
+		if len(list) > 0 {
+			s.hub.Publish("mail.new", map[string]any{"mailbox_id": mailboxID, "notify": notify, "messages": list[max(0, len(list)-20):]})
+		}
+	}
+	if m.Notify || len(loud) == 0 {
+		tell(m.Notify, list)
+		return
+	}
+	var silent, sound []Message
+	for _, o := range list {
+		if loud[o.ID] {
+			sound = append(sound, o)
+		} else {
+			silent = append(silent, o)
+		}
+	}
+	tell(false, silent)
+	tell(true, sound)
 }
 
 // --- mailboxes --------------------------------------------------------------
@@ -549,7 +588,13 @@ func (s *Service) Folders(ctx context.Context, id string) ([]Folder, error) {
 	if m.Kind == KindWeb {
 		return nil, ErrWeb
 	}
-	return s.db.folders(ctx, id)
+	list, err := s.db.folders(ctx, id)
+	for i := range list {
+		if list[i].Role == RoleInbox {
+			list[i].Unread = m.Unread // without what is snoozed
+		}
+	}
+	return list, err
 }
 
 // List gives a page of messages from this computer. It never waits for a server.
@@ -830,46 +875,56 @@ func (s *Service) Mark(ctx context.Context, ids []string, unread, starred *bool)
 		return invalid("Say what to change: unread or starred")
 	}
 	return s.change(ctx, ids, func(ctx context.Context, w *worker, f Folder, list []Message) error {
-		if w != nil {
+		return s.mark(ctx, w, f, list, unread, starred)
+	})
+}
+
+// mark does it in one folder. It runs between the other work of the connection.
+func (s *Service) mark(ctx context.Context, w *worker, f Folder, list []Message, unread, starred *bool) error {
+	if w != nil {
+		if unread != nil {
+			if err := w.setFlags(ctx, f, list, imap.FlagSeen, !*unread); err != nil {
+				return err
+			}
+		}
+		if starred != nil {
+			if err := w.setFlags(ctx, f, list, imap.FlagFlagged, *starred); err != nil {
+				return err
+			}
+		}
+	}
+	if err := s.db.tx(ctx, func(tx *sql.Tx) error {
+		for _, m := range list {
 			if unread != nil {
-				if err := w.setFlags(ctx, f, list, imap.FlagSeen, !*unread); err != nil {
+				if err := lookedAt(ctx, tx, m); err != nil {
+					return err
+				}
+			}
+			if unread != nil && m.seen == *unread {
+				delta := -1
+				if *unread {
+					delta = 1
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE messages SET unread = ? WHERE id = ?`, *unread, m.ID); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE folders SET unread = MAX(0, unread + ?) WHERE id = ?`, delta, f.ID); err != nil {
 					return err
 				}
 			}
 			if starred != nil {
-				if err := w.setFlags(ctx, f, list, imap.FlagFlagged, *starred); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE messages SET starred = ? WHERE id = ?`, *starred, m.ID); err != nil {
 					return err
 				}
 			}
 		}
-		if err := s.db.tx(ctx, func(tx *sql.Tx) error {
-			for _, m := range list {
-				if unread != nil && m.Unread != *unread {
-					delta := -1
-					if *unread {
-						delta = 1
-					}
-					if _, err := tx.ExecContext(ctx, `UPDATE messages SET unread = ? WHERE id = ?`, *unread, m.ID); err != nil {
-						return err
-					}
-					if _, err := tx.ExecContext(ctx, `UPDATE folders SET unread = MAX(0, unread + ?) WHERE id = ?`, delta, f.ID); err != nil {
-						return err
-					}
-				}
-				if starred != nil {
-					if _, err := tx.ExecContext(ctx, `UPDATE messages SET starred = ? WHERE id = ?`, *starred, m.ID); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
-		s.publishChanged(f.MailboxID, f.ID)
-		s.publishMailbox(f.MailboxID)
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	s.publishChanged(f.MailboxID, f.ID)
+	s.publishMailbox(f.MailboxID)
+	return nil
 }
 
 // Move puts messages in the folder with this role (archive, trash, junk or inbox), or in one
@@ -879,50 +934,59 @@ func (s *Service) Move(ctx context.Context, ids []string, role, folderID string)
 		return invalid("Move to archive, trash, junk, inbox or to a folder")
 	}
 	return s.change(ctx, ids, func(ctx context.Context, w *worker, f Folder, list []Message) error {
-		var to Folder
-		var err error
-		if folderID != "" {
-			if to, err = s.db.folder(ctx, folderID); err != nil {
-				return err
-			}
-			if to.MailboxID != f.MailboxID {
-				return invalid("Mail can only move within its own mailbox")
-			}
-		} else if to, err = s.db.folderByRole(ctx, f.MailboxID, role); errors.Is(err, ErrNotFound) && w != nil {
-			name := map[string]string{RoleArchive: "Archive", RoleTrash: "Trash", RoleJunk: "Junk"}[role]
-			to, err = w.create(ctx, name, role)
-		}
-		if err != nil {
-			return err
-		}
-		if to.ID == f.ID {
-			return nil
-		}
-		if w != nil {
-			if err = w.move(ctx, f, to, list); err != nil {
-				return err
-			}
-			delete(w.synced, to.ID) // it has something new
-		} else if err = s.demoMove(ctx, to, list); err != nil {
-			return err
-		}
-		unread := 0
-		for _, m := range list {
-			if m.Unread {
-				unread++
-			}
-		}
-		if _, err = s.db.w.ExecContext(ctx, `UPDATE folders SET unread = MAX(0, unread - ?), total = MAX(0, total - ?) WHERE id = ?`, unread, len(list), f.ID); err != nil {
-			return err
-		}
-		if _, err = s.db.w.ExecContext(ctx, `UPDATE folders SET unread = unread + ?, total = total + ? WHERE id = ?`, unread, len(list), to.ID); err != nil {
-			return err
-		}
-		s.publishChanged(f.MailboxID, f.ID)
-		s.publishChanged(to.MailboxID, to.ID)
-		s.publishMailbox(f.MailboxID)
-		return nil
+		_, err := s.move(ctx, w, f, list, role, folderID)
+		return err
 	})
+}
+
+// move does it for one folder and says where the mail went.
+func (s *Service) move(ctx context.Context, w *worker, f Folder, list []Message, role, folderID string) (Folder, error) {
+	var to Folder
+	var err error
+	if folderID != "" {
+		if to, err = s.db.folder(ctx, folderID); err != nil {
+			return to, err
+		}
+		if to.MailboxID != f.MailboxID {
+			return to, invalid("Mail can only move within its own mailbox")
+		}
+	} else if to, err = s.db.folderByRole(ctx, f.MailboxID, role); errors.Is(err, ErrNotFound) && w != nil {
+		name := map[string]string{RoleArchive: "Archive", RoleTrash: "Trash", RoleJunk: "Junk"}[role]
+		to, err = w.create(ctx, name, role)
+	}
+	if err != nil {
+		return to, err
+	}
+	if to.ID == f.ID {
+		return to, nil
+	}
+	if w != nil {
+		if err = w.move(ctx, f, to, list); err != nil {
+			return to, err
+		}
+		delete(w.synced, to.ID) // it has something new
+	} else if err = s.demoMove(ctx, to, list); err != nil {
+		return to, err
+	}
+	unread := 0
+	for _, m := range list {
+		if !m.seen {
+			unread++
+		}
+	}
+	if _, err = s.db.w.ExecContext(ctx, `UPDATE folders SET unread = MAX(0, unread - ?), total = MAX(0, total - ?) WHERE id = ?`, unread, len(list), f.ID); err != nil {
+		return to, err
+	}
+	if _, err = s.db.w.ExecContext(ctx, `UPDATE folders SET unread = unread + ?, total = total + ? WHERE id = ?`, unread, len(list), to.ID); err != nil {
+		return to, err
+	}
+	if err = s.moved(ctx, f, to, list); err != nil {
+		return to, err
+	}
+	s.publishChanged(f.MailboxID, f.ID)
+	s.publishChanged(to.MailboxID, to.ID)
+	s.publishMailbox(f.MailboxID)
+	return to, nil
 }
 
 // CheckNew says what is wrong with a mailbox before anybody is asked about it.

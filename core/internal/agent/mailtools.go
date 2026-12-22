@@ -36,6 +36,7 @@ type mailInput struct {
 	Subject string   `json:"subject"`
 	Text    string   `json:"text"`
 	ReplyTo string   `json:"reply_to_id"`
+	Remind  int      `json:"remind_days"`
 
 	Name      *string    `json:"name"`
 	Color     *string    `json:"color"`
@@ -101,7 +102,7 @@ func (in mailInput) outgoing() mail.Outgoing {
 		}
 		return out
 	}
-	return mail.Outgoing{MailboxID: in.MailboxID, To: people(in.To), Cc: people(in.Cc), Bcc: people(in.Bcc), Subject: in.Subject, Text: in.Text, ReplyTo: in.ReplyTo}
+	return mail.Outgoing{MailboxID: in.MailboxID, To: people(in.To), Cc: people(in.Cc), Bcc: people(in.Bcc), Subject: in.Subject, Text: in.Text, ReplyTo: in.ReplyTo, RemindDays: in.Remind}
 }
 
 var mailTools = []tool{
@@ -189,7 +190,7 @@ var mailTools = []tool{
 		}),
 	mailTool("send_mail", "Send a mail",
 		"Sends a mail. Only when the user asked for it. When the user has to agree first, this returns a request with status \"waiting\": tell them to look in Atrium and follow it with check_request. Files cannot be attached.",
-		object([]string{"mailbox_id", "to", "subject", "text"}, writeProps), hints(false, true),
+		object([]string{"mailbox_id", "to", "subject", "text"}, with(writeProps, props{"remind_days": remindProp})), hints(false, true),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
 			return c.call(ctx, "POST", "/mail/send", in.outgoing())
 		}),

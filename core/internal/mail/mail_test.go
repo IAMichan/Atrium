@@ -59,6 +59,9 @@ func certificate(t *testing.T) tls.Certificate {
 	parsed, _ := x509.ParseCertificate(der)
 	old := testRoots
 	testRoots = x509.NewCertPool()
+	if old != nil {
+		testRoots = old.Clone()
+	}
 	testRoots.AddCert(parsed)
 	t.Cleanup(func() { testRoots = old })
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
@@ -75,12 +78,16 @@ type provider struct {
 	sent   [][]byte
 	rcpt   []string
 	refuse bool
+	hangUp bool // take the mail and never say so
 }
 
-func (p *provider) NewSession(*smtp.Conn) (smtp.Session, error) { return &smtpSession{p: p}, nil }
+func (p *provider) NewSession(c *smtp.Conn) (smtp.Session, error) {
+	return &smtpSession{p: p, c: c}, nil
+}
 
 type smtpSession struct {
 	p  *provider
+	c  *smtp.Conn
 	to []string
 }
 
@@ -106,6 +113,9 @@ func (s *smtpSession) Data(r io.Reader) error {
 	s.p.mu.Lock()
 	defer s.p.mu.Unlock()
 	s.p.sent, s.p.rcpt = append(s.p.sent, b), s.to
+	if s.p.hangUp {
+		_ = s.c.Conn().Close()
+	}
 	return err
 }
 func (s *smtpSession) Reset()        {}
@@ -128,7 +138,7 @@ func startProvider(t *testing.T, caps ...imap.Cap) *provider {
 	}
 	p.imap = imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return mem.NewSession(), nil, nil
+			return pollingSession{mem.NewSession().(imapserver.SessionIMAP4rev2)}, nil, nil
 		},
 		Caps: set, Logger: log.New(io.Discard, "", 0),
 	})
@@ -150,11 +160,33 @@ func startProvider(t *testing.T, caps ...imap.Cap) *provider {
 	return p
 }
 
+// pollingSession tells about everything while the client waits. The one of the library forgets what
+// happened right before that.
+type pollingSession struct{ imapserver.SessionIMAP4rev2 }
+
+func (s pollingSession) Idle(w *imapserver.UpdateWriter, stop <-chan struct{}) error {
+	for {
+		if err := s.Poll(w, true); err != nil {
+			return err
+		}
+		select {
+		case <-stop:
+			return nil
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
 // deliver puts a mail in a folder, as if it came in.
 func (p *provider) deliver(t *testing.T, folder, raw string, flags ...imap.Flag) {
 	t.Helper()
+	p.deliverAt(t, folder, raw, time.Now(), flags...)
+}
+
+func (p *provider) deliverAt(t *testing.T, folder, raw string, at time.Time, flags ...imap.Flag) {
+	t.Helper()
 	raw = strings.ReplaceAll(raw, "\n", "\r\n")
-	if _, err := p.user.Append(folder, literal{strings.NewReader(raw)}, &imap.AppendOptions{Flags: flags, Time: time.Now()}); err != nil {
+	if _, err := p.user.Append(folder, literal{strings.NewReader(raw)}, &imap.AppendOptions{Flags: flags, Time: at}); err != nil {
 		t.Fatal(err)
 	}
 }

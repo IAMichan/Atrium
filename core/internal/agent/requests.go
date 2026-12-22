@@ -21,6 +21,10 @@ const (
 	ActionMailAdd    = "mail_add"
 	ActionMailRemove = "mail_remove"
 	ActionMailSend   = "mail_send"
+
+	ActionMailRule       = "mail_rule" // make or change a rule
+	ActionMailRuleRemove = "mail_rule_remove"
+	ActionMailLeave      = "mail_unsubscribe"
 )
 
 // The states of a Request.
@@ -61,9 +65,20 @@ type Request struct {
 	Mail      *mail.Outgoing `json:"mail,omitempty"`
 	Mailboxes []mail.New     `json:"mailboxes,omitempty"`
 	MailboxID string         `json:"mailbox_id,omitempty"`
-	Error     string         `json:"error,omitempty"`
-	Status    string         `json:"status"`
-	CreatedAt int64          `json:"created_at"`
+	// SendAt is when Mail goes out; 0 is right after the yes. OutboxID is the planned mail that gets
+	// this time, and OutboxRev the version of it that the person sees.
+	SendAt    int64  `json:"send_at,omitempty"`
+	OutboxID  string `json:"outbox_id,omitempty"`
+	OutboxRev int64  `json:"-"`
+	// Rule is what the agent wants to make, change or remove, RuleHits how much mail in the inbox it
+	// would hit now.
+	Rule     *mail.Rule `json:"rule,omitempty"`
+	RuleHits *int       `json:"rule_hits,omitempty"`
+	// Leave is the mailing list to unsubscribe from, and how.
+	Leave     *mail.Leaving `json:"unsubscribe,omitempty"`
+	Error     string        `json:"error,omitempty"`
+	Status    string        `json:"status"`
+	CreatedAt int64         `json:"created_at"`
 }
 
 // MoveAccount is one account to connect. Label says whose it is, for the person.

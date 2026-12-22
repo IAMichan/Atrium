@@ -84,6 +84,7 @@ func (s *Server) agentMailRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/agent/mail/change", needs(changing, s.agentChangeMail))
 	route("POST /v1/agent/mail/drafts", needs(changing, s.agentDraft))
 	route("POST /v1/agent/mail/send", needs(changing, s.agentSend))
+	s.agentMailExtra(route, needs)
 }
 
 func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -260,17 +261,21 @@ func (s *Server) agentMail(w http.ResponseWriter, r *http.Request, draft bool) (
 	if err := decode(w, r, &out); err != nil {
 		return out, mail.Mailbox{}, err
 	}
+	return s.checkAgentMail(r.Context(), out, draft)
+}
+
+func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bool) (mail.Outgoing, mail.Mailbox, error) {
 	if len(out.Files) > 0 {
 		return out, mail.Mailbox{}, badRequest("An agent cannot attach files. Make a draft and ask the user to add them")
 	}
 	if box, _, ok := splitWebID(out.ReplyTo); ok {
 		return out, mail.Mailbox{}, badRequest("A reply in the web mailbox " + box + " is not possible from here. Send a new mail to the sender, or ask the user to answer it")
 	}
-	out, err := s.Mail.Validate(r.Context(), out, draft)
+	out, err := s.Mail.Validate(ctx, out, draft)
 	if err != nil {
 		return out, mail.Mailbox{}, err
 	}
-	box, err := s.Mail.Mailbox(r.Context(), out.MailboxID)
+	box, err := s.Mail.Mailbox(ctx, out.MailboxID)
 	return out, box, err
 }
 
@@ -281,7 +286,7 @@ func (s *Server) agentSend(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	if s.Agent.MailLevel() == agent.MailFull {
 		if !s.mailSent.take(time.Now()) {
-			return nil, badRequest("That is more than 30 mails in an hour. Ask the user to go on by hand")
+			return nil, tooMuchMail()
 		}
 		if err = s.sendMail(r.Context(), out, box); err != nil {
 			return nil, err
@@ -364,7 +369,7 @@ func (s *Server) acceptAgentMail(ctx context.Context, id string) (any, error) {
 	case agent.ActionMailSend:
 		var box mail.Mailbox
 		if box, err = s.Mail.Mailbox(ctx, ask.MailboxID); err == nil {
-			err = s.sendMail(ctx, *ask.Mail, box)
+			err = s.sendAgreed(ctx, ask, box)
 		}
 	case agent.ActionMailRemove:
 		err = s.Mail.Remove(ctx, ask.MailboxID)
@@ -374,6 +379,8 @@ func (s *Server) acceptAgentMail(ctx context.Context, id string) (any, error) {
 				err = errors.Join(err, addErr)
 			}
 		}
+	default:
+		err = s.acceptMailExtra(ctx, ask)
 	}
 	if err != nil {
 		return agentResult(s.agentRequests.Fail(id, sentence(firstLine(err))))

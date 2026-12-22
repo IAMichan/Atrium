@@ -95,6 +95,7 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		return nil, s.Mail.SaveDraft(r.Context(), out)
 	})
 	route("POST /v1/mail/jobs/{id}", s.finishMailJob)
+	s.mailExtraRoutes(route)
 }
 
 func (s *Server) addMailbox(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -142,6 +143,7 @@ func (s *Server) getMail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.Mail.Opened(r.Context(), m.ID)
 	return struct {
 		*mail.Message
 		RemoteImages bool `json:"remote_images"`

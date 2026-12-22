@@ -92,7 +92,7 @@ func hints(readOnly, destructive bool) map[string]any {
 
 const accountIDHelp = "The id from list_accounts."
 
-var tools = []tool{ // and mailTools
+var tools = []tool{ // and mailTools and mailToolsExtra
 	{
 		Name: "list_accounts", Title: "List accounts",
 		Description: "The chat accounts in Atrium, with their network, name and connection state.",
@@ -316,7 +316,7 @@ func ServeMCP(ctx context.Context, dir string, in io.Reader, out io.Writer) erro
 	return lines.Err()
 }
 
-func init() { tools = append(tools, mailTools...) }
+func init() { tools = append(append(tools, mailTools...), mailToolsExtra...) }
 
 func callTool(ctx context.Context, c *client, params json.RawMessage) (any, *rpcError) {
 	var p struct {

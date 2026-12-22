@@ -184,6 +184,11 @@ type Message struct {
 	Starred   bool      `json:"starred"`
 	Answered  bool      `json:"answered,omitempty"`
 	HasFiles  bool      `json:"has_files"`
+	// List says that it is from a mailing list or a newsletter.
+	List bool `json:"list,omitempty"`
+	// SnoozedUntil is when it comes back to the inbox, ReturnedAt when it did.
+	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
+	ReturnedAt   int64 `json:"returned_at,omitempty"`
 
 	Text        string       `json:"text,omitempty"`
 	HasHTML     bool         `json:"has_html,omitempty"`
@@ -195,6 +200,14 @@ type Message struct {
 	hasBody    bool
 	size       int64
 	html       string
+
+	seen      bool // read on the server; Unread can also be true because a snoozed mail came back
+	sort      int64
+	headed    bool
+	inReplyTo string
+	auto      bool
+	list      *listInfo
+	auth      []authResult
 }
 
 // Outgoing is a mail to send or to keep as a draft.
@@ -208,6 +221,10 @@ type Outgoing struct {
 	ReplyTo   string       `json:"reply_to_id"` // the message this answers
 	Forward   string       `json:"forward_id"`  // the message whose files go along
 	Files     []OutputFile `json:"files"`
+	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
+	RemindDays int `json:"remind_days,omitempty"`
+
+	thread *thread // what it answers, for a mail from the outbox
 }
 
 // OutputFile is a file to send, base64 in JSON.
@@ -226,7 +243,7 @@ type Query struct {
 	Unread    bool
 	Starred   bool
 	Before    int64  // date of the last message of the page before
-	BeforeID  string // and its id, for messages of the same second
+	BeforeID  string // and its id; its place in the list counts then
 	Limit     int
 }
 

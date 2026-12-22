@@ -66,8 +66,6 @@ CREATE TABLE IF NOT EXISTS messages (
 	has_body INTEGER NOT NULL DEFAULT 0,
 	UNIQUE (folder_id, uid)
 );
-CREATE INDEX IF NOT EXISTS messages_folder ON messages (folder_id, date DESC, id DESC);
-CREATE INDEX IF NOT EXISTS messages_date ON messages (date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS messages_mailbox ON messages (mailbox_id);
 CREATE TABLE IF NOT EXISTS bodies (
 	n INTEGER PRIMARY KEY REFERENCES messages(n) ON DELETE CASCADE,
@@ -105,6 +103,10 @@ func openDB(ctx context.Context, path string) (*db, error) {
 	}
 	w.SetMaxOpenConns(1)
 	if _, err = w.ExecContext(ctx, schema); err != nil {
+		_ = w.Close()
+		return nil, fmt.Errorf("mail tables: %w", err)
+	}
+	if err = upgrade(ctx, w); err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("mail tables: %w", err)
 	}
@@ -152,10 +154,13 @@ func serverFrom(raw string) *Server {
 	return &s
 }
 
-// The unread count of an IMAP mailbox is that of its inbox.
+// The unread count of an IMAP mailbox is that of its inbox, without what is snoozed and with what
+// came back.
 const mailboxCols = `m.id, m.kind, m.provider, m.name, m.email, m.color, m.position, m.username, m.imap, m.smtp, m.url,
 	m.session_of, m.notify, m.secret_in,
-	CASE m.kind WHEN 'web' THEN m.web_unread ELSE COALESCE((SELECT unread FROM folders WHERE mailbox_id = m.id AND role = 'inbox'), 0) END`
+	CASE m.kind WHEN 'web' THEN m.web_unread ELSE MAX(0, COALESCE((SELECT unread FROM folders WHERE mailbox_id = m.id AND role = 'inbox'), 0) + ` + snoozeDelta + `) END`
+
+const snoozeDelta = `COALESCE((SELECT SUM(CASE WHEN y.snoozed > 0 THEN -y.unread ELSE 1 - y.unread END) FROM messages y WHERE y.mailbox_id = m.id AND (y.snoozed > 0 OR y.woken = 1)), 0)`
 
 type scanner interface{ Scan(...any) error }
 
@@ -261,15 +266,20 @@ func filesJSON(files []Attachment) string {
 }
 
 const messageCols = `x.id, x.mailbox_id, x.folder_id, x.uid, x.message_id, x.refs, x.subject, x.from_name, x.from_email, x.people, x.date, x.size,
-	x.snippet, x.unread, x.starred, x.answered, x.has_files, x.files, x.has_body`
+	x.snippet, x.unread, x.starred, x.answered, x.has_files, x.files, x.has_body, x.sort, x.snoozed, x.woken, x.headed, x.reply_to_msg, x.list_key != '', x.auto`
 
 func scanMessage(row scanner) (Message, error) {
 	var m Message
 	var refs, who, files string
+	var unread, woken bool
 	err := row.Scan(&m.ID, &m.MailboxID, &m.FolderID, &m.uid, &m.messageID, &refs, &m.Subject, &m.From.Name, &m.From.Email, &who, &m.Date, &m.size,
-		&m.Snippet, &m.Unread, &m.Starred, &m.Answered, &m.HasFiles, &files, &m.hasBody)
+		&m.Snippet, &unread, &m.Starred, &m.Answered, &m.HasFiles, &files, &m.hasBody, &m.sort, &m.SnoozedUntil, &woken, &m.headed, &m.inReplyTo, &m.List, &m.auto)
 	if err != nil {
 		return m, missing(err)
+	}
+	m.Unread, m.seen = unread || woken, !unread
+	if m.sort != m.Date {
+		m.ReturnedAt = m.sort
 	}
 	m.references = strings.Fields(refs)
 	var p people
@@ -282,6 +292,19 @@ func scanMessage(row scanner) (Message, error) {
 		m.Attachments = append(m.Attachments, f.Attachment)
 	}
 	return m, nil
+}
+
+func scanMessages(rows *sql.Rows) ([]Message, error) {
+	defer rows.Close()
+	out := []Message{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 func (d *db) message(ctx context.Context, id string) (Message, error) {
@@ -325,35 +348,35 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 		where = append(where, `x.mailbox_id = ?`)
 		args = append(args, q.MailboxID)
 	}
+	if q.Text == "" {
+		where = append(where, `x.snoozed = 0`) // a search does find it
+	}
 	if q.Unread {
-		where = append(where, `x.unread = 1`)
+		where = append(where, `(x.unread = 1 OR x.woken = 1)`)
 	}
 	if q.Starred {
 		where = append(where, `x.starred = 1`)
 	}
 	if q.Before > 0 {
-		where = append(where, `(x.date, x.id) < (?, ?)`)
-		args = append(args, q.Before, q.BeforeID)
+		where = append(where, `(x.sort, x.id) < (COALESCE((SELECT sort FROM messages WHERE id = ?), ?), ?)`)
+		args = append(args, q.BeforeID, q.Before, q.BeforeID)
 	}
 	args = append(args, q.Limit+1)
-	rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+from.String()+` WHERE `+strings.Join(where, " AND ")+` ORDER BY x.date DESC, x.id DESC LIMIT ?`, args...)
+	rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+from.String()+` WHERE `+strings.Join(where, " AND ")+` ORDER BY x.sort DESC, x.id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	page := &Page{Messages: []Message{}}
-	for rows.Next() {
-		m, err := scanMessage(rows)
-		if err != nil {
-			return nil, err
-		}
-		m.Attachments = nil // the message itself has them
-		page.Messages = append(page.Messages, m)
+	page := &Page{}
+	if page.Messages, err = scanMessages(rows); err != nil {
+		return nil, err
+	}
+	for i := range page.Messages {
+		page.Messages[i].Attachments = nil // the message itself has them
 	}
 	if len(page.Messages) > q.Limit {
 		page.Messages, page.More = page.Messages[:q.Limit], true
 	}
-	return page, rows.Err()
+	return page, nil
 }
 
 // ftsQuery makes every word a prefix, so a search works while typing. Quotes keep the words from
@@ -372,12 +395,32 @@ func ftsQuery(text string) string {
 // ones that are new.
 func (d *db) putMessages(ctx context.Context, list []Message) (added []string, err error) {
 	err = d.tx(ctx, func(tx *sql.Tx) error {
+		if len(list) == 0 {
+			return nil
+		}
+		snoozed, err := snoozesOf(ctx, tx, list[0].MailboxID)
+		if err != nil {
+			return err
+		}
+		// Prepared once: the first sync of a mailbox puts in thousands.
+		insert, err := tx.PrepareContext(ctx, `INSERT INTO messages (id, mailbox_id, folder_id, uid, message_id, refs, subject, from_name, from_email, people, date, size, snippet, unread, starred, answered, has_files, files,
+				sort, headed, reply_to_msg, thread, list_key, list, auth, auto)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (folder_id, uid) DO NOTHING`)
+		if err != nil {
+			return err
+		}
+		defer insert.Close()
+		index, err := tx.PrepareContext(ctx, `INSERT INTO messages_fts (rowid, subject, sender, body) VALUES (?, ?, ?, '')`)
+		if err != nil {
+			return err
+		}
+		defer index.Close()
 		for i := range list {
 			m := &list[i]
-			res, err := tx.ExecContext(ctx, `INSERT INTO messages (id, mailbox_id, folder_id, uid, message_id, refs, subject, from_name, from_email, people, date, size, snippet, unread, starred, answered, has_files, files)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (folder_id, uid) DO NOTHING`,
+			res, err := insert.ExecContext(ctx,
 				m.ID, m.MailboxID, m.FolderID, m.uid, m.messageID, strings.Join(m.references, " "), m.Subject, m.From.Name, m.From.Email,
-				asJSON(people{m.To, m.Cc, m.ReplyTo}), m.Date, m.size, m.Snippet, m.Unread, m.Starred, m.Answered, m.HasFiles, filesJSON(m.Attachments))
+				asJSON(people{m.To, m.Cc, m.ReplyTo}), m.Date, m.size, m.Snippet, m.Unread, m.Starred, m.Answered, m.HasFiles, filesJSON(m.Attachments),
+				m.Date, m.headed, m.inReplyTo, m.root(), m.listKey(), jsonOrNone(m.list, m.list == nil), jsonOrNone(m.auth, len(m.auth) == 0), m.auto)
 			if err != nil {
 				return err
 			}
@@ -392,8 +435,13 @@ func (d *db) putMessages(ctx context.Context, list []Message) (added []string, e
 			if err != nil {
 				return err
 			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO messages_fts (rowid, subject, sender, body) VALUES (?, ?, ?, '')`, row, m.Subject, m.From.Name+" "+m.From.Email); err != nil {
+			if _, err = index.ExecContext(ctx, row, m.Subject, m.From.Name+" "+m.From.Email); err != nil {
 				return err
+			}
+			if s, ok := snoozed[m.key()]; ok {
+				if err = s.applyTo(ctx, tx, m.ID); err != nil {
+					return err
+				}
 			}
 			added = append(added, m.ID)
 		}
@@ -412,7 +460,7 @@ func (d *db) putBodies(ctx context.Context, list []bodyOf) error {
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		for _, b := range list {
 			var n int64
-			err := tx.QueryRowContext(ctx, `UPDATE messages SET snippet = ?, has_body = 1, refs = ? WHERE id = ? RETURNING n`, b.snippet, strings.Join(b.refs, " "), b.id).Scan(&n)
+			err := tx.QueryRowContext(ctx, `UPDATE messages SET snippet = ?, has_body = 1, refs = CASE headed WHEN 1 THEN refs ELSE ? END WHERE id = ? RETURNING n`, b.snippet, strings.Join(b.refs, " "), b.id).Scan(&n)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue // deleted in the meantime
 			}

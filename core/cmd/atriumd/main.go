@@ -186,24 +186,10 @@ func run(o options) error {
 
 	sched := schedule.New(log, st, backend)
 
-	// Optional account and sync; it does nothing until the person signs in.
-	syncDir := filepath.Join(o.dataDir, "sync")
-	if err = os.MkdirAll(syncDir, 0o700); err != nil {
-		return err
-	}
-	host, _ := os.Hostname()
-	syncer, err := sync.New(sync.Options{Log: log, Store: st, Hub: hub, Dir: syncDir, DeviceName: host, Platform: runtime.GOOS})
-	if err != nil {
-		return fmt.Errorf("open sync state: %w", err)
-	}
-	defer func() { _ = syncer.Close() }()
-	sched.Skip = syncer.Skip
-	syncer.Start(ctx)
-	go sched.Run(ctx)
-
-	// Mail is an extra too: when its database cannot open, the chats still work.
+	// Mail is an extra: when its database cannot open, the chats still work.
 	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo})
 	if err != nil {
+		mails = nil
 		log.Error().Err(err).Msg("Mail is not available")
 	} else {
 		defer func() { _ = mails.Close() }()
@@ -211,6 +197,25 @@ func run(o options) error {
 			log.Error().Err(err).Msg("Mail could not start")
 		}
 	}
+	syncedMail := mails
+	if o.demo {
+		syncedMail = nil // made-up mailboxes never go into an account
+	}
+
+	// Optional account and sync; it does nothing until the person signs in.
+	syncDir := filepath.Join(o.dataDir, "sync")
+	if err = os.MkdirAll(syncDir, 0o700); err != nil {
+		return err
+	}
+	host, _ := os.Hostname()
+	syncer, err := sync.New(sync.Options{Log: log, Store: st, Mail: syncedMail, Hub: hub, Dir: syncDir, DeviceName: host, Platform: runtime.GOOS})
+	if err != nil {
+		return fmt.Errorf("open sync state: %w", err)
+	}
+	defer func() { _ = syncer.Close() }()
+	sched.Skip = syncer.Skip
+	syncer.Start(ctx)
+	go sched.Run(ctx)
 
 	token, err := newToken()
 	if err != nil {

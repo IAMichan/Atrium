@@ -24,6 +24,7 @@ Settings, Accounts. What you may do with mail is set there too.
   atriumd mail search [mailbox] <words>       --server also searches older mail on the server
   atriumd mail read <id>                      the text of one mail
   atriumd mail send <mailbox> --to a@b.nl --subject "..." [--cc --bcc --reply <id>] [text, or - for stdin]
+        --at "tomorrow 9:00" sends it later, --remind 5 warns when nobody answers in 5 days
   atriumd mail draft <mailbox> ...            the same, but keeps it with the drafts
   atriumd mail archive|trash|junk|inbox|seen|unseen|star|unstar <id>...
   atriumd mail move <folder-id> <id>...
@@ -32,6 +33,7 @@ Settings, Accounts. What you may do with mail is set there too.
         providers: outlook, outlook-live, gmail, gmail-web, imap (with --imap host:port --smtp host:port)
   atriumd mail set <mailbox> [--name N] [--color #2563eb] [--position 0] [--notify on|off]
   atriumd mail reconnect|remove <mailbox>
+` + mailUsageExtra + `
 
 A mailbox is its id, its name or its address. Add --json anywhere for the full answer.`
 
@@ -217,7 +219,7 @@ func (c *mailCLI) run(ctx context.Context, cmd string, args []string) error {
 		}
 		return w.Flush()
 	}
-	return fmt.Errorf("unknown command %q; see: atriumd mail help", cmd)
+	return c.runExtra(ctx, cmd, args)
 }
 
 func (c *mailCLI) done(err error) error {
@@ -415,6 +417,7 @@ func (c *mailCLI) write(ctx context.Context, cmd string, args []string) error {
 	fs.Var(&cc, "cc", "")
 	fs.Var(&bcc, "bcc", "")
 	subject, reply := fs.String("subject", "", ""), fs.String("reply", "", "")
+	at, remind := fs.String("at", "", ""), fs.Int("remind", 0, "")
 	// "-" is the text from stdin, not a flag.
 	words, err := parse(fs, args)
 	if err != nil {
@@ -438,6 +441,11 @@ func (c *mailCLI) write(ctx context.Context, cmd string, args []string) error {
 	in := map[string]any{"mailbox_id": b.ID, "to": to, "cc": cc, "bcc": bcc, "subject": *subject, "text": text, "reply_to_id": *reply}
 	if cmd == "draft" {
 		return c.done(c.call(ctx, "draft_mail", in, nil))
+	}
+	in["remind_days"] = *remind
+	if *at != "" {
+		in["send_at"] = *at
+		return c.ask(ctx, "schedule_mail", in)
 	}
 	return c.ask(ctx, "send_mail", in)
 }
@@ -529,6 +537,12 @@ func (c *mailCLI) ask(ctx context.Context, tool string, in map[string]any) error
 	if err := c.call(ctx, tool, in, &res); err != nil {
 		return err
 	}
+	return c.follow(ctx, res.ID, res.Status)
+}
+
+// follow waits until the person answered a request.
+func (c *mailCLI) follow(ctx context.Context, id, status string) error {
+	res := struct{ ID, Status, Error string }{ID: id, Status: status}
 	if res.Status == StatusWaiting && !c.json {
 		fmt.Fprintln(c.out, "Atrium asks you to confirm this…")
 	}
@@ -538,7 +552,7 @@ func (c *mailCLI) ask(ctx context.Context, tool string, in map[string]any) error
 		}
 	}
 	switch res.Status {
-	case StatusDone, "sent":
+	case StatusDone, "sent", "planned":
 		return c.done(nil)
 	case StatusFailed:
 		return errors.New(res.Error)
