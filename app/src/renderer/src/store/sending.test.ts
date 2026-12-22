@@ -290,11 +290,22 @@ describe('other sends', () => {
   })
 
   it('a poll shows its options at once and is sent with the question', async () => {
+    const c1 = state.chats.c1!
+    state.chats.c1 = { ...c1, capabilities: { ...c1.capabilities, polls: true } }
     client.sendPoll?.mockRejectedValueOnce(new Error('no polls'))
     await actions.sendPoll('c1', { question: 'Lunch?', options: ['Yes', 'No'], multiple: false })
     expect(list()[0]?.poll).toMatchObject({ question: 'Lunch?', max_choices: 1, closed: false })
     expect(list()[0]?.poll?.options.map((o) => o.text)).toEqual(['Yes', 'No'])
     expect(list()[0]?.status).toBe('failed')
+  })
+
+  it('a poll on a network without polls shows as a numbered list', async () => {
+    const c1 = state.chats.c1!
+    state.chats.c1 = { ...c1, capabilities: { ...c1.capabilities, polls: false } }
+    client.sendPoll?.mockRejectedValueOnce(new Error('offline'))
+    await actions.sendPoll('c1', { question: 'Lunch?', options: ['Yes', 'No'], multiple: false })
+    expect(list()[0]?.poll).toBeUndefined()
+    expect(list()[0]?.text).toBe('📊 Lunch?\n1. Yes\n2. No')
   })
 
   it('a location is sent with its coordinates', async () => {

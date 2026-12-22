@@ -48,7 +48,7 @@
   <img alt="The Atrium inbox: chats from several networks in one list, with a WhatsApp and Instagram conversation merged into one" src="docs/images/inbox-light.png">
 </picture>
 
-<p align="center"><sub>Shown with sample data. Signal needs a <a href="docs/signal.md">build of your own</a> for now.</sub></p>
+<p align="center"><sub>Shown with sample data.</sub></p>
 
 > [!WARNING]
 > **Atrium is an early beta that uses unofficial clients.** Not every network has been tested with real accounts, and a network may restrict or ban your account. Read the [risks](#risks) before you connect one.
@@ -90,9 +90,9 @@ You also get snooze, reminders, labels, scheduled send, undo send, voice notes, 
 | <img alt="" src="docs/images/networks/x.svg" width="24"> | **X** | Browser, or username and password |
 | <img alt="" src="docs/images/networks/bluesky.svg" width="24"> | **Bluesky** | App password |
 | <img alt="" src="docs/images/networks/discord.svg" width="24"> | **Discord** | QR code, browser, or email and password |
-| <img alt="" src="docs/images/networks/signal.svg" width="24"> | **Signal** | QR code, only in a [build you make yourself](docs/signal.md) |
+| <img alt="" src="docs/images/networks/signal.svg" width="24"> | **Signal** | QR code |
 
-All of these except Signal are in the normal build. Not every network has been tested with real accounts yet. Something not working? [Report a network problem](https://github.com/IAMichan/atrium/issues/new?template=network_problem.yml).
+All of these are in the installers. A core you build yourself needs [an extra step](docs/signal.md) for Signal. Not every network has been tested with real accounts yet. Something not working? [Report a network problem](https://github.com/IAMichan/atrium/issues/new?template=network_problem.yml).
 
 ## Install
 

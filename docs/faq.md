@@ -22,7 +22,7 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky and Discord are built in. Signal works in a build you make yourself ([signal.md](signal.md)). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord and Signal are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can my account be banned?
 
@@ -36,9 +36,9 @@ No. Names and logos belong to their owners and are only used to show which netwo
 
 Telegram wants every app to use its own `api_id` and `api_hash`. You make them yourself, for free, at my.telegram.org. Atrium asks once and keeps them on your computer.
 
-## Why is Signal not in the downloads?
+## Why is Signal missing in my own build?
 
-Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. [signal.md](signal.md) has a script for Windows.
+Signal's connector builds on a Rust library, and Atrium keeps its core in pure Go so it builds the same on every system. A build with Signal needs a C compiler and a separate step per system. The installers have it; [signal.md](signal.md) has the scripts to do the same.
 
 ## Does Atrium use Matrix?
 

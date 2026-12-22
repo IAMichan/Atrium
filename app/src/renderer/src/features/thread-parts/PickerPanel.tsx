@@ -6,6 +6,7 @@ import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
 import { useSecret } from './hooks'
 import { srcOf } from './save'
+import { STICKER_PACK, stickerSrc, type PackSticker } from './stickerPack'
 
 type Tab = 'emoji' | 'gif' | 'sticker'
 
@@ -14,14 +15,16 @@ interface Props {
   onEmoji: (emoji: string) => void
   onGif: (file: File, size: { width: number; height: number }) => void
   onSticker: (sticker: Attachment) => void
+  onPackSticker: (sticker: PackSticker) => void
 }
 
 /** Emoji, GIFs and stickers in one panel; a tab only shows when the network can send it. */
-export function PickerPanel({ chat, onEmoji, onGif, onSticker }: Props) {
+export function PickerPanel({ chat, onEmoji, onGif, onSticker, onPackSticker }: Props) {
   const [tab, setTab] = useState<Tab>('emoji')
   const tabs: { id: Tab; label: string }[] = [{ id: 'emoji', label: 'Emoji' }]
   if (chat.capabilities.attachments) tabs.push({ id: 'gif', label: 'GIF' })
-  if (chat.capabilities.stickers) tabs.push({ id: 'sticker', label: 'Stickers' })
+  // A network without stickers gets them as a picture.
+  if (chat.capabilities.attachments) tabs.push({ id: 'sticker', label: 'Stickers' })
   return (
     <div className="picker">
       {tabs.length > 1 && (
@@ -41,7 +44,7 @@ export function PickerPanel({ chat, onEmoji, onGif, onSticker }: Props) {
       )}
       {tab === 'emoji' && <EmojiGrid onPick={onEmoji} />}
       {tab === 'gif' && <GifTab onPick={onGif} />}
-      {tab === 'sticker' && <StickerTab onPick={onSticker} />}
+      {tab === 'sticker' && <StickerTab onPick={onSticker} onPack={onPackSticker} />}
     </div>
   )
 }
@@ -168,9 +171,15 @@ function GifTab({
   )
 }
 
-function StickerTab({ onPick }: { onPick: (sticker: Attachment) => void }) {
+function StickerTab({
+  onPick,
+  onPack,
+}: {
+  onPick: (sticker: Attachment) => void
+  onPack: (sticker: PackSticker) => void
+}) {
   const messages = useStore((s) => s.messages)
-  const stickers = useMemo(() => {
+  const received = useMemo(() => {
     const seen = new Map<string, Attachment & { at: number }>()
     for (const list of Object.values(messages)) {
       for (const m of list) {
@@ -185,20 +194,41 @@ function StickerTab({ onPick }: { onPick: (sticker: Attachment) => void }) {
     return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, 60)
   }, [messages])
 
-  if (stickers.length === 0) {
-    return (
-      <div className="picker-empty">
-        <p>Stickers people send you show up here. Tap one to send it back.</p>
-      </div>
-    )
-  }
   return (
-    <div className="sticker-grid scroll">
-      {stickers.map((s) => (
-        <button type="button" key={s.id} aria-label={s.name || 'Sticker'} onClick={() => onPick(s)}>
-          <img src={srcOf(s)} alt="" loading="lazy" draggable={false} />
-        </button>
-      ))}
+    <div className="sticker-tab scroll">
+      {received.length > 0 && (
+        <section aria-label="Received">
+          <h3 className="sticker-head">Received</h3>
+          <div className="sticker-grid">
+            {received.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                aria-label={s.name || 'Sticker'}
+                onClick={() => onPick(s)}
+              >
+                <img src={srcOf(s)} alt="" loading="lazy" draggable={false} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <section aria-label="Atrium stickers">
+        <h3 className="sticker-head">Atrium</h3>
+        <div className="sticker-grid">
+          {STICKER_PACK.map((s) => (
+            <button
+              type="button"
+              key={s.id}
+              aria-label={s.name}
+              title={s.name}
+              onClick={() => onPack(s)}
+            >
+              <img src={stickerSrc(s)} alt="" draggable={false} />
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

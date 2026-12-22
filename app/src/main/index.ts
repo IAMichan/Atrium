@@ -1,17 +1,17 @@
 import { join } from 'node:path'
-import { app, globalShortcut } from 'electron'
+import { Notification, app, globalShortcut } from 'electron'
 import { IPC } from '../shared/ipc'
 import { CoreSupervisor } from './core'
 import { DesktopSettingsStore } from './desktop'
 import { registerIpc } from './ipcHandlers'
-import { onLanguage } from './lang'
+import { mt, onLanguage } from './lang'
 import { installMenu } from './menu'
 import { proxyLogin } from './proxy'
 import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
 import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
 import { TrayIcon } from './tray'
-import { Updates } from './update'
+import { Updates, installerBusyNow } from './update'
 import { Windows } from './windows'
 
 const devUrl = (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null
@@ -62,7 +62,18 @@ const updates = new Updates({
 
 registerAppScheme()
 
-if (!app.requestSingleInstanceLock()) {
+if (installerBusyNow()) {
+  // The old version, started while the installer replaces it: say so and leave at once, so its
+  // files are free for the installer. No lock, so the new version can start in the meantime.
+  void app.whenReady().then(() => {
+    app.setAppUserModelId('chat.atrium.app')
+    new Notification({
+      title: mt('Atrium is being updated'),
+      body: mt('It opens by itself when the update is done.'),
+    }).show()
+    setTimeout(() => app.quit(), 1_000)
+  })
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => windows.showMain())
