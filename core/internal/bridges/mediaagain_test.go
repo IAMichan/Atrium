@@ -1,0 +1,192 @@
+package bridges
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/bridgev2/database"
+	"maunium.net/go/mautrix/bridgev2/networkid"
+	"maunium.net/go/mautrix/bridgev2/simplevent"
+	"maunium.net/go/mautrix/event"
+
+	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
+)
+
+const oldPhoto = "Old photo. Media will be requested from your phone automatically soon."
+
+// notice is what a connector writes where a file should be.
+func (c *fakeClient) notice(id, text string) {
+	c.login.QueueRemoteEvent(&simplevent.PreConvertedMessage{
+		EventMeta: simplevent.EventMeta{
+			Type: bridgev2.RemoteEventMessage, CreatePortal: true, Timestamp: time.Now(),
+			PortalKey: networkid.PortalKey{ID: "bob", Receiver: c.login.ID}, Sender: bridgev2.EventSender{Sender: "bob"},
+		},
+		ID: networkid.MessageID(id),
+		Data: &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{
+			Type: event.EventMessage, Content: &event.MessageEventContent{MsgType: event.MsgNotice, Body: text},
+		}}},
+	})
+}
+
+// replace is the edit that follows when the phone answers.
+func (c *fakeClient) replace(id string, make func(ctx context.Context, intent bridgev2.MatrixAPI) *event.MessageEventContent) {
+	c.login.QueueRemoteEvent(&simplevent.Message[string]{
+		EventMeta: simplevent.EventMeta{
+			Type: bridgev2.RemoteEventEdit, Timestamp: time.Now(),
+			PortalKey: networkid.PortalKey{ID: "bob", Receiver: c.login.ID}, Sender: bridgev2.EventSender{Sender: "bob"},
+		},
+		TargetMessage: networkid.MessageID(id),
+		ConvertEditFunc: func(ctx context.Context, _ *bridgev2.Portal, intent bridgev2.MatrixAPI, existing []*database.Message, _ string) (*bridgev2.ConvertedEdit, error) {
+			return &bridgev2.ConvertedEdit{ModifiedParts: []*bridgev2.ConvertedEditPart{{
+				Part: existing[0], Type: event.EventMessage, Content: make(ctx, intent),
+			}}}, nil
+		},
+	})
+}
+
+func onlyMessage(t *testing.T, st *store.Store, what string, ok func(m *model.Message) bool) *model.Message {
+	t.Helper()
+	return eventually(t, what, func() (*model.Message, bool) {
+		chats, _, _ := st.ListChats(context.Background(), store.ChatFilter{Limit: 50})
+		for _, c := range chats {
+			list, _, _ := st.ListMessages(context.Background(), []string{c.ID}, 0, 50)
+			for _, m := range list {
+				if ok(m) {
+					return m, true
+				}
+			}
+		}
+		return nil, false
+	})
+}
+
+func TestAFileThatComesInLaterTakesItsPlace(t *testing.T) {
+	_, st, client, _ := startFake(t)
+	client.notice("old", oldPhoto)
+	waiting := onlyMessage(t, st, "the line", func(m *model.Message) bool { return m.Kind == "notice" })
+	if waiting.Text != waitingText {
+		t.Errorf("the line says %q", waiting.Text)
+	}
+	client.replace("old", func(ctx context.Context, intent bridgev2.MatrixAPI) *event.MessageEventContent {
+		uri, _, err := intent.UploadMedia(ctx, "", []byte("a photo"), "image.jpg", "image/jpeg")
+		if err != nil {
+			t.Error(err)
+		}
+		return &event.MessageEventContent{MsgType: event.MsgImage, Body: "On the beach", FileName: "image.jpg", URL: uri, Info: &event.FileInfo{MimeType: "image/jpeg"}}
+	})
+	m := onlyMessage(t, st, "the photo", func(m *model.Message) bool { return m.Kind == "media" })
+	if m.ID != waiting.ID || m.Text != "On the beach" || len(m.Attachments) != 1 || m.Attachments[0].Kind != "image" {
+		t.Errorf("got %+v", m)
+	}
+	if m.EditedAt != 0 {
+		t.Error("nobody edited this message")
+	}
+	if edits, _ := st.Edits(context.Background(), m.ID); len(edits) != 0 {
+		t.Errorf("earlier texts: %+v", edits)
+	}
+}
+
+func TestAFileThatIsGoneSaysSo(t *testing.T) {
+	_, st, client, _ := startFake(t)
+	client.notice("old", oldPhoto)
+	onlyMessage(t, st, "the line", func(m *model.Message) bool { return m.Kind == "notice" })
+	client.replace("old", func(context.Context, bridgev2.MatrixAPI) *event.MessageEventContent {
+		return &event.MessageEventContent{MsgType: event.MsgNotice, Body: "Failed to bridge photo, please view it on the WhatsApp app\n\nOn the beach"}
+	})
+	m := onlyMessage(t, st, "the new line", func(m *model.Message) bool { return strings.HasPrefix(m.Text, missingText) })
+	if m.Kind != "notice" || m.EditedAt != 0 || !strings.HasSuffix(m.Text, "On the beach") {
+		t.Errorf("got %+v", m)
+	}
+}
+
+// Atrium once kept the file but left the message empty.
+func TestRestoreMedia(t *testing.T) {
+	m, st, client, _ := startFake(t)
+	ctx := context.Background()
+	photo := []byte("a photo from long ago")
+	mid, size, err := m.media.Put(strings.NewReader(string(photo)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = st.PutMediaMeta(ctx, store.MediaMeta{ID: mid, Mime: "image/jpeg", Name: "image.jpg", Size: size}); err != nil {
+		t.Fatal(err)
+	}
+	real, _ := m.net("signal")
+	nb := &netBridge{network: "whatsapp", br: real.br, mx: real.mx, db: real.db}
+	spoil := func(id, content, sum string) string {
+		client.notice(id, "for now "+id)
+		msg := onlyMessage(t, st, id, func(m *model.Message) bool { return m.Text == "for now "+id })
+		meta := fmt.Sprintf(`{"error":"media_not_found","media_meta":{"type":"m.room.message","content":%s,"whatsapp_media":{"sha256":%q}}}`, content, sum)
+		// The bridge writes its own row just after Atrium has the message.
+		eventually(t, "the row of "+id, func() (int64, bool) {
+			res, err := nb.db.Exec(ctx, `UPDATE message SET metadata = $1 WHERE mxid = $2`, meta, string(EventIDFromMessage(msg.ID)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, _ := res.RowsAffected()
+			return n, n == 1
+		})
+		if _, err := st.EditMessage(ctx, msg.ID, oldPhoto, "", 5); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.EditMessage(ctx, msg.ID, "", "", 6); err != nil {
+			t.Fatal(err)
+		}
+		return msg.ID
+	}
+	sum := sha256.Sum256(photo)
+	here := spoil("one", `{"msgtype":"m.image","body":"Us","filename":"image.jpg","info":{"mimetype":"image/jpeg","size":21}}`, base64.StdEncoding.EncodeToString(sum[:]))
+	other := sha256.Sum256([]byte("never came"))
+	gone := spoil("two", `{"msgtype":"m.image","body":"image.jpg","filename":"image.jpg"}`, base64.StdEncoding.EncodeToString(other[:]))
+
+	client.notice("three", "for now three")
+	english := onlyMessage(t, st, "three", func(m *model.Message) bool { return m.Text == "for now three" })
+	if _, err = st.FillNotice(ctx, english.ID, "notice", "Failed to bridge video attachment, please view it on the WhatsApp app", "", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	m.restoreMedia(ctx, nb)
+
+	if got, _ := st.GetMessage(ctx, english.ID); got.Text != missingText {
+		t.Errorf("the line still says %q", got.Text)
+	}
+
+	got, err := st.GetMessage(ctx, here)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind != "media" || got.Text != "Us" || got.EditedAt != 0 || len(got.Attachments) != 1 || got.Attachments[0].ID != mid || got.Attachments[0].Kind != "image" {
+		t.Errorf("not restored: %+v", got)
+	}
+	if got, _ = st.GetMessage(ctx, gone); got.Kind != "notice" || got.Text != missingText {
+		t.Errorf("an empty line stayed: %+v", got)
+	}
+	if ids, _ := st.EmptiedNotices(ctx); len(ids) != 0 {
+		t.Errorf("there is still work: %v", ids)
+	}
+}
+
+func TestNoticeText(t *testing.T) {
+	for in, want := range map[string]string{
+		oldPhoto: waitingText,
+		"Old file attachment. Media will be requested from your phone automatically overnight.\n\nThe plan": waitingText + "\n\nThe plan",
+		"Failed to bridge voice message, please view it on the WhatsApp app":                                missingText,
+		"Failed to bridge media after re-requesting it from your phone: media no longer available on phone": goneText,
+		"Decrypting message failed, waiting for sender to re-send...":                                       unreadableText,
+		"Unknown message type, please view it on the WhatsApp app":                                          unsupportedText,
+		"Payments are not yet supported":                                                                    unsupportedText,
+		"You received a one-time passcode. For added security, you can only see it on your primary device":  codeText,
+		"Noor sent message history to Kai (12 messages), starting 3 May at 10:00":                           "Noor sent message history to Kai (12 messages), starting 3 May at 10:00",
+	} {
+		if got := noticeText(in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}

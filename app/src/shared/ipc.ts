@@ -59,6 +59,14 @@ export interface DesktopSettings {
   betaUpdates: boolean
 }
 
+/** A conversation in T3 Code. */
+export interface T3Thread {
+  id: string
+  environment: string
+  title: string
+  project: string
+}
+
 export type SecretName = 'ai' | 'giphy'
 
 export interface AiChatParams {
@@ -142,6 +150,14 @@ export interface AtriumBridge {
   downloadGif(id: string): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
+  /** Whether T3 Code is on this computer. */
+  t3Installed(): Promise<boolean>
+  /** The threads of T3 Code on this computer, last opened first. */
+  t3Threads(): Promise<T3Thread[]>
+  /** Puts a copy of core media where T3 Code can read it and gives the paths. */
+  t3Files(files: { url: string; name: string }[]): Promise<string[]>
+  /** Opens T3 Code with this text in the message box of a thread, or of a new one. Sends nothing. */
+  t3Open(prompt: string, thread: T3Thread | null): Promise<void>
   /** Asks where to save an encrypted backup and makes it; null when cancelled. */
   makeBackup(params: BackupParams): Promise<BackupResult | null>
   /** Asks for a backup file, checks it and asks to confirm. True when it takes the place of everything. */
@@ -178,6 +194,10 @@ export const IPC = {
   searchGifs: 'atrium:search-gifs',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',
+  t3Installed: 'atrium:t3-installed',
+  t3Threads: 'atrium:t3-threads',
+  t3Files: 'atrium:t3-files',
+  t3Open: 'atrium:t3-open',
   makeBackup: 'atrium:make-backup',
   restoreBackup: 'atrium:restore-backup',
   getUpdateState: 'atrium:get-update-state',

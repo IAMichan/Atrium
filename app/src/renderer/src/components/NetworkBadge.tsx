@@ -12,19 +12,31 @@ export function useNetwork(id: NetworkID): NetworkInfo {
 /** The size chosen in Appearance (--logo-scale on the page) multiplies every badge. */
 const scaled = (px: number): string => `calc(${px}px * var(--logo-scale, 1))`
 
-export function NetworkBadge({ id, size = 20 }: { id: NetworkID; size?: number }) {
+/**
+ * The mark of a network. Quiet by default (one colour, that of the text); `brand` always shows the
+ * network's own colours, for where you choose a network. See data-logo-tone in tokens.css.
+ */
+export function NetworkBadge({
+  id,
+  size = 20,
+  brand = false,
+}: {
+  id: NetworkID
+  size?: number
+  brand?: boolean
+}) {
   const info = useNetwork(id)
   const logo = LOGOS[id]
   const mark = Math.round(size * (logo?.scale ?? 0) * 2) / 2
-  const style: CSSProperties = {
+  const style = {
     width: scaled(size),
     height: scaled(size),
     borderRadius: scaled(Math.round(size * 0.28)),
     fontSize: scaled(Math.round(size * 0.5)),
-    background: logo?.tile ?? info.color,
-  }
+    '--tile': logo?.tile ?? info.color,
+  } as CSSProperties
   return (
-    <span className="net-badge" aria-hidden="true" style={style}>
+    <span className={brand ? 'net-badge brand' : 'net-badge'} aria-hidden="true" style={style}>
       {logo ? (
         <svg
           width={mark}

@@ -1,0 +1,288 @@
+package bridges
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"maunium.net/go/mautrix"
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/bridgev2/networkid"
+	"maunium.net/go/mautrix/id"
+	"maunium.net/go/mautrix/mediaproxy"
+
+	"github.com/IAMichan/atrium/core/internal/media"
+	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
+)
+
+// A connector with Connector.Later does not download files itself: it hands out an address and
+// keeps what it needs to fetch the file in its own database. The message is there at once with an
+// attachment that waits. Small files are fetched right after that, in the background; a large one
+// waits until the person asks for it, today or after a restart. A file that left the servers is
+// asked from the phone again.
+
+// laterFrom is the size from which a file waits for a click.
+const laterFrom = 25_000_000
+
+const (
+	laterPrefix = "later-"
+	laterAtOnce = 3 // downloads side by side, per network
+)
+
+// laterPauses is how long to wait after each try that did not work. The first is short: a message
+// can be here a moment before the connector has saved what it needs for the file.
+var laterPauses = []time.Duration{200 * time.Millisecond, time.Second, 3 * time.Second, 10 * time.Second, 10 * time.Second}
+
+func laterURI(mediaID networkid.MediaID) id.ContentURIString {
+	return contentURI(laterPrefix + base64.RawURLEncoding.EncodeToString(mediaID))
+}
+
+func parseLater(fileID string) (networkid.MediaID, bool) {
+	rest, ok := strings.CutPrefix(fileID, laterPrefix)
+	if !ok {
+		return nil, false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(rest)
+	return raw, err == nil && len(raw) > 0
+}
+
+// laterState is what a file that is not here yet starts as.
+func laterState(size int64) string {
+	if size > laterFrom {
+		return model.MediaOnDemand
+	}
+	return model.MediaQueued
+}
+
+// laterQueue fetches the files that wait, newest first. What waits is in the store, so nothing is
+// lost when Atrium stops; this only remembers what was asked for and what failed.
+type laterQueue struct {
+	wake chan struct{}
+
+	mu    sync.Mutex
+	first []string       // message IDs a person asked for
+	tries map[string]int // by address
+}
+
+func newLaterQueue() *laterQueue {
+	return &laterQueue{wake: make(chan struct{}, 1), tries: map[string]int{}}
+}
+
+func (q *laterQueue) kick(messageID string) {
+	if messageID != "" {
+		q.mu.Lock()
+		q.first = append(q.first, messageID)
+		q.mu.Unlock()
+	}
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (q *laterQueue) takeFirst() []string {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	ids := q.first
+	q.first = nil
+	return ids
+}
+
+func (q *laterQueue) failed(ref string) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.tries[ref]++
+	return q.tries[ref]
+}
+
+func (q *laterQueue) forget(ref string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	delete(q.tries, ref)
+}
+
+// fetchLater runs for as long as the network does.
+func (m *Manager) fetchLater(ctx context.Context, nb *netBridge) {
+	slots := make(chan struct{}, laterAtOnce)
+	busy := sync.Map{} // message ID
+	for {
+		ids := nb.mx.later.takeFirst()
+		if waiting, err := m.store.QueuedMedia(ctx, nb.network, 50); err == nil {
+			ids = append(ids, waiting...)
+		}
+		started := 0
+		for _, msgID := range ids {
+			if _, running := busy.LoadOrStore(msgID, true); running {
+				continue
+			}
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			started++
+			go func() {
+				defer func() {
+					busy.Delete(msgID)
+					<-slots
+					nb.mx.later.kick("")
+				}()
+				if wait := m.fetchWaiting(ctx, nb, msgID); wait > 0 {
+					select {
+					case <-ctx.Done():
+					case <-time.After(wait):
+					}
+				}
+			}()
+		}
+		if started > 0 {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-nb.mx.later.wake:
+		case <-time.After(time.Minute):
+		}
+	}
+}
+
+// fetchWaiting fetches the queued files of one message. It answers how long to wait before another
+// try, 0 when there is nothing left to do.
+func (m *Manager) fetchWaiting(ctx context.Context, nb *netBridge, msgID string) (wait time.Duration) {
+	msg, err := m.store.GetMessage(ctx, msgID)
+	if err != nil {
+		return 0
+	}
+	for _, a := range msg.Attachments {
+		if a.State != model.MediaQueued {
+			continue
+		}
+		mediaID, ok := parseLater(a.RetryRef)
+		if !ok {
+			continue
+		}
+		got, err := m.downloadLater(ctx, nb, mediaID, a.Size)
+		if ctx.Err() != nil {
+			return 0
+		}
+		next := a
+		var refused *media.Refusal
+		switch {
+		case err == nil:
+			next.ID, next.State, next.RetryRef, next.Size = got.ID, "", "", got.Size
+			if got.Mime != "" {
+				next.Mime = got.Mime
+			}
+		case errors.As(err, &refused):
+			next.State = refused.Reason
+		case errors.Is(err, bridgev2.ErrNotLoggedIn):
+			wait = laterPauses[len(laterPauses)-1] // stays queued until the account is back
+			continue
+		default:
+			if n := nb.mx.later.failed(a.RetryRef); !laterGone(err) && n <= len(laterPauses) {
+				wait = max(wait, laterPauses[n-1])
+				continue
+			}
+			next.State = model.MediaFailed
+		}
+		if err != nil {
+			m.log.Debug().Err(err).Str("network", nb.network).Str("state", next.State).Msg("A file was not downloaded")
+		}
+		nb.mx.later.forget(a.RetryRef)
+		if _, err = m.store.ReplaceAttachment(ctx, msgID, a.RetryRef, next); err != nil && !errors.Is(err, store.ErrNotFound) {
+			m.log.Warn().Err(err).Msg("Could not save a downloaded file")
+		}
+	}
+	return wait
+}
+
+// laterGone says that asking again does not help.
+func laterGone(err error) bool {
+	var resp mautrix.RespError
+	return errors.As(err, &resp) && resp.StatusCode == http.StatusNotFound && !resp.CanRetry
+}
+
+// downloadLater fetches one file from the network into the media store.
+func (m *Manager) downloadLater(ctx context.Context, nb *netBridge, mediaID networkid.MediaID, size int64) (*store.MediaMeta, error) {
+	dl, ok := nb.br.Network.(bridgev2.DirectMediableNetwork)
+	if !ok {
+		return nil, errors.New("this network cannot fetch a file later")
+	}
+	// Says that the phone may be asked for a file that left the servers.
+	resp, err := dl.Download(ctx, mediaID, map[string]string{"com.beeper.interactive_download_request": "true"})
+	if err != nil {
+		return nil, err
+	}
+	mid, n, res, err := m.ingest(size, func(w io.Writer) (*bridgev2.FileStreamResult, error) {
+		out := &bridgev2.FileStreamResult{}
+		switch r := resp.(type) {
+		case *mediaproxy.GetMediaResponseFile:
+			f, ok := w.(*os.File)
+			if !ok {
+				return nil, errors.New("not a file")
+			}
+			meta, err := r.Callback(f)
+			if meta != nil {
+				out.MimeType, out.ReplacementFile = meta.ContentType, meta.ReplacementFile
+			}
+			return out, err
+		case mediaproxy.GetMediaResponseWriter:
+			out.MimeType = r.GetContentType()
+			_, err := r.WriteTo(w)
+			return out, err
+		default:
+			return nil, fmt.Errorf("unexpected answer %T", resp)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	meta := store.MediaMeta{ID: mid, Mime: res.MimeType, Name: res.FileName, Size: n}
+	return &meta, m.store.PutMediaMeta(ctx, meta)
+}
+
+// askLater puts a file in the queue because a person asked for it.
+func (m *Manager) askLater(ctx context.Context, msg *model.Message, ref string) (*model.Message, error) {
+	for _, a := range msg.Attachments {
+		if a.RetryRef != ref {
+			continue
+		}
+		nb, err := m.net(msg.Network)
+		if err != nil {
+			return nil, err
+		}
+		a.State = model.MediaQueued
+		out, err := m.store.ReplaceAttachment(ctx, msg.ID, ref, a)
+		if err == nil {
+			nb.mx.later.forget(ref)
+			nb.mx.later.kick(msg.ID)
+		}
+		return out, err
+	}
+	return nil, store.ErrNotFound
+}
+
+// avatarID is the stored file behind the address of a profile photo, which is fetched when the
+// connector only gave an address for later.
+func (mx *localMX) avatarID(ctx context.Context, uri id.ContentURIString) string {
+	mid := mediaIDFromURI(uri)
+	mediaID, ok := parseLater(mid)
+	if !ok {
+		return mid
+	}
+	meta, err := mx.m.downloadLater(ctx, &netBridge{network: mx.network, br: mx.br, mx: mx}, mediaID, 0)
+	if err != nil {
+		mx.log.Debug().Err(err).Msg("Could not get a profile photo")
+		return ""
+	}
+	return meta.ID
+}

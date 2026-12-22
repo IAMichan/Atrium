@@ -78,6 +78,7 @@ export type DialogState =
   | { type: 'schedule'; chatId: string; text: string; mentions: Mention[]; onDone: () => void }
   | { type: 'reschedule'; id: string }
   | { type: 'forward'; message: Message }
+  | { type: 't3'; key: string; message?: Message }
   | { type: 'remind'; message: Message }
   | { type: 'edits'; message: Message }
   | { type: 'message-info'; message: Message }

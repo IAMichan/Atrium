@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS read_times (
 var slowIndexes = []struct{ name, ddl string }{
 	{"messages_ts", `CREATE INDEX IF NOT EXISTS messages_ts ON messages(ts)`},
 	{"messages_txn", `CREATE INDEX IF NOT EXISTS messages_txn ON messages(chat_id, client_txn_id) WHERE client_txn_id <> ''`},
+	{"messages_queued", `CREATE INDEX IF NOT EXISTS messages_queued ON messages(ts) WHERE ` + isQueued},
 }
 
 // viewOnceRepair turns view-once messages that an earlier version stored as a long notice into the

@@ -1,12 +1,12 @@
 /**
- * The sync server address that is filled in by default. Empty on purpose: Atrium
- * does not come with a server, so the person (or whoever ships this build) names one.
+ * The sync server that is used unless the person names another one. Infaris runs it.
+ * Empty is allowed, for a build that ships without one: then the address is asked for first.
  */
-export const DEFAULT_SYNC_SERVER = ''
+export const DEFAULT_SYNC_SERVER = 'https://atrium-sync.infaris.app'
 
 /** Said wherever the address is asked for. */
 export const SERVER_EXPLANATION =
-  'Atrium has no sync server of its own. Use the address of one that you, or someone you trust, runs.'
+  'Use the address of a server that you, or someone you trust, runs. No server can read your data.'
 
 /** The part of an address that people recognise. */
 export function serverName(address: string): string {

@@ -111,8 +111,8 @@ jobs:
             auto="--auto"
             last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
             if [ -n "$(git tag --contains HEAD --list 'v*')" ] ||
-              { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core; }; then
-              echo "Nothing in app or core changed since $last." | tee -a "$GITHUB_STEP_SUMMARY"
+              { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'; }; then
+              echo "Nothing that ends up in the app changed since $last." | tee -a "$GITHUB_STEP_SUMMARY"
               echo "go=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi

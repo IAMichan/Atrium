@@ -551,6 +551,7 @@ function SharedMedia({ chatIds }: { chatIds: string[] }) {
       for (const message of messages[id] ?? []) {
         if (message.deleted || message.status === 'pending') continue
         for (const attachment of message.attachments) {
+          if (attachment.state) continue // not here yet
           if (attachment.kind === 'image' || attachment.kind === 'video')
             found.push({ attachment, message })
         }

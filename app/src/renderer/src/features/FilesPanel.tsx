@@ -132,6 +132,7 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
     const links: LinkItem[] = []
     for (const message of messages) {
       for (const attachment of message.attachments) {
+        if (attachment.state) continue // not here yet
         if (attachment.kind === 'image' || attachment.kind === 'video')
           media.push({ attachment, message })
         else if (attachment.kind === 'file' || (attachment.kind === 'audio' && !attachment.voice))

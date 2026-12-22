@@ -204,6 +204,12 @@ func eventually[T any](t *testing.T, what string, fn func() (T, bool)) T {
 
 func startFake(t *testing.T) (*Manager, *store.Store, *fakeClient, string) {
 	t.Helper()
+	net := &fakeNetwork{}
+	return startConnector(t, Connector{Network: "signal", New: func() (bridgev2.NetworkConnector, error) { return net, nil }}, net)
+}
+
+func startConnector(t *testing.T, c Connector, net *fakeNetwork) (*Manager, *store.Store, *fakeClient, string) {
+	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), events.NewHub())
@@ -214,9 +220,8 @@ func startFake(t *testing.T) (*Manager, *store.Store, *fakeClient, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	net := &fakeNetwork{}
 	old := registry
-	registry = []Connector{{Network: "signal", New: func() (bridgev2.NetworkConnector, error) { return net, nil }}}
+	registry = []Connector{c}
 	m := NewManager(zerolog.Nop(), st, md, dir)
 	if err = m.Start(ctx); err != nil {
 		t.Fatal(err)

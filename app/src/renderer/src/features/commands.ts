@@ -1,3 +1,4 @@
+import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
@@ -274,6 +275,14 @@ export function conversationCommands(
       label: 'Summarize this chat',
       keywords: 'ai',
       run: () => s.openDialog({ type: 'summary', key }),
+    })
+  }
+  if (t3Installed()) {
+    commands.push({
+      id: 't3',
+      label: 'Send to T3 Code…',
+      keywords: 'agent claude codex',
+      run: () => s.openDialog({ type: 't3', key }),
     })
   }
   if (hasOwnWindow()) {

@@ -13,6 +13,7 @@
  *   data-font           inter | system | readable     sets --font-sans
  *   data-avatars        on | off                      avatars next to messages (not in the inbox)
  *   data-logos          small | normal | large        sets --logo-scale for network badges
+ *   data-logo-tone      quiet | color                 network marks in one colour, or in their own
  *   data-panel-side     right | left                  side of the contact and side panels
  *   data-inbox-width    custom (only when changed)    --inbox-width holds the width in px
  *   data-contrast       more (only when the OS asks)  see the prefers-contrast block

@@ -1,3 +1,4 @@
+import { useT3 } from '@/lib/t3'
 import {
   AlarmClock,
   Bookmark,
@@ -13,6 +14,7 @@ import {
   Reply,
   RotateCcw,
   TextSelect,
+  SquareTerminal,
   Trash2,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -59,6 +61,8 @@ export function MessageMenu({
 }: Props) {
   const caps = useStore((s) => s.chats[message.chat_id]?.capabilities)
   const aiReady = useSecret('ai')
+  const t3 = useT3()
+  const chatKey = useStore((s) => s.activeKey)
   const { toggleReaction, setReplyTo, setEditing, toggleBookmark, openDialog, setSide, showToast } =
     useStore.getState()
 
@@ -88,7 +92,7 @@ export function MessageMenu({
   const failed = message.status === 'failed'
   const live = !message.deleted
   const hasText = message.text !== '' && !isViewOnce(message)
-  const media = message.attachments.filter((a) => !a.url.startsWith('blob:'))
+  const media = message.attachments.filter((a) => !a.state && !a.url.startsWith('blob:'))
 
   const run = (action: () => void) => (): void => {
     onClose()
@@ -146,6 +150,11 @@ export function MessageMenu({
   }
   if (live && settled && !message.poll && !isViewOnce(message)) {
     add('forward', <Forward size={15} />, 'Forward', () => openDialog({ type: 'forward', message }))
+  }
+  if (t3 && chatKey && live && settled && !isViewOnce(message)) {
+    add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>
+      openDialog({ type: 't3', key: chatKey, message }),
+    )
   }
   sep('s1')
   if (live && hasText) add('copy', <Copy size={15} />, 'Copy text', copy(message.text))

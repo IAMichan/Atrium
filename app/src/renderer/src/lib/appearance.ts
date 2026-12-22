@@ -16,6 +16,7 @@ import {
   type CornerStyle,
   type FontChoice,
   type LogoSize,
+  type LogoTone,
   type MessageStyle,
   type PanelSide,
   type Prefs,
@@ -39,6 +40,7 @@ export interface Look {
   font: FontChoice
   avatars: boolean
   logos: LogoSize
+  logoTone: LogoTone
   clock: ClockFormat
   inboxWidth: number
   panelSide: PanelSide
@@ -105,6 +107,7 @@ export function lookOf(prefs: Partial<Prefs>): Look {
     font: font === 'readable' && !readableFont() ? 'inter' : font,
     avatars: prefs.showAvatars !== false,
     logos: pick(prefs.logoSize, ['small', 'normal', 'large'], 'normal'),
+    logoTone: pick(prefs.logoTone, ['quiet', 'color'], 'quiet'),
     clock: pick(prefs.clock, ['system', '12', '24'], 'system'),
     inboxWidth: Number.isFinite(width)
       ? Math.min(INBOX_WIDTH.max, Math.max(INBOX_WIDTH.min, Math.round(width)))
@@ -151,6 +154,7 @@ export function applyAppearance(prefs: Prefs): Look {
   set('font', look.font)
   set('avatars', look.avatars ? 'on' : 'off')
   set('logos', look.logos)
+  set('logo-tone', look.logoTone)
   set('panel-side', look.panelSide)
   if (look.inboxWidth === INBOX_WIDTH.normal) root.removeAttribute('data-inbox-width')
   else set('inbox-width', 'custom')

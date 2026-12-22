@@ -12,6 +12,7 @@ import { LabelDialog, LabelsDialog } from './dialogs/LabelDialogs'
 import { BookmarksDialog, EditsDialog, RemindersDialog } from './dialogs/ListDialogs'
 import { MessageInfoDialog } from './dialogs/MessageInfo'
 import { SpacesDialog } from './dialogs/SpacesDialog'
+import { T3Dialog } from './dialogs/T3Dialog'
 import { RemindDialog, RescheduleDialog, ScheduleDialog, SnoozeDialog } from './dialogs/TimeDialogs'
 
 /** The one dialog that is open, if any. Other areas open these with `openDialog({ type })`. */
@@ -37,6 +38,8 @@ export function Dialogs() {
       return <RenameDialog chatKey={dialog.key} />
     case 'broadcast':
       return <BroadcastDialog />
+    case 't3':
+      return <T3Dialog chatKey={dialog.key} message={dialog.message} />
     case 'forward':
       return <ForwardDialog message={dialog.message} />
     case 'poll':

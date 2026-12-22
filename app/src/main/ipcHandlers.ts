@@ -17,6 +17,7 @@ import { mt, setLanguage } from './lang'
 import { downloadGif, searchGifs } from './giphy'
 import { openLoginWindow } from './loginWindow'
 import { saveMedia } from './saveMedia'
+import { t3Files, t3Installed, t3Open, t3Threads } from './t3code'
 import { isSecretName, type Secrets } from './secrets'
 import { confirmationFor } from './util/confirmChange'
 import { originForKey } from './util/keyOrigin'
@@ -192,6 +193,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),
   )
+  handle(IPC.t3Installed, () => t3Installed())
+  handle(IPC.t3Threads, () => t3Threads())
+  handle(IPC.t3Files, (_event, files: unknown) => t3Files(files, readyConnection(core)))
+  handle(IPC.t3Open, (_event, prompt: unknown, thread: unknown) => t3Open(prompt, thread))
   handle(IPC.makeBackup, (event, params: unknown) =>
     makeBackup(params, readyConnection(core), senderWindow(event)),
   )

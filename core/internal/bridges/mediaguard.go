@@ -191,13 +191,17 @@ func (m *Manager) RetryMedia(ctx context.Context, messageID, ref string) (*model
 	if ref == "" {
 		return nil, errors.New("Nothing to retry")
 	}
+	_, later := parseLater(ref)
 	p, ok := m.retries.get(ref)
-	if !ok {
+	if !ok && !later {
 		return nil, ErrMediaGone
 	}
 	msg, err := m.store.GetMessage(ctx, messageID)
 	if err != nil {
 		return nil, err
+	}
+	if later {
+		return m.askLater(ctx, msg, ref)
 	}
 	at := -1
 	for i, a := range msg.Attachments {

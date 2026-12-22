@@ -44,7 +44,7 @@ import { Popover } from '@/components/Popover'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
 import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
-import { td } from '@/lib/i18n'
+import { tcore, td } from '@/lib/i18n'
 import { connectedCount, healthLines } from '@/lib/health'
 import { formatShortcut } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
@@ -438,6 +438,7 @@ function previewOf(c: Conversation, typing: string | undefined) {
   if (!last) return { text: '', icon: null, sent: undefined }
   const body = last.text.replace(/\s+/g, ' ').trim()
   const icon = KINDS.find(([pattern]) => pattern.test(body))?.[1] ?? null
+  const shown = tcore(body)
   const who = last.is_me
     ? last.status
       ? ''
@@ -445,7 +446,7 @@ function previewOf(c: Conversation, typing: string | undefined) {
     : c.kind === 'dm'
       ? ''
       : `${(last.sender_name || '').split(' ')[0] ?? ''}: `.replace(/^: $/, '')
-  return { text: displayName(`${who}${body}`), icon, sent: last.is_me ? last.status : undefined }
+  return { text: displayName(`${who}${shown}`), icon, sent: last.is_me ? last.status : undefined }
 }
 
 const SENT = {

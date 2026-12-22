@@ -87,7 +87,7 @@ export function AddAccount() {
     const done = login.step?.type === 'complete'
     return (
       <Page stage={done ? 2 : 1} onBack={done ? undefined : back}>
-        <NetworkBadge id={info.id} size={48} />
+        <NetworkBadge id={info.id} size={48} brand />
         <h1>{done ? `${info.name} is connected` : `Connect ${info.name}`}</h1>
         <Step name={info.name} network={info.id} onBack={back} onRestart={restart} />
       </Page>
@@ -97,7 +97,7 @@ export function AddAccount() {
   if (choosing) {
     return (
       <Page stage={0} onBack={() => setChoosing(null)}>
-        <NetworkBadge id={choosing.id} size={48} />
+        <NetworkBadge id={choosing.id} size={48} brand />
         <h1>Connect {choosing.name}</h1>
         <p>How would you like to sign in?</p>
         <div className="flows">
@@ -156,7 +156,7 @@ function Overview({
       <div className="networks">
         {available.map((n) => (
           <button key={n.id} onClick={() => onPick(n)}>
-            <NetworkBadge id={n.id} size={40} />
+            <NetworkBadge id={n.id} size={40} brand />
             <span>{n.name}</span>
             <small>{counts[n.id] ? `${counts[n.id]} connected` : ' '}</small>
           </button>
@@ -171,7 +171,7 @@ function Overview({
           <ul>
             {planned.map((n) => (
               <li key={n.id} aria-disabled="true">
-                <NetworkBadge id={n.id} size={22} /> {n.name}
+                <NetworkBadge id={n.id} size={22} brand /> {n.name}
               </li>
             ))}
           </ul>

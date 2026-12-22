@@ -85,8 +85,16 @@ export async function saveMedia(
     : await dialog.showOpenDialog(options)
   const dir = chosen.filePaths[0]
   if (chosen.canceled || !dir || !core) return null
+  return (await saveInto(dir, list, core)).length
+}
 
-  let saved = 0
+/** Saves the files in a folder and gives their paths. Throws only when none could be saved. */
+export async function saveInto(
+  dir: string,
+  list: Input[],
+  core: CoreConnection,
+): Promise<string[]> {
+  const saved: string[] = []
   let lastError = ''
   for (const file of list) {
     let created: Awaited<ReturnType<typeof createUnique>> | null = null
@@ -95,7 +103,7 @@ export async function saveMedia(
       const { handle } = created
       await download(bareCoreMediaUrl(file.url), core.token, handle)
       await created.handle.close()
-      saved += 1
+      saved.push(created.path)
     } catch (error) {
       lastError =
         error instanceof TooLarge
@@ -109,6 +117,6 @@ export async function saveMedia(
       }
     }
   }
-  if (saved === 0 && lastError) throw new Error(`Could not save the files. ${lastError}`)
+  if (saved.length === 0 && lastError) throw new Error(`Could not save the files. ${lastError}`)
   return saved
 }

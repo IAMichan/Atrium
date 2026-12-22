@@ -204,6 +204,11 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) (any, error) {
 		if !to.Capabilities.Attachments {
 			return nil, badRequest("This network does not support attachments")
 		}
+		for _, a := range msg.Attachments {
+			if a.State != "" {
+				return nil, badRequest("Download the file first, then forward it")
+			}
+		}
 		var last *model.Message
 		for i, a := range msg.Attachments {
 			if i > 0 {

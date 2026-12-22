@@ -1,3 +1,4 @@
+import { useT3 } from '@/lib/t3'
 import {
   AppWindow,
   Archive,
@@ -18,6 +19,7 @@ import {
   PinOff,
   ShieldAlert,
   Sparkles,
+  SquareTerminal,
   Tag,
   Trash2,
   UserCheck,
@@ -104,6 +106,7 @@ export function ChatMenu({
   const [view, setView] = useState<View>('main')
   const root = useRef<HTMLDivElement>(null)
   const ai = useAiReady()
+  const t3 = useT3()
   const incognito = useStore((s) => !privacyOf(s.prefs, c.key).receipts)
   const s = useStore.getState()
   const done = (run: () => void) => () => {
@@ -257,6 +260,13 @@ export function ChatMenu({
           icon={Sparkles}
           label="Summarize"
           onClick={done(() => s.openDialog({ type: 'summary', key: c.key }))}
+        />
+      )}
+      {t3 && (
+        <Item
+          icon={SquareTerminal}
+          label="Send to T3 Code…"
+          onClick={done(() => s.openDialog({ type: 't3', key: c.key }))}
         />
       )}
       <Item icon={Download} label="Export chat" more onClick={() => setView('export')} />

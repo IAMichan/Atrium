@@ -1405,3 +1405,24 @@
 .file-missing [role='alert'] {
   color: var(--danger);
 }
+
+/* A photo that is here in a moment. */
+.tile-coming {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  border-radius: var(--r-lg);
+  background: var(--field);
+}
+
+/* A reason needs the full width: the button goes below it. */
+.file-missing[data-state='failed'],
+.file-missing[data-state='low_disk'] {
+  flex-wrap: wrap;
+}
+
+.file-missing[data-state='failed'] .file-text,
+.file-missing[data-state='low_disk'] .file-text {
+  flex: 1 1 180px;
+}

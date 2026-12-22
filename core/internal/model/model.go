@@ -227,6 +227,16 @@ func SortMembers(people []Person) {
 	})
 }
 
+// States of a received file that is not stored, next to media.ReasonTooLarge and ReasonLowDisk.
+const (
+	// MediaQueued is a file that comes in soon.
+	MediaQueued = "queued"
+	// MediaOnDemand is a large file that is fetched when the person asks for it.
+	MediaOnDemand = "on_demand"
+	// MediaFailed is a file that could not be fetched.
+	MediaFailed = "failed"
+)
+
 type Attachment struct {
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
@@ -240,8 +250,8 @@ type Attachment struct {
 	Voice    bool   `json:"voice,omitempty"`
 	Waveform []int  `json:"waveform,omitempty"`
 	URL      string `json:"url"`
-	// State is empty for a file that is stored. "too_large" and "low_disk" say that it was not
-	// downloaded; RetryRef (low_disk only) asks for another try, see POST /v1/messages/{id}/retry-media.
+	// State is empty for a file that is stored, or says why it is not, see the Media constants.
+	// RetryRef asks for the file, see POST /v1/messages/{id}/retry-media.
 	State    string `json:"state,omitempty"`
 	RetryRef string `json:"retry_ref,omitempty"`
 }

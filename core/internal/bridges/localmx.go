@@ -50,6 +50,8 @@ type localMX struct {
 	me  *intent
 	// prov holds the extra routes of a connector, see spaces.go.
 	prov *provisioning
+	// later holds the files that still have to come in, see later.go.
+	later *laterQueue
 
 	mu     sync.Mutex
 	rooms  map[id.RoomID]*room
@@ -94,6 +96,7 @@ func newLocalMX(m *Manager, network string) *localMX {
 		resolved:  make(map[id.RoomID]bool),
 		resolveCh: make(chan id.RoomID, 4096),
 		stopCh:    make(chan struct{}),
+		later:     newLaterQueue(),
 	}
 	mx.prov = &provisioning{mx: mx, router: http.NewServeMux()}
 	mx.bot = &intent{mx: mx, mxid: botMXID, kind: kindBot}
@@ -205,12 +208,15 @@ func (mx *localMX) GenerateReactionEventID(roomID id.RoomID, target *database.Me
 	return id.EventID("$" + hashID(string(roomID), "reaction", string(target.ID), string(target.PartID), string(sender), string(emojiID)))
 }
 
-func (mx *localMX) GenerateContentURI(context.Context, networkid.MediaID) (id.ContentURIString, error) {
-	return "", errors.New("direct media is not supported")
+func (mx *localMX) GenerateContentURI(_ context.Context, mediaID networkid.MediaID) (id.ContentURIString, error) {
+	return laterURI(mediaID), nil
 }
 
-func (mx *localMX) ParseContentURI(context.Context, id.ContentURIString) (networkid.MediaID, error) {
-	return nil, errors.New("direct media is not supported")
+func (mx *localMX) ParseContentURI(_ context.Context, uri id.ContentURIString) (networkid.MediaID, error) {
+	if mediaID, ok := parseLater(mediaIDFromURI(uri)); ok {
+		return mediaID, nil
+	}
+	return nil, errors.New("not an address of a file for later")
 }
 
 // --- intents --------------------------------------------------------------------
@@ -644,6 +650,10 @@ func (mx *localMX) resolveLoop() {
 			mx.resolveMu.Lock()
 			delete(mx.resolving, roomID)
 			mx.resolveMu.Unlock()
+			if ok {
+				// Only now the store knows the network of a new chat, and so which files wait there.
+				mx.later.kick("")
+			}
 		}
 	}
 }
@@ -757,7 +767,7 @@ func (mx *localMX) saveGhost(ctx context.Context, ghostID networkid.UserID, name
 		AccountID: accountID,
 		Name:      name,
 		Handle:    handle,
-		AvatarID:  mediaIDFromURI(avatar),
+		AvatarID:  mx.avatarID(ctx, avatar),
 		IsSelf:    mx.isSelf(ctx, ghostID, ""),
 	})
 	if err != nil {

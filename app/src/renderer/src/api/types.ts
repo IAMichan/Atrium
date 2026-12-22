@@ -161,9 +161,12 @@ export interface Attachment {
   waveform?: number[]
   /** Relative ("/v1/media/<id>"); resolve with the client's `mediaUrl`. */
   url: string
-  /** Set when a received file was not downloaded: too large, or too little free disk space. */
-  state?: 'too_large' | 'low_disk'
-  /** Asks the core to fetch a `low_disk` file again. */
+  /**
+   * Set when a received file is not here: it comes in soon (queued), waits for a click because it
+   * is large (on_demand), could not be fetched (failed), or was refused.
+   */
+  state?: 'queued' | 'on_demand' | 'failed' | 'too_large' | 'low_disk'
+  /** Asks the core for the file. */
   retry_ref?: string
 }
 

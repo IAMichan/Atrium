@@ -176,7 +176,7 @@ function StickerTab({ onPick }: { onPick: (sticker: Attachment) => void }) {
       for (const m of list) {
         if (m.deleted) continue
         for (const a of m.attachments) {
-          if (a.kind !== 'sticker' || a.url.startsWith('blob:')) continue
+          if (a.kind !== 'sticker' || a.state || a.url.startsWith('blob:')) continue
           const known = seen.get(a.id)
           if (!known || known.at < m.timestamp) seen.set(a.id, { ...a, at: m.timestamp })
         }

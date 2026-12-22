@@ -1,3 +1,4 @@
+import { td } from '@/lib/i18n'
 import { ArrowDown } from 'lucide-react'
 import {
   useCallback,
@@ -468,7 +469,7 @@ function Item({ item, highlighted, dm, showStatus, readAt, seenBy }: ItemProps) 
         </div>
       )
     case 'notice':
-      return <div className="separator notice">{item.message.text}</div>
+      return <div className="separator notice">{td(item.message.text)}</div>
     case 'message':
       return (
         <MessageRow

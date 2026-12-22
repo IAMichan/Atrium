@@ -23,6 +23,7 @@ const CHOICES = {
   font: ['inter', 'system', 'readable'],
   avatars: ['on', 'off'],
   logos: ['small', 'normal', 'large'],
+  tone: ['quiet', 'color'],
   clock: ['system', '12', '24'],
   panel: ['right', 'left'],
 } as const
@@ -58,6 +59,7 @@ const FIELDS: {
     in: (v) => v === 'on',
   },
   { word: 'logos', pref: 'logoSize', out: (p) => p.logoSize, in: (v) => v },
+  { word: 'tone', pref: 'logoTone', out: (p) => p.logoTone, in: (v) => v },
   { word: 'clock', pref: 'clock', out: (p) => p.clock, in: (v) => v },
   { word: 'panel', pref: 'panelSide', out: (p) => p.panelSide, in: (v) => v },
 ]

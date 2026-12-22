@@ -31,6 +31,7 @@ import (
 func init() {
 	Register(Connector{
 		Network: "whatsapp",
+		Later:   true,
 		Flows:   []string{"qr", "phone"},
 		New: configured(func() bridgev2.NetworkConnector { return &whatsapp.WhatsAppConnector{} }, `
 os_name: Atrium

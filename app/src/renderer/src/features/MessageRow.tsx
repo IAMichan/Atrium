@@ -1,4 +1,6 @@
-import { Ban, MessagesSquare, MoreHorizontal, Reply, SmilePlus } from 'lucide-react'
+import { useT3 } from '@/lib/t3'
+import { quickT3 } from './t3Actions'
+import { Ban, MessagesSquare, MoreHorizontal, Reply, SmilePlus, SquareTerminal } from 'lucide-react'
 import { displayName } from '@/lib/files'
 import {
   memo,
@@ -72,6 +74,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   useStore((s) => s.prefs.clock)
   const inOpenThread = useStore((s) => s.side?.type === 'thread' && s.side.root.id === m.id)
   const settled = isSettled(m)
+  const t3 = useT3()
   const row = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -106,6 +109,24 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     if (m.deleted && m.status !== 'failed') return
     event.preventDefault()
     openMenu({ x: event.clientX, y: event.clientY })
+  }
+
+  // The middle mouse button hands the message to T3 Code. On a link it keeps its own meaning.
+  const middle = (event: ReactMouseEvent): boolean =>
+    event.button === 1 &&
+    t3 &&
+    !m.deleted &&
+    settled &&
+    !isViewOnce(m) &&
+    !!row.current?.contains(event.target as Node) &&
+    !(event.target as HTMLElement).closest('a')
+  const onMouseDown = (event: ReactMouseEvent): void => {
+    if (middle(event)) event.preventDefault() // no scrolling with the mouse
+  }
+  const onAuxClick = (event: ReactMouseEvent): void => {
+    if (!middle(event)) return
+    event.preventDefault()
+    void quickT3(m, selectionText())
   }
 
   const onKeyDown = (event: ReactKeyboardEvent): void => {
@@ -155,6 +176,8 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       tabIndex={-1}
       data-message={m.id}
       onContextMenu={onContextMenu}
+      onMouseDown={onMouseDown}
+      onAuxClick={onAuxClick}
       onKeyDown={onKeyDown}
     >
       {reserveAvatar && !me && (
@@ -320,6 +343,7 @@ function Toolbar(props: {
   const { message, context, onReply, onOpen } = props
   const caps = useStore((s) => s.chats[message.chat_id]?.capabilities)
   const settled = isSettled(message)
+  const t3 = useT3()
   const reply = (): void => (onReply ? onReply(message) : useStore.getState().setReplyTo(message))
   return (
     <div className="msg-actions">
@@ -337,6 +361,17 @@ function Toolbar(props: {
       {settled && caps?.reply && (
         <button type="button" className="mini-btn" aria-label="Reply" title="Reply" onClick={reply}>
           <Reply size={15} />
+        </button>
+      )}
+      {t3 && settled && !isViewOnce(message) && (
+        <button
+          type="button"
+          className="mini-btn"
+          aria-label="Send to T3 Code"
+          title="To the T3 Code thread you opened last (middle mouse button)"
+          onClick={() => void quickT3(message)}
+        >
+          <SquareTerminal size={15} />
         </button>
       )}
       <button

@@ -23,6 +23,7 @@ export type CornerStyle = 'soft' | 'square'
 export type ChatBackground = 'none' | 'dots' | 'lines'
 export type FontChoice = 'inter' | 'system' | 'readable'
 export type LogoSize = 'small' | 'normal' | 'large'
+export type LogoTone = 'quiet' | 'color'
 export type ClockFormat = 'system' | '12' | '24'
 export type PanelSide = 'right' | 'left'
 
@@ -45,6 +46,7 @@ export interface Prefs {
   font: FontChoice
   showAvatars: boolean
   logoSize: LogoSize
+  logoTone: LogoTone
   clock: ClockFormat
   /** Width of the inbox in px. */
   inboxWidth: number
@@ -97,6 +99,7 @@ export const defaultPrefs: Prefs = {
   font: 'inter',
   showAvatars: true,
   logoSize: 'normal',
+  logoTone: 'quiet',
   clock: 'system',
   inboxWidth: 340,
   panelSide: 'right',

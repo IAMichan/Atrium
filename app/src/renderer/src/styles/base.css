@@ -300,6 +300,7 @@ textarea::placeholder {
 }
 
 .net-badge {
+  background: var(--tile);
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -317,6 +318,31 @@ textarea::placeholder {
 /* Keeps white and black tiles apart from the page in both themes. */
 .net-badge {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+/* Quiet marks: one colour, no tile. Names and faces carry the inbox, not eleven brand colours. */
+:root[data-logo-tone='quiet'] .net-badge:not(.brand) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--soft);
+}
+
+:root[data-logo-tone='quiet'] .net-badge:not(.brand) svg {
+  scale: 1.25;
+}
+
+:root[data-logo-tone='quiet'] .net-badge:not(.brand) path {
+  fill: currentColor;
+}
+
+/* On a photo the mark sits in a round cut-out of the page. */
+:root[data-logo-tone='quiet'] .avatar-badges .net-badge {
+  border-radius: 50% !important;
+  background: var(--ring, var(--bg));
+}
+
+:root[data-logo-tone='quiet'] .avatar-badges .net-badge svg {
+  scale: 1.1;
 }
 
 .status-dot {

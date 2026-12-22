@@ -77,7 +77,13 @@ func (in *intent) SendState(ctx context.Context, roomID id.RoomID, evtType event
 		return nil, err
 	}
 	if changed {
-		_ = in.mx.m.store.SetChatProfile(ctx, string(roomID), name, mediaIDFromURI(avatar))
+		mid := mediaIDFromURI(avatar)
+		if _, later := parseLater(mid); later {
+			if mid = in.mx.avatarID(ctx, avatar); mid != "" {
+				_ = in.mx.withRoom(ctx, roomID, func(r *room) { r.Avatar = contentURI(mid) }) // get it once
+			}
+		}
+		_ = in.mx.m.store.SetChatProfile(ctx, string(roomID), name, mid)
 		if evtType == event.StateRoomAvatar && avatar == "" {
 			_ = in.mx.m.store.ClearChatAvatar(ctx, string(roomID))
 		}

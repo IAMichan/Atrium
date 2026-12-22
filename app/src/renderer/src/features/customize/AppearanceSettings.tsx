@@ -84,6 +84,12 @@ export const appearanceEntries: SettingEntry[] = [
     words: 'typeface inter system dyslexia readable',
   },
   { id: 'logos', section: 'appearance', title: 'Network logos', words: 'badges icons size' },
+  {
+    id: 'logo-tone',
+    section: 'appearance',
+    title: 'Logo colours',
+    words: 'badges icons quiet grey monochrome brand',
+  },
   { id: 'clock', section: 'appearance', title: 'Clock', words: 'time 12 24 hour am pm' },
   { id: 'inbox-width', section: 'appearance', title: 'Inbox width', words: 'list sidebar wider' },
   {
@@ -539,6 +545,7 @@ export function AppearanceSettings() {
   const corners = usePref('corners')
   const font = usePref('font')
   const logos = usePref('logoSize')
+  const logoTone = usePref('logoTone')
   const clock = usePref('clock')
   const side = usePref('panelSide')
   const isDefault = useStore(
@@ -701,6 +708,21 @@ export function AppearanceSettings() {
                   { value: 'large', label: 'Large' },
                 ]}
                 onChange={set('logoSize')}
+              />
+            </Row>
+            <Row
+              id="logo-tone"
+              title="Logo colours"
+              hint="Quiet shows them in one colour, so names and faces stand out."
+            >
+              <Segmented
+                label="Logo colours"
+                value={logoTone}
+                options={[
+                  { value: 'quiet', label: 'Quiet' },
+                  { value: 'color', label: 'In colour' },
+                ]}
+                onChange={set('logoTone')}
               />
             </Row>
             <Row id="clock" title="Clock" hint="System uses the format of your computer.">

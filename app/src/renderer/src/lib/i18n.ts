@@ -79,3 +79,21 @@ export function td(text: string): string {
   }
   return text
 }
+
+/**
+ * What the core writes for a message without words of its own. Other text is a person's.
+ * It lives in this file because the build leaves the texts here as they are.
+ */
+const CORE_TEXTS = new Set([
+  ...['Photo', 'Video', 'Voice message', 'Sticker', 'Attachment', 'Message deleted'],
+  'View-once message',
+  'This file is old. Your phone is asked to send it again.',
+  'This file could not be fetched. Open it on your phone.',
+  'This file is no longer on your phone.',
+  'This message could not be read. Open it on your phone.',
+  'Atrium cannot show this kind of message yet. Open it on your phone.',
+  'You received a one-time code. You can only see it on your phone.',
+])
+
+/** A preview line: only what the core wrote is translated, never the words of a person. */
+export const tcore = (text: string): string => (CORE_TEXTS.has(text) ? td(text) : text)

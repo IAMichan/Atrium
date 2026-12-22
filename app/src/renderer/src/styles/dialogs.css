@@ -733,3 +733,50 @@ li.chip button {
   flex: 1;
   background: var(--bg);
 }
+
+/* Send to T3 Code */
+.dlg-options:has(.t3-threads) [role='radiogroup'] {
+  margin: 0 -10px;
+}
+
+.t3-threads {
+  display: flex;
+  flex-direction: column;
+  max-height: 190px;
+}
+
+.t3-thread {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.t3-thread:hover {
+  background: var(--hover);
+}
+
+.t3-thread:has(input:checked) {
+  background: var(--accent-soft);
+}
+
+.t3-thread input {
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.t3-thread > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+.t3-project {
+  flex-shrink: 0;
+  max-width: 45%;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

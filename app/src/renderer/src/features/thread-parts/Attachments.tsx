@@ -1,4 +1,12 @@
-import { Download, File as FileIcon, ImageOff, MapPin, Play } from 'lucide-react'
+import {
+  Download,
+  File as FileIcon,
+  Film,
+  Image as ImageIcon,
+  ImageOff,
+  MapPin,
+  Play,
+} from 'lucide-react'
 import { displayName } from '@/lib/files'
 import { useState, type CSSProperties } from 'react'
 import type { Attachment, GeoLocation, LinkPreview, Message } from '@/api/types'
@@ -12,6 +20,8 @@ import { VoicePlayer } from './VoicePlayer'
 
 const MAX_W = 360
 const MAX_H = 320
+/** From this size the core waits for a click, see core/internal/bridges/later.go. */
+const LARGE = 25_000_000
 
 /** Reserves the final size up front, so loading media never moves the timeline. */
 function singleSize(a: Attachment): CSSProperties {
@@ -30,7 +40,7 @@ export function openInViewer(message: Message, attachment: Attachment): void {
     m.deleted
       ? []
       : m.attachments
-          .filter((a) => a.kind === 'image' || a.kind === 'video')
+          .filter((a) => !a.state && isVisual(a))
           .map((a) => ({ attachment: a, message: m })),
   )
   const index = items.findIndex((i) => i.attachment.id === attachment.id)
@@ -146,41 +156,76 @@ function FileCard({ attachment: a }: { attachment: Attachment }) {
   )
 }
 
-/** A received file that was not downloaded, with what to do about it. */
+/** Why a file is not here, in words. Empty when the button says enough. */
+function whyNotHere(a: Attachment): string {
+  switch (a.state) {
+    case 'too_large':
+      return 'Not downloaded: the file is larger than Atrium keeps.'
+    case 'low_disk':
+      return 'Not downloaded: the disk is almost full. Free some space and try again.'
+    case 'failed':
+      return 'This file could not be fetched. Open it on your phone.'
+    case 'queued':
+      return 'Downloading…'
+    default:
+      return ''
+  }
+}
+
+const KIND_NAMES: Partial<Record<Attachment['kind'], string>> = {
+  image: 'Photo',
+  video: 'Video',
+  audio: 'Audio',
+}
+
+/** A received file that is not here, with what to do about it. */
 function NotDownloaded({ attachment: a, message }: { attachment: Attachment; message: Message }) {
-  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
-  const label = displayName(a.name) || 'File'
-  const size = a.size ? ` (${formatFileSize(a.size)})` : ''
-  const retry = (): void => {
+  const named = a.kind === 'file' || a.kind === 'audio'
+  const label = (named && displayName(a.name)) || KIND_NAMES[a.kind] || 'File'
+  const size = a.size ? formatFileSize(a.size) : ''
+  const why = whyNotHere(a)
+  const coming = a.state === 'queued'
+  const fetchIt = (): void => {
     if (!a.retry_ref) return
-    setBusy(true)
+    setAsking(true)
     setError('')
     getClient()
       .retryMedia(message.id, a.retry_ref)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not download it'))
-      .finally(() => setBusy(false))
+      .finally(() => setAsking(false))
   }
+  // A small photo is here in a moment: keep its place, so the chat does not jump.
+  if (coming && isVisual(a) && !(a.size && a.size > LARGE)) {
+    return (
+      <div className="tile-coming" style={singleSize(a)} role="status" aria-label="Downloading…">
+        <span className="spinner" aria-hidden="true" />
+      </div>
+    )
+  }
+  const Icon = a.kind === 'video' ? Film : a.kind === 'image' ? ImageIcon : FileIcon
   return (
-    <div className="file file-missing" role="group" aria-label={`${label} was not downloaded`}>
+    <div
+      className="file file-missing"
+      data-state={a.state}
+      role="group"
+      aria-label={label}
+      aria-busy={coming}
+    >
       <span className="file-icon" aria-hidden="true">
-        <FileIcon size={20} />
+        {coming ? <span className="spinner" /> : <Icon size={20} />}
       </span>
       <span className="file-text">
         <span className="truncate">
           <bdi>{label}</bdi>
-          {size}
         </span>
-        <span>
-          {a.state === 'too_large'
-            ? 'Not downloaded: the file is larger than Atrium keeps.'
-            : 'Not downloaded: the disk is almost full. Free some space and try again.'}
-        </span>
+        <span>{[size, why].filter(Boolean).join(' · ')}</span>
         {error && <span role="alert">{error}</span>}
       </span>
-      {a.state === 'low_disk' && a.retry_ref && (
-        <button type="button" className="btn" disabled={busy} onClick={retry}>
-          Try again
+      {!coming && a.retry_ref && (
+        <button type="button" className="btn" disabled={asking} onClick={fetchIt}>
+          {a.state === 'on_demand' ? 'Download' : 'Try again'}
         </button>
       )}
     </div>

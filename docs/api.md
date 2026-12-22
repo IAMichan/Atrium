@@ -217,7 +217,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 
 A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions`, `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
 
-An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker", mime, name, size?, width?, height?, duration_ms?, voice?, waveform?, url, state?, retry_ref?}`. `state` is left out for a stored file. `"too_large"` and `"low_disk"` say that a received file was not downloaded (`id` and `url` are then empty); `retry_ref` is set for `low_disk` and goes to `POST /v1/messages/{id}/retry-media`.
+An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker", mime, name, size?, width?, height?, duration_ms?, voice?, waveform?, url, state?, retry_ref?}`. `state` is left out for a stored file. Otherwise `id` and `url` are empty: `"queued"` comes in soon, `"on_demand"` is over 25 MB and waits until it is asked for, `"failed"` could not be fetched, `"too_large"` and `"low_disk"` were refused. `retry_ref` goes to `POST /v1/messages/{id}/retry-media`. Only WhatsApp has the first three; other networks download everything at once.
 
 ### Media
 
@@ -227,7 +227,7 @@ An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker",
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /v1/messages/{id}/retry-media` | `{ref}` (the `retry_ref` of the attachment) | The `Message`, with the file stored. `413`/`507` when it is still too large or there is still too little room; `410` (code `gone`) when the download cannot be started again from here (Atrium was restarted since, or more than 200 later files were refused): open the file in the network's own app. |
+| `POST /v1/messages/{id}/retry-media` | `{ref}` (the `retry_ref` of the attachment) | The `Message`, with the file stored or, on WhatsApp, `queued`: a `message.upserted` event follows when it is here. `413`/`507` when it is still too large or there is still too little room; `410` (code `gone`) when the download cannot be started again from here (Atrium was restarted since, or more than 200 later files were refused): open the file in the network's own app. |
 
 A received file is written to disk while it downloads and stops at the limit, so a huge file never fills the disk or the memory. Where a network connector only offers whole files in memory (`DownloadMedia`, used to send a stored file), the size is checked first, so at most 2 GiB is held at once; that is the remaining limit.
 

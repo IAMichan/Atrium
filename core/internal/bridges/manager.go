@@ -44,6 +44,8 @@ type Connector struct {
 	// MarksViewOnce is set for a connector that has no way to leave view-once media out. It then
 	// marks them, and localMX keeps only a card.
 	MarksViewOnce bool
+	// Later is set for a connector that can fetch files after the message came in, see later.go.
+	Later bool
 }
 
 // Setup asks the user for values a connector needs once, such as API keys.
@@ -211,6 +213,9 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	br := bridgev2.NewBridge(networkid.BridgeID(c.Network), db, log, cfg, mx, nc, func(br *bridgev2.Bridge) bridgev2.CommandProcessor {
 		return commands.NewProcessor(br)
 	})
+	if dl, ok := nc.(bridgev2.DirectMediableNetwork); ok && c.Later {
+		dl.SetUseDirectMedia()
+	}
 	nb := &netBridge{network: c.Network, conn: c, dir: dir, br: br, mx: mx, db: db}
 	nb.ready.Store(c.Setup == nil || c.Setup.Load(nc, dir))
 	m.mu.Lock()
@@ -223,6 +228,10 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 		return err
 	}
 	m.log.Info().Str("network", c.Network).Msg("Network started")
+	go m.restoreMedia(ctx, nb)
+	if c.Later {
+		go m.fetchLater(ctx, nb)
+	}
 	return nil
 }
 
