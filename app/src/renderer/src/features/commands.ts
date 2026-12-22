@@ -1,3 +1,4 @@
+import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
@@ -71,7 +72,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
   voice: composerEvent('atrium:voice'),
+  select: (s) => {
+    const key = targetKey(s)
+    if (key) s.select(key)
+  },
   archive: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('archive')
     const key = targetKey(s)
     const c = key ? conversationByKey(s, key, Date.now()) : null
     if (!c) return
@@ -86,11 +92,12 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     s.openDialog({ type: 'snooze', key })
   },
   unread: (s) => {
+    if (s.selected.length > 0) return s.changeSelected('read')
     markKeyboardNav()
     s.markUnread()
   },
   pin: (s) => s.togglePin(),
-  mute: (s) => s.toggleMute(),
+  mute: (s) => (s.selected.length > 0 ? s.changeSelected('mute') : s.toggleMute()),
   low: (s) => {
     markKeyboardNav()
     s.toggleLowPriority()
@@ -531,6 +538,16 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'network filter',
       run: () => s.setNetworkFilter(id),
     })
+    const several = Object.values(s.accounts).filter((a) => a.network === id)
+    if (several.length < 2) continue
+    for (const account of several) {
+      commands.push({
+        id: `account-${account.id}`,
+        label: `Show only ${viaName(s.accounts, account.id, name)}`,
+        keywords: 'account network filter',
+        run: () => s.setNetworkFilter(id, account.id),
+      })
+    }
   }
   for (const label of Object.values(s.labels)) {
     commands.push({

@@ -965,3 +965,13 @@ html[lang='nl'] .panel-actions .btn:not([aria-label]) {
 html[lang='nl'] .panel-actions .btn:not([aria-label]) svg {
   display: none;
 }
+
+/* Which of your accounts on that network this person writes with. */
+.identity-text .account-tag {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 3px;
+  /* Not the muted small line it follows. */
+  color: color-mix(in oklab, var(--account) 70%, var(--text));
+  font-size: 10.5px;
+}

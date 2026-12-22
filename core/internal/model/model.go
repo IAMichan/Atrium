@@ -62,6 +62,9 @@ type Account struct {
 	State        string `json:"state"`
 	StateMessage string `json:"state_message,omitempty"`
 	LastEventAt  int64  `json:"last_event_at,omitempty"`
+	// CreatedAt is when the account was added, in milliseconds. Of two accounts of one network
+	// the older one keeps the merged conversations of a person.
+	CreatedAt int64 `json:"created_at"`
 }
 
 type Identity struct {

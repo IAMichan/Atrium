@@ -129,13 +129,19 @@ describe('tokens.css', () => {
     black: ":root[data-theme='dark'][data-variant='black']",
     infaris: ":root[data-theme='dark'][data-variant='infaris']",
     'infaris-light': ":root[data-theme='light'][data-variant='infaris']",
+    zinc: ":root[data-theme='dark'][data-variant='zinc']",
+    'zinc-light': ":root[data-theme='light'][data-variant='zinc']",
   }
 
   it.each(Object.entries(selectors))('%s matches lib/palette.ts', (id, selector) => {
     const palette = PALETTES[id] as Palette
     const found = block(selector)
-    const base = id === 'warm' || id === 'infaris-light' ? block(selectors.light as string) : {}
-    const dbase = ['dim', 'black', 'infaris'].includes(id) ? block(selectors.dark as string) : {}
+    const base = ['warm', 'infaris-light', 'zinc-light'].includes(id)
+      ? block(selectors.light as string)
+      : {}
+    const dbase = ['dim', 'black', 'infaris', 'zinc'].includes(id)
+      ? block(selectors.dark as string)
+      : {}
     for (const [name, value] of Object.entries(palette.tokens)) {
       expect(found[name] ?? dbase[name] ?? base[name], `--${name}`).toBe(value)
     }

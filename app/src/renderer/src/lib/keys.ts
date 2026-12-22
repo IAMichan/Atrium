@@ -3,7 +3,7 @@ export const isMac =
   /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)
 
 /** True when the platform's primary modifier (Cmd on macOS, Ctrl elsewhere) is held. */
-export function hasMod(event: KeyboardEvent): boolean {
+export function hasMod(event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey'>): boolean {
   return isMac ? event.metaKey : event.ctrlKey
 }
 

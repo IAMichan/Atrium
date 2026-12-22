@@ -758,11 +758,6 @@
   padding-inline: 4px;
 }
 
-.emoji-scroll section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 200px;
-}
-
 .emoji-scroll h3 {
   padding: 8px 4px 4px;
   color: var(--muted);
@@ -772,7 +767,7 @@
 
 .emoji-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   font-size: 22px;
 }
 
@@ -1429,4 +1424,20 @@
 .file-missing[data-state='failed'] .file-text,
 .file-missing[data-state='low_disk'] .file-text {
   flex: 1 1 180px;
+}
+
+/* The colour of the account a chat is on, beside the network wherever that is shown. */
+.chat-title .account-dot {
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.lane .account-dot,
+.via .account-dot {
+  margin-left: 3px;
+}
+
+.menu-item .account-dot,
+.separator.net .account-dot {
+  margin-right: 2px;
 }

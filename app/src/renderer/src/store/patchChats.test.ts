@@ -76,3 +76,48 @@ describe('patchChats', () => {
     expect(mirrored()).toEqual([false, true, true, false])
   })
 })
+
+describe('changeSelected', () => {
+  const select = (...keys: string[]): void => {
+    state = { ...state, tab: 'all', drafts: {}, contacts: {}, accounts: {}, labels: {} } as AppState
+    state = {
+      ...state,
+      selected: keys.map((k) => `chat:${k}`),
+      cursorKey: null,
+      activeKey: null,
+      patchChats: actions.patchChats,
+    }
+  }
+  const undo = (): void =>
+    (state.showToast as ReturnType<typeof vi.fn>).mock.lastCall?.[1].undo() as void
+
+  it('archives only the selected chats, closes the open one and can be undone', () => {
+    select('c0', 'c1')
+    state = { ...state, activeKey: 'chat:c0' }
+    actions.changeSelected('archive')
+    expect(client.patchChats.mock.calls[0]?.[0].toSorted()).toEqual(['c0', 'c1'])
+    expect(state.chats.c0?.archived).toBe(true)
+    expect(state.chats.c2?.archived).toBe(false)
+    expect(state.activeKey).toBeNull()
+    expect(state.selected).toEqual([])
+    undo()
+    expect(state.chats.c1?.archived).toBe(false)
+  })
+
+  it('leaves out a selected chat that is no longer in the list', () => {
+    select('c0', 'c1', 'c2')
+    state.chats = { ...state.chats, c2: { ...chat('c2'), archived: true } }
+    actions.changeSelected('mute')
+    expect(client.patchChats.mock.calls[0]?.[0].toSorted()).toEqual(['c0', 'c1'])
+  })
+
+  it('mutes the ones that are not muted yet, so undo keeps the others muted', () => {
+    select('c0', 'c1', 'c2')
+    state.chats = { ...state.chats, c0: { ...chat('c0'), muted_until: -1 } }
+    actions.changeSelected('mute')
+    expect(state.chats.c1?.muted_until).toBe(-1)
+    undo()
+    expect(state.chats.c1?.muted_until).toBeNull()
+    expect(state.chats.c0?.muted_until).toBe(-1)
+  })
+})

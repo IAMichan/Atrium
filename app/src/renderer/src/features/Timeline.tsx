@@ -1,3 +1,5 @@
+import { AccountTag } from '@/components/AccountTag'
+import { viaName } from '@/lib/accounts'
 import { td } from '@/lib/i18n'
 import { ArrowDown } from 'lucide-react'
 import {
@@ -460,7 +462,11 @@ function Item({ item, highlighted, dm, showStatus, readAt, seenBy }: ItemProps) 
       return <div className="separator">{item.label}</div>
     case 'network':
       return (
-        <NetworkSeparator network={item.network} dayLabel={item.newDay ? item.dayLabel : null} />
+        <NetworkSeparator
+          network={item.network}
+          accountId={item.accountId}
+          dayLabel={item.newDay ? item.dayLabel : null}
+        />
       )
     case 'unread':
       return (
@@ -488,12 +494,15 @@ function Item({ item, highlighted, dm, showStatus, readAt, seenBy }: ItemProps) 
   }
 }
 
-function NetworkSeparator({ network, dayLabel }: { network: string; dayLabel: string | null }) {
-  const { name } = useNetwork(network)
+function NetworkSeparator(props: { network: string; accountId: string; dayLabel: string | null }) {
+  const { network, accountId, dayLabel } = props
+  const { name: networkName } = useNetwork(network)
+  const name = useStore((s) => viaName(s.accounts, accountId, networkName))
   const day = dayLabel && /^(Today|Yesterday)$/.test(dayLabel) ? dayLabel.toLowerCase() : dayLabel
   return (
     <div className="separator net">
       <NetworkBadge id={network} size={14} />
+      <AccountTag accountId={accountId} dot />
       {name}
       {day ? ` · ${day}` : ''}
     </div>

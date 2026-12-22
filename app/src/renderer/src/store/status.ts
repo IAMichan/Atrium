@@ -28,10 +28,10 @@ export function createStatusActions(
 ): Pick<Actions, 'loadStatuses' | 'readStatuses' | 'seeStatus'> {
   return {
     async loadStatuses() {
-      await get().readStatuses()
-      // Instagram only tells when it is asked. What is here already shows in the meantime.
       set({ statusBusy: true })
       try {
+        await get().readStatuses()
+        // Instagram only tells when it is asked. What is here already shows in the meantime.
         await getClient().refreshStatuses()
         await get().readStatuses()
       } finally {

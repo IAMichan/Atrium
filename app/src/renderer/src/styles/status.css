@@ -18,6 +18,49 @@
   letter-spacing: var(--tracking-tight);
 }
 
+.status-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  /* As high as the search label, so nothing moves when it comes and goes. */
+  min-height: 32px;
+}
+
+/* Waits a moment: a search that is done at once does not flash by. */
+.status-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--r-pill);
+  background: var(--field);
+  color: var(--soft);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  animation: fade var(--dur-slow) var(--ease) 250ms both;
+}
+
+.search-ring {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  animation: spin 1.8s linear infinite;
+}
+
+.search-ring circle {
+  fill: none;
+  stroke: var(--link);
+  stroke-dasharray: 44 10 22 10 4 10;
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.status-body .empty {
+  animation: fade var(--dur-slow) var(--ease) both;
+}
+
 .status-body header p {
   margin-top: var(--space-1);
   color: var(--muted);
@@ -37,6 +80,92 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.status-tiles.ghosts {
+  mask-image: linear-gradient(to bottom, #000 10%, transparent);
+  animation: fade var(--dur-slow) var(--ease) 250ms both;
+}
+
+.status-ghost {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  aspect-ratio: 3 / 4;
+  padding: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--field);
+}
+
+/* One band of light that crosses the tiles from left to right. */
+.status-ghost::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--bg) 60%, transparent) 50%,
+    transparent 80%
+  );
+  content: '';
+  translate: -100% 0;
+  animation: ghost-sweep 2.4s var(--ease) calc(var(--i) * 110ms) infinite;
+}
+
+@keyframes ghost-sweep {
+  60%,
+  to {
+    translate: 100% 0;
+  }
+}
+
+.status-ghost .status-ring {
+  background: var(--bg);
+}
+
+.status-ghost .search-ring {
+  width: 100%;
+  height: 100%;
+  rotate: none;
+  animation-duration: 3.2s;
+  animation-delay: calc(var(--i) * -270ms);
+}
+
+.status-ghost .search-ring circle {
+  stroke: color-mix(in srgb, var(--link) 55%, var(--border-strong));
+  stroke-width: 2.5;
+}
+
+/* Like the spinner, the label keeps turning; the tiles hold still with a closed ring. */
+@media (prefers-reduced-motion: reduce) {
+  .status-search .search-ring {
+    animation: spin 3s linear infinite !important;
+  }
+
+  .status-ghost .search-ring circle {
+    stroke: var(--border-strong);
+    stroke-dasharray: none;
+  }
+}
+
+.ghost-name,
+.ghost-time {
+  height: 10px;
+  border-radius: var(--r-xs);
+  background: var(--border-strong);
+}
+
+.ghost-name {
+  width: 68%;
+}
+
+.ghost-time {
+  width: 40%;
+  height: 8px;
+  opacity: 0.6;
 }
 
 .status-tile {
