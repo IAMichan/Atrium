@@ -168,6 +168,10 @@ The agent key opens only these, and `403` for everything else. The API token doe
 | `POST /v1/chats/{id}/read` | optional `{receipt: false}` | The `Chat`. With `receipt: false` the other side is not told you read it. |
 | `POST /v1/chats/{id}/unread` | optional `{mirror: true}` | The `Chat`. |
 | `POST /v1/chats/{id}/history` | | `{added, more}`. Asks the network for one batch of messages from before the oldest one that is stored, and waits for it (up to 45 seconds: WhatsApp asks the phone). `more` is `false` when the network has nothing older. |
+| `GET /v1/history` | | `HistoryImport`: `{state, chats, done, messages, waiting, ask_phone?, chat?}`, how far the import of all older messages is. `state` is `idle`, `running`, `phone` (it does not answer), `offline` or `done`; `chats` and `done` count the chats, `messages` is what is here and `waiting` what is on this computer but not in a chat yet. Only for networks that keep older messages on the user's phone (WhatsApp). |
+| `POST /v1/history` | `{run, ask_phone?}` | Starts or pauses it. Without `ask_phone` it only takes what is on this computer already; with it, WhatsApp shows a notification on the phone for every 50 messages. Answers like `GET`. It goes on after a restart. While it runs, `history.updated` events carry the same object. |
+| `GET /v1/stats/chats?chat_id=…` | | `Stats` of one conversation; repeat `chat_id` for a person on more networks. |
+| `GET /v1/stats/years/{year}` | | `{year, years, all, people, groups, people_count, group_count}`: the `Stats` of a year on the computer's clock, or of everything for `0`, with the 25 people and 25 groups with the most messages. |
 | `POST /v1/chats/{id}/typing` | `{typing: bool}` | `204`. Does nothing when the network has no typing indicators. |
 | `PUT /v1/chats/{id}/labels` | `{labels: [label_id]}` | The `Chat`. Replaces the labels. |
 | `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to, read_at?}`. How far each person has read, and when they read that message. |
@@ -229,7 +233,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | `DELETE /v1/messages/{id}/bookmark` | | The `Message`, without it. |
 | `GET /v1/bookmarks` | | List of bookmarked `Message`. |
 
-A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions`, `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
+A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions` (each with `people`: who reacted), `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
 
 An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker", mime, name, size?, width?, height?, duration_ms?, voice?, waveform?, url, state?, retry_ref?}`. `state` is left out for a stored file. Otherwise `id` and `url` are empty: `"queued"` comes in soon, `"on_demand"` is over 25 MB and waits until it is asked for, `"failed"` could not be fetched, `"too_large"` and `"low_disk"` were refused. `retry_ref` goes to `POST /v1/messages/{id}/retry-media`. Only WhatsApp has the first three; other networks download everything at once.
 
@@ -327,6 +331,7 @@ The first frame is always `hello`:
 | `chat.updated` | the `Chat` |
 | `chats.updated` | `{chats: [Chat]}`, up to 500 chats changed together (batch patch) |
 | `chat.removed` | `{id}` |
+| `history.updated` | the `HistoryImport`, at most every two seconds while an import runs. |
 | `message.upserted` | the `Message`. New, changed (edit, reaction, status, vote, deletion). Replace by `id` or `client_txn_id`. |
 | `typing` | `{chat_id, sender_name, typing}` |
 | `receipt` | the `Receipt` |

@@ -40,10 +40,21 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		mentions int
 		me       bool
 		counted  bool
+		// newest is the last message that was here before. Older ones are history: they change
+		// no counters, and an open chat reads them when someone scrolls up to them.
+		newest int64
 	}
 	bumps := map[string]*bump{}
 	var stored []NewMessage
+	total := 0
 	for _, n := range batch {
+		if bumps[n.ChatID] == nil {
+			b := &bump{}
+			if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(ts), 0) FROM messages WHERE chat_id = ?`, n.ChatID).Scan(&b.newest); err != nil {
+				return 0, err
+			}
+			bumps[n.ChatID] = b
+		}
 		if n.Kind == "" {
 			n.Kind = "text"
 		}
@@ -63,13 +74,15 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		if rows, _ := res.RowsAffected(); rows == 0 {
 			continue
 		}
-		stored = append(stored, n)
+		total++
 		b := bumps[n.ChatID]
-		if b == nil {
-			b = &bump{}
-			bumps[n.ChatID] = b
-		}
 		b.activity = max(b.activity, n.Timestamp)
+		if n.Timestamp >= b.newest {
+			stored = append(stored, n)
+		}
+		if n.IsMe && n.Timestamp < b.newest {
+			continue // an old message of yours says nothing about what you read since
+		}
 		if n.IsMe {
 			b.me = true
 			b.unread, b.mentions = 0, 0
@@ -82,6 +95,10 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 		}
 	}
 	for chatID, b := range bumps {
+		if b.activity == 0 {
+			delete(bumps, chatID) // everything was here already
+			continue
+		}
 		q, args := `UPDATE chats SET last_activity_at = MAX(last_activity_at, ?)`, []any{b.activity}
 		switch {
 		case b.me:
@@ -106,7 +123,6 @@ func (s *Store) InsertMessages(ctx context.Context, batch []NewMessage) (int, er
 	}
 	// The newest messages go out as events; everything is in the database.
 	sort.SliceStable(stored, func(i, j int) bool { return stored[i].Timestamp < stored[j].Timestamp })
-	total := len(stored)
 	if len(stored) > batchEmitMax {
 		stored = stored[len(stored)-batchEmitMax:]
 	}

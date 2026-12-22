@@ -315,6 +315,8 @@ export interface Reaction {
   count: number
   me: boolean
   senders: string[]
+  /** Who reacted; left out by an optimistic update until the core answers. */
+  people?: { id: string; name: string; avatar_url?: string; me: boolean }[]
 }
 
 export type MessageStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
@@ -646,4 +648,72 @@ export interface SyncCredentials {
   password: string
   invite?: string
   device_name?: string
+}
+
+/** How far the import of all older messages is, see docs/api.md. */
+export interface HistoryImport {
+  state: 'idle' | 'running' | 'phone' | 'offline' | 'done'
+  chats: number
+  done: number
+  messages: number
+  /** On this computer, but not in a chat yet. */
+  waiting: number
+  /** The running import asks the phone too. */
+  ask_phone?: boolean
+  chat?: string
+}
+
+export interface NameCount {
+  name: string
+  count: number
+}
+
+export interface DayCount {
+  /** 2026-12-22 */
+  day: string
+  count: number
+}
+
+/** What happened in one conversation, or in all of them together. */
+export interface Stats {
+  total: number
+  mine: number
+  words: number
+  my_words: number
+  first_at: number
+  last_at: number
+  months: { month: string; total: number; mine: number }[]
+  hours: number[]
+  weekdays: number[]
+  photos: number
+  videos: number
+  voice: number
+  voice_ms: number
+  emojis: NameCount[]
+  my_emojis: NameCount[]
+  busiest: DayCount
+  streak: DayCount
+  my_reply: number
+  their_reply: number
+  starts: number
+  my_starts: number
+  people?: NameCount[]
+}
+
+export interface TalkStats extends Stats {
+  key: string
+  chat_ids: string[]
+  title: string
+  avatar_url?: string
+  group: boolean
+}
+
+export interface YearStats {
+  year: number
+  years: number[]
+  all: Stats
+  people: TalkStats[]
+  groups: TalkStats[]
+  people_count: number
+  group_count: number
 }

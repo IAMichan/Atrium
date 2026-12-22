@@ -8,6 +8,7 @@ import type {
   AgentRequest,
   Chat,
   ChatFilter,
+  HistoryImport,
   LoginStep,
   Message,
   Reminder,
@@ -170,6 +171,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     // Subscribe first, load second: nothing that happens in between can be missed.
     stream = client.openStream({
       onEvent: (event) => {
+        if (event.type === 'history.updated') {
+          set({ history: event.data as HistoryImport })
+          return
+        }
         if (event.type === 'hello') {
           if ((event.data as { resync?: boolean }).resync) void get().loadAll()
           return

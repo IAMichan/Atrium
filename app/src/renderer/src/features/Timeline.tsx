@@ -17,7 +17,7 @@ import { NetworkBadge, useNetwork } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import type { Conversation } from '@/lib/merge'
 import { findMoments, type Moment } from '@/lib/moments'
-import { buildTimeline, findFirstUnreadId, type TimelineItem } from '@/lib/timeline'
+import { buildTimeline, findFirstUnreadId, holds, type TimelineItem } from '@/lib/timeline'
 import { useStore } from '@/store'
 import { MessageRow } from './MessageRow'
 import { HistoryStart } from './thread-parts/HistoryStart'
@@ -296,7 +296,7 @@ export function Timeline({ conversation, messages, merged }: Props) {
 
   useEffect(() => {
     if (!highlightId) return
-    const index = items.findIndex((i) => i.type === 'message' && i.message.id === highlightId)
+    const index = items.findIndex((i) => holds(i, highlightId))
     if (index < 0) return
     atBottom.current = false
     setShowJump(true)
@@ -400,13 +400,15 @@ export function Timeline({ conversation, messages, merged }: Props) {
               <Item
                 key={item.id}
                 item={item}
-                highlighted={item.type === 'message' && item.message.id === highlightId}
+                highlighted={holds(item, highlightId)}
                 dm={conversation.kind === 'dm'}
-                showStatus={item.type === 'message' && item.message.id === statusId}
-                readAt={
-                  item.type === 'message' && item.message.id === statusId ? readAt : undefined
+                showStatus={holds(item, statusId)}
+                readAt={holds(item, statusId) ? readAt : undefined}
+                seenBy={
+                  item.type === 'message'
+                    ? seenBy.get((item.album?.at(-1) ?? item.message).id)
+                    : undefined
                 }
-                seenBy={item.type === 'message' ? seenBy.get(item.message.id) : undefined}
               />
             ))}
           </Virtualizer>
@@ -480,6 +482,7 @@ function Item({ item, highlighted, dm, showStatus, readAt, seenBy }: ItemProps) 
       return (
         <MessageRow
           message={item.message}
+          album={item.album}
           firstInGroup={item.firstInGroup}
           lastInGroup={item.lastInGroup}
           timeBelow={item.timeBelow}

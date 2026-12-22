@@ -1,3 +1,4 @@
+import { StatsPage } from './stats/StatsPage'
 import { useEffect } from 'react'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useStore } from '@/store'
@@ -47,6 +48,8 @@ export function Shell() {
           <Settings />
         ) : view === 'status' ? (
           <StatusPage />
+        ) : view === 'stats' ? (
+          <StatsPage />
         ) : (
           <>
             <Inbox />

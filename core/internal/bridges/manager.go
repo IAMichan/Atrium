@@ -49,6 +49,9 @@ type Connector struct {
 	// Renew is set for a connector whose clients stay off once they were disconnected. A
 	// reconnect then makes a new client from what is stored of the login.
 	Renew bool
+	// HistoryOnPhone is set when older messages come from the user's own phone, so all of them can
+	// be asked for without bothering a server, see wholehistory.go.
+	HistoryOnPhone bool
 }
 
 // Setup asks the user for values a connector needs once, such as API keys.
@@ -99,6 +102,8 @@ type Manager struct {
 
 	// retries holds the means to fetch files again that were not downloaded for lack of disk space.
 	retries mediaRetries
+	// history is the import of everything, see wholehistory.go.
+	history historyImport
 	// stories remembers when Instagram was asked for them, see stories.go.
 	stories storyKeeper
 }
@@ -165,6 +170,8 @@ func bridgeConfig() *bridgeconfig.BridgeConfig {
 			UnreadHoursThreshold: 720,
 			Queue: bridgeconfig.BackfillQueueConfig{
 				Enabled: true, BatchSize: 100, BatchDelay: 20, MaxBatches: 5,
+				// The import that runs by itself does not ask the phone; LoadHistory does.
+				Manual: true,
 			},
 		},
 	}
@@ -195,6 +202,7 @@ func (m *Manager) Start(ctx context.Context) error {
 	}
 	go m.watchSleep(ctx)
 	go m.watchStories(ctx)
+	go m.resumeHistoryImport(ctx)
 	return nil
 }
 

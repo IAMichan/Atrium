@@ -1,4 +1,13 @@
-import { CircleDashed, Inbox, Moon, Plus, Settings, SquarePen, Sun } from 'lucide-react'
+import {
+  ChartNoAxesColumn,
+  CircleDashed,
+  Inbox,
+  Moon,
+  Plus,
+  Settings,
+  SquarePen,
+  Sun,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/api/types'
 import { Logo } from '@/components/Logo'
@@ -269,6 +278,14 @@ export function Rail() {
         ))}
       </div>
       <div className="rail-foot">
+        <RailButton
+          label="Numbers"
+          pressed={view === 'stats'}
+          onClick={() => setView(view === 'stats' ? 'inbox' : 'stats')}
+          onTip={setTip}
+        >
+          <ChartNoAxesColumn size={18} />
+        </RailButton>
         <RailButton
           label="Add account"
           pressed={view === 'add-account' || view === 'move-accounts'}
