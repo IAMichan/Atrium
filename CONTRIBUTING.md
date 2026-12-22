@@ -92,8 +92,23 @@ Contributions are licensed under AGPL-3.0-only, like the rest of the project.
 
 ## Releases
 
-Releases make themselves. After every green CI on `main` that changed `app` or `core`, the Release workflow builds a beta, installs and starts every installer on Windows, macOS and Linux, publishes the beta and checks the published files. With the repository variable `AUTO_RELEASE` set to `true` it then does the same for the release itself, from the same commit; without it the run stops after the beta. If anything fails, it stops and the last release stays the latest one.
+Releases make themselves, in two steps:
 
-The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. The "install and start" job also updates each system to a throwaway next version before anything is published.
+1. **Beta.** After every green CI on `main` that changed `app` or `core`, the Beta workflow takes the newest green commit, builds it, installs and starts every installer on Windows, macOS and Linux, updates each system to a throwaway next version, publishes the beta and checks the published files. Merges that follow each other quickly end up in one beta.
+2. **Stable.** On working days the Stable workflow looks at the newest beta. When it has been out for 24 hours it builds the same commit as a stable version, with the same tests, and publishes that as the latest release.
 
-Commit titles set the version: `feat:` raises the middle number, anything else the last one. Maintainers can also start **Actions, Release, Run workflow** and choose the number, or push a tag such as `v0.2.0-beta.1`.
+If anything fails, the run stops and the last release stays the latest one.
+
+| To do this                           | Use                                                                               |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| Turn automatic stable releases on    | Repository variable `AUTO_RELEASE` = `true`. Without it only betas are automatic. |
+| Wait longer or shorter than 24 hours | Repository variable `STABLE_AFTER_HOURS`                                          |
+| Hold back the next stable release    | An open issue with the label `release-blocker`                                    |
+| Make the newest beta stable now      | **Actions, Stable, Run workflow**                                                 |
+| Choose the number of the next beta   | **Actions, Beta, Run workflow**, or push a tag such as `v0.2.0-beta.1`            |
+
+Only the newest beta can become stable, so nobody on a beta ever goes back to older code. As long as a new beta comes out every day, stable waits.
+
+Commit titles set the version: `feat:` raises the middle number, anything else the last one.
+
+The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. A pull request that touches the installers or the updater runs the whole installer build and its tests too.

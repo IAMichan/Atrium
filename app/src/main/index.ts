@@ -42,6 +42,7 @@ const desktop = new DesktopSettingsStore({
   setCoreEnv: (env) => core.setEnv(env),
   restartCore: () => void core.restart(),
   setAutoUpdate: (on) => updates.setAuto(on),
+  setBetaUpdates: (on) => updates.setBeta(on),
 })
 const windows = new Windows({
   devUrl,

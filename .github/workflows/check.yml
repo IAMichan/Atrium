@@ -1,0 +1,55 @@
+name: Check a release
+
+# Downloads a published release the way people get it and checks its files. Called by beta.yml
+# and stable.yml.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    name: check the files of v${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ inputs.version }}
+    steps:
+      - name: Checksums and build provenance
+        run: |
+          gh release download "$TAG" --dir files
+          cd files
+          sha256sum --check --strict SHA256SUMS
+          # What installed copies read to update themselves.
+          for file in latest.yml latest-linux.yml Atrium-win-x64.exe.blockmap; do
+            grep -q "  $file\$" SHA256SUMS
+            gh attestation verify "$file" --repo "$GH_REPO"
+          done
+          for file in latest.yml latest-linux.yml; do
+            grep -qxF "version: ${TAG#v}" "$file" || { echo "::error::$file is not about $TAG"; exit 1; }
+          done
+          for file in Atrium-*; do gh attestation verify "$file" --repo "$GH_REPO"; done
+      - name: Every link in the notes works
+        run: |
+          gh release view "$TAG" --json body --jq .body | grep -oE "https://github.com/$GH_REPO/releases/download/[^\"]+" | sort -u > links.txt
+          test "$(wc -l < links.txt)" -ge 9
+          while read -r url; do curl -fsSIL --retry 5 --retry-all-errors -o /dev/null "$url" && echo "ok $url"; done < links.txt
+      - name: Installed copies are offered the right version
+        run: |
+          latest="$(gh release list --exclude-drafts --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+          echo "GitHub's latest release: ${latest:-none}"
+          case "$TAG" in
+            # A beta marked as latest would reach everyone.
+            *-*) [ "$latest" != "$TAG" ] ;;
+            *) [ "$latest" = "$TAG" ] ;;
+          esac

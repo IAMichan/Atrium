@@ -16,9 +16,9 @@ export interface PickedRelease {
   assets: Map<string, number> | null
 }
 
-/** A beta also looks for newer betas; the "latest release" of GitHub never is one. */
-export function releasesPath(current: string): string {
-  return parseVersion(current)?.pre.length ? '/releases?per_page=10' : '/releases/latest'
+/** Who wants betas looks through the list; the "latest release" of GitHub never is one. */
+export function releasesPath(betas: boolean): string {
+  return betas ? '/releases?per_page=10' : '/releases/latest'
 }
 
 function assetSizes(value: unknown): Map<string, number> | null {
@@ -35,14 +35,14 @@ function assetSizes(value: unknown): Map<string, number> | null {
 
 /**
  * The newest release in GitHub's answer (one release or a list) that is newer than `current`, so
- * never a downgrade. Someone on a stable version only gets stable versions.
+ * never a downgrade. Betas only count for someone who wants them.
  */
 export function pickUpdate(
   answer: unknown,
   current: string,
   repoUrl: string,
+  betas: boolean,
 ): PickedRelease | null {
-  const beta = !!parseVersion(current)?.pre.length
   let best: PickedRelease | null = null
   for (const item of Array.isArray(answer) ? answer : [answer]) {
     const release = (item ?? {}) as Release
@@ -55,7 +55,7 @@ export function pickUpdate(
     const version = tag.replace(/^v/, '')
     // The tag ends up in addresses and file checks: nothing but a plain version.
     const parsed = /^[0-9A-Za-z.+-]+$/.test(version) ? parseVersion(version) : null
-    if (!parsed || (parsed.pre.length && !beta)) continue
+    if (!parsed || (parsed.pre.length && !betas)) continue
     if (isNewer(version, best?.version ?? current)) {
       best = {
         version,

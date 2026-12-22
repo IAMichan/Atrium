@@ -86,6 +86,16 @@ export class UpdateFlow {
     return this.busy
   }
 
+  /** The person wants other versions now: a found or downloaded one may no longer be right. */
+  async startOver(): Promise<void> {
+    await this.busy
+    if (this.state.status === 'installing') return
+    this.ready = null
+    this.release = null
+    this.set({ status: 'idle' })
+    if (this.auto && this.deps.timed) await this.check()
+  }
+
   private async run(): Promise<void> {
     // A downloaded update stays offered while looking for a newer one.
     const ready = this.ready

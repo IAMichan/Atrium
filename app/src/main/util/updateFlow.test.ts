@@ -105,6 +105,21 @@ describe('UpdateFlow', () => {
     expect(subject.getState()).toMatchObject({ status: 'ready', version: '2.1.0' })
   })
 
+  it('drops a downloaded beta when betas are turned off, and looks again', async () => {
+    const find = vi.fn(async (): Promise<PickedRelease | null> => release('2.0.0-beta.1'))
+    const { subject, deps } = flow({ find })
+    subject.setAuto(true)
+    await subject.check()
+    expect(subject.installsOnQuit()).toBe(true)
+    find.mockResolvedValue(null)
+    await subject.startOver()
+    subject.setAuto(false)
+    expect(subject.getState().status).toBe('current')
+    expect(subject.found).toBeNull()
+    await subject.install(true)
+    expect(deps.apply).not.toHaveBeenCalled()
+  })
+
   it('asks once when asked twice', async () => {
     const { subject, deps } = flow()
     await Promise.all([subject.check(), subject.check()])

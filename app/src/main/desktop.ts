@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +8,7 @@ import { decryptText, ENCRYPTION_UNAVAILABLE, canEncrypt, encryptText } from './
 import { readJson, writeJson } from './jsonFile'
 import { setActiveProxy } from './proxy'
 import { desktopEntry } from './util/autostart'
+import { isBeta } from './util/semver'
 import {
   DEFAULT_SETTINGS,
   parsePatch,
@@ -24,6 +26,7 @@ export interface DesktopHooks {
   setCoreEnv(env: Record<string, string>): void
   restartCore(): void
   setAutoUpdate(on: boolean): void
+  setBetaUpdates(on: boolean): void
 }
 
 const isLinux = process.platform === 'linux'
@@ -93,7 +96,19 @@ export class DesktopSettingsStore {
 
   /** Reads the file and applies it. A setting that cannot be applied is skipped, not fatal. */
   async start(): Promise<void> {
-    const { proxyEnc, ...stored } = parseSettings(await readJson(this.file))
+    const raw = await readJson(this.file)
+    const { proxyEnc, ...stored } = parseSettings(raw, isBeta(app.getVersion()))
+    // Remembered now: after an update to a stable version the version no longer tells.
+    // A file that is there but cannot be read right now is left alone.
+    if (
+      stored.betaUpdates &&
+      (raw || !existsSync(this.file)) &&
+      (raw as { betaUpdates?: unknown } | undefined)?.betaUpdates !== true
+    ) {
+      await writeJson(this.file, { ...(raw as object | undefined), betaUpdates: true }).catch(
+        () => undefined,
+      )
+    }
     let proxy = stored.proxy
     if (proxyEnc) proxy = (await decryptText(proxyEnc)) ?? ''
     if (proxy && 'error' in parseProxy(proxy)) proxy = ''
@@ -102,6 +117,7 @@ export class DesktopSettingsStore {
     this.hooks.setCoreEnv(proxyEnv(proxy))
     await setActiveProxy(proxy).catch(() => undefined)
     this.hooks.setTray(this.settings.tray)
+    this.hooks.setBetaUpdates(this.settings.betaUpdates)
     this.hooks.setAutoUpdate(this.settings.autoUpdate)
     try {
       this.applyHotkey(this.settings.globalHotkey)
@@ -147,6 +163,7 @@ export class DesktopSettingsStore {
       globalHotkey: settings.globalHotkey,
       proxy: secret ? '' : settings.proxy,
       autoUpdate: settings.autoUpdate,
+      betaUpdates: settings.betaUpdates,
       proxyEnc: secret ? await encryptText(settings.proxy) : '',
     })
   }
@@ -162,6 +179,7 @@ export class DesktopSettingsStore {
     if (patch.tray !== undefined) next.tray = patch.tray
     if (patch.openAtLogin !== undefined) next.openAtLogin = patch.openAtLogin
     if (patch.autoUpdate !== undefined) next.autoUpdate = patch.autoUpdate
+    if (patch.betaUpdates !== undefined) next.betaUpdates = patch.betaUpdates
     if (patch.globalHotkey !== undefined) next.globalHotkey = patch.globalHotkey
     if (patch.proxy !== undefined && !proxyUnchanged) {
       if (patch.proxy) {
@@ -197,6 +215,7 @@ export class DesktopSettingsStore {
 
     this.settings = next
     if (next.tray !== current.tray) this.hooks.setTray(next.tray)
+    if (next.betaUpdates !== current.betaUpdates) this.hooks.setBetaUpdates(next.betaUpdates)
     if (next.autoUpdate !== current.autoUpdate) this.hooks.setAutoUpdate(next.autoUpdate)
     if (next.proxy !== current.proxy) {
       this.hooks.setCoreEnv(proxyEnv(next.proxy))

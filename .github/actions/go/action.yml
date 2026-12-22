@@ -1,0 +1,41 @@
+name: Set up Go
+description: Installs Go with a build cache of its own per kind of job
+# setup-go has one cache for all jobs on a system: the first job to finish fills it and the others
+# compile everything again. Compiling the connectors from scratch takes minutes.
+inputs:
+  cache:
+    description: Name of the cache, such as test or linux-amd64. Jobs that build with the same flags can share one.
+    required: true
+  save:
+    description: '"true" to fill the cache when it is missing. Only for pushes to main; everyone else reads that one.'
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      id: go
+      with:
+        go-version-file: core/go.mod
+        cache: false
+    - name: Find the cache folders
+      id: folders
+      shell: bash
+      run: |
+        echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+        echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+    - if: inputs.save == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.folders.outputs.build }}
+          ${{ steps.folders.outputs.modules }}
+        key: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('core/go.sum') }}
+        restore-keys: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+    - if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.folders.outputs.build }}
+          ${{ steps.folders.outputs.modules }}
+        key: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('core/go.sum') }}
+        restore-keys: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-

@@ -61,7 +61,7 @@ try {
     const want = process.env.ATRIUM_VERSION
     assert(!want || info.version === want, `version ${info.version}, expected ${want}`)
     assert(
-      info.keys === 'autoUpdate,globalHotkey,openAtLogin,proxy,tray',
+      info.keys === 'autoUpdate,betaUpdates,globalHotkey,openAtLogin,proxy,tray',
       `odd settings ${info.keys}`,
     )
     assert(info.refused, 'a wrong shortcut was accepted')

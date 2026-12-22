@@ -1,0 +1,119 @@
+name: Stable
+
+# Turns the newest beta into a stable release, from exactly the same commit:
+#   1. pick the newest beta; by itself only when it is old enough and nothing blocks it
+#   2. check the files of that beta once more
+#   3. build it with the stable version, install, start and update every installer
+#   4. publish it as the latest release and check the published files
+# Runs by itself on working days when the repository variable AUTO_RELEASE is "true". A beta must
+# have been out for STABLE_AFTER_HOURS (repository variable, 24 without it), and an open issue with
+# the label release-blocker stops it. Started by hand (Actions, Stable, Run workflow) it does not
+# wait and does not look at issues.
+on:
+  schedule:
+    - cron: "23 7,10,13 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The same line as Beta, see there.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  plan:
+    name: plan
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      go: ${{ steps.pick.outputs.go }}
+      sha: ${{ steps.pick.outputs.sha }}
+      beta: ${{ steps.pick.outputs.beta }}
+      stable: ${{ steps.pick.outputs.stable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the newest beta
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          AUTO: ${{ github.event_name == 'schedule' }}
+          HOURS: ${{ vars.STABLE_AFTER_HOURS || '24' }}
+        run: |
+          stop() {
+            echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          git tag | node scripts/next-version.mjs promote > picked.txt
+          [ -s picked.txt ] || stop "No beta newer than the last stable release."
+          beta="$(sed -n 's/^beta=//p' picked.txt)"
+          sha="$(git rev-parse "v$beta^{commit}")"
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::v$beta is not on main"; exit 1; }
+          if [ "$AUTO" = "true" ]; then
+            case "$HOURS" in *[!0-9]*) echo "::error::STABLE_AFTER_HOURS is not a number: $HOURS"; exit 1 ;; esac
+            published="$(gh release view "v$beta" --json publishedAt --jq .publishedAt)"
+            age=$(( ($(date +%s) - $(date -d "$published" +%s)) / 3600 ))
+            [ "$age" -ge "$HOURS" ] || stop "v$beta is out for $age hours, stable follows after $HOURS."
+            blockers="$(gh issue list --state open --label release-blocker --json number --jq 'map("#\(.number)") | join(", ")')"
+            [ -z "$blockers" ] || stop "v$beta waits for $blockers (release-blocker)."
+          fi
+          tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" < picked.txt
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  beta:
+    name: beta
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    permissions:
+      contents: read
+      attestations: read
+    cache-mode: none
+    uses: ./.github/workflows/check.yml
+    with:
+      version: ${{ needs.plan.outputs.beta }}
+
+  build:
+    name: build
+    needs: [plan, beta]
+    cache-mode: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.plan.outputs.stable }}
+      sha: ${{ needs.plan.outputs.sha }}
+
+  publish:
+    name: publish
+    needs: [plan, build]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    cache-mode: read
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.plan.outputs.stable }}
+      sha: ${{ needs.plan.outputs.sha }}
+
+  check:
+    name: check
+    needs: [plan, publish]
+    permissions:
+      contents: read
+      attestations: read
+    cache-mode: none
+    uses: ./.github/workflows/check.yml
+    with:
+      version: ${{ needs.plan.outputs.stable }}

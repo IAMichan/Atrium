@@ -43,6 +43,11 @@ export function compareVersions(a: string, b: string): number | null {
   return comparePre(x.pre, y.pre)
 }
 
+/** Whether this is a pre-release, such as 0.2.0-beta.1. */
+export function isBeta(version: string): boolean {
+  return !!parseVersion(version)?.pre.length
+}
+
 export function isNewer(candidate: string, current: string): boolean {
   const result = compareVersions(candidate, current)
   return result !== null && result > 0

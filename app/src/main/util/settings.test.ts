@@ -106,6 +106,11 @@ describe('parseSettings', () => {
       expect(parseSettings(raw)).toMatchObject(DEFAULT_SETTINGS)
     }
   })
+  it('gives betas to someone on a beta until they say otherwise', () => {
+    expect(parseSettings({}, true).betaUpdates).toBe(true)
+    expect(parseSettings({ betaUpdates: false }, true).betaUpdates).toBe(false)
+    expect(parseSettings({ betaUpdates: true }, false).betaUpdates).toBe(true)
+  })
   it('falls back per field', () => {
     expect(
       parseSettings({ tray: 'yes', openAtLogin: true, globalHotkey: 'banana', proxy: 'nope' }),

@@ -8,7 +8,7 @@
 // saves pictures of the notice and of Settings, About.
 //
 // The updated app restarts the way a user would get it: without --user-data-dir and without
-// --atrium-dev, so it opens the normal profile of that build. The data is therefore checked by
+// --atrium-dev, so it opens the normal profile of that build. The profile is therefore checked by
 // starting it once more with the test profile. On Windows the installer also goes to wherever
 // that build is registered, not beside the running file. So a full run needs a really installed
 // copy, on a throwaway machine (CI) or of a build with its own name and appId.
@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
-import { statSync } from 'node:fs'
+import { statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -142,20 +142,19 @@ function running() {
 }
 
 const text = `update ${Date.now()}`
+const settingsFile = join(profile, 'desktop-settings.json')
+// A beta remembers by itself that this person gets betas; for a stable version it is a choice.
+if (!next.includes('-') && !existsSync(settingsFile)) {
+  writeFileSync(settingsFile, JSON.stringify({ version: 1, betaUpdates: true }))
+}
 let failed = false
 try {
   let page = await launch({ exe, profile, env, port: 9340, timeout: 60_000 })
   const before = await page.evaluate(`window.atrium.getAppVersion()`)
   assert(before !== next, `already at ${next}`)
   await page.waitFor(`document.querySelector('.inbox-list .row-name')`, 40_000)
-  await page.click('.inbox-list .row', 'Sanne')
-  await page.waitFor(`document.querySelector('textarea[aria-label="Message"]')`)
-  await page.click('textarea[aria-label="Message"]')
-  await page.type(text)
-  await page.key('Enter')
-  await page.waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`)
   await page.evaluate(`localStorage.setItem('atrium-update-test', ${JSON.stringify(text)})`)
-  ok(`version ${before} runs and has data`)
+  ok(`version ${before} runs`)
 
   // Nobody presses "Check": the automatic check finds and downloads it.
   await page
@@ -206,10 +205,11 @@ try {
   assert(after === next, `version ${after}, expected ${next}`)
   const marker = await page.evaluate(`localStorage.getItem('atrium-update-test')`)
   assert(marker === text, 'the settings of the window are gone')
+  const kept = JSON.parse(readFileSync(settingsFile, 'utf8'))
+  assert(kept.betaUpdates === true, 'the choice for betas is gone')
+  // The demo core starts with fresh messages every time, so those say nothing about the update.
   await page.waitFor(`document.querySelector('.inbox-list .row-name')`, 40_000)
-  await page.click('.inbox-list .row', 'Sanne')
-  await page.waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`, 20_000)
-  ok(`version ${after} with the same settings and messages`)
+  ok(`version ${after} with the same settings`)
   await page.close()
 
   checkRequests()

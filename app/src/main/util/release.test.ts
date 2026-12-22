@@ -10,26 +10,28 @@ const release = (tag: string, extra = {}) => ({
 })
 
 describe('releasesPath', () => {
-  it('only shows betas to someone on a beta', () => {
-    expect(releasesPath('0.1.0-beta.1')).toBe('/releases?per_page=10')
-    expect(releasesPath('0.1.0')).toBe('/releases/latest')
+  it('only shows betas to someone who wants them', () => {
+    expect(releasesPath(true)).toBe('/releases?per_page=10')
+    expect(releasesPath(false)).toBe('/releases/latest')
   })
 })
 
 describe('pickUpdate', () => {
   it('takes the newest of a list, whatever the order', () => {
     const list = ['v0.1.0-beta.2', 'v0.1.0-beta.10', 'v0.1.0-beta.9'].map((t) => release(t))
-    expect(pickUpdate(list, '0.1.0-beta.1', repo)).toMatchObject({
+    expect(pickUpdate(list, '0.1.0-beta.1', repo, true)).toMatchObject({
       version: '0.1.0-beta.10',
       url: `${repo}/releases/tag/v0.1.0-beta.10`,
     })
-    expect(pickUpdate([...list, release('v0.1.0')], '0.1.0-beta.1', repo)?.version).toBe('0.1.0')
+    expect(pickUpdate([...list, release('v0.1.0')], '0.1.0-beta.1', repo, true)?.version).toBe(
+      '0.1.0',
+    )
   })
 
   it('finds nothing when this is the newest', () => {
-    expect(pickUpdate([release('v0.1.0-beta.1')], '0.1.0-beta.1', repo)).toBeNull()
-    expect(pickUpdate(release('v0.1.0'), '0.1.0', repo)).toBeNull()
-    expect(pickUpdate([], '0.1.0-beta.1', repo)).toBeNull()
+    expect(pickUpdate([release('v0.1.0-beta.1')], '0.1.0-beta.1', repo, true)).toBeNull()
+    expect(pickUpdate(release('v0.1.0'), '0.1.0', repo, true)).toBeNull()
+    expect(pickUpdate([], '0.1.0-beta.1', repo, true)).toBeNull()
   })
 
   it('skips drafts, other repositories and odd answers', () => {
@@ -40,15 +42,21 @@ describe('pickUpdate', () => {
       null,
       { message: 'x' },
     ]
-    expect(pickUpdate(list, '0.1.0-beta.1', repo)).toBeNull()
-    expect(pickUpdate(null, '0.1.0', repo)).toBeNull()
+    expect(pickUpdate(list, '0.1.0-beta.1', repo, true)).toBeNull()
+    expect(pickUpdate(null, '0.1.0', repo, true)).toBeNull()
   })
 
-  it('gives someone on a stable version only stable versions, never an older one', () => {
+  it('gives only stable versions to someone who wants no betas, never an older one', () => {
     const list = [release('v1.1.0-beta.1'), release('v0.9.0'), release('v1.0.1')]
-    expect(pickUpdate(list, '1.0.0', repo)?.version).toBe('1.0.1')
-    expect(pickUpdate([release('v0.9.0')], '1.0.0', repo)).toBeNull()
-    expect(pickUpdate(release('v2.0.0/../x'), '1.0.0', repo)).toBeNull()
+    expect(pickUpdate(list, '1.0.0', repo, false)?.version).toBe('1.0.1')
+    expect(pickUpdate(list, '1.0.0-beta.4', repo, false)?.version).toBe('1.0.1')
+    expect(pickUpdate([release('v0.9.0')], '1.0.0', repo, true)).toBeNull()
+    expect(pickUpdate(release('v2.0.0/../x'), '1.0.0', repo, true)).toBeNull()
+  })
+
+  it('keeps giving betas after an update to a stable version', () => {
+    const list = [release('v1.0.0'), release('v1.1.0-beta.1')]
+    expect(pickUpdate(list, '1.0.0', repo, true)?.version).toBe('1.1.0-beta.1')
   })
 
   it('keeps the file sizes of the release', () => {
@@ -56,6 +64,7 @@ describe('pickUpdate', () => {
       release('v1.0.1', { assets: [{ name: 'latest.yml', size: 300 }, { name: 7 }] }),
       '1.0.0',
       repo,
+      false,
     )
     expect([...picked!.assets!]).toEqual([['latest.yml', 300]])
   })
@@ -75,7 +84,7 @@ describe('releasesInFeed', () => {
     ].join('\n')
     const found = releasesInFeed(xml, 'https://github.com/o/r')
     expect(found.map((r) => r.tag_name)).toEqual(['v0.1.0-beta.3', 'v0.1.0-beta.2'])
-    const picked = pickUpdate(found, '0.1.0-beta.1', 'https://github.com/o/r')
+    const picked = pickUpdate(found, '0.1.0-beta.1', 'https://github.com/o/r', true)
     expect(picked).toMatchObject({ version: '0.1.0-beta.3', assets: null })
     expect(releasesInFeed('<html>', 'https://github.com/o/r')).toEqual([])
   })

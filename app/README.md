@@ -58,7 +58,7 @@ npx electron-builder --win --dir   # only the unpacked app, quick to test
 
 ## Updates
 
-`src/main/update.ts` picks the newest release on GitHub (someone on a beta also gets newer betas) and then does what this kind of copy can do:
+`src/main/update.ts` picks the newest release on GitHub (betas only with **Get betas** in Settings, About; that is on by itself for someone who installed a beta, and stays on after an update to a stable version) and then does what this kind of copy can do:
 
 | Copy                                                    | What happens                                                                                                                                                                                          |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

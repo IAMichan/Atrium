@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   globalHotkey: '',
   proxy: '',
   autoUpdate: true,
+  betaUpdates: false,
 }
 
 const MODIFIERS = new Set([
@@ -137,8 +138,14 @@ export function proxyRules(proxy: ProxyInfo): string {
   return `${scheme === 'socks5h' ? 'socks5' : scheme}://${proxy.host.includes(':') ? `[${proxy.host}]` : proxy.host}${proxy.port ? `:${proxy.port}` : ''}`
 }
 
-/** Reads what is on disk. Anything wrong falls back to the default for that field only. */
-export function parseSettings(raw: unknown): DesktopSettings & { proxyEnc: string } {
+/**
+ * Reads what is on disk. Anything wrong falls back to the default for that field only. Someone
+ * who installed a beta (`onBeta`) gets betas until they say otherwise.
+ */
+export function parseSettings(
+  raw: unknown,
+  onBeta = false,
+): DesktopSettings & { proxyEnc: string } {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const hotkey = typeof value.globalHotkey === 'string' ? value.globalHotkey : ''
   const proxy = typeof value.proxy === 'string' ? value.proxy : ''
@@ -148,6 +155,7 @@ export function parseSettings(raw: unknown): DesktopSettings & { proxyEnc: strin
     globalHotkey: isValidAccelerator(hotkey) ? hotkey : '',
     proxy: proxy && !('error' in parseProxy(proxy)) ? proxy : '',
     autoUpdate: value.autoUpdate !== false,
+    betaUpdates: typeof value.betaUpdates === 'boolean' ? value.betaUpdates : onBeta,
     proxyEnc: typeof value.proxyEnc === 'string' ? value.proxyEnc : '',
   }
 }
@@ -157,7 +165,7 @@ export function parsePatch(raw: unknown): Partial<DesktopSettings> | { error: st
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Invalid settings.' }
   const patch: Partial<DesktopSettings> = {}
   for (const [key, value] of Object.entries(raw)) {
-    if (key === 'tray' || key === 'openAtLogin' || key === 'autoUpdate') {
+    if (key === 'tray' || key === 'openAtLogin' || key === 'autoUpdate' || key === 'betaUpdates') {
       if (typeof value !== 'boolean') return { error: 'Invalid settings.' }
       patch[key] = value
     } else if (key === 'globalHotkey') {

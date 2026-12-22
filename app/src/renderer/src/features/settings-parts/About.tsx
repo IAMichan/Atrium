@@ -92,6 +92,15 @@ export function AboutSettings() {
 
 function Updates() {
   const state = useUpdate()
+  const [betas, setBetas] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    void window.atrium
+      ?.getDesktopSettings?.()
+      .then((s) => setBetas(s.betaUpdates))
+      .catch(() => undefined)
+  }, [])
+
   if (!state) return null
   const busy = ['checking', 'downloading', 'installing'].includes(state.status)
   const primary =
@@ -146,6 +155,20 @@ function Updates() {
         checked={state.auto}
         onChange={(v) => void window.atrium!.setDesktopSettings({ autoUpdate: v })}
       />
+      {betas !== null && (
+        <Switch
+          id="beta-updates"
+          title="Get betas"
+          hint="Try new things first, with more rough edges. When off, you stay on this version until a newer stable one is out."
+          checked={betas}
+          onChange={(v) =>
+            void window
+              .atrium!.setDesktopSettings({ betaUpdates: v })
+              .then((s) => setBetas(s.betaUpdates))
+              .catch(() => undefined)
+          }
+        />
+      )}
     </>
   )
 }

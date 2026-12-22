@@ -55,6 +55,8 @@ export interface DesktopSettings {
   proxy: string
   /** Check for updates by itself and download them in the background. */
   autoUpdate: boolean
+  /** Also offer betas. Without it only stable versions, also to someone who runs a beta now. */
+  betaUpdates: boolean
 }
 
 export type SecretName = 'ai' | 'giphy'

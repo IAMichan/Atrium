@@ -128,6 +128,7 @@ const INDEX: SettingEntry[] = [
   { id: 'export', section: 'system', title: 'Export a chat', words: 'save backup download' },
   { id: 'update', section: 'about', title: 'Check for updates', words: 'version new release' },
   { id: 'auto-update', section: 'about', title: 'Update automatically', words: 'download version' },
+  { id: 'beta-updates', section: 'about', title: 'Get betas', words: 'beta stable version early' },
   { id: 'licence', section: 'about', title: 'Licence', words: 'agpl open source' },
   {
     id: 'notices',

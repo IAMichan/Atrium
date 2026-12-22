@@ -1,7 +1,8 @@
 name: Build
 
 # Builds the core and the installers of one version, then installs and starts every
-# installer on its own system. Called by release.yml for the beta and for the release.
+# installer on its own system and updates it to a next version. Called by beta.yml, by stable.yml
+# and by ci.yml for a pull request that touches the installers.
 on:
   workflow_call:
     inputs:
@@ -21,6 +22,7 @@ jobs:
   core:
     name: core ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         include:
@@ -35,10 +37,9 @@ jobs:
         with:
           ref: ${{ inputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
+          cache: ${{ matrix.goos }}-${{ matrix.goarch }}
       - name: Build and pack atriumd and atrium-sync
         working-directory: core
         env:
@@ -68,23 +69,29 @@ jobs:
             core/dist/*.tar.gz
             core/dist/*.zip
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       # The installers bundle atriumd for their own platform, so keep the raw binary too.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.version }}-bin-${{ matrix.goos }}-${{ matrix.goarch }}
           path: core/dist/${{ matrix.goos }}-${{ matrix.goarch }}/atriumd*
           if-no-files-found: error
+          retention-days: 7
 
   installer:
-    name: installer ${{ matrix.os }} ${{ matrix.arch }}
+    name: installer ${{ matrix.os }} ${{ matrix.arch }}${{ matrix.part && ' ' }}${{ matrix.part }}
     needs: core
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: linux, arch: x64, core: linux-amd64, runner: ubuntu-latest }
-          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest }
+          # Packing for Windows is slow, so the installer and the rest go side by side.
+          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: nsis }
+          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: msi portable, part: extra }
           - { os: mac, arch: x64, core: darwin-amd64, runner: macos-latest }
           - { os: mac, arch: arm64, core: darwin-arm64, runner: macos-latest }
     defaults:
@@ -119,10 +126,13 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           TARGET: ${{ matrix.os == 'mac' && '--mac' || matrix.os == 'win' && '--win' || '--linux' }}
           ARCH: ${{ matrix.arch }}
-        run: npx electron-builder "$TARGET" "--$ARCH" --publish never
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          # shellcheck disable=SC2086
+          npx electron-builder "$TARGET" $TARGETS "--$ARCH" --publish never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}
+          name: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.part && '-' }}${{ matrix.part }}
           path: |
             app/release/Atrium-*.exe
             app/release/Atrium-*.msi
@@ -134,9 +144,12 @@ jobs:
             app/release/latest.yml
             app/release/latest-linux.yml
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       # A throwaway next version, only for the update test below. Never published: its artifact
       # name does not match what publish.yml collects.
       - name: Package the next version
+        if: matrix.part != 'extra'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           VERSION: ${{ inputs.version }}
@@ -149,6 +162,7 @@ jobs:
           npx electron-builder $TARGET "--$ARCH" --publish never -c.extraMetadata.version="$next" -c.directories.output=release-next
           cp ../next-version.txt release-next/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part != 'extra'
         with:
           name: ${{ inputs.version }}-next-${{ matrix.os }}-${{ matrix.arch }}
           path: |
@@ -156,7 +170,8 @@ jobs:
             app/release-next/latest*.yml
             app/release-next/next-version.txt
           if-no-files-found: error
-          retention-days: 1
+          compression-level: 0
+          retention-days: 7
 
   try:
     name: install and start on ${{ matrix.os }} ${{ matrix.arch }}
@@ -184,7 +199,8 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}
+          pattern: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}*
+          merge-multiple: true
           path: files
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

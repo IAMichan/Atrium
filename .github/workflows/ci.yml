@@ -5,17 +5,72 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request replaces the run before it. On main every commit finishes its own
+# run: betas are made of green commits, and a cancelled run is never green.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # What a pull request touches. On main everything runs, so a green commit there is really green.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.diff.outputs.core }}
+      app: ${{ steps.diff.outputs.app }}
+      installers: ${{ steps.diff.outputs.installers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            # The Beta workflow builds and tries the installers of main.
+            printf 'core=true\napp=true\ninstallers=false\n' | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A pull request is checked out as a merge: its first parent is the base.
+          git diff --name-only HEAD^1 HEAD | tee files.txt
+          touches() { if grep -qE "$2" files.txt; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"; }
+          touches core '^(core/|\.github/(workflows/ci\.yml|actions/))'
+          touches app '^(app/|scripts/|\.github/workflows/ci\.yml)'
+          # Everything that decides whether an installer works and whether the app can update itself.
+          touches installers '^(\.github/(workflows/build\.yml|actions/)|app/(package-lock\.json|electron-builder\.yml|build/|scripts/(before-pack|drive|smoke|update-test)|src/main/(update\.ts|util/(update|release|macSwap|installType))))'
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      # actionlint does not know these two keys of 2026 yet.
+      - name: Check the workflows and the shell scripts in them
+        run: >-
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
+          -ignore 'unexpected key "cache-mode" for "job" section'
+          -ignore 'unexpected key "queue" for "concurrency" section'
+
   core:
     name: core (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -29,10 +84,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
+          cache: test
+          save: ${{ github.event_name == 'push' }}
       - name: Format check
         if: runner.os == 'Linux'
         shell: bash
@@ -50,9 +105,40 @@ jobs:
       - name: Build every command (pure Go)
         run: go build ./cmd/...
 
+  # Every system the release is built for. This also fills the caches that make the smoke test and
+  # the release builds quick, so the flags must be the same as there.
+  cross:
+    name: build ${{ matrix.target }}
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go
+        with:
+          cache: ${{ matrix.target }}
+          save: "true"
+      - name: Build atriumd and atrium-sync
+        working-directory: core
+        env:
+          CGO_ENABLED: "0"
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p dist
+          GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go build -trimpath -ldflags "-s -w" -o dist/ ./cmd/atriumd ./cmd/atrium-sync
+
   app:
     name: app
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: app
@@ -77,16 +163,17 @@ jobs:
 
   smoke:
     name: smoke (Linux, xvfb)
-    needs: [core, app]
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
+          cache: linux-amd64
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -96,7 +183,7 @@ jobs:
         working-directory: core
         env:
           CGO_ENABLED: "0"
-        run: go build -trimpath -o bin/atriumd ./cmd/atriumd
+        run: go build -trimpath -ldflags "-s -w" -o bin/atriumd ./cmd/atriumd
       - name: Install and build the app
         working-directory: app
         run: |
@@ -111,7 +198,10 @@ jobs:
 
   image:
     name: sync server image
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,11 +230,23 @@ jobs:
           docker stop sync
           test "$(docker inspect -f '{{.State.ExitCode}}' sync)" = 0
 
+  # The same build and tests as for a release, before a change to them reaches main.
+  installers:
+    name: installers
+    needs: changes
+    if: needs.changes.outputs.installers == 'true'
+    cache-mode: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: 0.0.0-beta.1
+      sha: ${{ github.sha }}
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [core, app, smoke, image]
+    needs: [changes, workflows, core, cross, app, smoke, image, installers]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check job results
         env:
@@ -152,7 +254,8 @@ jobs:
         run: |
           echo "Results: $RESULTS"
           for r in $RESULTS; do
-            if [ "$r" != "success" ]; then
+            # Skipped: the pull request does not touch it.
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
               echo "A required job did not succeed."
               exit 1
             fi

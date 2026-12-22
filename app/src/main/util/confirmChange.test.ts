@@ -8,6 +8,7 @@ const base: DesktopSettings = {
   globalHotkey: '',
   proxy: '',
   autoUpdate: true,
+  betaUpdates: false,
 }
 
 describe('confirmationFor', () => {
