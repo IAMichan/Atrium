@@ -106,6 +106,8 @@ type Manager struct {
 	history historyImport
 	// stories remembers when Instagram was asked for them, see stories.go.
 	stories storyKeeper
+	// aside sends typing and read receipts next to the queue of a chat, see aside.go.
+	aside asideLanes
 }
 
 func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir string) *Manager {

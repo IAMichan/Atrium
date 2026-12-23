@@ -95,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Messages go out at once. A message no longer waits until the network has heard that you were typing, or that you read the chat, which took a round trip to Signal or Telegram first. Photos show the moment you press Enter, and several photos, or a photo and the text after it, arrive in the order you sent them.
 - The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.
 - The same photo sent twice no longer confuses the photos in the details of a chat.
 - AI agents and the commands work on Windows again: since Signal came with the installer, the program they start missed a file.

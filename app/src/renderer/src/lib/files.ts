@@ -21,7 +21,9 @@ export function fileName(title: string, extension: string): string {
 }
 
 export function imageSize(file: File): Promise<{ width: number; height: number } | null> {
-  if (!file.type.startsWith('image/')) return Promise.resolve(null)
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') {
+    return Promise.resolve(null)
+  }
   return createImageBitmap(file).then(
     (bitmap) => {
       const size = { width: bitmap.width, height: bitmap.height }

@@ -247,6 +247,8 @@ export interface PendingFile {
   id: number
   file: File
   preview: string | null
+  /** The size of a photo, read while it waits, so the message has its shape at once. */
+  size?: { width: number; height: number }
 }
 
 /** Files waiting to be sent, in the order they go out. The text field is the caption of the first. */

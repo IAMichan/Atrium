@@ -2,11 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setClient } from '@/api/session'
 import type { AtriumClient } from '@/api/client'
 import type { Message } from '@/api/types'
+import type * as files from '@/lib/files'
+import { imageSize } from '@/lib/files'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat, message } from '@/testing/fixtures'
 import { createSendingActions } from './sending'
 import type { Get, Set } from './slice'
 import type { AppState } from './types'
+
+vi.mock('@/lib/files', async (original) => ({
+  ...(await original<typeof files>()),
+  imageSize: vi.fn(async () => null),
+}))
 
 type Fake = Record<string, ReturnType<typeof vi.fn>>
 
@@ -323,6 +330,80 @@ describe('other sends', () => {
     await actions.sendLocation('x', { lat: 0, lng: 0 })
     await actions.sendFile('x', new File([], 'a'))
     expect(state.messages).toEqual({})
+  })
+})
+
+describe('photos and order', () => {
+  const photo = (name = 'p.jpg'): File => new File(['x'], name, { type: 'image/jpeg' })
+
+  it('shows a photo at once and sends it with its size once that is read', async () => {
+    let measured: (size: { width: number; height: number }) => void = () => undefined
+    vi.mocked(imageSize).mockImplementationOnce(
+      () => new Promise((resolve) => (measured = resolve)),
+    )
+    client.sendFile?.mockImplementation(
+      async (_c: string, _f: File, _t: string, o: { client_txn_id: string }) =>
+        served(o.client_txn_id, { kind: 'media' }),
+    )
+    const sending = actions.sendFile('c1', photo(), 'look')
+    await Promise.resolve()
+    expect(list()[0]).toMatchObject({ status: 'pending', kind: 'media', text: 'look' })
+    expect(client.sendFile).not.toHaveBeenCalled()
+    measured({ width: 4000, height: 3000 })
+    await sending
+    expect(client.sendFile?.mock.calls[0]?.[4]).toMatchObject({ width: 4000, height: 3000 })
+  })
+
+  it('keeps a size that was given', async () => {
+    client.sendFile?.mockImplementation(
+      async (_c: string, _f: File, _t: string, o: { client_txn_id: string }) =>
+        served(o.client_txn_id, { kind: 'media' }),
+    )
+    await actions.sendFile('c1', photo(), '', {}, { width: 512, height: 512 })
+    expect(imageSize).not.toHaveBeenCalled()
+    expect(client.sendFile?.mock.calls[0]?.[4]).toMatchObject({ width: 512, height: 512 })
+  })
+
+  it('sends of one chat leave in the order they were made, other chats do not wait', async () => {
+    const order: string[] = []
+    let first: () => void = () => undefined
+    client.sendFile?.mockImplementationOnce(
+      (_c: string, f: File, _t: string, o: { client_txn_id: string }) =>
+        new Promise<Message>((resolve) => {
+          first = () => resolve(served(o.client_txn_id, { kind: 'media' }))
+          order.push(f.name)
+        }),
+    )
+    client.sendFile?.mockImplementation(
+      async (_c: string, f: File, _t: string, o: { client_txn_id: string }) => {
+        order.push(f.name)
+        return served(o.client_txn_id, { kind: 'media' })
+      },
+    )
+    client.sendMessage?.mockImplementation(
+      async (c: string, body: { client_txn_id: string; text?: string }) => {
+        order.push(`${c}:${body.text}`)
+        return served(body.client_txn_id, { text: body.text ?? '' })
+      },
+    )
+    const sends = [
+      actions.sendFile('c1', photo('one.jpg')),
+      actions.sendFile('c1', photo('two.jpg')),
+      actions.sendText('c1', 'and text'),
+      actions.sendText('g1', 'elsewhere'),
+    ]
+    // The other chat went; this one waits for its first photo.
+    await vi.waitFor(() => expect([...order].sort()).toEqual(['g1:elsewhere', 'one.jpg']))
+    first()
+    await Promise.all(sends)
+    expect(order.filter((o) => !o.startsWith('g1:'))).toEqual(['one.jpg', 'two.jpg', 'c1:and text'])
+  })
+
+  it('a failed send does not stop the ones after it', async () => {
+    client.sendMessage?.mockRejectedValueOnce(new Error('offline'))
+    await Promise.all([actions.sendText('c1', 'one'), actions.sendText('c1', 'two')])
+    const status = Object.fromEntries(list().map((m) => [m.text, m.status]))
+    expect(status).toEqual({ one: 'failed', two: 'sent' })
   })
 })
 

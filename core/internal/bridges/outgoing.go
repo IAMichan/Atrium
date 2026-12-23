@@ -319,24 +319,3 @@ func (m *Manager) Unreact(ctx context.Context, chat *model.Chat, msg *model.Mess
 		Content: event.Content{Parsed: &event.RedactionEventContent{Redacts: target}},
 	})
 }
-
-// MarkRead sends a read receipt for the newest message.
-func (m *Manager) MarkRead(ctx context.Context, chat *model.Chat) error {
-	last, _, err := m.store.LastMessageID(ctx, chat.ID)
-	if err != nil {
-		return nil
-	}
-	receipt := event.ReceiptEventContent{
-		EventIDFromMessage(last): {event.ReceiptTypeRead: {userMXID: {Timestamp: time.Now()}}},
-	}
-	return m.queue(chat, &event.Event{Type: event.EphemeralEventReceipt, Content: event.Content{Parsed: &receipt}})
-}
-
-// Typing tells the network whether the user is typing.
-func (m *Manager) Typing(_ context.Context, chat *model.Chat, typing bool) error {
-	users := []id.UserID{}
-	if typing {
-		users = append(users, userMXID)
-	}
-	return m.queue(chat, &event.Event{Type: event.EphemeralEventTyping, Content: event.Content{Parsed: &event.TypingEventContent{UserIDs: users}}})
-}

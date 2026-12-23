@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import type { Attachment, Chat, Message, Outgoing } from '@/api/types'
+import { imageSize } from '@/lib/files'
 import { newTxnId } from '@/lib/id'
 import { mapUrl } from '@/lib/location'
 import { markFailed, omit, removeMessage, upsertMessages } from './reducers'
@@ -31,6 +32,23 @@ type Send = () => Promise<Message>
 /** Kept until a message is delivered to the core, so a failed one can be tried again. */
 const attempts = new Map<string, Send>()
 const holds = new Map<string, { timer: ReturnType<typeof setTimeout>; go: () => void }>()
+/** Per chat the send that left last. The next one leaves after it, so they arrive in order. */
+const lanes = new Map<string, Promise<unknown>>()
+
+/**
+ * Runs send once the sends before it in the chat have reached the core, also when they failed.
+ * Three photos, or a photo and then a line of text, would otherwise race each other there.
+ */
+function inOrder<T>(chatId: string, send: () => Promise<T>): Promise<T> {
+  const before = lanes.get(chatId)
+  const sending = before ? before.then(send, send) : send()
+  const done = sending.catch(() => undefined)
+  lanes.set(chatId, done)
+  void done.then(() => {
+    if (lanes.get(chatId) === done) lanes.delete(chatId)
+  })
+  return sending
+}
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : 'Could not send'
@@ -47,7 +65,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
   async function attempt(chatId: string, txn: string, send: Send): Promise<void> {
     attempts.set(txn, send)
     try {
-      put(await send())
+      put(await inOrder(chatId, send))
       attempts.delete(txn)
     } catch (error) {
       set((s) => ({ messages: markFailed(s.messages, chatId, txn, errorText(error)) }))
@@ -131,8 +149,15 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         waveform: options.waveform,
         url: URL.createObjectURL(file),
       }
-      await deliver(chat, out, { kind: 'media', text: caption, attachments: [attachment] }, (o) =>
-        getClient().sendFile(chatId, file, caption, o, options),
+      // The size of a photo is read while it is on its way, so it shows at once.
+      await deliver(
+        chat,
+        out,
+        { kind: 'media', text: caption, attachments: [attachment] },
+        async (o) => {
+          const size = options.width ? null : await imageSize(file)
+          return getClient().sendFile(chatId, file, caption, o, { ...options, ...size })
+        },
       )
     },
 

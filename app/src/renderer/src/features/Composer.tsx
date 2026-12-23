@@ -403,14 +403,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       showToast(`${network.name} does not accept files here`, { tone: 'error' })
       return
     }
-    setFiles((current) => [
-      ...current,
-      ...added.map((file) => ({
-        id: ++fileId,
-        file,
-        preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-      })),
-    ])
+    const items = added.map((file) => ({
+      id: ++fileId,
+      file,
+      preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+    }))
+    setFiles((current) => [...current, ...items])
+    for (const item of items) {
+      if (!item.preview) continue
+      void imageSize(item.file).then((size) => {
+        if (size) setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, size } : f)))
+      })
+    }
     input.current?.focus()
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
@@ -460,9 +464,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       const queue = files
       queue.forEach((item, i) => {
         if (item.preview) URL.revokeObjectURL(item.preview)
-        void imageSize(item.file).then((size) =>
-          sendFile(chat.id, item.file, i === 0 ? text.trim() : '', i === 0 ? out : {}, size ?? {}),
-        )
+        void sendFile(chat.id, item.file, i === 0 ? text.trim() : '', i === 0 ? out : {}, item.size)
       })
       setFiles([])
     } else {
