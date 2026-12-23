@@ -189,7 +189,7 @@ npm run dev
 
 Contributions are welcome, and testing a network with a real account helps a lot right now. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Switching](docs/switching.md) · [AI agents](docs/ai-agents.md) · [Sync](docs/sync.md) · [Browser](docs/web.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
+**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Switching](docs/switching.md) · [AI agents](docs/ai-agents.md) · [Sync](docs/sync.md) · [Always-on](docs/always-on.md) · [Browser](docs/web.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
 
 ## License and credits
 

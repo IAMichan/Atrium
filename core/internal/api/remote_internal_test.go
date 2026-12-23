@@ -27,7 +27,7 @@ func TestRemoteKeepsTheComputerClosed(t *testing.T) {
 	h := s.Remote()
 	for _, c := range []string{
 		"POST /v1/logins", "DELETE /v1/accounts/a", "POST /v1/backup", "POST /v1/restore", "POST /v1/storage/clean",
-		"GET /v1/agent", "PUT /v1/agent", "GET /v1/stream", "POST /v1/stream/ticket", "PUT /v1/sync/options",
+		"GET /v1/agent-access", "PUT /v1/agent-access", "POST /v1/agent-app/x", "POST /v1/webhost/poll", "GET /v1/stream", "POST /v1/stream/ticket", "PUT /v1/sync/options",
 		"POST /v1/sync/signout", "POST /v1/sync/password", "POST /v1/sync/recovery-key", "DELETE /v1/sync/account",
 		"GET /v1/sync/devices", "DELETE /v1/sync/devices/x", "GET /v1/sync/approvals", "POST /v1/sync/approvals/x/approve",
 		"GET /v1/nothing", "GET /",

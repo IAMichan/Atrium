@@ -27,7 +27,7 @@ const (
 	relayAnswerTime = 15 * time.Second
 	relayPing       = 25 * time.Second
 	maxRelayHosts   = 10 // computers of one account
-	maxRelayClients = 8  // browsers on one computer
+	maxRelayClients = 16 // browsers, and apps that follow it, on one computer
 	maxRelayTickets = 16 // of one account
 	// What one computer may pass on, so nobody uses the server as a free tunnel.
 	relayBytesPerSecond = 4 << 20

@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { QUICK_REACTIONS } from '@/lib/app'
+import { isTouch } from '@/lib/screen'
 import {
   loadEmoji,
   recentEmoji,
@@ -105,7 +106,9 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
   }, [])
 
   // The surrounding menu focuses its first button; the search field is the better start.
+  // Not with an on-screen keyboard: that would cover the emoji.
   useEffect(() => {
+    if (isTouch()) return
     let tries = 0
     const timer = window.setInterval(() => {
       const field = search.current

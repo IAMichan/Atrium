@@ -20,15 +20,18 @@ import './styles/moments.css'
 import './styles/mail.css'
 import './styles/infaris.css'
 import './styles/zinc.css'
+import './styles/small.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
+import { watchLongPress } from '@/lib/longPress'
 import { applyTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { App } from './App'
 
 applyTheme(useStore.getState().prefs.theme)
 startAppearance()
+watchLongPress()
 if (window.atrium) document.documentElement.dataset.chrome = 'desktop'
 
 const root = document.getElementById('root')

@@ -32,7 +32,17 @@ export function Shell() {
   const view = useStore((s) => s.view)
   const status = useStore((s) => s.coreStatus)
   const agentLogin = useStore((s) => s.agentLogin?.id)
+  // In the browser, networks can be connected on an always-on Atrium only.
+  const elsewhere = useStore((s) => isWebVersion && !s.health?.always_on)
   const finding = useStore((s) => s.side?.type === 'find')
+  const chatOpen = useStore((s) => s.view === 'inbox' && !!s.activeKey)
+  const firstRun = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
+  const classes = [
+    'shell',
+    finding && 'find-open',
+    chatOpen && 'chat-open',
+    firstRun && 'first-run',
+  ]
   return (
     <>
       {status !== 'ready' && (
@@ -41,9 +51,9 @@ export function Shell() {
           safe.
         </div>
       )}
-      <div className={finding ? 'shell find-open' : 'shell'}>
+      <div className={classes.filter(Boolean).join(' ')}>
         <Rail />
-        {isWebVersion && (view === 'add-account' || view === 'move-accounts') ? (
+        {(elsewhere && view === 'add-account') || (isWebVersion && view === 'move-accounts') ? (
           <OnComputerOnly />
         ) : view === 'add-account' ? (
           <AddAccount key={agentLogin} />

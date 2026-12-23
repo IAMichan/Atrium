@@ -61,6 +61,11 @@ func newServer(t *testing.T, web bool) string {
 
 func newComputer(t *testing.T, name string, api http.Handler) *computer {
 	t.Helper()
+	return newComputerThat(t, name, api, false)
+}
+
+func newComputerThat(t *testing.T, name string, api http.Handler, alwaysOn bool) *computer {
+	t.Helper()
 	dir := t.TempDir()
 	hub := events.NewHub()
 	st, err := store.Open(context.Background(), filepath.Join(dir, "atrium.db"), hub)
@@ -76,7 +81,7 @@ func newComputer(t *testing.T, name string, api http.Handler) *computer {
 	t.Cleanup(func() { _ = eng.Close() })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	h := &webaccess.Host{Log: zerolog.Nop(), Engine: eng, Hub: hub, API: api}
+	h := &webaccess.Host{Log: zerolog.Nop(), Engine: eng, Hub: hub, API: api, AlwaysOn: alwaysOn}
 	go func() { defer close(done); h.Run(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
 	return &computer{eng: eng, hub: hub}

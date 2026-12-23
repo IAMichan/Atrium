@@ -174,6 +174,7 @@ func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Sessi
 		if err := e.st.reset(); err != nil {
 			return err
 		}
+		e.loadFollow()
 		e.recs = map[string]*rec{}
 		e.foreignMu.Lock()
 		e.foreign = map[string]bool{}
@@ -220,6 +221,7 @@ func (e *Engine) forgetLocked(ctx context.Context) error {
 	if err := e.st.reset(); err != nil {
 		return err
 	}
+	e.loadFollow()
 	e.smu.Lock()
 	e.status = Status{State: StateSignedOut}
 	e.smu.Unlock()

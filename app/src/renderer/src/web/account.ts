@@ -377,9 +377,25 @@ export class SignIn {
 export interface Computer {
   id: string
   name: string
+  /** A server that is always on, where networks can be connected from here (docs/always-on.md). */
+  alwaysOn: boolean
 }
 
-/** The computers of the account that take browsers right now. */
+/** What the sealed label of a computer says: a name, or JSON when there is more to say. */
+export function readLabel(label: string): Pick<Computer, 'name' | 'alwaysOn'> {
+  if (label.startsWith('{')) {
+    try {
+      const more = JSON.parse(label) as { name?: unknown; always_on?: unknown }
+      if (typeof more.name === 'string')
+        return { name: more.name, alwaysOn: more.always_on === true }
+    } catch {
+      // a computer that has a strange name
+    }
+  }
+  return { name: label, alwaysOn: false }
+}
+
+/** The computers of the account that take browsers right now, those that are always on first. */
 export async function computers(s: WebSession): Promise<Computer[]> {
   const list = await call<{ id: string; label: string }[]>('GET', '/v1/relay/hosts', {
     token: s.token,
@@ -387,11 +403,16 @@ export async function computers(s: WebSession): Promise<Computer[]> {
   return list
     .flatMap(({ id, label }) => {
       try {
-        const name = text(openRecord(s.dataKey, s.userId, 'relay-label', fromBase64(label)))
-        return [{ id, name }]
+        const sealed = openRecord(s.dataKey, s.userId, 'relay-label', fromBase64(label))
+        return [{ id, ...readLabel(text(sealed)) }]
       } catch {
         return [] // not one of ours, or from before the key changed
       }
     })
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .sort(
+      (a, b) =>
+        Number(b.alwaysOn) - Number(a.alwaysOn) ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
+    )
 }

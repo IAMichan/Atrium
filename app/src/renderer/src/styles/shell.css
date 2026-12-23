@@ -236,7 +236,7 @@
   /* The colour of the account, mixed toward the text so it reads in light and dark alike. */
   background: color-mix(in srgb, var(--account) 16%, transparent);
   color: color-mix(in oklab, var(--account) 70%, var(--text));
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--text-scale));
   font-weight: var(--fw-semibold);
   letter-spacing: 0.01em;
   line-height: 16px;

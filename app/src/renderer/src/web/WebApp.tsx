@@ -1,4 +1,4 @@
-import { ChevronRight, Laptop } from 'lucide-react'
+import { ChevronRight, Laptop, Server } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -10,6 +10,7 @@ import { syncError } from '@/features/sync/forms'
 import { useStore } from '@/store'
 import { authInfo, computers, isSignedOut, SignIn, type AuthInfo, type Computer } from './account'
 import { MEDIA_BASE, serveMedia } from './media'
+import { followBackButton } from './backButton'
 import { sessionEnded, signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -20,11 +21,14 @@ import {
   type WebSession,
 } from './session'
 import { Tunnel } from './tunnel'
+import { followKeyboard } from './viewport'
 
 /** Atrium in the browser: sign in, reach one of your computers, and then the app itself. */
 export function WebApp() {
   const [session, setSession] = useState(loadSession)
   const [ready, setReady] = useState(false)
+  useEffect(followKeyboard, [])
+  useEffect(() => (ready ? followBackButton() : undefined), [ready])
   if (ready) return <App />
   return (
     <div className="app">
@@ -250,9 +254,14 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
         <div className="auth-options">
           {list.map((c) => (
             <button key={c.id} type="button" onClick={() => void join(c.id)}>
-              <Laptop size={20} aria-hidden="true" />
+              {c.alwaysOn ? (
+                <Server size={20} aria-hidden="true" />
+              ) : (
+                <Laptop size={20} aria-hidden="true" />
+              )}
               <span>
                 <b>{c.name}</b>
+                {c.alwaysOn && <small>Always on</small>}
               </span>
               <ChevronRight size={16} aria-hidden="true" />
             </button>

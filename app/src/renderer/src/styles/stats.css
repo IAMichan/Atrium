@@ -45,7 +45,7 @@
 
 .stat-tiles dd {
   margin: 2px 0 0;
-  font-size: 28px;
+  font-size: calc(28px * var(--text-scale));
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-tight);
 }
@@ -235,7 +235,7 @@
 
 .stat-total b {
   color: var(--text);
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   font-weight: var(--fw-semibold);
 }
 
@@ -270,7 +270,7 @@
 .facts-emoji {
   display: inline-flex;
   gap: 6px;
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale));
 }
 
 .stat-senders {
@@ -368,7 +368,7 @@
   justify-content: space-between;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale));
 }
 
 /* Wrapped */
@@ -390,7 +390,7 @@
 
 .wrapped-card b {
   display: block;
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-tight);
 }
@@ -511,7 +511,7 @@
 
 .wr-kicker {
   color: var(--soft);
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale));
 }
 
 .wr-big {
@@ -526,7 +526,7 @@
 .wr-rest {
   max-width: 34ch;
   color: var(--soft);
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale));
   line-height: 1.35;
 }
 
@@ -576,7 +576,7 @@
   align-items: center;
   gap: 18px;
   padding: 10px 0;
-  font-size: 28px;
+  font-size: calc(28px * var(--text-scale));
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -610,7 +610,7 @@
 
 .wr-emoji small {
   color: var(--muted);
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale));
   font-weight: 400;
   letter-spacing: 0;
 }

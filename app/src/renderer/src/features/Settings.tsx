@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { usePhone } from '@/hooks/useNarrow'
 import { HOTKEYS, comboOf, showCombo } from '@/lib/hotkeys'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
@@ -236,6 +237,8 @@ const INDEX: SettingEntry[] = [
 
 export function Settings() {
   const section = useStore((s) => s.settingsSection)
+  const phone = usePhone()
+  const pageOpen = useStore((s) => s.settingsPage)
   const { openSettings, setView } = useStore.getState()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -263,6 +266,10 @@ export function Settings() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [section, pageOpen])
 
   // Scrolls to the setting that a search result pointed at, once its page is shown.
   useEffect(() => {
@@ -305,7 +312,9 @@ export function Settings() {
 
   const page = PAGES[section] ?? PAGES.accounts
   return (
-    <main className="settings">
+    <main
+      className={`settings ${searching ? 'searching' : ''} ${pageOpen && !searching ? 'page-open' : ''}`}
+    >
       <nav aria-label="Settings">
         <header>
           <button
@@ -348,9 +357,11 @@ export function Settings() {
               <X size={14} aria-hidden="true" />
             </button>
           ) : (
-            <span className="kbd" aria-hidden="true">
-              {showCombo('mod+f')}
-            </span>
+            !phone && (
+              <span className="kbd" aria-hidden="true">
+                {showCombo('mod+f')}
+              </span>
+            )
           )}
         </div>
         {MENU.map((group) => (
@@ -365,7 +376,7 @@ export function Settings() {
                   key={id}
                   type="button"
                   className="settings-tab"
-                  aria-current={!searching && section === id ? 'page' : undefined}
+                  aria-current={!phone && !searching && section === id ? 'page' : undefined}
                   onClick={() => {
                     find('')
                     openSettings(id)
@@ -373,6 +384,7 @@ export function Settings() {
                 >
                   <Icon size={16} aria-hidden="true" />
                   <span className="truncate">{SECTION_TITLES[id]}</span>
+                  {phone && <ChevronRight size={16} aria-hidden="true" />}
                 </button>
               )
             })}
@@ -420,6 +432,16 @@ export function Settings() {
           ) : (
             <>
               <header>
+                {phone && (
+                  <button
+                    className="icon-btn settings-back"
+                    type="button"
+                    aria-label="Back to all settings"
+                    onClick={() => useStore.setState({ settingsPage: false })}
+                  >
+                    <ArrowLeft size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <h2>{SECTION_TITLES[section]}</h2>
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>

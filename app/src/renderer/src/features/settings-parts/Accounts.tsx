@@ -16,6 +16,7 @@ import { Group, Problem, Switch } from './kit'
 
 export function AccountsSettings() {
   const accounts = useStore((s) => s.accounts)
+  const hosted = useStore((s) => s.health?.always_on)
   const mirror = useStore((s) => s.prefs.mirror)
   const list = useMemo(
     () => Object.values(accounts).sort((a, b) => a.network.localeCompare(b.network)),
@@ -28,7 +29,11 @@ export function AccountsSettings() {
           <div className="srow stacked">
             <div className="srow-text">
               <b>No accounts yet</b>
-              <span>Connect WhatsApp, Telegram and more. Your chats stay on this computer.</span>
+              <span>
+                {hosted
+                  ? 'Connect WhatsApp, Telegram and more. Your chats are kept on your always-on Atrium.'
+                  : 'Connect WhatsApp, Telegram and more. Your chats stay on this computer.'}
+              </span>
             </div>
           </div>
         ) : (
@@ -43,14 +48,16 @@ export function AccountsSettings() {
           >
             <Plus size={15} aria-hidden="true" /> Add account
           </button>
-          <button
-            className="btn quiet"
-            type="button"
-            id="s-move-accounts"
-            onClick={() => useStore.getState().setView('move-accounts')}
-          >
-            Bring accounts over from another app
-          </button>
+          {!isWebVersion && (
+            <button
+              className="btn quiet"
+              type="button"
+              id="s-move-accounts"
+              onClick={() => useStore.getState().setView('move-accounts')}
+            >
+              Bring accounts over from another app
+            </button>
+          )}
         </div>
       </Group>
       {!isWebVersion && <MailSettings />}
@@ -71,6 +78,7 @@ export function AccountsSettings() {
 function AccountRow({ account }: { account: Account }) {
   const { name } = useNetwork(account.network)
   const now = useNow()
+  const hosted = useStore((s) => s.health?.always_on)
   const chatCount = useStore((s) => {
     let n = 0
     for (const c of Object.values(s.chats)) if (c.account_id === account.id) n += 1
@@ -200,7 +208,7 @@ function AccountRow({ account }: { account: Account }) {
               {busy ? 'Connecting…' : 'Reconnect'}
             </button>
           ))}
-        {!isWebVersion && (
+        {(!isWebVersion || hosted) && (
           <button
             type="button"
             className="btn quiet"
@@ -208,7 +216,9 @@ function AccountRow({ account }: { account: Account }) {
               useStore.getState().openDialog({
                 type: 'confirm',
                 title: `Remove this ${name} account?`,
-                text: `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
+                text: hosted
+                  ? `Your always-on Atrium signs out and deletes this account’s chats, so they are gone on all your computers and in the browser. Your messages stay on ${name} itself.`
+                  : `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
                 action: 'Remove account',
                 danger: true,
                 run: async () => {

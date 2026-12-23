@@ -973,5 +973,5 @@ html[lang='nl'] .panel-actions .btn:not([aria-label]) svg {
   margin-top: 3px;
   /* Not the muted small line it follows. */
   color: color-mix(in oklab, var(--account) 70%, var(--text));
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--text-scale));
 }

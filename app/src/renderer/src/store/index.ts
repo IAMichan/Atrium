@@ -27,6 +27,7 @@ export const useStore = create<AppState>()((set, get) => {
     view: 'inbox',
     signInTo: null,
     settingsSection: 'accounts',
+    settingsPage: false,
     tab: 'all',
     networkFilter: null,
     accountFilter: null,

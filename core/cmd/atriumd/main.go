@@ -46,6 +46,7 @@ type options struct {
 	allowOrigins string
 	demo         bool
 	withParent   bool
+	alwaysOn     bool // atriumd serve
 }
 
 func main() {
@@ -68,6 +69,13 @@ func main() {
 		code := agent.RunCLI(ctx, agentDirs(), os.Args[2:], os.Stdin, os.Stdout, os.Stderr)
 		stop()
 		os.Exit(code)
+	}
+	if len(os.Args) > 1 && alwaysOnCommands[os.Args[1]] != nil {
+		if err := runAlwaysOn(os.Args[1], os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "atriumd "+os.Args[1]+":", err)
+			os.Exit(1)
+		}
+		return
 	}
 	var o options
 	flag.StringVar(&o.dataDir, "data-dir", "", "where to keep all data (default: the OS config directory)")
@@ -143,6 +151,8 @@ func run(o options) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ctx, fail := context.WithCancelCause(ctx)
+	defer fail(nil)
 	if o.withParent {
 		go func() {
 			_, _ = io.Copy(io.Discard, os.Stdin)
@@ -175,6 +185,37 @@ func run(o options) error {
 	// is downloaded by itself (default 2 GiB), both in megabytes.
 	md.SetLimits(megabytes("ATRIUM_MAX_FILE_MB"), uint64(megabytes("ATRIUM_MIN_FREE_MB")))
 
+	// Mail is an extra: when its database cannot open, the chats still work. An Atrium on a server
+	// has none: mailboxes and their passwords stay on the computers of the person.
+	var mails, syncedMail *mail.Service
+	if !o.alwaysOn {
+		if mails, err = mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo, Rich: o.demo}); err != nil {
+			mails = nil
+			log.Error().Err(err).Msg("Mail is not available")
+		} else {
+			defer func() { _ = mails.Close() }()
+			if err = mails.Start(ctx); err != nil {
+				log.Error().Err(err).Msg("Mail could not start")
+			}
+		}
+	}
+	if !o.demo {
+		syncedMail = mails // made-up mailboxes never go into an account
+	}
+
+	// Optional account and sync; it does nothing until the person signs in.
+	syncer, err := openSync(o.dataDir, "", log, st, hub, syncedMail)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = syncer.Close() }()
+	if o.alwaysOn {
+		// Before any network connects: a server that was signed out may not go on.
+		if err = checkSignedIn(ctx, syncer, o.dataDir); err != nil {
+			return err
+		}
+	}
+
 	var backend api.Backend
 	if o.demo {
 		if backend, err = demo.New(ctx, st, md); err != nil {
@@ -190,34 +231,6 @@ func run(o options) error {
 	}
 
 	sched := schedule.New(log, st, backend)
-
-	// Mail is an extra: when its database cannot open, the chats still work.
-	mails, err := mail.Open(ctx, mail.Options{Log: log, Hub: hub, Dir: o.dataDir, Demo: o.demo, Rich: o.demo})
-	if err != nil {
-		mails = nil
-		log.Error().Err(err).Msg("Mail is not available")
-	} else {
-		defer func() { _ = mails.Close() }()
-		if err = mails.Start(ctx); err != nil {
-			log.Error().Err(err).Msg("Mail could not start")
-		}
-	}
-	syncedMail := mails
-	if o.demo {
-		syncedMail = nil // made-up mailboxes never go into an account
-	}
-
-	// Optional account and sync; it does nothing until the person signs in.
-	syncDir := filepath.Join(o.dataDir, "sync")
-	if err = os.MkdirAll(syncDir, 0o700); err != nil {
-		return err
-	}
-	host, _ := os.Hostname()
-	syncer, err := sync.New(sync.Options{Log: log, Store: st, Mail: syncedMail, Hub: hub, Dir: syncDir, DeviceName: host, Platform: runtime.GOOS})
-	if err != nil {
-		return fmt.Errorf("open sync state: %w", err)
-	}
-	defer func() { _ = syncer.Close() }()
 	sched.Skip = syncer.Skip
 	syncer.Start(ctx)
 	go sched.Run(ctx)
@@ -225,6 +238,21 @@ func run(o options) error {
 	token, err := newToken()
 	if err != nil {
 		return err
+	}
+	if o.alwaysOn {
+		srv, err := api.New(api.Options{Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Token: token, Demo: o.demo, AlwaysOn: true})
+		if err != nil {
+			return err
+		}
+		go watchSignedIn(ctx, syncer, fail)
+		log.Info().Msg("Atrium is on. It takes connections of your own account only, through the sync server")
+		// Nothing listens here: no port, and so nothing to reach from outside.
+		(&webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote(), AlwaysOn: true}).Run(ctx)
+		log.Info().Msg("Shutting down")
+		if err = context.Cause(ctx); !errors.Is(err, context.Canceled) {
+			return err
+		}
+		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -234,6 +262,7 @@ func run(o options) error {
 	srv, err := api.New(api.Options{
 		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Mail: mails, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		WebHost:        bridges.WebHost,
+		Source:         &webaccess.Client{Log: log, Engine: syncer},
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
 	if err != nil {
@@ -279,6 +308,22 @@ func run(o options) error {
 	defer cancel()
 	_ = hs.Shutdown(sctx)
 	return nil
+}
+
+// openSync opens the account and sync. name is what this computer is called when it signs in.
+func openSync(dataDir, name string, log zerolog.Logger, st *store.Store, hub *events.Hub, mails *mail.Service) (*sync.Engine, error) {
+	dir := filepath.Join(dataDir, "sync")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if name == "" {
+		name, _ = os.Hostname()
+	}
+	e, err := sync.New(sync.Options{Log: log, Store: st, Mail: mails, Hub: hub, Dir: dir, DeviceName: name, Platform: runtime.GOOS})
+	if err != nil {
+		return nil, fmt.Errorf("open sync state: %w", err)
+	}
+	return e, nil
 }
 
 func requireLoopback(addr string) error {

@@ -87,6 +87,7 @@ type Engine struct {
 
 	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
 	webState atomic.Pointer[webState]
+	follow   atomic.Pointer[Follow]
 
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
 	unreadable int
@@ -137,6 +138,7 @@ func New(o Options) (*Engine, error) {
 	}
 	e.cursorRev, _ = strconv.ParseInt(st.meta("cursor_rev"), 10, 64)
 	e.cursorTag = st.meta("cursor_tag")
+	e.loadFollow()
 	return e, nil
 }
 
@@ -733,10 +735,12 @@ type Status struct {
 
 	// WebAccess is the switch for reading this computer in a browser. WebState says how it goes
 	// (see the Web constants) and WebClients how many browsers are connected.
-	WebAccess  bool     `json:"web_access"`
-	WebState   string   `json:"web_state,omitempty"`
-	WebClients int      `json:"web_clients,omitempty"`
-	Warning    *Warning `json:"warning,omitempty"`
+	WebAccess  bool   `json:"web_access"`
+	WebState   string `json:"web_state,omitempty"`
+	WebClients int    `json:"web_clients,omitempty"`
+	// Follow is the always-on Atrium that the app here shows; nil for the chats of this computer.
+	Follow  *Follow  `json:"follow,omitempty"`
+	Warning *Warning `json:"warning,omitempty"`
 }
 
 // NetworkEntry is a network account of this sync account and where it is connected.
@@ -808,6 +812,7 @@ func (e *Engine) Status(ctx context.Context) Status {
 	s.Warning = e.warning()
 	s.RekeyAdvised = e.st.meta("rekey_due") == "1"
 	s.NetworksKnown = e.st.meta("initial_done") == "1"
+	s.Follow = e.Following()
 	s.MailPasswords = e.st.meta(metaSendPass) == "1"
 	s.MailPasswordsAccount = e.st.meta(metaAccountPass) == "1"
 	s.MailSignIn = e.mailSignIns(ctx)
@@ -939,6 +944,9 @@ func (e *Engine) poller(ctx context.Context) {
 		switch {
 		case isCode(err, "rate_limited") || isCode(err, "busy"):
 			sleep(ctx, jitter(10*time.Second)) // slow down quietly; not a failure of the connection
+		case isCode(err, "session_revoked") || isCode(err, "unauthorized"):
+			e.Kick() // the round tells the person now, not at the next minute
+			sleep(ctx, jitter(2*time.Second))
 		case err != nil:
 			fails++
 			if fails >= 3 && time.Since(started) > 20*time.Second {

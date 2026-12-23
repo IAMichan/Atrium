@@ -1,0 +1,14 @@
+# Only the sources of the core.
+*
+!core
+core/bin
+core/dist
+core/tmp_*
+**/*_test.go
+**/*.exe
+**/*.test
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.env
+**/.env.*

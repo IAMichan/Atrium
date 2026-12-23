@@ -22,22 +22,28 @@ import (
 // endian, chosen by the browser) and the content. app/src/renderer/src/web/tunnel.ts has the
 // other side.
 const (
-	kindRequest  = 1 // browser: JSON of request; body follows as data and end when it says so
-	kindData     = 2 // both: a piece of a body
-	kindEnd      = 3 // both: the body is complete
-	kindCancel   = 4 // both: this exchange is over, whatever was left of it
-	kindResponse = 5 // computer: JSON of response
-	kindListen   = 6 // browser: JSON of listen; the events follow
-	kindEvent    = 7 // computer: JSON of an event
-	kindHello    = 8 // browser: the first message, empty
-	kindPart     = 9 // computer: a piece of an event that is too large for one message; kindEvent ends it
+	kindRequest  = 1  // browser: JSON of request; body follows as data and end when it says so
+	kindData     = 2  // both: a piece of a body
+	kindEnd      = 3  // both: the body is complete
+	kindCancel   = 4  // both: this exchange is over, whatever was left of it
+	kindResponse = 5  // computer: JSON of response
+	kindListen   = 6  // browser: JSON of listen; the events follow
+	kindEvent    = 7  // computer: JSON of an event
+	kindHello    = 8  // browser: the first message, empty
+	kindPart     = 9  // computer: a piece of an event that is too large for one message; kindEvent ends it
+	kindMore     = 10 // browser: it used this many bytes (4, big endian) of a body and has room for them again
 )
 
 const (
 	headSize = 5
 	// pieceSize keeps a message well below proto.RelayMaxMessage.
-	pieceSize   = 48 << 10
-	maxAtOnce   = 64
+	pieceSize = 48 << 10
+	maxAtOnce = 64
+	// window is how much of one body may be on its way without the other side having used it, so
+	// a video that is paused holds nothing else up. Both sides say in what they send first that
+	// they know about it: the hello of the browser is flowHello, and the response has Flow.
+	window      = 1 << 20
+	flowHello   = 1
 	writeWithin = 60 * time.Second
 )
 
@@ -53,6 +59,7 @@ type request struct {
 type response struct {
 	Status  int               `json:"status"`
 	Headers map[string]string `json:"headers"`
+	Flow    bool              `json:"flow,omitempty"`
 }
 
 type listen struct {
@@ -65,6 +72,37 @@ var passed = []string{"Content-Type", "Content-Length", "Content-Range", "Accept
 type exchange struct {
 	cancel context.CancelFunc
 	body   *io.PipeWriter // nil when the request has no body (any more)
+
+	mu   gosync.Mutex
+	room int           // bytes that may still be sent
+	more chan struct{} // closed when room grew
+}
+
+// take waits until n bytes may be sent.
+func (x *exchange) take(ctx context.Context, n int) error {
+	for {
+		x.mu.Lock()
+		if x.room >= n {
+			x.room -= n
+			x.mu.Unlock()
+			return nil
+		}
+		more := x.more
+		x.mu.Unlock()
+		select {
+		case <-more:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+func (x *exchange) give(n uint32) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.room = int(min(int64(x.room)+int64(n), window))
+	close(x.more)
+	x.more = make(chan struct{})
 }
 
 type session struct {
@@ -76,6 +114,7 @@ type session struct {
 
 	mu   gosync.Mutex
 	open map[uint32]*exchange
+	flow bool // the browser says what it used
 }
 
 func newSession(h *Host, conn *websocket.Conn, ch *crypt.Channel) *session {
@@ -135,7 +174,18 @@ func (s *session) run(ctx context.Context, first []byte) {
 func (s *session) handle(ctx context.Context, wg *gosync.WaitGroup, kind byte, id uint32, content []byte) bool {
 	switch kind {
 	case kindHello:
+		s.flow = len(content) > 0 && content[0] == flowHello
 		return true
+	case kindMore:
+		if len(content) != 4 {
+			return false
+		}
+		s.mu.Lock()
+		x := s.open[id]
+		s.mu.Unlock()
+		if x != nil {
+			x.give(binary.BigEndian.Uint32(content))
+		}
 	case kindRequest:
 		var in request
 		if json.Unmarshal(content, &in) != nil {
@@ -156,7 +206,7 @@ func (s *session) handle(ctx context.Context, wg *gosync.WaitGroup, kind byte, i
 		wg.Go(func() {
 			defer s.finish(id)
 			defer func() { _ = body.Close() }() // lets go of a body that nobody reads
-			s.serve(xctx, id, in, body)
+			s.serve(xctx, id, x, in, body)
 		})
 	case kindListen:
 		var in listen
@@ -209,7 +259,7 @@ func (s *session) begin(ctx context.Context, id uint32) (context.Context, *excha
 		return nil, nil
 	}
 	xctx, cancel := context.WithCancel(ctx)
-	x := &exchange{cancel: cancel}
+	x := &exchange{cancel: cancel, room: window, more: make(chan struct{})}
 	s.open[id] = x
 	return xctx, x
 }
@@ -223,8 +273,8 @@ func (s *session) finish(id uint32) {
 	}
 }
 
-func (s *session) serve(ctx context.Context, id uint32, in request, body io.ReadCloser) {
-	w := &answer{s: s, ctx: ctx, id: id, header: http.Header{}}
+func (s *session) serve(ctx context.Context, id uint32, x *exchange, in request, body io.ReadCloser) {
+	w := &answer{s: s, x: x, ctx: ctx, id: id, header: http.Header{}}
 	defer func() {
 		if p := recover(); p != nil {
 			s.h.Log.Error().Interface("panic", p).Msg("Browser access: a request failed")
@@ -250,6 +300,7 @@ func (s *session) serve(ctx context.Context, id uint32, in request, body io.Read
 // answer is the http.ResponseWriter of one request.
 type answer struct {
 	s      *session
+	x      *exchange
 	ctx    context.Context
 	id     uint32
 	header http.Header
@@ -265,7 +316,7 @@ func (a *answer) WriteHeader(status int) {
 		return
 	}
 	a.sent = true
-	out := response{Status: status, Headers: map[string]string{}}
+	out := response{Status: status, Headers: map[string]string{}, Flow: a.s.flow}
 	for _, k := range passed {
 		if v := a.header.Get(k); v != "" {
 			out.Headers[k] = v
@@ -282,17 +333,26 @@ func (a *answer) Write(p []byte) (int, error) {
 	}
 	a.buf.Write(p)
 	for a.buf.Len() >= pieceSize {
-		if a.err = a.s.send(a.ctx, kindData, a.id, a.buf.Next(pieceSize)); a.err != nil {
+		if a.err = a.data(a.buf.Next(pieceSize)); a.err != nil {
 			return 0, a.err
 		}
 	}
 	return len(p), nil
 }
 
+func (a *answer) data(p []byte) error {
+	if a.s.flow {
+		if err := a.x.take(a.ctx, len(p)); err != nil {
+			return err
+		}
+	}
+	return a.s.send(a.ctx, kindData, a.id, p)
+}
+
 func (a *answer) end() error {
 	a.WriteHeader(http.StatusOK)
 	if a.err == nil && a.buf.Len() > 0 {
-		a.err = a.s.send(a.ctx, kindData, a.id, a.buf.Bytes())
+		a.err = a.data(a.buf.Bytes())
 	}
 	if a.err != nil {
 		return a.err
@@ -300,16 +360,20 @@ func (a *answer) end() error {
 	return a.s.send(a.ctx, kindEnd, a.id, nil)
 }
 
-// hidden are events about things that are only done on the computer itself. Mail is one of those: the
-// browser has no routes for it, so what is in it may not come along with the events either.
-var hidden = map[string]bool{"agent.app": true, "agent.request": true, "login.updated": true}
+// hidden says which events are about things that are only done on the computer itself. An
+// always-on Atrium connects its networks from elsewhere, so that one shows how it goes. Mail always
+// stays on the computer: there are no routes for it here, so what is in it may not come along with
+// the events either.
+func (h *Host) hidden(typ string) bool {
+	return typ == "agent.app" || typ == "agent.request" || typ == "login.updated" && !h.AlwaysOn || strings.HasPrefix(typ, "mail.")
+}
 
 // listen sends every change, the way GET /v1/stream of the local API does.
 func (s *session) listen(ctx context.Context, id uint32, since uint64) {
 	backlog, ok, ch, cancel := s.h.Hub.Subscribe(since)
 	defer cancel()
 	event := func(e events.Event) error {
-		if hidden[e.Type] || strings.HasPrefix(e.Type, "mail.") {
+		if s.h.hidden(e.Type) {
 			return nil
 		}
 		raw, err := json.Marshal(e)

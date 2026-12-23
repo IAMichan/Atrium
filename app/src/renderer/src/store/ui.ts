@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
+import { isPhone } from '@/lib/screen'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { conversationByKey, visibleConversations } from './selectors'
 import type { Get, Set } from './slice'
@@ -52,7 +53,11 @@ export function createUiActions(set: Set, get: Get): UiActions {
     setView: (view) => set({ view, signInTo: null }),
     signIn: (network) => set({ view: 'add-account', signInTo: network }),
     openSettings: (section) =>
-      set((s) => ({ view: 'settings', settingsSection: section ?? s.settingsSection })),
+      set((s) => ({
+        view: 'settings',
+        settingsSection: section ?? s.settingsSection,
+        settingsPage: !!section,
+      })),
     setTab(tab) {
       set({ tab, view: 'inbox', selected: NONE })
       if (tab !== 'archived') return
@@ -163,6 +168,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
       else if (s.view === 'inbox' && s.selected.length > 0) set({ selected: NONE })
       else if (s.replyTo || s.editing) set({ replyTo: null, editing: null })
       else if (s.side) set({ side: null })
+      else if (s.view === 'settings' && s.settingsPage && isPhone()) set({ settingsPage: false })
       else if (s.view !== 'inbox') set({ view: 'inbox' })
       else return false
       return true

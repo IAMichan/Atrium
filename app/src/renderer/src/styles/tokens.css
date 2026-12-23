@@ -76,13 +76,15 @@
   /* Type */
   --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, Menlo, monospace;
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-base: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 26px;
+  /* The text size of the web version; the desktop app zooms as a whole. */
+  --text-scale: 1;
+  --fs-xs: calc(11px * var(--text-scale));
+  --fs-sm: calc(12px * var(--text-scale));
+  --fs-base: calc(13px * var(--text-scale));
+  --fs-md: calc(14px * var(--text-scale));
+  --fs-lg: calc(16px * var(--text-scale));
+  --fs-xl: calc(20px * var(--text-scale));
+  --fs-2xl: calc(26px * var(--text-scale));
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;

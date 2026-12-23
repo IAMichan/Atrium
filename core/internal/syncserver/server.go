@@ -1177,6 +1177,10 @@ func (s *Server) changes(u *user, _ http.ResponseWriter, r *http.Request) (any, 
 		}
 		t.Stop()
 		done()
+		// The wake-up may be that this device was signed out: tell it now, and give it nothing more.
+		if _, err = s.auth(r); err != nil {
+			return nil, err
+		}
 	}
 }
 

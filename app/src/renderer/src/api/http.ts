@@ -40,6 +40,7 @@ import type {
   SyncDevice,
   SyncMethod,
   SyncPairStatus,
+  SyncSource,
   SyncStatus,
   YearStats,
 } from './types'
@@ -377,6 +378,10 @@ export function createHttpClient(
     syncAcceptWarning: () => post<SyncStatus>('/v1/sync/warning/accept'),
     syncConfirmRecoveryKey: () => post<void>('/v1/sync/recovery-key/confirm'),
     syncDeleteAccount: () => del('/v1/sync/account'),
+    /** The always-on Atriums that can be reached now. */
+    syncSources: () => get<SyncSource[]>('/v1/sync/sources'),
+    /** Where the chats come from; an empty id is this computer. Every window starts again. */
+    syncSetSource: (id: string) => put<SyncStatus>('/v1/sync/source', { id }),
     syncDevices: () => get<SyncDevice[]>('/v1/sync/devices'),
     syncRevokeDevice: (id: string) => del(`/v1/sync/devices/${enc(id)}`),
     /** Signs a computer out and replaces the key (needs the password). */

@@ -17,6 +17,11 @@ const LISTEN = 6
 const EVENT = 7
 const HELLO = 8
 const PART = 9
+const MORE = 10
+/** In the hello: this side says how much of an answer it used, so a paused video holds nothing up. */
+const FLOW = 1
+/** Say it in steps of this size; well below what the computer sends without hearing anything. */
+const MORE_STEP = 256 * 1024
 
 const PIECE = 48 * 1024
 /** Below what the computer takes, so a request that was cancelled cannot get in the way. */
@@ -24,6 +29,12 @@ const AT_ONCE = 32
 /** Stop reading a file to send while this much still waits to go out. */
 const HIGH_WATER = 1 << 20
 const OPEN_WITHIN = 20_000
+
+function uint32(n: number): Bytes {
+  const out = new Uint8Array(4)
+  new DataView(out.buffer).setUint32(0, n)
+  return out
+}
 
 const unreachable = (): ApiError =>
   new ApiError(503, 'offline', 'Your computer cannot be reached right now')
@@ -58,7 +69,7 @@ class Link {
       }
     }
     ws.onclose = ws.onerror = () => this.close()
-    this.send(HELLO, 0)
+    this.send(HELLO, 0, new Uint8Array([FLOW]))
   }
 
   static async dial(session: WebSession, host: string, onClose: () => void): Promise<Link> {
@@ -125,6 +136,59 @@ class Link {
     this.open.clear()
     this.onClose()
     for (const x of left) x.lost()
+  }
+}
+
+/**
+ * The body of an answer. Pieces wait here until the page reads them, and only then may the
+ * computer send more: used is called with how many bytes were read.
+ */
+export function bodyStream(used: (bytes: number) => void, cancelled: () => void) {
+  const waiting: Bytes[] = []
+  let controller!: ReadableStreamDefaultController<Bytes>
+  let ended = false
+  let wanted = false
+  let unsaid = 0
+  const move = (): void => {
+    const piece = waiting.shift()
+    if (piece) {
+      wanted = false
+      controller.enqueue(piece)
+      unsaid += piece.length
+      if (unsaid >= MORE_STEP && !ended) {
+        used(unsaid)
+        unsaid = 0
+      }
+    } else if (ended) controller.close()
+  }
+  const stream = new ReadableStream<Bytes>(
+    {
+      start: (c) => void (controller = c),
+      pull: () => {
+        wanted = true
+        move()
+      },
+      cancel: () => {
+        waiting.length = 0
+        cancelled()
+      },
+    },
+    { highWaterMark: 0 },
+  )
+  return {
+    stream,
+    push(piece: Bytes) {
+      waiting.push(piece)
+      if (wanted) move()
+    },
+    end() {
+      ended = true
+      if (wanted) move()
+    },
+    fail(error: unknown) {
+      waiting.length = 0
+      controller.error(error)
+    },
   }
 }
 
@@ -204,15 +268,17 @@ export class Tunnel {
     const body = req.body === undefined ? null : new Response(req.body)
     const type = req.headers?.['Content-Type'] ?? body?.headers.get('Content-Type')
     return new Promise((resolve, reject) => {
-      let controller: ReadableStreamDefaultController<Bytes> | null = null
+      let answer: ReturnType<typeof bodyStream> | null = null
+      let over = false
       const finish = (): void => {
+        over = true
         link.end(id)
         release()
         req.signal?.removeEventListener('abort', abort)
       }
       const fail = (error: unknown): void => {
         finish()
-        controller?.error(error)
+        answer?.fail(error)
         reject(error as Error)
       }
       const cancel = (): void => link.send(CANCEL, id)
@@ -224,24 +290,26 @@ export class Tunnel {
         lost: () => fail(unreachable()),
         message: (kind, content) => {
           if (kind === RESPONSE) {
-            const { status, headers } = JSON.parse(text(content)) as {
+            const { status, headers, flow } = JSON.parse(text(content)) as {
               status: number
               headers: Record<string, string>
+              flow?: boolean
             }
             const empty = [204, 205, 304].includes(status)
-            const stream = new ReadableStream<Bytes>({
-              start: (c) => void (controller = c),
-              cancel: () => {
+            answer = bodyStream(
+              (bytes) => flow && !over && link.send(MORE, id, uint32(bytes)),
+              () => {
+                if (over) return
                 cancel()
                 finish()
               },
-            })
-            resolve(new Response(empty ? null : stream, { status, headers }))
+            )
+            resolve(new Response(empty ? null : answer.stream, { status, headers }))
           } else if (kind === DATA) {
-            controller?.enqueue(content)
+            answer?.push(content)
           } else if (kind === END) {
             finish()
-            controller?.close()
+            answer?.end()
           } else if (kind === CANCEL) {
             fail(unreachable())
           }

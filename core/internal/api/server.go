@@ -114,6 +114,11 @@ type Options struct {
 	Token          string
 	AllowedOrigins []string
 	Demo           bool
+	// AlwaysOn is an Atrium on a server (atriumd serve): what may only be done at a computer can
+	// be done from elsewhere there, because nobody sits in front of it.
+	AlwaysOn bool
+	// Source is the always-on Atrium this computer can follow; nil when not available.
+	Source Source
 	// DataDir is the folder that backups are made of; empty turns them off.
 	DataDir string
 }
@@ -145,7 +150,10 @@ func New(o Options) (*Server, error) {
 type handlerFunc func(w http.ResponseWriter, r *http.Request) (any, error)
 
 // Handler returns the full HTTP handler including authentication.
-func (s *Server) Handler() http.Handler { return s.guard(s.routes()) }
+func (s *Server) Handler() http.Handler {
+	mux := s.routes()
+	return s.guard(s.followed(mux), s.agentHandler(mux))
+}
 
 func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
@@ -253,8 +261,7 @@ func (s *Server) routes() *http.ServeMux {
 
 // guard enforces the three access rules: loopback Host (against DNS
 // rebinding), a known Origin when there is one, and the bearer token.
-func (s *Server) guard(api *http.ServeMux) http.Handler {
-	agents := s.agentHandler(api)
+func (s *Server) guard(api, agents http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -280,7 +287,7 @@ func (s *Server) guard(api *http.ServeMux) http.Handler {
 				return
 			}
 		}
-		var next http.Handler = api
+		next := api
 		if s.fromAgent(r) {
 			next = agents
 		} else if !s.authorized(r) {
@@ -393,6 +400,7 @@ func (s *Server) health(_ http.ResponseWriter, r *http.Request) (any, error) {
 		"version":   version.Version,
 		"uptime_ms": time.Since(s.started).Milliseconds(),
 		"demo":      s.Demo,
+		"always_on": s.AlwaysOn,
 		"accounts":  map[string]int{"total": len(accs), "healthy": healthy},
 	}, nil
 }

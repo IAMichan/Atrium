@@ -180,7 +180,8 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           return
         }
         if (event.type === 'hello') {
-          if ((event.data as { resync?: boolean }).resync) void get().loadAll()
+          // Also when loading failed: what could not be reached then can be now.
+          if ((event.data as { resync?: boolean }).resync || get().loadError) void get().loadAll()
           return
         }
         get().handleEvent(event)
@@ -319,6 +320,11 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         if (state.login.step?.login_id === step.login_id) {
           set({ login: { ...state.login, step } })
         }
+        return
+      }
+      if (event.type === 'source.changed') {
+        // Everything on screen came from somewhere else. Unsent text goes out or is kept first.
+        location.reload()
         return
       }
       if (event.type.startsWith('mail.')) {

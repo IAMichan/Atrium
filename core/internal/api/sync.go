@@ -50,6 +50,8 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/sync/settings", s.syncGetSettings)
 	route("PUT /v1/sync/settings", s.syncPutSettings)
 	route("PUT /v1/sync/options", s.syncOptions)
+	route("GET /v1/sync/sources", s.syncSources)
+	route("PUT /v1/sync/source", s.syncSetSource)
 }
 
 // syncErr turns what went wrong into something the app can show.

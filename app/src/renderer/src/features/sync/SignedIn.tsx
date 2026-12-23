@@ -1,8 +1,15 @@
-import { Check, CircleAlert, Laptop, Plus, RefreshCw } from 'lucide-react'
+import { Check, CircleAlert, Laptop, Plus, RefreshCw, Server } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { ApiError } from '@/api/client'
-import type { SyncApproval, SyncDevice, SyncNetwork, SyncStatus, SyncWarning } from '@/api/types'
+import type {
+  SyncApproval,
+  SyncDevice,
+  SyncNetwork,
+  SyncSource,
+  SyncStatus,
+  SyncWarning,
+} from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import { networkInfo } from '@/lib/networks'
@@ -194,8 +201,9 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         />
       </Group>
 
+      <WhereFrom status={status} />
       <InTheBrowser status={status} />
-      <Networks status={status} />
+      {!status.follow && <Networks status={status} />}
       <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
 
       <Group title="Security">
@@ -261,6 +269,88 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         <DeleteAccountDialog user={status.user ?? ''} onClose={() => setDialog(null)} />
       )}
     </>
+  )
+}
+
+/**
+ * Chooses between the chats of this computer and those of an always-on Atrium. With the last one
+ * every computer and browser shows the same accounts. Not shown to who has none.
+ */
+function WhereFrom({ status }: { status: SyncStatus }) {
+  const [found, setFound] = useState<SyncSource[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const follow = status.follow
+  useEffect(() => {
+    let alive = true
+    const load = (): void => {
+      getClient()
+        .syncSources()
+        .then((list) => alive && setFound(list))
+        .catch(() => undefined)
+    }
+    load()
+    const t = setInterval(load, 10_000)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [])
+  const list = follow && !found.some((s) => s.id === follow.id) ? [follow, ...found] : found
+  if (list.length === 0) return null
+  const use = (id: string): void => {
+    setBusy(true)
+    setError(null)
+    useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+    getClient()
+      .syncSetSource(id)
+      .catch((e: unknown) => {
+        setError(syncError(e))
+        setBusy(false)
+      })
+  }
+  const choice = (id: string): React.ReactNode =>
+    (follow?.id ?? '') === id ? (
+      <span className="srow-actions sync-in-use">
+        <Check size={14} aria-hidden="true" /> In use
+      </span>
+    ) : (
+      <div className="srow-actions">
+        <button className="btn" type="button" disabled={busy} onClick={() => use(id)}>
+          Show these chats
+        </button>
+      </div>
+    )
+  return (
+    <Group title="Which chats this app shows">
+      <div className="srow account">
+        <Laptop size={20} aria-hidden="true" />
+        <div className="srow-text">
+          <b>This computer</b>
+          <span>The networks that are connected here. Messages stay on this computer.</span>
+        </div>
+        {choice('')}
+      </div>
+      {list.map((s) => (
+        <div className="srow account" key={s.id}>
+          <Server size={20} aria-hidden="true" />
+          <div className="srow-text">
+            <b>{s.name}</b>
+            <span>
+              {found.some((f) => f.id === s.id)
+                ? 'The same accounts and chats on all your computers and in the browser. Networks are connected and messages are kept on that server; whoever manages it can read them.'
+                : 'It cannot be reached right now.'}
+            </span>
+          </div>
+          {choice(s.id)}
+        </div>
+      ))}
+      {error && (
+        <p className="sproblem" role="alert">
+          <CircleAlert size={14} aria-hidden="true" /> {error}
+        </p>
+      )}
+    </Group>
   )
 }
 

@@ -85,11 +85,11 @@ Yes, over MCP or from the command line, once you turn on **Let AI agents use Atr
 
 ## Is there a phone app?
 
-No. See the [roadmap](../ROADMAP.md).
+No, but Atrium in the browser works on a phone. See [web.md](web.md) and the [roadmap](../ROADMAP.md).
 
 ## Can I use it in a browser?
 
-Yes, with an Atrium account and your computer on. See [web.md](web.md).
+Yes, with an Atrium account and your computer on. See [web.md](web.md). With an [always-on Atrium](always-on.md) on a server of your own the computer can be off, and all your devices show the same accounts and chats.
 
 ## How do I run the core without the app?
 

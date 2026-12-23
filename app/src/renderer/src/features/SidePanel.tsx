@@ -11,13 +11,14 @@ interface ShellProps {
   title: string
   subtitle?: string
   actions?: ReactNode
+  className?: string
   children: ReactNode
 }
 
 /** Frame of every side panel: a title, a close button and room for the content. */
-export function PanelShell({ title, subtitle, actions, children }: ShellProps) {
+export function PanelShell({ title, subtitle, actions, className = '', children }: ShellProps) {
   return (
-    <aside className="side-panel" aria-label={title}>
+    <aside className={`side-panel ${className}`} aria-label={title}>
       <header className="side-head">
         <div className="side-title">
           <h2 className="truncate">{title}</h2>

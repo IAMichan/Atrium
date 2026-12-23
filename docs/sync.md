@@ -10,7 +10,8 @@ Everything is encrypted on your computer before it is sent. The sync server
 stores sealed blobs and cannot read a name, a setting or a message.
 
 With an account you can also open your chats in a browser, through your own computer: see
-[web.md](web.md).
+[web.md](web.md). To have the same accounts and chats on every device, run an
+[always-on Atrium](always-on.md).
 
 ## Which server
 
