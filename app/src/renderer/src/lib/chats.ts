@@ -19,6 +19,8 @@ export interface NotifyContext {
   now: number
   windowFocused: boolean
   enabled: boolean
+  /** Channels count like other chats. */
+  channels: boolean
   labels: Record<string, Label>
 }
 
@@ -32,6 +34,7 @@ export function shouldNotify(ctx: NotifyContext): boolean {
   if (message.kind === 'system' || message.kind === 'notice') return false
   if (isStatusChat(chat) || chat.request || chat.blocked || chat.low_priority || chat.archived)
     return false
+  if (chat.kind === 'channel' && !ctx.channels) return false
   if (chat.mentions_only && chat.mentions === 0) return false
   if (chat.labels.some((id) => ctx.labels[id] && isLabelQuiet(ctx.labels[id], ctx.now)))
     return false
@@ -43,11 +46,13 @@ export function unreadBadgeTotal(
   chats: Iterable<Chat>,
   labels: Record<string, Label>,
   now: number,
+  channels = false,
 ): number {
   let total = 0
   for (const chat of chats) {
     if (
       isStatusChat(chat) ||
+      (chat.kind === 'channel' && !channels) ||
       chat.archived ||
       chat.request ||
       chat.low_priority ||

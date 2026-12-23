@@ -59,6 +59,9 @@ type localMX struct {
 
 	selfCache sync.Map // receiver + "\x00" + networkid.UserID -> bool
 
+	// channelsAt is when the channels of an account were last asked for, see channels.go.
+	channelsMu sync.Mutex
+	channelsAt map[networkid.UserLoginID]time.Time
 	resolveMu  sync.Mutex
 	resolving  map[id.RoomID]bool
 	resolveCh  chan id.RoomID
@@ -263,6 +266,7 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 			}
 		}
 		mx.resolveStatus(ctx, st.RemoteID)
+		mx.resolveChannels(st.RemoteID)
 	}
 	accountID := AccountID(mx.network, st.RemoteID)
 	mx.m.accountMu.Lock()
@@ -776,6 +780,9 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 				mx.log.Warn().Err(err).Stringer("room_id", roomID).Msg("Failed to clear chat photo")
 			}
 		}
+	}
+	if meta.Kind == "group" && isChannel(mx.network, portal) {
+		meta.Kind = model.KindChannel
 	}
 	if portal.ID == statusPortals[mx.network] {
 		meta.Kind, meta.Title = model.KindStatus, "Status updates"

@@ -1,4 +1,5 @@
 import {
+  Archive,
   AudioLines,
   ChartNoAxesColumn,
   CircleDashed,
@@ -6,6 +7,7 @@ import {
   EyeOff,
   Inbox,
   Mail,
+  Megaphone,
   Moon,
   Plus,
   Settings,
@@ -195,13 +197,23 @@ export function Rail() {
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const photos = useStore((s) => s.prefs.accountPhotos)
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
+  const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
+  const tab = useStore((s) => s.tab)
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
-  const { setNetworkFilter, setLabelFilter, toggleTheme, openSettings, setView, openDialog } =
-    useStore.getState()
+  const {
+    setTab,
+    setNetworkFilter,
+    setLabelFilter,
+    toggleTheme,
+    openSettings,
+    setView,
+    openDialog,
+  } = useStore.getState()
   const talking = useHands((h) => h.on)
   const now = useNow()
   const phone = usePhone()
   const [menu, setMenu] = useState<{ item: RailNetwork; x: number; y: number } | null>(null)
+  const [channelMenu, setChannelMenu] = useState<{ x: number; y: number } | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ top: false, bottom: false })
@@ -272,19 +284,29 @@ export function Rail() {
     const byAccount = new Map<string, number>()
     const byLabel = new Map<string, number>()
     let total = 0
+    let channels = 0
     for (const chat of Object.values(chats)) {
       if (chat.unread_count === 0 || chat.archived || isMuted(chat, now) || isSnoozed(chat, now))
         continue
       if (chat.request || chat.low_priority || isStatusChat(chat)) continue
+      if (chat.kind === 'channel' && !channelsInInbox) {
+        channels += 1
+        continue
+      }
       if (!hiddenAccounts.includes(chat.account_id)) total += 1
       byNetwork.set(chat.network, (byNetwork.get(chat.network) ?? 0) + 1)
       byAccount.set(chat.account_id, (byAccount.get(chat.account_id) ?? 0) + 1)
       for (const id of chat.labels) byLabel.set(id, (byLabel.get(id) ?? 0) + 1)
     }
-    return { total, byNetwork, byAccount, byLabel }
-  }, [chats, hiddenAccounts, now])
+    return { total, channels, byNetwork, byAccount, byLabel }
+  }, [chats, hiddenAccounts, channelsInInbox, now])
 
   const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
+
+  const hasChannels = useMemo(
+    () => !channelsInInbox && Object.values(chats).some((c) => c.kind === 'channel'),
+    [chats, channelsInInbox],
+  )
 
   useEffect(measure, [measure, phone, networkList.length, labelList.length])
   useEffect(() => {
@@ -293,8 +315,18 @@ export function Rail() {
   }, [measure])
 
   const inbox = view === 'inbox'
-  const everything = inbox && !networkFilter && !labelFilter
+  // These two are lists of their own, whatever network was open before.
+  const place = inbox && !networkFilter && !labelFilter ? tab : null
+  const apart = place === 'channels' || place === 'archived'
+  const everything = place !== null && !apart
+  const showPlace = (to: 'channels' | 'archived'): void => {
+    const open = place === to
+    setNetworkFilter(null)
+    setLabelFilter(null)
+    setTab(open ? 'all' : to)
+  }
   const showAll = (): void => {
+    if (tab === 'channels' || tab === 'archived') setTab('all')
     setNetworkFilter(null)
     setLabelFilter(null)
   }
@@ -338,6 +370,26 @@ export function Rail() {
             onTip={setTip}
           />
         )}
+        {hasChannels && (
+          <RailButton
+            label="Channels"
+            pressed={place === 'channels'}
+            unread={unread.channels}
+            onMenu={(x, y) => setChannelMenu({ x, y })}
+            onClick={() => showPlace('channels')}
+            onTip={setTip}
+          >
+            <Megaphone size={18} />
+          </RailButton>
+        )}
+        <RailButton
+          label="Archived"
+          pressed={place === 'archived'}
+          onClick={() => showPlace('archived')}
+          onTip={setTip}
+        >
+          <Archive size={18} />
+        </RailButton>
         {networkList.length > 0 && <div className="rail-sep" role="separator" />}
         {networkList.map((item) => {
           const { id, account, accountId, name, mark, color, photo, problem } = item
@@ -447,6 +499,26 @@ export function Rail() {
                 <EyeOff size={15} aria-hidden="true" /> <span>Hide from All chats</span>
               </>
             )}
+          </button>
+        </ContextMenu>
+      )}
+      {channelMenu && (
+        <ContextMenu
+          x={channelMenu.x}
+          y={channelMenu.y}
+          label="Actions for channels"
+          onClose={() => setChannelMenu(null)}
+        >
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              setChannelMenu(null)
+              if (tab === 'channels') setTab('all')
+              useStore.getState().setPref('channelsInInbox', true)
+            }}
+          >
+            <Eye size={15} aria-hidden="true" /> <span>Show in All chats</span>
           </button>
         </ContextMenu>
       )}

@@ -389,6 +389,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
             now: Date.now(),
             windowFocused: document.hasFocus(),
             enabled: state.prefs.notifications && !isQuiet(state.prefs, Date.now()),
+            channels: state.prefs.channelsInInbox,
             labels: state.labels,
           })
         ) {

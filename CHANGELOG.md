@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Microsoft 365 and Outlook.com mailboxes in Atrium itself: sign in once in your own browser, where your password manager and passkeys work, and read, search and send like with Gmail, also offline and on Linux. No password in Atrium, and shared mailboxes open with the account that has access. Organisations that do not allow it can still use the web page. Not yet tested with a real account ([docs/mail.md](docs/mail.md)).
+- Channels have a list of their own, with a button in the side bar, instead of standing between your chats. Atrium now gets all WhatsApp channels you follow with their last posts, not only those that post while it is open. They do not notify you, unless you put them among your chats in Settings, Notifications.
+- Archived chats have a button in the side bar.
 - The folders of a web mailbox next to it in Mail, with how many are unread and the folders inside folders. Pressing one opens it in the page of the mailbox. Atrium reads them from the page and shows them again while the page sleeps.
 - Hands-free: hear new messages and read, answer, send, edit, delete, forward and react by voice, in Dutch and English. At your computer with Ctrl or Cmd+Shift+Space, and on the way through Siri on AirPods, Apple Watch and iPhone or a page for Android. Say "send this to T3 Code" to give a message to a coding agent, answer its questions, hear when it is done and send its answer back. Off by default ([docs/hands-free.md](docs/hands-free.md)). Not yet tested on real phones and watches.
 - Keep an inbox out of All chats: right-click its logo, or untick it in the filter menu. A click on the logo still shows its chats.
@@ -85,6 +88,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - A notification from a group says who wrote the message, before the text.
+- The AppImage starts on Linux without libfuse2, such as on Arch, Omarchy and Fedora. It puts itself in the menu of your desktop once, and uses your keyring under Hyprland, Sway and other window managers too.
 - Signing in to a web mailbox with 1Password asks one 1Password account at a time and stops when it has the login, tells it when an account wants a passkey, and says sooner that a password was not accepted.
 - Mail is clearer about what it needs: an empty list says which mailbox waits for a sign-in and takes you there, a web mailbox has a "Sign in with 1Password" button only while you are signed out, says that it is opening instead of showing an empty page, and long lists of folders start with the first ten.
 - In Settings, About the update buttons are next to the text instead of under it, and the download progress is a thin line at the bottom of the row.

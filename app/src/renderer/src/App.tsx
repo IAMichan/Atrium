@@ -114,7 +114,8 @@ function SystemHooks(): null {
   const solo = useStore((s) => s.soloKey !== null)
   const chats = useStore((s) => s.chats)
   const labels = useStore((s) => s.labels)
-  const unread = unreadBadgeTotal(Object.values(chats), labels, Date.now())
+  const channels = useStore((s) => s.prefs.channelsInInbox)
+  const unread = unreadBadgeTotal(Object.values(chats), labels, Date.now(), channels)
   useEffect(() => {
     if (!solo) window.atrium?.setBadgeCount(unread)
   }, [unread, solo])

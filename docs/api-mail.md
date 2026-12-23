@@ -18,6 +18,11 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | --- | --- | --- |
 | `GET /v1/mail/mailboxes` | | A list of `Mailbox`, in the order of the person |
 | `POST /v1/mail/mailboxes` | `{provider, email, name?, username?, password?, imap?, smtp?, url?, session_of?}` | `Mailbox`. For `gmail` and `imap` it signs in first. |
+| `GET /v1/mail/microsoft` | | `{client_id, own}`: the registration people sign in with. Empty when there is none. |
+| `PUT /v1/mail/microsoft` | `{client_id}` | The same. Uses a registration of your own; empty is the one of Atrium again. |
+| `POST /v1/mail/microsoft/sign-ins` | `{email, name?}` or `{mailbox_id}` | `{id, url, state}`. Open `url` in the browser of the person; the core waits ten minutes on a port of this computer. With `mailbox_id` it is a new sign-in for that mailbox. |
+| `GET /v1/mail/microsoft/sign-ins/{id}` | | The same, with `state` `waiting`, `done` (and `mailbox`) or `failed` (and `error`) |
+| `DELETE /v1/mail/microsoft/sign-ins/{id}` | | Stops waiting |
 | `PATCH /v1/mail/mailboxes/{id}` | `{name?, color?, position?, notify?, password?}` | `Mailbox` |
 | `DELETE /v1/mail/mailboxes/{id}` | | Forgets the mailbox here, with its planned mail, rules and snoozes. On the server nothing changes. |
 | `POST /v1/mail/mailboxes/{id}/reconnect` | | `Mailbox` |

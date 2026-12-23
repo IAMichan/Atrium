@@ -5,6 +5,7 @@ import { CoreSupervisor } from './core'
 import { DesktopSettingsStore } from './desktop'
 import { registerIpc } from './ipcHandlers'
 import { mt, onLanguage } from './lang'
+import { addToMenu } from './linuxMenu'
 import { Mailto } from './mailto'
 import { MailWeb } from './mailWeb'
 import { installMenu } from './menu'
@@ -15,6 +16,7 @@ import { hardenDefaultSession } from './security'
 import { SnapchatHost } from './snapchat/host'
 import { TrayIcon } from './tray'
 import { Updates, installerBusyNow } from './update'
+import { passwordStore } from './util/linux'
 import { Windows } from './windows'
 
 const devUrl = (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null
@@ -28,6 +30,11 @@ const startedHidden = process.argv.includes('--hidden')
 // painting.
 if (process.platform === 'win32')
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
+if (process.platform === 'linux') {
+  const store = passwordStore(process.env, process.argv)
+  if (store) app.commandLine.appendSwitch('password-store', store)
+}
 
 let quitting = false
 
@@ -135,6 +142,7 @@ if (installerBusyNow()) {
     void snapchat.run()
     app.on('activate', () => windows.showMain())
     await desktop.apply()
+    await addToMenu().catch((error: unknown) => console.warn('No menu entry:', error))
   })
   app.on('window-all-closed', () => {
     if (!isMac && !desktop.tray) app.quit()

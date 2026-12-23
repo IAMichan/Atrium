@@ -145,7 +145,7 @@ function MailboxRow({ box }: { box: Mailbox }) {
             className="btn"
             onClick={() => openDialog({ type: 'mail-edit', id: box.id })}
           >
-            New password
+            {box.provider === 'microsoft' ? 'Sign in' : 'New password'}
           </button>
         ) : box.state === 'offline' ? (
           <button

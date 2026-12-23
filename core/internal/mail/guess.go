@@ -30,6 +30,12 @@ var knownDomains = map[string]Guess{
 	"fastmail.com": servers("imap.fastmail.com", "smtp.fastmail.com", 465, SecurityTLS),
 }
 
+// canSignIn says whether people can sign in at Microsoft with their browser.
+func (s *Service) canSignIn(ctx context.Context) bool {
+	app, err := s.MicrosoftApp(ctx)
+	return err == nil && app.ClientID != "" && !s.demo
+}
+
 // Guess looks at the address, and then asks the DNS who handles mail for its domain. The address
 // itself is sent nowhere.
 func (s *Service) Guess(ctx context.Context, email string) (*Guess, error) {
@@ -42,6 +48,9 @@ func (s *Service) Guess(ctx context.Context, email string) (*Guess, error) {
 	case "gmail.com", "googlemail.com":
 		return &Guess{Provider: ProviderGmail}, nil
 	case "outlook.com", "hotmail.com", "live.com", "live.nl", "hotmail.nl", "outlook.nl", "msn.com":
+		if s.canSignIn(ctx) {
+			return &Guess{Provider: ProviderMicrosoft}, nil
+		}
 		return &Guess{Provider: ProviderOutlookLive}, nil
 	}
 	if g, ok := knownDomains[domain]; ok {
@@ -58,6 +67,9 @@ func (s *Service) Guess(ctx context.Context, email string) (*Guess, error) {
 		case strings.HasSuffix(host, ".google.com"), strings.HasSuffix(host, ".googlemail.com"):
 			return &Guess{Provider: ProviderGmail}, nil
 		case strings.HasSuffix(host, ".mail.protection.outlook.com"), strings.HasSuffix(host, ".mx.microsoft"):
+			if s.canSignIn(ctx) {
+				return &Guess{Provider: ProviderMicrosoft}, nil
+			}
 			return &Guess{Provider: ProviderOutlook}, nil
 		}
 	}

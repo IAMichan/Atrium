@@ -318,6 +318,9 @@ jobs:
           test ! -e "$exe"
           echo "== AppImage"
           chmod +x files/Atrium-linux-x64.AppImage
+          # It has to start on systems without libfuse2.
+          if ldd files/Atrium-linux-x64.AppImage 2>&1 | grep -q libfuse; then echo 'the AppImage needs libfuse'; exit 1; fi
+          files/Atrium-linux-x64.AppImage --appimage-version
           APPIMAGE_EXTRACT_AND_RUN=1 ATRIUM_EXE="$PWD/files/Atrium-linux-x64.AppImage" try
 
       - name: Update the Windows installation to the next version

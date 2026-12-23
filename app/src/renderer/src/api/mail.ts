@@ -3,7 +3,7 @@
 import type { MailWebRecent } from '@shared/ipc'
 
 export type MailProvider =
-  'gmail' | 'imap' | 'outlook' | 'outlook-live' | 'gmail-web' | 'owa' | (string & {})
+  'gmail' | 'imap' | 'microsoft' | 'outlook' | 'outlook-live' | 'gmail-web' | 'owa' | (string & {})
 
 export interface MailServer {
   host: string
@@ -24,7 +24,7 @@ export interface Mailbox {
   imap?: MailServer
   smtp?: MailServer
   url?: string
-  /** The web mailbox whose sign-in this one uses: a shared mailbox. */
+  /** The mailbox whose sign-in this one uses: a shared mailbox. */
   session_of?: string
   notify: boolean
   state: 'connecting' | 'connected' | 'needs_password' | 'offline' | 'web'
@@ -135,6 +135,29 @@ export interface MailGuess {
   provider: MailProvider
   imap?: MailServer
   smtp?: MailServer
+}
+
+/** The registration at Microsoft with which people sign in; an empty id means there is none. */
+export interface MicrosoftApp {
+  client_id: string
+  /** Filled in by the person instead of built in. */
+  own: boolean
+}
+
+/** A new mailbox, or with `mailbox_id` one that is there and needs a new sign-in. */
+export interface MicrosoftAsk {
+  email?: string
+  name?: string
+  mailbox_id?: string
+}
+
+export interface MicrosoftSignIn {
+  id: string
+  /** The page of Microsoft, for the browser of the person. */
+  url: string
+  state: 'waiting' | 'done' | 'failed'
+  error?: string
+  mailbox?: Mailbox
 }
 
 export interface OutgoingMail {
@@ -446,6 +469,13 @@ export function mailClient(http: Http) {
       put<void>(box(id, '/recent'), recent),
     forgetRecent: (id: string) => del(box(id, '/recent')),
     folders: (id: string) => get<MailFolder[]>(box(id, '/folders')),
+    microsoft: () => get<MicrosoftApp>('/v1/mail/microsoft'),
+    setMicrosoft: (client_id: string) => put<MicrosoftApp>('/v1/mail/microsoft', { client_id }),
+    startMicrosoft: (ask: MicrosoftAsk) =>
+      post<MicrosoftSignIn>('/v1/mail/microsoft/sign-ins', ask),
+    microsoftState: (id: string) =>
+      get<MicrosoftSignIn>(`/v1/mail/microsoft/sign-ins/${encodeURIComponent(id)}`),
+    cancelMicrosoft: (id: string) => del(`/v1/mail/microsoft/sign-ins/${encodeURIComponent(id)}`),
     guess: (email: string) => get<MailGuess>('/v1/mail/guess', { email }),
 
     /** From this computer; never waits for a server. */

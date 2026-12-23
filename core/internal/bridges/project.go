@@ -34,6 +34,7 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 		senderID = string(sender.ghost)
 	}
 	senderName := mx.senderName(ctx, sender)
+	historical = historical || mx.oldPost(ctx, roomID, ts)
 	msgID := MessageIDFromEvent(evtID)
 	if evtType != event.EventMessage && evtType != event.EventSticker && evtType != event.EventUnstablePollStart {
 		if b, ok := ctx.Value(batchKey{}).(*messageBatch); ok {

@@ -39,7 +39,8 @@ export function BoxTag({ box }: { box: Mailbox }) {
 
 /** What is wrong with a mailbox, or null when all is well. */
 export function boxProblem(box: Mailbox, web?: MailWebState): string | null {
-  if (box.state === 'needs_password') return 'Needs a new password'
+  if (box.state === 'needs_password')
+    return box.provider === 'microsoft' ? 'Sign in again' : 'Needs a new password'
   if (box.state === 'offline') return 'Offline'
   if (web?.status === 'signed_out') return 'Sign in again'
   if (web?.status === 'failed') return 'The page did not open'

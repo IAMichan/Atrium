@@ -137,6 +137,10 @@ type MessagePreview struct {
 // account. The other kinds are "dm" and "group".
 const KindStatus = "status"
 
+// KindChannel is the kind of a chat in which one party posts and the others follow, such as a
+// channel of WhatsApp or Telegram.
+const KindChannel = "channel"
+
 type Chat struct {
 	ID             string           `json:"id"`
 	AccountID      string           `json:"account_id"`

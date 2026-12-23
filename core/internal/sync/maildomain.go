@@ -565,7 +565,8 @@ func (d *passDomain) begin(ctx context.Context) error {
 	list, err := d.e.Mail.Mailboxes(ctx)
 	d.boxes = map[string]mail.Mailbox{}
 	for _, m := range list {
-		if m.Kind == mail.KindIMAP && !m.Place().OnThisComputer() {
+		// A sign-in at Microsoft is not a password: every computer has its own.
+		if m.Kind == mail.KindIMAP && m.Provider != mail.ProviderMicrosoft && !m.Place().OnThisComputer() {
 			d.boxes[m.Key()] = m
 		}
 	}

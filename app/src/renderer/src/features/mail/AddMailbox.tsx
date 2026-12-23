@@ -1,11 +1,12 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { Mailbox, MailProvider, MailServer, NewMailbox } from '@/api/mail'
+import type { Mailbox, MicrosoftApp, MailProvider, MailServer, NewMailbox } from '@/api/mail'
 import type { AgentRequest } from '@/api/types'
 import { LABEL_COLORS } from '@/lib/labels'
 import { boxColor, emailsIn } from '@/lib/mail'
 import { useStore } from '@/store'
+import { useMicrosoftSignIn } from './microsoft'
 import { Buttons, Modal, closeDialog, errorMessage, useAction } from '../dialogs/kit'
 
 interface Way {
@@ -18,9 +19,15 @@ interface Way {
 
 const WAYS: Way[] = [
   {
+    provider: 'microsoft',
+    title: 'Microsoft 365 or Outlook.com',
+    text: 'You sign in with your own browser, often with one click. Your mail is then in Atrium itself.',
+    web: false,
+  },
+  {
     provider: 'outlook',
-    title: 'Outlook for work or school',
-    text: 'Opens in its own page. You sign in at Microsoft, as in a browser.',
+    title: 'Outlook for work or school, as a web page',
+    text: 'For when your organisation does not allow the way above. You sign in on the page.',
     web: true,
   },
   {
@@ -31,7 +38,7 @@ const WAYS: Way[] = [
   },
   {
     provider: 'outlook-live',
-    title: 'Outlook.com or Hotmail',
+    title: 'Outlook.com or Hotmail, as a web page',
     text: 'Opens in its own page. You sign in at Microsoft, as in a browser.',
     web: true,
   },
@@ -84,6 +91,18 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
   const [shared, setShared] = useState(asked?.session_of ?? '')
   const { busy, error, setError, run } = useAction()
   const finished = useRef(false)
+  const [app, setApp] = useState<MicrosoftApp | null>(null)
+  const [clientId, setClientId] = useState('')
+  const { waiting, signIn, stop } = useMicrosoftSignIn()
+  useEffect(() => {
+    getClient()
+      .mail.microsoft()
+      .then((a) => {
+        setApp(a)
+        if (a.own) setClientId(a.client_id)
+      })
+      .catch(() => undefined)
+  }, [])
 
   const emails = useMemo(() => emailsIn(text), [text])
   const several = emails.length > 1
@@ -113,18 +132,21 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
     }
   }, [first])
 
-  const ways = several ? WAYS.filter((w) => w.web && w.provider !== 'owa') : WAYS
+  const ways = several
+    ? WAYS.filter((w) => (w.web || w.provider === 'microsoft') && w.provider !== 'owa')
+    : WAYS
   const wanted = picked ?? guessed
   const way =
     ways.find((w) => w.provider === wanted) ??
-    (several ? ways.find((w) => w.provider === 'outlook') : undefined)
+    (several
+      ? ways.find((w) => w.provider === (app?.client_id ? 'microsoft' : 'outlook'))
+      : undefined)
   // Once it is clear what this is, the other ways step aside for the fields that matter.
   const listed = way && !choosing ? [way] : ways
-  const signedIn = boxes.filter(
-    (b) => b.kind === 'web' && b.provider === 'outlook' && !b.session_of,
-  )
+  const signedIn = boxes.filter((b) => b.provider === way?.provider && !b.session_of)
 
   const close = (): void => {
+    stop()
     closeDialog()
     if (ask && !finished.current)
       void useStore
@@ -137,22 +159,30 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
     provider: w.provider,
     email,
     name: several ? '' : name.trim(),
-    ...(w.web ? {} : { password }),
+    ...(w.web || w.provider === 'microsoft' ? {} : { password }),
     ...(w.provider === 'imap' ? { username: username.trim(), imap, smtp } : {}),
     ...(w.provider === 'owa' ? { url: url.trim() } : {}),
-    ...(w.provider === 'outlook' && shared ? { session_of: shared } : {}),
+    ...((w.provider === 'outlook' || w.provider === 'microsoft') && shared
+      ? { session_of: shared }
+      : {}),
   })
 
   const submit = (): void => {
     if (emails.length === 0) return setError('Fill in an email address')
     if (!way) return setError('Choose what kind of mailbox this is')
     void run(async () => {
+      if (way.provider === 'microsoft' && clientId.trim() !== (app?.own ? app.client_id : ''))
+        setApp(await getClient().mail.setMicrosoft(clientId))
       const added: Mailbox[] = []
       const failed: string[] = []
       let problem: unknown
       for (const email of emails) {
         try {
-          const box = await getClient().mail.add(bodyFor(email, way))
+          const box =
+            way.provider === 'microsoft' && !shared
+              ? await signIn({ email, name: several ? '' : name.trim() })
+              : await getClient().mail.add(bodyFor(email, way))
+          if (!box) return // stopped waiting for the browser
           const color = freeColor()
           useStore.getState().mailboxAdded({ ...box, color })
           // A colour of its own tells ten mailboxes apart. Without it they work just as well.
@@ -239,7 +269,7 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
         <Buttons
           onClose={close}
           label={several ? `Add ${emails.length} mailboxes` : 'Add mailbox'}
-          busyLabel="Checking…"
+          busyLabel={waiting ? 'Waiting for your browser…' : 'Checking…'}
           busy={busy}
           disabled={emails.length === 0 || !way}
         />
@@ -265,7 +295,9 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
             e.currentTarget.form?.requestSubmit()
           }}
         />
-        <span className="dlg-meta">Several web mailboxes at once? Paste one address per line.</span>
+        <span className="dlg-meta">
+          Several Microsoft or web mailboxes at once? Paste one address per line.
+        </span>
       </label>
 
       {emails.length > 0 && (
@@ -278,6 +310,7 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
                 checked={way?.provider === w.provider}
                 onChange={() => {
                   setPicked(w.provider)
+                  setShared('')
                   setChoosing(false)
                   setError(null)
                 }}
@@ -368,7 +401,31 @@ export function AddMailbox({ ask }: { ask?: AgentRequest }) {
         </label>
       )}
 
-      {way?.provider === 'outlook' && signedIn.length > 0 && (
+      {way?.provider === 'microsoft' && (
+        <p className="dlg-note" role="status">
+          {waiting
+            ? 'Finish signing in on the page in your browser. Atrium goes on by itself.'
+            : 'Atrium opens the page of Microsoft in your browser. It never sees your password, and you can take the access back at Microsoft at any time.'}
+        </p>
+      )}
+      {way?.provider === 'microsoft' && app && (app.own || !app.client_id) && (
+        <label className="mail-form-field">
+          <span className="dlg-label">Client ID of the app registration</span>
+          <input
+            className="input"
+            value={clientId}
+            placeholder="01234567-89ab-cdef-0123-456789abcdef"
+            spellCheck={false}
+            onChange={(e) => setClientId(e.target.value)}
+          />
+          <span className="dlg-meta">
+            This version of Atrium has none built in. An administrator makes one at Microsoft Entra:
+            a public app for desktop with http://localhost as its address.
+          </span>
+        </label>
+      )}
+
+      {(way?.provider === 'outlook' || way?.provider === 'microsoft') && signedIn.length > 0 && (
         <label className="mail-form-field">
           <span className="dlg-label">Sign-in</span>
           <select

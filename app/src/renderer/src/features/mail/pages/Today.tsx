@@ -239,7 +239,13 @@ function Trouble({
           : attempt(getClient().mail.reconnect(t.mailbox_id))
       }
     >
-      <span className="mail-line-time">{password ? 'Give a new password' : 'Connect again'}</span>
+      <span className="mail-line-time">
+        {!password
+          ? 'Connect again'
+          : box?.provider === 'microsoft'
+            ? 'Sign in'
+            : 'Give a new password'}
+      </span>
     </Line>
   )
 }

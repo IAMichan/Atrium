@@ -197,7 +197,14 @@ describe('filterConversations', () => {
       .sort()
 
   it('all: everything except archived, low priority, requests and snoozed', () => {
-    expect(run('all')).toEqual(['channel', 'dm-answered', 'dm-unread', 'group', 'muted'])
+    expect(run('all')).toEqual(['dm-answered', 'dm-unread', 'group', 'muted'])
+  })
+
+  it('channels: in their own list, and with the rest only for who wants that', () => {
+    expect(run('channels')).toEqual(['channel'])
+    expect(run('channels', { network: 'telegram' })).toEqual([])
+    expect(run('all', { network: 'whatsapp' })).not.toContain('channel')
+    expect(run('all', { channelsInInbox: true })).toContain('channel')
   })
 
   it('unread: only chats with unread messages, muted ones included', () => {
@@ -206,7 +213,7 @@ describe('filterConversations', () => {
 
   it('people and groups split by kind', () => {
     expect(run('people')).toEqual(['dm-answered', 'dm-unread', 'muted'])
-    expect(run('groups')).toEqual(['channel', 'group'])
+    expect(run('groups')).toEqual(['group'])
   })
 
   it('unanswered: direct chats whose last message is not mine', () => {
@@ -293,7 +300,7 @@ describe('filterConversations', () => {
   })
 
   it('a conversation never appears in two exclusive tabs', () => {
-    const tabs: InboxTab[] = ['all', 'later', 'low', 'requests', 'archived']
+    const tabs: InboxTab[] = ['all', 'channels', 'later', 'low', 'requests', 'archived']
     const conversations = buildConversations(chats, {}, NOW)
     for (const c of conversations) {
       const hits = tabs.filter((tab) => filterConversations([c], filterFor(tab)).length > 0)

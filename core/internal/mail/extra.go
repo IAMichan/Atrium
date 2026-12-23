@@ -145,6 +145,10 @@ CREATE TABLE IF NOT EXISTS templates (
 	subject TEXT NOT NULL,
 	text TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+) WITHOUT ROWID;
 UPDATE messages SET sort = date WHERE sort = 0;
 UPDATE outbox SET state = 'unsure' WHERE state = 'sending';
 `

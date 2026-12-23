@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { getClient } from '@/api/session'
 import type { SyncMailSignIn, SyncStatus } from '@/api/types'
 import { useStore } from '@/store'
+import { MicrosoftAgain } from '../mail/microsoft'
 import { Row, Switch } from '../settings-parts/kit'
 import { syncError } from './forms'
 import { passwordGoesTo } from './mailSignIns'
@@ -53,6 +54,7 @@ export function MailPasswords({ status }: { status: SyncStatus }) {
 
 /** A mailbox that is here through sync and still needs the person once. */
 export function MailSignInRow({ box }: { box: SyncMailSignIn }) {
+  if (box.provider === 'microsoft') return <MicrosoftRow box={box} />
   return box.kind === 'web' ? <WebRow box={box} /> : <PasswordRow box={box} />
 }
 
@@ -88,6 +90,17 @@ function WebRow({ box }: { box: SyncMailSignIn }) {
         >
           Open
         </button>
+      </div>
+    </div>
+  )
+}
+
+function MicrosoftRow({ box }: { box: SyncMailSignIn }) {
+  return (
+    <div className="srow stacked">
+      <BoxText box={box}>Sign in once at Microsoft, in your browser.</BoxText>
+      <div className="sync-actions">
+        <MicrosoftAgain id={box.id} onDone={() => void refreshSyncStatus()} />
       </div>
     </div>
   )

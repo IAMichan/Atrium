@@ -17,6 +17,7 @@ import {
   ListFilter,
   MailOpen,
   MapPin,
+  Megaphone,
   Mic,
   MoreHorizontal,
   Pin,
@@ -86,6 +87,7 @@ const TABS: { id: InboxTab; label: string }[] = [
 
 const MORE: { id: InboxTab; label: string; icon: LucideIcon }[] = [
   { id: 'groups', label: 'Groups', icon: Users },
+  { id: 'channels', label: 'Channels', icon: Megaphone },
   { id: 'drafts', label: 'Drafts', icon: PenLine },
   { id: 'unanswered', label: 'Unanswered', icon: Reply },
   { id: 'low', label: 'Low priority', icon: ArrowDownToLine },
@@ -99,6 +101,7 @@ const TITLES: Record<InboxTab, string> = {
   later: 'Later',
   people: 'People',
   groups: 'Groups',
+  channels: 'Channels',
   drafts: 'Drafts',
   unanswered: 'Unanswered',
   low: 'Low priority',
@@ -115,6 +118,10 @@ const EMPTY: Record<InboxTab, { title: string; text: string }> = {
   },
   people: { title: 'No people yet', text: 'Direct chats show up here, one row per person.' },
   groups: { title: 'No groups yet', text: 'Group chats show up here.' },
+  channels: {
+    title: 'No channels yet',
+    text: 'Channels you follow on WhatsApp or Telegram show up here.',
+  },
   drafts: { title: 'No drafts', text: 'Messages you started but did not send show up here.' },
   unanswered: {
     title: 'Everyone has an answer',
@@ -159,6 +166,7 @@ export function Inbox() {
   // Which chats have a draft, not what it says: typing must not render the inbox.
   const draftKeys = useStore((s) => Object.keys(s.drafts).join('\n'))
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
+  const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
   const noAccounts = useStore((s) => Object.keys(s.accounts).length === 0)
   const { setTab, setPaletteOpen, loadAll, setNetworkFilter, setLabelFilter } = useStore.getState()
   const all = useAllConversations()
@@ -175,6 +183,8 @@ export function Inbox() {
     const hidden = networkFilter || labelFilter ? [] : hiddenAccounts
     for (const c of all) {
       if (isHidden(c, hidden)) continue
+      // A channel counts in its own list, not in that of the chats.
+      if (!channelsInInbox && (c.kind === 'channel') !== (tab === 'channels')) continue
       const waiting = c.unread > 0 && c.snoozedUntil === null
       if (waiting && !c.archived && !c.muted) out.unread += 1
       if (networkFilter && !c.networks.includes(networkFilter)) continue
@@ -188,7 +198,16 @@ export function Inbox() {
       }
     }
     return out
-  }, [all, draftKeys, networkFilter, accountFilter, labelFilter, hiddenAccounts])
+  }, [
+    all,
+    draftKeys,
+    networkFilter,
+    accountFilter,
+    labelFilter,
+    hiddenAccounts,
+    channelsInInbox,
+    tab,
+  ])
   const { unread } = counts
 
   const items = useMemo<Item[]>(() => {
@@ -450,7 +469,9 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
     low: counts.low,
     drafts: counts.drafts,
   }
-  const canTidy = ['all', 'unread', 'people', 'groups', 'unanswered', 'low'].includes(tab)
+  const canTidy = ['all', 'unread', 'people', 'groups', 'channels', 'unanswered', 'low'].includes(
+    tab,
+  )
   return (
     <Popover
       label="More filters"

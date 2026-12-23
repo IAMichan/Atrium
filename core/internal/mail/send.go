@@ -201,6 +201,17 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 		s.followSent(ctx, c)
 		return nil
 	}
+	if c.box.Provider == ProviderMicrosoft {
+		err := s.sendMicrosoft(ctx, c)
+		if isMissingSecret(err) {
+			return ErrPassword
+		}
+		if err != nil {
+			return err
+		}
+		s.sent(ctx, c)
+		return nil
+	}
 	password, err := s.secrets.get(c.box.ID, c.box.SecretIn)
 	if isMissingSecret(err) {
 		return ErrPassword
@@ -224,13 +235,16 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 		return errUnsure
 	}
 	_ = sc.Quit()
+	s.sent(ctx, c)
+	return nil
+}
 
-	// It is sent. What follows is housekeeping, and must not make it look as if it failed.
+// sent does the housekeeping after a mail went out, which must not make it look as if it failed.
+func (s *Service) sent(ctx context.Context, c *composed) {
 	s.keepSent(context.WithoutCancel(ctx), c)
 	s.nudge()
 	s.followSent(context.WithoutCancel(ctx), c)
 	s.background(func(ctx context.Context) { s.afterSend(ctx, c) })
-	return nil
 }
 
 // followSent starts the reminder that was asked for with a mail.
@@ -267,7 +281,7 @@ func (s *Service) afterSend(ctx context.Context, c *composed) {
 			}
 			s.publishChanged(from.MailboxID, from.ID)
 		}
-		if c.box.Provider != ProviderGmail {
+		if !ownCopy(c.box.Provider) {
 			return nil
 		}
 		f, err := s.db.folderByRole(ctx, c.box.ID, RoleSent)

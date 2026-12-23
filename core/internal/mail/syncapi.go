@@ -220,9 +220,9 @@ func moveOwn(ctx context.Context, tx *sql.Tx, from, to string, folders []Folder)
 // canShare says whether a web mailbox can use the sign-in of another one.
 func canShare(list []Mailbox, m Mailbox, owner string) error {
 	i := slices.IndexFunc(list, func(o Mailbox) bool { return o.ID == owner })
-	if i < 0 || owner == m.ID || m.Kind != KindWeb || list[i].Kind != KindWeb || list[i].Provider != m.Provider || list[i].SessionOf != "" ||
+	if i < 0 || owner == m.ID || !sharesSignIn(m) || !sharesSignIn(list[i]) || list[i].Provider != m.Provider || list[i].SessionOf != "" ||
 		slices.ContainsFunc(list, func(o Mailbox) bool { return o.SessionOf == m.ID }) {
-		return invalid("Choose a web mailbox of the same kind to share the sign-in with")
+		return invalid("Choose a mailbox of the same kind to share the sign-in with")
 	}
 	return nil
 }
@@ -325,7 +325,7 @@ func (s *Service) SetSyncedPassword(ctx context.Context, id string, at Place, pa
 	if err != nil {
 		return err
 	}
-	if m.Kind != KindIMAP || !m.Place().Equal(at) || at.OnThisComputer() {
+	if m.Kind != KindIMAP || m.Provider == ProviderMicrosoft || !m.Place().Equal(at) || at.OnThisComputer() {
 		return invalid("That password is for another server")
 	}
 	if clean, err := cleanPassword(m.Provider, password); err != nil || clean != password {

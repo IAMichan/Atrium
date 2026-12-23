@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -144,6 +145,9 @@ func (w *worker) run(ctx context.Context) {
 		pause = min(pause*2, 5*time.Minute)
 		if errors.Is(err, ErrPassword) || errors.Is(err, errNoSecret) {
 			// Trying again with the same password gets accounts blocked.
+			if w.box.Provider == ProviderMicrosoft {
+				err = errors.New("Sign in at Microsoft again")
+			}
 			w.setState(StateNeedsPassword, sentence(err))
 			wait = nil
 		} else {
@@ -164,10 +168,13 @@ func (w *worker) run(ctx context.Context) {
 var errNoSecret = errors.New("Atrium has no password for this mailbox on this computer; fill it in")
 
 func (w *worker) session(ctx context.Context) error {
-	password, err := w.s.secrets.get(w.box.ID, w.box.SecretIn)
+	password, err := w.s.credential(ctx, &w.box, scopeIMAP)
 	if err != nil {
 		if isMissingSecret(err) {
 			return errNoSecret
+		}
+		if w.box.Provider == ProviderMicrosoft {
+			return err
 		}
 		return fmt.Errorf("the password could not be read from the keychain: %w", err)
 	}
@@ -189,6 +196,11 @@ func (w *worker) session(ctx context.Context) error {
 		},
 	})
 	if err != nil {
+		if w.box.Provider == ProviderMicrosoft && errors.Is(err, ErrPassword) {
+			// The sign-in is fine, or there would be no token. A new token is asked for next time.
+			w.s.tokens.forget(cmp.Or(w.box.SessionOf, w.box.ID))
+			return errors.New("Microsoft does not open this mailbox for Atrium right now")
+		}
 		return err
 	}
 	step := func(fn func() error) error { return guarded(ctx, opTimeout, w.c.Close, fn) }

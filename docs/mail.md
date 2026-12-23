@@ -2,13 +2,26 @@
 
 Atrium shows your mail next to your chats. There are two kinds of mailbox, and you can mix as many of both as you like (up to 50).
 
-| | Gmail and IMAP | Web mailbox |
+| | Microsoft, Gmail and IMAP | Web mailbox |
 | --- | --- | --- |
-| For | Gmail, iCloud, Fastmail, your own domain | Outlook for work or school, outlook.com, Gmail on the web, your own Exchange server |
-| Sign in | App password or password | On the page of the provider, as in a browser |
+| For | Microsoft 365, outlook.com, Gmail, iCloud, Fastmail, your own domain | Outlook for work or school, outlook.com, Gmail on the web, your own Exchange server |
+| Sign in | Microsoft: in your own browser. Others: app password or password | On the page of the provider, as in a browser |
 | Where you read | In Atrium | In the web page of that mailbox, inside Atrium |
 | In the one inbox, Today and search | All mail that is on this computer | The newest mail of its inbox; a click opens it in its page |
 | Search over all mailboxes, offline | Yes | No |
+
+## Microsoft 365 and Outlook.com
+
+Choose **Microsoft 365 or Outlook.com** when you add the mailbox. Your own browser opens the page of Microsoft, where you often are signed in already and where your password manager and passkeys work. After that the mail is in Atrium itself, like Gmail: one inbox, search, offline, files and rules. It works the same on Windows, Mac and Linux, without Outlook.
+
+- **Atrium never sees your password.** Microsoft gives it a key for your mail only, which is in the keychain of your system. Take it back at [myapps.microsoft.com](https://myapps.microsoft.com) or, for a personal account, [account.live.com/consent/Manage](https://account.live.com/consent/Manage).
+- **What it asks for:** reading and changing your mail (IMAP), and sending mail.
+- **Shared mailboxes** open with the account that has access. No second sign-in.
+- **Your organisation can say no.** Some want an administrator to approve every app, or have IMAP off. Atrium then says so; add the mailbox as a web page instead, see below.
+- **Large files.** A mail of more than about 2 MB goes over SMTP, which many organisations have switched off. Atrium says so when that happens.
+- **Every computer signs in by itself.** With sync your mailboxes come along, not their sign-in.
+
+Atrium needs a registration at Microsoft for this. A version without one asks for a client ID: an administrator makes it in Microsoft Entra, App registrations, with any organisation and personal accounts, the platform "Mobile and desktop applications" and `http://localhost` as redirect address. There is no secret. The permissions are the delegated `IMAP.AccessAsUser.All` and `SMTP.Send` of Office 365 Exchange Online, and `Mail.Send`, `offline_access`, `openid`, `profile` and `email` of Microsoft Graph.
 
 ## Outlook without an app registration
 
@@ -31,7 +44,7 @@ Some schools and companies turn app passwords off. Use **Gmail on the web** ther
 
 ## What you can do with it
 
-All of this is for Gmail and IMAP mailboxes. A web mailbox has the functions of its provider. Its newest mail is in **All inboxes** and **Today** with the rest, also the part that Outlook calls Other. From there you can open, archive, trash, and mark it as read or unread; Atrium does that in the page, which takes a few seconds for each. Also search on the server looks in the web mailboxes too.
+All of this is for Microsoft, Gmail and IMAP mailboxes. A web mailbox has the functions of its provider. Its newest mail is in **All inboxes** and **Today** with the rest, also the part that Outlook calls Other. From there you can open, archive, trash, and mark it as read or unread; Atrium does that in the page, which takes a few seconds for each. Also search on the server looks in the web mailboxes too.
 
 - **Today.** The first page: unread mail from people, newsletters as one line, who did not answer you, what goes out today and what needs you.
 - **Send later.** The arrow next to Send has a few times, or type one: "friday 9am", "over 2 uur". The mail waits in the outbox, where you can change, send or cancel it. Atrium has to be open at that time; otherwise the mail goes out at the next start. When the connection breaks while a mail is being sent, nobody knows whether it arrived. Atrium then says so and never sends it again by itself.

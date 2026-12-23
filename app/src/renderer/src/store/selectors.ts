@@ -53,7 +53,7 @@ export function inboxFilter(
   state: Pick<
     AppState,
     'tab' | 'networkFilter' | 'accountFilter' | 'labelFilter' | 'labels' | 'drafts'
-  > & { prefs: Pick<AppState['prefs'], 'hiddenAccounts'> },
+  > & { prefs: Pick<AppState['prefs'], 'hiddenAccounts' | 'channelsInInbox'> },
   now: number,
 ): InboxFilter {
   return {
@@ -62,6 +62,7 @@ export function inboxFilter(
     account: state.accountFilter,
     label: state.labelFilter,
     hidden: state.prefs.hiddenAccounts,
+    channelsInInbox: state.prefs.channelsInInbox,
     labels: state.labels,
     drafts: state.drafts,
     now,

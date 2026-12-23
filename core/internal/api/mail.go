@@ -73,6 +73,30 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 	route("GET /v1/mail/guess", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Mail.Guess(r.Context(), r.URL.Query().Get("email"))
 	})
+	route("GET /v1/mail/microsoft", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.MicrosoftApp(r.Context()) })
+	route("PUT /v1/mail/microsoft", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			ClientID string `json:"client_id"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.Mail.SetMicrosoftApp(r.Context(), in.ClientID)
+	})
+	route("POST /v1/mail/microsoft/sign-ins", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in mail.SignInAsk
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.Mail.StartSignIn(r.Context(), in)
+	})
+	route("GET /v1/mail/microsoft/sign-ins/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.SignInState(r.PathValue("id"))
+	})
+	route("DELETE /v1/mail/microsoft/sign-ins/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		s.Mail.CancelSignIn(r.PathValue("id"))
+		return nil, nil
+	})
 	route("GET /v1/mail/messages", s.listMail)
 	route("POST /v1/mail/refresh", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, s.Mail.Refresh(r.Context(), mailQuery(r))

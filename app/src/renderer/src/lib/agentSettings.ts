@@ -207,6 +207,9 @@ const APP: Record<AppName, Setting<any>> = {
   accountPhotos: onOff(
     'With several accounts on a network, show the profile photo of each in the side bar instead of a letter.',
   ),
+  channelsInInbox: onOff(
+    'Show channels, such as those of WhatsApp, among the other chats, with notifications, instead of only in their own list.',
+  ),
   clock: oneOf('Clock with 12 or 24 hours.', 'system', '12', '24'),
   inboxWidth: width,
   panelSide: oneOf('Side of the details panel.', 'right', 'left'),

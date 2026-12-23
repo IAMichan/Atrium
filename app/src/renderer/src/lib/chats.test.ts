@@ -12,6 +12,7 @@ const base = (patch: Partial<NotifyContext> = {}, msg: Partial<Message> = {}): N
   now: NOW,
   windowFocused: false,
   enabled: true,
+  channels: false,
   labels: {},
   ...patch,
 })
@@ -52,6 +53,7 @@ describe('shouldNotify', () => {
     ['the chat is low priority', { chat: chat('c1', { low_priority: true }) }],
     ['the chat is archived', { chat: chat('c1', { archived: true }) }],
     ['the chat is muted', { chat: chat('c1', { muted_until: -1 }) }],
+    ['the chat is a channel', { chat: chat('c1', { kind: 'channel' }) }],
     ['only mentions count and there is none', { chat: chat('c1', { mentions_only: true }) }],
   ])('stays quiet when %s', (_why, patch, msg) => {
     expect(shouldNotify(base(patch, msg))).toBe(false)
@@ -90,6 +92,12 @@ describe('unreadBadgeTotal', () => {
       other: label('other'),
     }
     expect(unreadBadgeTotal(chats, labels, NOW)).toBe(3)
+  })
+
+  it('counts a channel only for who has them among the chats', () => {
+    const c = chat('a', { kind: 'channel', unread_count: 2 })
+    expect(unreadBadgeTotal([c], {}, NOW)).toBe(0)
+    expect(unreadBadgeTotal([c], {}, NOW, true)).toBe(2)
   })
 
   it('is zero for nothing', () => {

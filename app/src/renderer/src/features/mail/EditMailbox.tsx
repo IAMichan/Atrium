@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import { LABEL_COLORS } from '@/lib/labels'
 import { boxColor } from '@/lib/mail'
 import { useStore } from '@/store'
+import { MicrosoftAgain } from './microsoft'
 import { Buttons, Modal, closeDialog, useAction } from '../dialogs/kit'
 
 export function confirmRemoveMailbox(box: Mailbox): void {
@@ -108,7 +109,13 @@ function Form({ box }: { box: Mailbox }) {
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
         Notify me about new mail
       </label>
-      {box.kind === 'imap' && (
+      {box.provider === 'microsoft' && (
+        <div className="mail-form-field">
+          <span className="dlg-label">Sign-in at Microsoft</span>
+          <MicrosoftAgain id={box.id} onDone={closeDialog} />
+        </div>
+      )}
+      {box.kind === 'imap' && box.provider !== 'microsoft' && (
         <label className="mail-form-field">
           <span className="dlg-label">
             {box.provider === 'gmail' ? 'New app password' : 'New password'}

@@ -30,6 +30,7 @@ const (
 const (
 	ProviderGmail       = "gmail"        // IMAP with an app password
 	ProviderIMAP        = "imap"         // any other IMAP server
+	ProviderMicrosoft   = "microsoft"    // Microsoft 365 or outlook.com, signed in with the browser, see microsoft.go
 	ProviderOutlook     = "outlook"      // Microsoft 365 for work or school, on the web
 	ProviderOutlookLive = "outlook-live" // outlook.com and hotmail, on the web
 	ProviderGmailWeb    = "gmail-web"    // Gmail on the web
@@ -102,7 +103,8 @@ type Mailbox struct {
 
 	// URL is the page of a web mailbox.
 	URL string `json:"url,omitempty"`
-	// SessionOf is the web mailbox whose sign-in this one uses: a shared mailbox.
+	// SessionOf is the mailbox whose sign-in this one uses: a shared mailbox. Only for web mailboxes
+	// and those of Microsoft.
 	SessionOf string `json:"session_of,omitempty"`
 
 	// Notify says whether new mail makes a notification.
@@ -328,6 +330,9 @@ func webURL(n New) (string, error) {
 	}
 	return home, nil
 }
+
+// ownCopy says whether a provider puts sent mail in its folder by itself.
+func ownCopy(provider string) bool { return provider == ProviderGmail || provider == ProviderMicrosoft }
 
 func clip(s string, max int) string {
 	r := []rune(s)

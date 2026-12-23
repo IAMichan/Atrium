@@ -76,6 +76,13 @@ export function NotificationSettings() {
           disabled={!prefs.notifications}
           onChange={(v) => setPref('notificationPreview', v)}
         />
+        <Switch
+          id="channels"
+          title="Channels among your chats"
+          hint="Shows channels you follow in All chats and notifies you about them. Off: they are only in their own list."
+          checked={prefs.channelsInInbox}
+          onChange={(v) => setPref('channelsInInbox', v)}
+        />
       </Group>
       <Group title="Sound">
         <Row id="sound" title="Sound for new messages" hint="Click a sound to hear it.">

@@ -65,6 +65,10 @@ type Service struct {
 	nudged chan struct{}
 	wg     sync.WaitGroup // what Close waits for
 	people knownPeople
+
+	microsoft microsoft
+	tokens    tokens
+	signIns   signIns
 }
 
 // Open opens the mail database. Nothing connects before Start.
@@ -81,7 +85,8 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo, rich: o.Rich,
 		secrets: &secrets{file: filepath.Join(o.Dir, "mail-passwords.json")},
 		workers: map[string]*worker{}, web: map[string]string{},
-		busy: map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
+		microsoft: microsoftNow,
+		busy:      map[string]bool{}, looked: map[string]bool{}, nudged: make(chan struct{}, 1),
 	}
 	s.jobs = newJobs(func(j Job) { o.Hub.Publish("mail.job", j) })
 	return s, nil
@@ -347,6 +352,10 @@ func prepare(n New) (Mailbox, error) {
 	switch n.Provider {
 	case ProviderGmail:
 		m.IMAP, m.SMTP = &Server{"imap.gmail.com", 993, SecurityTLS}, &Server{"smtp.gmail.com", 465, SecurityTLS}
+	case ProviderMicrosoft:
+		in, out := microsoftIMAP, microsoftSMTP
+		m.IMAP, m.SMTP = &in, &out
+		m.SessionOf = n.SessionOf
 	case ProviderIMAP:
 		if n.IMAP == nil || n.SMTP == nil {
 			return m, invalid("Fill in the servers for incoming and outgoing mail")
@@ -383,28 +392,30 @@ func (s *Service) Add(ctx context.Context, n New) (*Mailbox, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = s.free(ctx, m); err != nil {
+		return nil, err
+	}
 	list, err := s.db.mailboxes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(list) >= maxMailboxes {
-		return nil, invalid("Atrium holds at most %d mailboxes", maxMailboxes)
-	}
-	for _, have := range list {
-		if have.Kind == m.Kind && strings.EqualFold(have.Email, m.Email) && have.URL == m.URL {
-			return nil, ErrDuplicate
-		}
-	}
 	if m.SessionOf != "" {
 		i := slices.IndexFunc(list, func(o Mailbox) bool { return o.ID == m.SessionOf })
-		if i < 0 || list[i].Kind != KindWeb || list[i].Provider != m.Provider || m.Kind != KindWeb {
-			return nil, invalid("Choose a web mailbox of the same kind to share the sign-in with")
+		if i < 0 || list[i].Provider != m.Provider || !sharesSignIn(m) {
+			return nil, invalid("Choose a mailbox of the same kind to share the sign-in with")
 		}
 		if list[i].SessionOf != "" {
 			m.SessionOf = list[i].SessionOf // always the one that has the sign-in
 		}
 	}
-	if m.Kind == KindIMAP && !s.demo {
+	if m.Provider == ProviderMicrosoft && !s.demo {
+		if m.SessionOf == "" {
+			return nil, invalid("Sign in at Microsoft in your browser to add this mailbox")
+		}
+		if err = s.addShared(ctx, &m); err != nil {
+			return nil, err
+		}
+	} else if m.Kind == KindIMAP && !s.demo {
 		password, err := cleanPassword(m.Provider, n.Password)
 		if err != nil {
 			return nil, err
@@ -427,6 +438,26 @@ func (s *Service) Add(ctx context.Context, n New) (*Mailbox, error) {
 	s.publishMailbox(m.ID)
 	return &m, nil
 }
+
+// free says whether there is room for a mailbox, and whether it is not there yet.
+func (s *Service) free(ctx context.Context, m Mailbox) error {
+	list, err := s.db.mailboxes(ctx)
+	if err != nil {
+		return err
+	}
+	if len(list) >= maxMailboxes {
+		return invalid("Atrium holds at most %d mailboxes", maxMailboxes)
+	}
+	for _, have := range list {
+		if have.Kind == m.Kind && strings.EqualFold(have.Email, m.Email) && have.URL == m.URL {
+			return ErrDuplicate
+		}
+	}
+	return nil
+}
+
+// sharesSignIn says whether a mailbox can use the sign-in of another one.
+func sharesSignIn(m Mailbox) bool { return m.Kind == KindWeb || m.Provider == ProviderMicrosoft }
 
 // check signs in to both servers, so that a mistake shows while the person is still at the form.
 func check(ctx context.Context, m *Mailbox, password string) error {
@@ -475,6 +506,9 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (*Mailbox, err
 	}
 	if p.Notify != nil {
 		m.Notify = *p.Notify
+	}
+	if p.Password != nil && m.Provider == ProviderMicrosoft {
+		return nil, invalid("This mailbox has no password; sign in at Microsoft again")
 	}
 	if p.Password != nil && m.Kind == KindIMAP && !s.demo {
 		password, err := cleanPassword(m.Provider, *p.Password)
@@ -563,6 +597,7 @@ func (s *Service) Drop(ctx context.Context, id string) error {
 		}
 	}
 	s.stopWorker(id)
+	s.tokens.forget(id)
 	if err = s.secrets.remove(id, m.SecretIn); err != nil {
 		s.log.Warn().Err(err).Msg("A password stayed in the keychain")
 	}

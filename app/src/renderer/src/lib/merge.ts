@@ -48,6 +48,7 @@ export type InboxTab =
   | 'later'
   | 'people'
   | 'groups'
+  | 'channels'
   | 'drafts'
   | 'unanswered'
   | 'low'
@@ -62,6 +63,8 @@ export interface InboxFilter {
   label: string | null
   /** Accounts that only show in their own inbox. */
   hidden?: readonly string[]
+  /** Channels are in the inbox with everything else, instead of only in their own list. */
+  channelsInInbox?: boolean
   labels: Record<string, Label>
   drafts: Record<string, Draft>
   now: number
@@ -234,6 +237,8 @@ export function filterConversations(
     if (c.snoozedUntil !== null) return false
     if (tab === 'low') return c.lowPriority
     if (label) return tab !== 'unread' || c.unread > 0
+    if (tab === 'channels') return c.kind === 'channel'
+    if (c.kind === 'channel' && !filter.channelsInInbox) return false
     if (c.lowPriority || isTuckedAway(c, filter)) return false
     switch (tab) {
       case 'unread':
@@ -241,7 +246,7 @@ export function filterConversations(
       case 'people':
         return c.kind === 'dm'
       case 'groups':
-        return c.kind !== 'dm'
+        return c.kind !== 'dm' && c.kind !== 'channel'
       case 'unanswered':
         return c.kind === 'dm' && !!c.lastMessage && !c.lastMessage.is_me
       default:

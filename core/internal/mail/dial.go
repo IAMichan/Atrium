@@ -77,6 +77,9 @@ func dialIMAP(ctx context.Context, m *Mailbox, password string, options *imapcli
 		if err := c.WaitGreeting(); err != nil {
 			return err
 		}
+		if m.Provider == ProviderMicrosoft {
+			return refusedLogin(c.Authenticate(xoauth2{m.Username, password}))
+		}
 		return login(c, m.Username, password)
 	})
 	if err != nil {
@@ -101,6 +104,11 @@ func login(c *imapclient.Client, username, password string) error {
 	} else {
 		err = c.Login(username, password).Wait()
 	}
+	return refusedLogin(err)
+}
+
+// refusedLogin tells a wrong password from a server that has a problem.
+func refusedLogin(err error) error {
 	var refused *imap.Error
 	if errors.As(err, &refused) {
 		// A server that is busy or being repaired says so with another code: that is no wrong password.
@@ -133,6 +141,14 @@ func dialSMTP(ctx context.Context, m *Mailbox, password string) (*smtp.Client, e
 			}
 		default:
 			c = smtp.NewClient(conn)
+		}
+		if m.Provider == ProviderMicrosoft {
+			err := c.Auth(xoauth2{m.Username, password})
+			var refused *smtp.SMTPError
+			if errors.As(err, &refused) && refused.Code >= 500 {
+				return ErrPassword
+			}
+			return err
 		}
 		if ok, _ := c.Extension("AUTH"); !ok {
 			if m.SMTP.Security == SecurityNone {

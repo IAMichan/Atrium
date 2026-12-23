@@ -346,7 +346,7 @@ func (s *Service) reminded(r *model.Reminder) {
 // loud says whether a chat may ask for attention: the same rules as for a notification.
 func (s *Service) loud(ctx context.Context, c *model.Chat) bool {
 	now := s.now()
-	if c.Kind == model.KindStatus || c.Request || c.Blocked || c.LowPriority || c.Archived ||
+	if c.Kind == model.KindStatus || c.Kind == model.KindChannel || c.Request || c.Blocked || c.LowPriority || c.Archived ||
 		c.MutedUntil == -1 || c.MutedUntil > now.UnixMilli() || c.MentionsOnly && c.Mentions == 0 {
 		return false
 	}

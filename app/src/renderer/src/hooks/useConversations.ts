@@ -49,6 +49,7 @@ export function useVisibleConversations(all: Conversation[]): Conversation[] {
   const labelFilter = useStore((s) => s.labelFilter)
   const labels = useStore((s) => s.labels)
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
+  const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
   // Only the drafts tab filters on them; a letter typed in the composer changes nothing here.
   const drafts = useStore((s) => (s.tab === 'drafts' ? s.drafts : NO_DRAFTS))
   const now = useNow()
@@ -64,12 +65,23 @@ export function useVisibleConversations(all: Conversation[]): Conversation[] {
             labelFilter,
             labels,
             drafts,
-            prefs: { hiddenAccounts },
+            prefs: { hiddenAccounts, channelsInInbox },
           },
           now,
         ),
       ),
-    [all, tab, networkFilter, accountFilter, labelFilter, labels, drafts, hiddenAccounts, now],
+    [
+      all,
+      tab,
+      networkFilter,
+      accountFilter,
+      labelFilter,
+      labels,
+      drafts,
+      hiddenAccounts,
+      channelsInInbox,
+      now,
+    ],
   )
 }
 

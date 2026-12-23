@@ -519,6 +519,7 @@ const SHOW: [string, string, Parameters<AppState['setTab']>[0], HotkeyId?][] = [
   ['later', 'Show chats for later', 'later', 'showLater'],
   ['people', 'Show people', 'people', 'showPeople'],
   ['groups', 'Show groups', 'groups'],
+  ['channels', 'Show channels', 'channels'],
   ['drafts', 'Show drafts', 'drafts'],
   ['unanswered', 'Show unanswered chats', 'unanswered'],
   ['low', 'Show low priority chats', 'low'],

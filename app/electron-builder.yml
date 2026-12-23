@@ -44,6 +44,10 @@ protocols:
     schemes: [mailto]
     role: Viewer
 
+# The older runtime needs libfuse2, which Arch, Fedora and new Ubuntu versions no longer have.
+toolsets:
+  appimage: 1.0.3
+
 asar: true
 # Fuses are flipped when the app is packed. The app never runs as a plain Node program, never
 # honours NODE_OPTIONS or --inspect, checks its asar and loads code only from it.

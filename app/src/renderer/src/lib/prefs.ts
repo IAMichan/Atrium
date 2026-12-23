@@ -91,6 +91,8 @@ export interface Prefs {
   chats: Record<string, ChatPrefs>
   /** Accounts whose chats stay out of All chats and show only when you open their own inbox. */
   hiddenAccounts: string[]
+  /** Channels are among the other chats, and may notify, instead of only in their own list. */
+  channelsInInbox: boolean
 
   /** Seconds to take back a message before it goes out. */
   undoSend: number
@@ -174,6 +176,7 @@ export const defaultPrefs: Prefs = {
   mirror: false,
   chats: {},
   hiddenAccounts: [],
+  channelsInInbox: false,
   undoSend: 0,
   snippets: [],
   hotkeys: {},

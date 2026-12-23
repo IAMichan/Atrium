@@ -16,9 +16,9 @@ const (
 	keepCopy  = 60 * 24 * time.Hour
 )
 
-// keepSent stores the copy. Gmail makes one by itself.
+// keepSent stores the copy. Gmail and Microsoft make one by themselves.
 func (s *Service) keepSent(ctx context.Context, c *composed) {
-	if c.box.Provider == ProviderGmail {
+	if ownCopy(c.box.Provider) {
 		return
 	}
 	if _, err := s.db.w.ExecContext(ctx, `INSERT INTO sent_copies (id, mailbox_id, message_id, raw, at) VALUES (?, ?, ?, ?, ?)`, newID("c"), c.box.ID, c.messageID, c.raw, time.Now().UnixMilli()); err != nil {
