@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   isValidAccelerator,
@@ -111,10 +111,35 @@ describe('parseSettings', () => {
     expect(parseSettings({ betaUpdates: false }, true).betaUpdates).toBe(false)
     expect(parseSettings({ betaUpdates: true }, false).betaUpdates).toBe(true)
   })
+  it('keeps running in the tray by default on Windows only, and keeps a stored choice', async () => {
+    const platform = vi.spyOn(process, 'platform', 'get')
+    try {
+      for (const [name, tray] of [
+        ['win32', true],
+        ['darwin', false],
+        ['linux', false],
+      ] as const) {
+        platform.mockReturnValue(name)
+        vi.resetModules()
+        const settings = await import('./settings')
+        expect(settings.parseSettings({ betaUpdates: true }).tray, name).toBe(tray)
+        expect(settings.parseSettings({ tray: false }).tray, name).toBe(false)
+        expect(settings.parseSettings({ tray: true }).tray, name).toBe(true)
+      }
+    } finally {
+      platform.mockRestore()
+      vi.resetModules()
+    }
+  })
   it('falls back per field', () => {
     expect(
       parseSettings({ tray: 'yes', openAtLogin: true, globalHotkey: 'banana', proxy: 'nope' }),
-    ).toMatchObject({ tray: false, openAtLogin: true, globalHotkey: '', proxy: '' })
+    ).toMatchObject({
+      tray: DEFAULT_SETTINGS.tray,
+      openAtLogin: true,
+      globalHotkey: '',
+      proxy: '',
+    })
     expect(
       parseSettings({ tray: true, globalHotkey: 'Ctrl+Shift+A', proxy: 'http://p:1' }),
     ).toMatchObject({
