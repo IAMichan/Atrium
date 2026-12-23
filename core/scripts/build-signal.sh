@@ -74,8 +74,10 @@ mkdir -p bin
 go build -trimpath -tags "$tags" -ldflags "$flags" -o bin/atriumd ./cmd/atriumd
 if [ "$goarch" = "$host" ]; then
   ./bin/atriumd --version
-  # Every connector starts, Signal included, and the encryption works on this system.
-  go test -tags "$tags" -ldflags "$flags" -run TestEveryConnectorStarts ./internal/bridges
-  go test -tags "$tags" -ldflags "$flags" go.mau.fi/mautrix-signal/pkg/libsignalgo
+  # Every connector starts, Signal included, and the encryption works on this system. With
+  # -trimpath the packages compiled above are used again; -count=1 because Go does not see it when
+  # only libsignal changed.
+  go test -trimpath -count=1 -tags "$tags" -ldflags "$flags" -run TestEveryConnectorStarts ./internal/bridges
+  go test -trimpath -count=1 -tags "$tags" -ldflags "$flags" go.mau.fi/mautrix-signal/pkg/libsignalgo
 fi
 echo "Done: $core/bin/atriumd"

@@ -29,7 +29,8 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('app/src/main/util/updateFlow.ts'), 'app smoke installers')
   assert.equal(jobs('app/src/main/util/updateFlow.test.ts'), 'app')
   assert.equal(jobs('.github/workflows/build.yml'), 'workflows installers')
-  assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke installers')
+  assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke image installers')
+  assert.equal(jobs('core/scripts/build-signal.sh'), 'core smoke installers')
 })
 test('everything runs when CI itself changes or the changes are unknown', () => {
   const all = 'workflows core app smoke image'

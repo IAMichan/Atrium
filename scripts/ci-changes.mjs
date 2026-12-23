@@ -16,7 +16,7 @@ const IMAGE =
   /^deploy\/(sync|always-on)\/Dockerfile|^core\/(cmd\/atriumd\/alwayson|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
-  /^(\.github\/(workflows\/build\.yml$|actions\/)|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|update-test\.mjs)$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/
+  /^(\.github\/(workflows\/build\.yml$|actions\/)|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|update-test\.mjs)$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/
 const PACKERS =
   /(^|\/)(electron[\w-]*|@electron\/[\w-]+|app-builder[\w-]*|builder-util[\w-]*|dmg-[\w-]+)$/
 
@@ -51,7 +51,7 @@ export function jobsFor(files, packers = false) {
         GO_SETUP.test(f) ||
         ((core(f) || app(f)) && !DOCS.test(f) && !TESTS.test(f) && !TOOLS.test(f)),
     ),
-    image: some((f) => IMAGE.test(f) && !DOCS.test(f) && !TESTS.test(f)),
+    image: some((f) => GO_SETUP.test(f) || (IMAGE.test(f) && !DOCS.test(f) && !TESTS.test(f))),
     installers,
   }
 }

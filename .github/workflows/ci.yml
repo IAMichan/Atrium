@@ -113,25 +113,26 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      - name: Vet
-        run: go vet ./...
       - name: Test
         run: go test ./...
-      - name: Build every command (pure Go)
-        run: go build ./cmd/...
 
-  # Every system the release is built for. This also fills the caches that make the smoke test and
-  # the release builds quick, so the flags must be the same as there.
+  # Every system the release is built for; a pull request does one of each kind. Vet runs here too:
+  # Linux checks the code of the other systems much faster than they do. On main this also fills
+  # the caches that make the smoke test, the image and the release builds quick, so the flags must
+  # be the same as there.
   cross:
     name: build ${{ matrix.target }}
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        target: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+        target: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64", "windows-arm64"]'
+          || '["linux-amd64", "darwin-arm64", "windows-amd64"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,15 +140,49 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: ${{ matrix.target }}
-          save: "true"
-      - name: Build atriumd and atrium-sync
+          save: ${{ github.event_name == 'push' }}
+      - name: Build every command (pure Go)
         working-directory: core
         env:
           CGO_ENABLED: "0"
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p dist
-          GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go build -trimpath -ldflags "-s -w" -o dist/ ./cmd/atriumd ./cmd/atrium-sync
+          GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go build -trimpath -ldflags "-s -w" -o dist/ ./cmd/...
+      - name: Vet
+        if: contains(fromJSON('["linux-amd64", "darwin-arm64", "windows-amd64"]'), matrix.target)
+        working-directory: core
+        env:
+          CGO_ENABLED: "0"
+          TARGET: ${{ matrix.target }}
+        run: GOOS="${TARGET%-*}" GOARCH="${TARGET#*-}" go vet -trimpath ./...
+
+  # Keeps the caches for the core of the installers filled, so that a release does not compile
+  # libsignal and the connectors again. Done in seconds when they are there. Not part of ci-ok:
+  # without the caches a release is slow, not broken.
+  signal:
+    name: signal cache ${{ matrix.core }}
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.core == 'true'
+    continue-on-error: true
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { core: linux-amd64, runner: ubuntu-latest }
+          - { core: windows-amd64, runner: windows-latest }
+          - { core: darwin-amd64, runner: macos-latest }
+          - { core: darwin-arm64, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/app-core
+        with:
+          core: ${{ matrix.core }}
+          fill: "true"
 
   app:
     name: app
@@ -220,11 +255,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the image
-        run: docker build -t atrium-sync core
-      - name: Build the image with Atrium in the browser and open the page
+      - uses: ./.github/actions/go
+        with:
+          cache: linux-amd64
+      # The Dockerfiles compile everything from scratch. Here their Go image already has the
+      # compiled packages of the cache, which saves minutes. The Dockerfiles stay as they are.
+      - name: Put the build cache in the Go image
         run: |
-          docker build -f deploy/sync/Dockerfile -t atrium-sync-web .
+          image="golang:$(sed -n 's/^ARG GO_VERSION=//p' core/Dockerfile)-alpine"
+          mkdir -p "$GOCACHE"
+          printf 'FROM %s\nCOPY . /root/.cache/go-build\n' "$image" | docker build -t "$image" -f - "$GOCACHE"
+      - name: Build the server, the server with Atrium in the browser, and the always-on Atrium
+        run: |
+          docker build -t atrium-sync core > "$RUNNER_TEMP/sync.log" 2>&1 & sync=$!
+          docker build -t atrium-sync-web -f deploy/sync/Dockerfile . > "$RUNNER_TEMP/web.log" 2>&1 & web=$!
+          docker build -t atrium-always-on -f deploy/always-on/Dockerfile . > "$RUNNER_TEMP/always-on.log" 2>&1 & always=$!
+          failed=""
+          wait "$sync" || failed="$failed sync"
+          wait "$web" || failed="$failed web"
+          wait "$always" || failed="$failed always-on"
+          for name in sync web always-on; do
+            echo "::group::$name"
+            cat "$RUNNER_TEMP/$name.log"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::These images do not build:$failed"; exit 1; fi
+      - name: Open the page of Atrium in the browser
+        run: |
           docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges -p 127.0.0.1:8081:8080 atrium-sync-web
           for _ in $(seq 30); do
@@ -233,9 +290,8 @@ jobs:
           done
           docker logs web
           exit 1
-      - name: Build the always-on Atrium and check that it asks to sign in first
+      - name: Check that the always-on Atrium asks to sign in first
         run: |
-          docker build -f deploy/always-on/Dockerfile -t atrium-always-on .
           if docker run --name always-on --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges atrium-always-on 2> log.txt; then exit 1; fi
           cat log.txt

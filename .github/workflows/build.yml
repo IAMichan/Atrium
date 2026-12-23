@@ -81,60 +81,19 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: linux, core: linux-amd64, goarch: amd64, runner: ubuntu-latest }
-          - { os: win, core: windows-amd64, goarch: amd64, runner: windows-latest }
-          - { os: mac, core: darwin-amd64, goarch: amd64, runner: macos-latest }
-          - { os: mac, core: darwin-arm64, goarch: arm64, runner: macos-latest }
-    env:
-      VERSION: ${{ inputs.version }}
+          - { core: linux-amd64, runner: ubuntu-latest }
+          - { core: windows-amd64, runner: windows-latest }
+          - { core: darwin-amd64, runner: macos-latest }
+          - { core: darwin-arm64, runner: macos-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           persist-credentials: false
-      - uses: ./.github/actions/go
-        if: matrix.os != 'linux'
+      - uses: ./.github/actions/app-core
         with:
-          cache: signal-${{ matrix.core }}
-      - name: Find the version of the Signal connector
-        id: signal
-        shell: bash
-        run: echo "version=$(awk '$1 == "go.mau.fi/mautrix-signal" { print $2 }' core/go.mod)" >> "$GITHUB_OUTPUT"
-      # libsignal takes 15 to 30 minutes and only changes with the connector or the scripts.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.temp }}/signal/libsignal-*/target/release/signal_ffi.dll
-            ${{ runner.temp }}/signal/libsignal-*/target/release/libsignal_ffi.a
-            ${{ runner.temp }}/signal/libsignal-*/target/*/release/libsignal_ffi.a
-          key: libsignal-${{ matrix.core }}-${{ steps.signal.outputs.version }}-${{ hashFiles('core/scripts/build-signal.*', '.github/workflows/build.yml') }}
-      # On Alpine everything is linked in, so the result does not depend on the Linux it runs on.
-      - name: Linux
-        if: matrix.os == 'linux'
-        env:
-          IMAGE: rust:1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32
-        run: |
-          mkdir -p "$RUNNER_TEMP/signal"
-          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/signal:/signal" -w /src -e STATIC=1 -e VERSION -e WORK=/signal "$IMAGE" sh -euc '
-            apk add --no-cache git go make cmake protoc protobuf-dev musl-dev g++ clang-dev zlib-static zlib-dev linux-headers
-            git config --global --add safe.directory "*"
-            sh core/scripts/build-signal.sh'
-          docker run --rm -v "$PWD/core/bin:/core:ro" debian:11 /core/atriumd --version
-      - name: Mac
-        if: matrix.os == 'mac'
-        env:
-          GOARCH: ${{ matrix.goarch }}
-          WORK: ${{ runner.temp }}/signal
-        run: |
-          command -v protoc || brew install protobuf
-          command -v cmake || brew install cmake
-          sh core/scripts/build-signal.sh
-      - name: Windows
-        if: matrix.os == 'win'
-        shell: pwsh
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File core\scripts\build-signal.ps1 -Work "$env:RUNNER_TEMP\signal" -Version $env:VERSION
-          if ($LASTEXITCODE) { exit 1 }
+          core: ${{ matrix.core }}
+          version: ${{ inputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.version }}-bin-${{ matrix.core }}
@@ -154,12 +113,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Packing is slow, so every slow file has its own job. The "next" jobs make a throwaway
+          # next version, only for the update test below.
           - { os: linux, arch: x64, core: linux-amd64, runner: ubuntu-latest }
-          # Packing for Windows is slow, so the installer and the rest go side by side.
+          - { os: linux, arch: x64, core: linux-amd64, runner: ubuntu-latest, targets: AppImage, part: next }
           - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: nsis }
-          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: msi portable, part: extra }
+          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: msi, part: msi }
+          # Level 5 packs on all processors instead of two; the file gets 2% larger.
+          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: portable, part: portable, level: 5 }
+          - { os: win, arch: x64, core: windows-amd64, runner: windows-latest, targets: nsis, part: next }
           - { os: mac, arch: x64, core: darwin-amd64, runner: macos-latest }
+          - { os: mac, arch: x64, core: darwin-amd64, runner: macos-latest, targets: zip, part: next }
           - { os: mac, arch: arm64, core: darwin-arm64, runner: macos-latest }
+          - { os: mac, arch: arm64, core: darwin-arm64, runner: macos-latest, targets: zip, part: next }
     defaults:
       run:
         shell: bash
@@ -196,16 +162,20 @@ jobs:
       # The Mac app is signed ad hoc, without a key. electron-builder would skip even that for a
       # pull request, and macOS does not accept the app then.
       - name: Package
+        if: matrix.part != 'next'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           CSC_FOR_PULL_REQUEST: "true"
           TARGET: ${{ matrix.os == 'mac' && '--mac' || matrix.os == 'win' && '--win' || '--linux' }}
           ARCH: ${{ matrix.arch }}
           TARGETS: ${{ matrix.targets }}
+          LEVEL: ${{ matrix.level }}
         run: |
+          if [ -n "$LEVEL" ]; then export ELECTRON_BUILDER_COMPRESSION_LEVEL="$LEVEL"; fi
           # shellcheck disable=SC2086
           npx electron-builder "$TARGET" $TARGETS "--$ARCH" --publish never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part != 'next'
         with:
           name: ${{ inputs.version }}-files-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.part && '-' }}${{ matrix.part }}
           path: |
@@ -221,24 +191,24 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      # A throwaway next version, only for the update test below. Never published: its artifact
-      # name does not match what publish.yml collects.
+      # Never published: its artifact name does not match what publish.yml collects.
       - name: Package the next version
-        if: matrix.part != 'extra'
+        if: matrix.part == 'next'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           CSC_FOR_PULL_REQUEST: "true"
           VERSION: ${{ inputs.version }}
-          TARGET: ${{ matrix.os == 'mac' && '--mac zip' || matrix.os == 'win' && '--win nsis' || '--linux AppImage' }}
+          TARGET: ${{ matrix.os == 'mac' && '--mac' || matrix.os == 'win' && '--win' || '--linux' }}
           ARCH: ${{ matrix.arch }}
+          TARGETS: ${{ matrix.targets }}
         run: |
           next="$(node -e 'const [base, beta] = process.env.VERSION.split("-"); const [a, b, c] = base.split("."); console.log(beta ? base + "-beta.999" : [a, b, Number(c) + 1000].join("."))')"
           echo "$next" > ../next-version.txt
           # shellcheck disable=SC2086
-          npx electron-builder $TARGET "--$ARCH" --publish never -c.extraMetadata.version="$next" -c.directories.output=release-next
+          npx electron-builder "$TARGET" $TARGETS "--$ARCH" --publish never -c.extraMetadata.version="$next" -c.directories.output=release-next
           cp ../next-version.txt release-next/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.part != 'extra'
+        if: matrix.part == 'next'
         with:
           name: ${{ inputs.version }}-next-${{ matrix.os }}-${{ matrix.arch }}
           path: |
