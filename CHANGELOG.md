@@ -84,6 +84,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A notification from a group says who wrote the message, before the text.
 - Signing in to a web mailbox with 1Password asks one 1Password account at a time and stops when it has the login, tells it when an account wants a passkey, and says sooner that a password was not accepted.
 - Mail is clearer about what it needs: an empty list says which mailbox waits for a sign-in and takes you there, a web mailbox has a "Sign in with 1Password" button only while you are signed out, says that it is opening instead of showing an empty page, and long lists of folders start with the first ten.
 - In Settings, About the update buttons are next to the text instead of under it, and the download progress is a thin line at the bottom of the row.

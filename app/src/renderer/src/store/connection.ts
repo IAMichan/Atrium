@@ -17,6 +17,7 @@ import type {
   VoiceJob,
 } from '@/api/types'
 import { shouldNotify } from '@/lib/chats'
+import { notificationText } from '@/lib/notification'
 import { isQuiet } from '@/lib/prefs'
 import { loadLater } from '@/lib/later'
 import { playSound } from '@/lib/sound'
@@ -93,15 +94,6 @@ async function fetchOtherChats(client: AtriumClient, rest: ChatSnapshot['rest'])
     } while (next)
   }
   return chats
-}
-
-function notificationText(message: Message, preview: boolean): string {
-  if (!preview) return 'New message'
-  if (message.text) return message.text
-  if (message.poll) return `Poll: ${message.poll.question}`
-  if (message.location) return 'Shared a location'
-  if (message.attachments[0]?.voice) return 'Voice message'
-  return message.attachments.length > 0 ? 'Sent an attachment' : 'New message'
 }
 
 export function createConnectionActions(set: Set, get: Get): ConnectionActions {
@@ -409,7 +401,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
               account && sharesNetwork(state.accounts, account)
                 ? `${chat.title} · ${accountLabel(account)}`
                 : chat.title,
-            body: notificationText(message, state.prefs.notificationPreview),
+            body: notificationText(message, chat, state.prefs.notificationPreview),
             chatId: chat.id,
           })
         }
