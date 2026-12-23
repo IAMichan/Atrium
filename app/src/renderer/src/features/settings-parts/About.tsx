@@ -114,12 +114,12 @@ function Updates() {
         : null
   return (
     <>
-      <Row id="update" title="Updates" hint={updateText(state)} stacked>
+      <Row id="update" title="Updates" hint={updateText(state)}>
         {/* Read aloud when the state changes, not at every percent. */}
         <span className="sr-only" role="status" aria-live="polite">
           {state.status === 'downloading' ? 'Downloading the update' : updateText(state)}
         </span>
-        {/* Keeps its place when hidden, so the buttons below do not move. */}
+        {/* Lies on the bottom edge of the row, so nothing moves when it shows. */}
         <progress
           className={`update-progress${state.status === 'downloading' ? '' : ' idle'}`}
           aria-label="Download progress"
@@ -149,12 +149,12 @@ function Updates() {
               What’s new
             </a>
           )}
+          {state.status === 'error' && state.version && (
+            <a className="btn" href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
+              Open releases
+            </a>
+          )}
         </div>
-        {state.status === 'error' && state.version && (
-          <a className="btn" href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
-            Open releases
-          </a>
-        )}
       </Row>
       <Switch
         id="auto-update"
