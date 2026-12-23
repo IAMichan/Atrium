@@ -127,6 +127,32 @@ func TestMergeAndUnmerge(t *testing.T) {
 	}
 }
 
+// WhatsApp knows one person by phone number and by a hidden ID: that is one account, not two.
+func TestSameNumberIsOneIdentity(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	a, b := dm(t, s, "whatsapp", "lid-200", "Bob"), dm(t, s, "signal", "bob-sg", "Bobby")
+	must[string](t)(s.UpsertIdentity(ctx, IdentityInput{Network: "whatsapp", RemoteID: "lid-200", AccountID: "a-whatsapp", Handle: "+31612345678"}))
+	phone := must[string](t)(s.UpsertIdentity(ctx, IdentityInput{Network: "whatsapp", RemoteID: "31612345678", Name: "Bob", Handle: "+31612345678", AvatarID: "face"}))
+	merged := must[*model.Contact](t)(s.MergeContacts(ctx, []string{b.ContactID, a.ContactID, phone}))
+	if len(merged.Identities) != 2 {
+		t.Fatalf("contact shows %d accounts, want 2: %+v", len(merged.Identities), merged.Identities)
+	}
+	wa := merged.Identities[1]
+	if wa.RemoteID != "lid-200" || wa.AccountID != "a-whatsapp" || wa.AvatarURL == "" {
+		t.Errorf("the account in use should stay, with the photo of the other: %+v", wa)
+	}
+	rest, split, err := s.UnmergeIdentity(ctx, merged.ID, wa.Network, wa.RemoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rest.Identities) != 1 || rest.Identities[0].Network != "signal" || len(split.Identities) != 1 {
+		t.Errorf("unmerge left %+v and %+v", rest, split)
+	}
+	if _, _, err = s.UnmergeIdentity(ctx, split.ID, wa.Network, wa.RemoteID); err == nil {
+		t.Error("one account under two IDs cannot be split")
+	}
+}
+
 func TestSearch(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	bob, eve := dm(t, s, "whatsapp", "bob", "Bob"), dm(t, s, "signal", "eve", "Eve")
@@ -178,6 +204,23 @@ func TestReactionsAreGrouped(t *testing.T) {
 	m := must[*model.Message](t)(s.AddReaction(ctx, "e2", "m1", "", "You", true, "👍", 2))
 	if len(m.Reactions) != 1 || m.Reactions[0].Count != 2 || !m.Reactions[0].Me {
 		t.Errorf("unexpected reactions: %+v", m.Reactions)
+	}
+}
+
+func TestANewReactionToYourMessageIsTold(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	add(t, s, NewMessage{ID: "mine", ChatID: c.ID, IsMe: true, Text: "hi"})
+	add(t, s, NewMessage{ID: "theirs", ChatID: c.ID, SenderID: "bob", Text: "hey"})
+	_, _, ch, cancel := s.hub.Subscribe(s.hub.Seq())
+	defer cancel()
+	must[*model.Message](t)(s.AddReaction(ctx, "old", "mine", "bob", "Bob", false, "👍", 1)) // from the history
+	must[*model.Message](t)(s.AddReaction(ctx, "own", "mine", "", "You", true, "👍", 0))
+	must[*model.Message](t)(s.AddReaction(ctx, "other", "theirs", "bob", "Bob", false, "👍", 0))
+	must[*model.Message](t)(s.AddReaction(ctx, "new", "mine", "bob", "Bob", false, "🎉", 0))
+	got := waitFor(t, ch, "reaction.added").Data.(model.NewReaction)
+	if got.Key != "🎉" || got.Name != "Bob" || got.Message.ID != "mine" {
+		t.Errorf("told about %+v", got)
 	}
 }
 
