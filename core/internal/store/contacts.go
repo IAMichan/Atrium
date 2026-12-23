@@ -149,7 +149,8 @@ func (s *Store) ListContacts(ctx context.Context, q string, limit int) ([]*model
 	where := `WHERE EXISTS (SELECT 1 FROM identities i WHERE i.contact_id = c.id AND i.is_self = 0)`
 	args := []any{}
 	if q = strings.TrimSpace(q); q != "" {
-		where += ` AND (c.display_name LIKE ?1 ESCAPE '\' OR EXISTS (SELECT 1 FROM identities i WHERE i.contact_id = c.id AND (i.name LIKE ?1 ESCAPE '\' OR i.handle LIKE ?1 ESCAPE '\')))`
+		// The identities are matched once, not looked up again for every contact.
+		where += ` AND (c.display_name LIKE ?1 ESCAPE '\' OR c.id IN (SELECT named.contact_id FROM identities named WHERE named.name LIKE ?1 ESCAPE '\' OR named.handle LIKE ?1 ESCAPE '\'))`
 		args = append(args, "%"+escapeLike(q)+"%")
 	}
 	return s.queryContacts(ctx, where+` ORDER BY c.display_name COLLATE NOCASE LIMIT `+itoa(limit), args...)

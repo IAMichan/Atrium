@@ -4,6 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
+	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
@@ -89,23 +92,30 @@ func (s *Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return map[string]any{"chats": []any{}, "contacts": []any{}, "messages": msgs}, err
 	}
 	q = query.Text
-	chats, err := s.Store.SearchChats(r.Context(), q, limit)
-	if err != nil {
-		return nil, err
-	}
-	msgs, err := s.Store.SearchMessages(r.Context(), query)
-	if err != nil {
-		return nil, err
-	}
-	contacts := []any{}
+	// Three independent reads, each with its own connection: together they take as long as the
+	// slowest one.
+	var (
+		chats    []*model.Chat
+		msgs     []*model.Message
+		contacts = []*model.Contact{}
+	)
+	g, ctx := errgroup.WithContext(r.Context())
+	g.Go(func() (err error) {
+		chats, err = s.Store.SearchChats(ctx, q, limit)
+		return err
+	})
+	g.Go(func() (err error) {
+		msgs, err = s.Store.SearchMessages(ctx, query)
+		return err
+	})
 	if q != "" {
-		found, err := s.Store.ListContacts(r.Context(), q, limit)
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range found {
-			contacts = append(contacts, c)
-		}
+		g.Go(func() (err error) {
+			contacts, err = s.Store.ListContacts(ctx, q, limit)
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 	return map[string]any{"chats": chats, "contacts": contacts, "messages": msgs}, nil
 }

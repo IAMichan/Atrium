@@ -1,15 +1,19 @@
 import { useEffect } from 'react'
+import { later } from '@/lib/later'
 import { useStore } from '@/store'
-import { CommandPalette } from './CommandPalette'
-import { Dialogs } from './Dialogs'
-import { Viewer } from './Viewer'
+
+// In the order in which people are likely to want them.
+const CommandPalette = later(() => import('./CommandPalette').then((m) => m.CommandPalette))
+const Viewer = later(() => import('./Viewer').then((m) => m.Viewer))
+const Dialogs = later(() => import('./Dialogs').then((m) => m.Dialogs))
 
 export function Overlays() {
+  const dialog = useStore((s) => s.dialog !== null)
   const palette = useStore((s) => s.paletteOpen)
   const viewer = useStore((s) => s.lightbox !== null)
   return (
     <>
-      <Dialogs />
+      {dialog && <Dialogs />}
       {palette && <CommandPalette />}
       {viewer && <Viewer />}
       <ToastView />

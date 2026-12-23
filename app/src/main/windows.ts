@@ -176,6 +176,8 @@ export class Windows {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        // Keeps the compiled code from the first start on, instead of after a few.
+        v8CacheOptions: 'bypassHeatCheck',
       },
     })
     if (process.platform === 'win32') settleSize(win, { width, height })

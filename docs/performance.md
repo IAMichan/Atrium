@@ -16,6 +16,9 @@ ATRIUM_BENCH_DB=/path/to/heavy go test ./internal/store -run xxx -bench 'Burst|B
 # app: window, chat, typing, scrolling, memory, with budgets (exit code 1 when over)
 cd app && npm run build
 ATRIUM_CORE=/path/to/atriumd node scripts/perf.mjs /path/to/heavy
+
+# app: from starting the program to the chat list; give two build folders to compare them
+ATRIUM_CORE=/path/to/atriumd node scripts/startup.mjs /path/to/heavy out out-base
 ```
 
 Without `ATRIUM_BENCH_DB` the benchmarks generate a small account. `perf.mjs` starts the app with
@@ -140,6 +143,29 @@ same script (60 Hz screen, so a frame is 16.7 ms).
   492 ms, within the noise); it matters when a network is slow to start.
 - `perf.mjs` measured opening a chat against the chat that was already open; it now waits for the
   new one, so its number is higher than in the older tables.
+
+## Round 4
+
+Same account, before and after in turns on one machine. Other programs kept that machine busy, so
+compare the columns with each other and not with the tables above.
+
+| What (median) | Before | After |
+| --- | --- | --- |
+| Start to chat list on screen (`startup.mjs`, 7 starts, both with the new core) | 1416 ms | 1155 ms |
+| `/v1/search`, a common word | 110 ms | 31 ms |
+| `/v1/search`, a word with `from:` | 111 ms | 30 ms |
+| `/v1/search`, one letter | 202 ms | 182 ms |
+| First script of the window | 919 kB | 669 kB |
+| Script of the main process at start | 812 kB | 272 kB |
+
+- **Search** asks for chats, messages and contacts at the same time, each on its own read
+  connection. Contacts match their names and handles in one pass instead of one per contact.
+- **Start**: the core and the window start side by side; the tray, updates, shortcut and login item
+  follow. Settings, the status page, numbers, the viewer, the command bar and the dialogs are
+  scripts of their own (`lib/later.ts`), loaded while the window is idle after the first list. The
+  update library loads when it is first needed. The app no longer opens two sessions at start.
+- Tried and dropped, because nothing measurable came of it: lighter inbox rows and CSS `contain`
+  (scrolling already follows the screen), and a profile-guided build of the core.
 
 ## Known gaps
 

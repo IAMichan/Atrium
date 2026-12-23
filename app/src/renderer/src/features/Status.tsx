@@ -8,14 +8,14 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import type { Attachment, Message } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
+import { useStatusGroups } from '@/hooks/useStatusGroups'
 import { avatarColor } from '@/lib/colors'
 import { displayName } from '@/lib/files'
-import { groupStatuses, isStatusChat, type StatusGroup } from '@/lib/status'
+import type { StatusGroup } from '@/lib/status'
 import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
 import { srcOf } from './thread-parts/save'
@@ -23,28 +23,6 @@ import { srcOf } from './thread-parts/save'
 const SHOW_MS = 5000
 const RING = 26
 const GHOSTS = 12
-
-/** Everyone's updates of the last day, newest state of the store. */
-export function useStatusGroups(): StatusGroup[] {
-  const lists = useStore(
-    useShallow((s) =>
-      Object.values(s.chats)
-        .filter(isStatusChat)
-        .map((c) => s.messages[c.id]),
-    ),
-  )
-  const seen = useStore((s) => s.statusSeen)
-  const now = useNow()
-  return useMemo(
-    () =>
-      groupStatuses(
-        lists.flatMap((l) => l ?? []),
-        seen,
-        now,
-      ),
-    [lists, seen, now],
-  )
-}
 
 const mediaOf = (m: Message): Attachment | undefined =>
   m.attachments.find((a) => !a.state && (a.kind === 'image' || a.kind === 'video'))

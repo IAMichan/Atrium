@@ -15,6 +15,7 @@ import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { usePhone } from '@/hooks/useNarrow'
 import { useNow } from '@/hooks/useNow'
+import { useStatusGroups } from '@/hooks/useStatusGroups'
 import { accountLabel, accountMark } from '@/lib/accounts'
 import { isMuted, isSnoozed } from '@/lib/chats'
 import { accountLevel, accountStatusText } from '@/lib/health'
@@ -25,7 +26,6 @@ import { resolveTheme } from '@/lib/theme'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
-import { useStatusGroups } from './Status'
 
 interface Tip {
   text: string
