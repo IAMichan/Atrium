@@ -192,6 +192,9 @@ try {
     await page.waitFor(`document.querySelector('.inbox-list .row-name')`)
   })
 
+  /** After an answer the dialog takes a moment to go, and until then it catches the next click. */
+  const dialogGone = () => page.waitFor(`!document.querySelector('[role="dialog"]')`)
+
   let agent
   await step('an AI agent connects and lists the accounts', async () => {
     await page.click('button', 'Settings')
@@ -241,6 +244,7 @@ try {
       `document.querySelector('[role="dialog"]')?.innerText.includes('Add a WhatsApp account?')`,
     )
     await page.click('[role="dialog"] button', 'Continue')
+    await dialogGone()
     await page.waitFor(`document.querySelector('.connect h1')?.innerText === 'Connect WhatsApp'`)
     await page.waitFor(`document.querySelector('.connect').innerText.includes('Sign-in 1')`)
     // Leaving the page without signing in is a "no".
@@ -261,6 +265,7 @@ try {
       `document.querySelector('[role="dialog"]')?.innerText.includes('connect 3 accounts')`,
     )
     await page.click('[role="dialog"] button', 'Continue')
+    await dialogGone()
     await page.waitFor(`document.querySelectorAll('.move-list li').length === 2`)
     // The demo has no Telegram.
     await page.waitFor(
@@ -288,6 +293,7 @@ try {
     )
     assert(await has(), 'the account went without a confirmation')
     await page.click('[role="dialog"] button', 'Remove account')
+    await dialogGone()
     const { status } = await agent.tool('check_request', { request_id: asked.id })
     assert(status === 'done', `the request is ${status}`)
     assert(!(await has()), 'the account is still there')
@@ -337,6 +343,7 @@ try {
     await dialogSays(words)
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] [type="submit"]')
+    await dialogGone()
     const { status } = await agent.tool('check_request', { request_id: asked.id })
     assert(status === 'done', `the request is ${status}`)
     const { messages } = await agent.tool('list_mail', { folder: 'sent' })
@@ -357,6 +364,7 @@ try {
         `document.activeElement?.closest('[role="dialog"]') && document.activeElement.innerText === 'No'`,
       )
       await page.click('[role="dialog"] button', 'No')
+      await dialogGone()
       const { status } = await agent.tool('check_request', { request_id: asked.id })
       assert(status === 'declined', `${tool} is ${status}`)
     }
@@ -368,6 +376,7 @@ try {
     await dialogSays(words)
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] button', 'Send')
+    await dialogGone()
     agent.message = await sending
     assert(agent.message.text === words, `sent ${JSON.stringify(agent.message)}`)
   })
@@ -380,6 +389,7 @@ try {
     await dialogSays('Delete this message')
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] button', 'Not now')
+    await dialogGone()
     assert((await deleting).includes('said no'), `the answer was ${await deleting}`)
     const { deleted } = await agent.tool('get_message', { message_id: agent.message.id })
     assert(!deleted, 'it was deleted after a no')
