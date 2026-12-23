@@ -268,7 +268,7 @@ jobs:
       - name: Build the server, the server with Atrium in the browser, and the always-on Atrium
         run: |
           docker build -t atrium-sync core > "$RUNNER_TEMP/sync.log" 2>&1 & sync=$!
-          docker build -t atrium-sync-web -f deploy/sync/Dockerfile . > "$RUNNER_TEMP/web.log" 2>&1 & web=$!
+          docker build -t atrium-sync-web . > "$RUNNER_TEMP/web.log" 2>&1 & web=$!
           docker build -t atrium-always-on -f deploy/always-on/Dockerfile . > "$RUNNER_TEMP/always-on.log" 2>&1 & always=$!
           failed=""
           wait "$sync" || failed="$failed sync"

@@ -13,7 +13,7 @@ const TOOLS = /^app\/scripts\/(perf|screenshots|make-[\w-]+)\.(mjs|cjs)$/
 const GO_SETUP = /^\.github\/actions\//
 /** What the sync server is built from (the test compares this with its imports), and the always-on image. */
 const IMAGE =
-  /^deploy\/(sync|always-on)\/Dockerfile|^core\/(cmd\/atriumd\/alwayson|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
+  /^(Dockerfile|\.dockerignore)$|^deploy\/always-on\/Dockerfile|^core\/(cmd\/atriumd\/alwayson|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
   /^(\.github\/(workflows\/build\.yml$|actions\/)|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|update-test\.mjs)$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/

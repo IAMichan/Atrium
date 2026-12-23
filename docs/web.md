@@ -90,7 +90,7 @@ The sync server serves the page when `ATRIUM_SYNC_WEB` names the folder with the
 image with both in it, from the root of the repository:
 
 ```sh
-docker build -f deploy/sync/Dockerfile -t atrium-sync .
+docker build -t atrium-sync .
 ```
 
 Without Docker:
