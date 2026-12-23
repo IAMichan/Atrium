@@ -80,6 +80,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Photos in a chat are sharper and a little larger. Atrium keeps larger, better thumbnails and asks for one with room to spare, so text and faces in a photo stay clear. The full size in the viewer is unchanged.
 - The line under the inbox only shows when something needs attention, such as an account that is not connected or no internet. It no longer counts the accounts that work.
 - "Sign in again" opens the sign-in of that network, and an account that has a problem says what is wrong in words instead of a code.
 - A new, calmer screen for making a sync account and signing in, one step at a time.
@@ -88,6 +89,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A new WhatsApp account shows its chats sooner: Atrium starts 5 seconds instead of a minute after the last block of history.
 - Two accounts on one network stay apart. One person who writes to both is two conversations, not one merged chat. Each account has its own button in the side bar to show only its chats. Each account has a colour of its own, and the inbox, the conversation, the timeline, the composer, the contact panel, notifications and the palette show which account a chat is on.
 - Faster under load: no more hiccup when a notification sound plays, one message no longer renders the whole inbox, chats open and typing responds quicker, and the stored chats show without waiting for the networks to start ([docs/performance.md](docs/performance.md)).
+- Atrium starts faster and search answers sooner on a big account: about a fifth less time until your chats show, and less than a third of the time for an ordinary search ([docs/performance.md](docs/performance.md)).
 
 ### Fixed
 

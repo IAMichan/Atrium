@@ -30,8 +30,11 @@ const (
 	maxSourceBytes  = 64 << 20
 	maxConcurrent   = 2
 	// cacheBudget is what thumbs/ may take before the oldest are removed.
-	cacheBudget = 256 << 20
+	cacheBudget = 512 << 20
 	pruneEvery  = 200
+	// thumbLook is part of the file name: raise it when thumbnails are made in another way, so the
+	// old ones are not used again. They leave with the pruning.
+	thumbLook = 2
 )
 
 // ErrNoThumb means the original should be served: not a format that is
@@ -39,7 +42,7 @@ const (
 // whose orientation lives in its EXIF data.
 var ErrNoThumb = errors.New("no thumbnail")
 
-var thumbWidths = []int{64, 128, 256, 512}
+var thumbWidths = []int{64, 128, 256, 512, 768, 1024}
 
 var (
 	thumbSem    = make(chan struct{}, maxConcurrent)
@@ -91,7 +94,7 @@ func (s *Store) Thumb(id string, w int) (path, contentType string, err error) {
 	if format == "png" {
 		ext, contentType = ".png", "image/png"
 	}
-	dst := filepath.Join(s.dir, "thumbs", id[:2], fmt.Sprintf("%s-%d%s", id, w, ext))
+	dst := filepath.Join(s.dir, "thumbs", id[:2], fmt.Sprintf("%s-%d-%d%s", id, w, thumbLook, ext))
 	if _, err = os.Stat(dst); err == nil {
 		return dst, contentType, nil
 	}
@@ -144,13 +147,13 @@ func (s *Store) makeThumb(src, dst, format string, w int) (string, error) {
 		h = 1
 	}
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
-	draw.BiLinear.Scale(out, out.Bounds(), img, b, draw.Src, nil)
+	draw.CatmullRom.Scale(out, out.Bounds(), img, b, draw.Src, nil)
 	img = nil //nolint:ineffassign // let the large decoded image go before encoding
 	var buf bytes.Buffer
 	if format == "png" {
 		err = (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, out)
 	} else {
-		err = jpeg.Encode(&buf, out, &jpeg.Options{Quality: 82})
+		err = jpeg.Encode(&buf, out, &jpeg.Options{Quality: 90})
 	}
 	if err != nil {
 		return "", err

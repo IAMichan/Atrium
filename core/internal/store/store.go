@@ -98,14 +98,16 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 		return nil, err
 	}
 	// Keep all four connections: opening one costs more than the query it serves.
-	r.SetMaxOpenConns(4)
-	r.SetMaxIdleConns(4)
 	r.SetConnMaxLifetime(0)
+	const readers = 4
+	r.SetMaxOpenConns(readers)
+	r.SetMaxIdleConns(readers)
 	s := &Store{w: w, r: r, hub: hub, path: path}
 	// A message that was being sent when the program ended may or may not have gone out.
 	// It is never sent again by itself; the person decides (see ScheduledInterrupted).
 	_, _ = w.ExecContext(ctx, `UPDATE scheduled SET error = ? WHERE error = ?`, ScheduledInterrupted, ScheduledSending)
 	s.startBackground()
+	s.warmReaders(readers)
 	return s, nil
 }
 
@@ -213,6 +215,21 @@ func (s *Store) startBackground() {
 		}
 		_, _ = s.w.ExecContext(ctx, `PRAGMA optimize`)
 	}()
+}
+
+// warmReaders opens the read connections before the first request needs them: the app asks for
+// several things at once as soon as the core is ready, and each new connection costs it a read of
+// the schema.
+func (s *Store) warmReaders(n int) {
+	for range n {
+		s.bg.Add(1)
+		go func() {
+			defer s.bg.Done()
+			// At the same moment, so each of them opens a connection of its own.
+			var accounts int
+			_ = s.r.QueryRowContext(context.Background(), `SELECT count(*) FROM accounts`).Scan(&accounts)
+		}()
+	}
 }
 
 func (s *Store) emit(typ string, data any) {

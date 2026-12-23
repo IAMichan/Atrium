@@ -127,13 +127,14 @@ if (installerBusyNow()) {
     const menu = (): void => installMenu(() => windows.mainWindow, !!devOrigin)
     menu()
     onLanguage(menu)
-    await windows.loadState()
-    // The proxy must be known before the core starts.
-    await desktop.start()
+    // The proxy must be known before the core starts. The core and the window then start side by
+    // side; the rest of the settings can wait for them.
+    await Promise.all([windows.loadState(), desktop.load()])
     core.start()
-    void snapchat.run()
     windows.showMain({ background: startedHidden && desktop.tray })
+    void snapchat.run()
     app.on('activate', () => windows.showMain())
+    await desktop.apply()
   })
   app.on('window-all-closed', () => {
     if (!isMac && !desktop.tray) app.quit()

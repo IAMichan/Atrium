@@ -19,8 +19,8 @@ import { formatDuration } from './format'
 import { saveAttachments, srcOf } from './save'
 import { VoicePlayer } from './VoicePlayer'
 
-const MAX_W = 360
-const MAX_H = 320
+const MAX_W = 420
+const MAX_H = 440
 /** From this size the core waits for a click, see core/internal/bridges/later.go. */
 const LARGE = 25_000_000
 /** When to load a photo or video again that did not load, in ms. After that it takes a click. */
@@ -34,6 +34,15 @@ function singleSize(a: Attachment): CSSProperties {
     width: Math.max(96, Math.round(a.width * scale)),
     aspectRatio: `${a.width} / ${a.height}`,
   }
+}
+
+/**
+ * The width a photo needs to fill a square cell. A wide photo is cut at the sides, so more of it is
+ * needed than the cell is wide; without that it was stretched and looked blurred.
+ */
+function cellWidth(a: Attachment, cell: number): number {
+  const ratio = a.width && a.height ? a.width / a.height : 1.5
+  return Math.round(cell * Math.min(3, Math.max(1, ratio)))
 }
 
 /** Opens the viewer on one photo or video, with every other one in the chat to browse. */
@@ -157,7 +166,7 @@ function Grid({ items }: { items: Shot[] }) {
             <Tile
               attachment={a}
               message={message}
-              width={shown.length === 2 || shown.length === 4 ? 180 : 240}
+              width={cellWidth(a, shown.length === 2 || shown.length === 4 ? MAX_W / 2 : 280)}
               extra={i === 5 && items.length > 6 ? items.length - 6 : undefined}
             />
           )}

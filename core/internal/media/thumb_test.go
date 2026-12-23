@@ -51,7 +51,7 @@ func TestThumbnail(t *testing.T) {
 		t.Fatalf("small image: %v", err)
 	}
 	// Widths are bounded.
-	if ThumbWidth(100000) != 512 || ThumbWidth(1) != 64 {
+	if ThumbWidth(100000) != 1024 || ThumbWidth(1) != 64 {
 		t.Fatal("widths not snapped")
 	}
 	// Not an image, and an image bomb (30 megapixels in a few KB) are never decoded.

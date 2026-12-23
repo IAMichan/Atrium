@@ -14,7 +14,7 @@ import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, net, session, shell, type Session } from 'electron'
-import { AppImageUpdater, CancellationToken, NsisUpdater, type AppUpdater } from 'electron-updater'
+import type { AppUpdater, NsisUpdater } from 'electron-updater'
 import { REPO_URL } from '../shared/repo'
 import type { UpdateState } from '../shared/ipc'
 import type { CoreSupervisor } from './core'
@@ -54,6 +54,9 @@ import {
 import { UnclearAnswer, UpdateFlow } from './util/updateFlow'
 import { githubRepo } from './util/urls'
 import { DEV_FLAG } from './util/devFlags'
+
+/** Large, and only needed when there is an update: not read at every start. */
+const updaterLibrary = () => import('electron-updater')
 
 const PARTITION = 'electron-updater'
 
@@ -257,7 +260,9 @@ class ElectronUpdaterInstaller implements Installer {
 
   constructor(private readonly kind: 'nsis' | 'appimage') {}
 
-  private create(): AppUpdater {
+  private async create(): Promise<AppUpdater> {
+    if (this.updater) return this.updater
+    const { AppImageUpdater, NsisUpdater } = await updaterLibrary()
     if (this.updater) return this.updater
     // Not electron-updater's own pick: it can mistake an AppImage for a .deb.
     const updater = this.kind === 'nsis' ? new NsisUpdater() : new AppImageUpdater()
@@ -292,7 +297,7 @@ class ElectronUpdaterInstaller implements Installer {
       throw new Error('This release has no update information.')
     }
     await downloadSession()
-    const updater = this.create()
+    const updater = await this.create()
     this.downloaded = null
     updater.setFeedURL({
       provider: 'generic',
@@ -305,6 +310,7 @@ class ElectronUpdaterInstaller implements Installer {
     const refused = refuseMetadata(result.updateInfo, release.version)
     if (refused) throw new Error(refused)
 
+    const { CancellationToken } = await updaterLibrary()
     const token = new CancellationToken()
     const onProgress = (info: { percent: number; transferred: number }): void => {
       if (info.transferred > MAX_DOWNLOAD_BYTES) token.cancel()
@@ -359,7 +365,7 @@ class ElectronUpdaterInstaller implements Installer {
 
   async cleanUp(): Promise<void> {
     // Removes the pending folder with the installer of an update that is already in.
-    const updater = this.create() as unknown as {
+    const updater = (await this.create()) as unknown as {
       getOrCreateDownloadHelper(): Promise<{ clear(): Promise<void> }>
     }
     await (await updater.getOrCreateDownloadHelper()).clear()
