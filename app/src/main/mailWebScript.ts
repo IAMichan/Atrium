@@ -183,6 +183,12 @@ function pressNamed(list, pattern, act) {
   return !!el
 }
 const buttons = (root) => all('button,[role=button],[role=menuitem]', root)
+const searchField = () => all('#topSearchInput,[role=search] input,input[type=search],input[role=combobox]').find((el) => shown(el) && !FIELD.to.test(attr(el, 'aria-label')))
+function listBox(kind) {
+  let el = rowElements(kind)[0]
+  while (el && !(el.scrollHeight > el.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
+  return el
+}
 
 return {
   facts(kind) {
@@ -203,8 +209,12 @@ return {
           selected: attr(el, 'aria-selected') === 'true',
         }))
     const composing = !!bodyEditor()
+    const field = searchField()
     return {
       url: location.href,
+      lang: document.documentElement.lang || navigator.language,
+      searching: !!field && !!clean(field.value),
+      tabs: all('[role=tab]').filter(shown).slice(0, 40).map((el) => ({ name: clean(el.innerText).slice(0, 60), selected: attr(el, 'aria-selected') === 'true' })),
       title: document.title,
       asksSignIn: all('input[type=password],input[type=email],input[name=loginfmt],input[name=identifier]').some(shown),
       app: folders.length > 0 || composing || rowElements(kind).length > 0,
@@ -221,6 +231,17 @@ return {
       ...(kind === 'gmail' ? gmailRow(el) : {}),
     }))
   },
+  atTop(kind) {
+    const el = listBox(kind)
+    return !el || el.scrollTop < 5
+  },
+  /** One of the parts of the inbox, by the name it has in facts. */
+  pressTab(name) {
+    const tab = all('[role=tab]').find((el) => shown(el) && clean(el.innerText).slice(0, 60) === name)
+    if (!tab) return false
+    if (attr(tab, 'aria-selected') !== 'true') press(tab)
+    return true
+  },
   busy: () => all('[role=progressbar],[aria-busy=true]').some(shown),
   /** What is there now is old: used to see that the page made something new. */
   remember(kind) {
@@ -228,8 +249,7 @@ return {
   },
   renewed: (kind) => rowElements(kind).some((el) => !known.has(el)),
   scroll(kind, toTop) {
-    let el = rowElements(kind)[0]
-    while (el && !(el.scrollHeight > el.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
+    const el = listBox(kind)
     if (!el) return false
     const before = el.scrollTop
     el.scrollTop = toTop ? 0 : before + el.clientHeight * 0.8
@@ -281,7 +301,7 @@ return {
   },
   menuCommand: (pattern) => pressNamed(all('[role=menu] [role=menuitem],[role=menu] button'), pattern),
   search(text) {
-    const field = all('#topSearchInput,[role=search] input,input[type=search],input[role=combobox]').find((el) => shown(el) && !FIELD.to.test(attr(el, 'aria-label')))
+    const field = searchField()
     if (!field) return false
     press(field)
     setValue(field, text)
@@ -383,6 +403,8 @@ export type MailCall =
   | 'facts'
   | 'rows'
   | 'busy'
+  | 'atTop'
+  | 'pressTab'
   | 'remember'
   | 'renewed'
   | 'scroll'

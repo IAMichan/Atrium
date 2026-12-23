@@ -1,5 +1,7 @@
 /** The mail part of the core API. Times are Unix milliseconds. */
 
+import type { MailWebRecent } from '@shared/ipc'
+
 export type MailProvider =
   'gmail' | 'imap' | 'outlook' | 'outlook-live' | 'gmail-web' | 'owa' | (string & {})
 
@@ -97,6 +99,8 @@ export interface MailMessage {
   list?: boolean
   /** Until when it is out of the inbox. */
   snoozed_until?: number
+  /** In a web mailbox: there is only what the list in its page shows. */
+  web?: boolean
   /** When it came back to the inbox after it was put off; its place in the list follows that. */
   returned_at?: number
 }
@@ -292,6 +296,58 @@ export interface MailInsight {
   verified?: boolean
 }
 
+export type MailAnswer = 'yes' | 'maybe' | 'no'
+
+export interface MailRepeats {
+  /** other: a rule that is too special for a few words. */
+  every: 'day' | 'week' | 'month' | 'year' | 'other'
+  interval: number
+  /** "MO", "TU"; for a month together with `nth`. */
+  days?: string[]
+  /** Which one in the month; -1 is the last. */
+  nth?: number
+  month_day?: number
+  count?: number
+  /** The last day: "2026-12-24". */
+  until?: string
+  except?: number
+}
+
+/** The invitation in a mail. All of it was written by the sender. */
+export interface MailInvite {
+  message_id: string
+  mailbox_id: string
+  /** The calendar file in the message. */
+  part: string
+  kind: 'invitation' | 'change' | 'cancelled' | 'answer' | 'proposal' | 'event'
+  title: string
+  place?: string
+  start?: number
+  end?: number
+  /** For whole days, in place of the times: "2026-12-24", both included. */
+  day?: string
+  last_day?: string
+  floating?: boolean
+  unknown_zone?: string
+  repeats?: MailRepeats
+  one_of_series?: boolean
+  organizer?: MailAddress
+  guests?: number
+  /** Always https; `host` is what it really opens. */
+  link?: string
+  host?: string
+  /** The answer of somebody else. */
+  who?: MailAddress
+  said?: MailAnswer
+  warning?: string
+  can_answer: boolean
+  why_not?: string
+  /** The address that the answer comes from. */
+  from?: string
+  /** What you answered. unsure: it may have been sent. older: before the event changed. */
+  answer?: { said: MailAnswer; at: number; state: 'sending' | 'sent' | 'unsure'; older?: boolean }
+}
+
 export interface MailPart extends MailMessage {
   role?: MailRole
   mine: boolean
@@ -385,6 +441,10 @@ export function mailClient(http: Http) {
     reconnect: (id: string) => post<Mailbox>(box(id, '/reconnect')),
     /** What the page of a web mailbox shows. */
     setUnread: (id: string, unread: number) => put<Mailbox>(box(id, '/unread'), { unread }),
+    /** The start of the inbox as that page shows it. */
+    putRecent: (id: string, recent: Omit<MailWebRecent, 'id'>) =>
+      put<void>(box(id, '/recent'), recent),
+    forgetRecent: (id: string) => del(box(id, '/recent')),
     folders: (id: string) => get<MailFolder[]>(box(id, '/folders')),
     guess: (email: string) => get<MailGuess>('/v1/mail/guess', { email }),
 
@@ -450,6 +510,10 @@ export function mailClient(http: Http) {
     leave: (id: string) => post<MailLeaving>(message(id, '/unsubscribe')),
 
     insight: (id: string) => get<MailInsight>(message(id, '/insight')),
+    invite: (id: string) => get<MailInvite>(message(id, '/invite')),
+    /** Sends an answer to the organiser. The same answer goes out once, unless `again`. */
+    answerInvite: (id: string, answer: MailAnswer, lang: string, again: boolean) =>
+      post<MailInvite>(message(id, '/invite'), { answer, lang, again }),
     conversation: (id: string, server = false) =>
       get<MailPart[]>(message(id, '/conversation'), server ? { server: 1 } : undefined),
     person: (email: string) => get<MailPerson>(`/v1/mail/people/${enc(email)}`),

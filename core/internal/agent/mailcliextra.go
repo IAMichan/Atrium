@@ -12,12 +12,15 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/mail"
 )
 
 const mailUsageExtra = `
   atriumd mail overview                       unread, waiting for an answer, planned and today
   atriumd mail thread <id> [--server]         the whole conversation of a mail
   atriumd mail inspect <id>                   sign-in code, trackers and warnings
+  atriumd mail invite <id> [yes|maybe|no]     a calendar invitation: read it, or answer it [--lang nl]
   atriumd mail planned                        outbox, snoozed mail and reminders
   atriumd mail replan <id> "friday 9:00"      another time for a mail in the outbox
   atriumd mail send-now|cancel <id>           cancel keeps it with the drafts
@@ -66,6 +69,8 @@ func (c *mailCLI) runExtra(ctx context.Context, cmd string, args []string) error
 			return err
 		}
 		return c.inspect(ctx, id)
+	case "invite":
+		return c.invite(ctx, args)
 	case "replan":
 		if len(args) < 2 {
 			return errors.New("give the id of a planned mail and a time")
@@ -138,6 +143,61 @@ func (c *mailCLI) runExtra(ctx context.Context, cmd string, args []string) error
 		return c.signature(ctx, args)
 	}
 	return fmt.Errorf("unknown command %q; see: atriumd mail help", cmd)
+}
+
+// invite shows a calendar invitation, or answers it.
+func (c *mailCLI) invite(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("invite", flag.ContinueOnError)
+	lang := fs.String("lang", "", "")
+	words, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(words) == 2 {
+		return c.ask(ctx, "answer_mail_invitation", map[string]any{"id": words[0], "answer": words[1], "language": *lang})
+	}
+	if len(words) != 1 {
+		return errors.New("give the id of one mail, and to answer it: yes, maybe or no")
+	}
+	var raw json.RawMessage
+	if err = c.call(ctx, "read_mail_invitation", map[string]any{"id": words[0]}, &raw); err != nil {
+		return err
+	}
+	if c.json {
+		return c.dump(raw)
+	}
+	var in mail.Invite
+	if err = json.Unmarshal(raw, &in); err != nil {
+		return err
+	}
+	at := in.Day
+	switch {
+	case in.Start > 0:
+		at = when(in.Start)
+		if in.End > in.Start {
+			at += " - " + when(in.End)
+		}
+	case in.LastDay != "" && in.LastDay != in.Day:
+		at += " - " + in.LastDay
+	}
+	return c.table(func(w io.Writer) {
+		line := func(name, text string) {
+			if text != "" {
+				fmt.Fprintf(w, "%s\t%s\n", name, short(text, 300))
+			}
+		}
+		line("What", in.Title)
+		line("When", at)
+		line("Where", in.Place)
+		if in.Organizer != nil {
+			line("From", strings.TrimSpace(in.Organizer.Name+" <"+in.Organizer.Email+">"))
+		}
+		line("Link", in.Link)
+		line("Warning", in.Warning)
+		if in.Answer != nil {
+			line("You said", in.Answer.Said)
+		}
+	})
 }
 
 // webIDPrefix starts the id of a mail in a web mailbox.

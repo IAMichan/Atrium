@@ -180,7 +180,7 @@ var mailTools = []tool{
 			return c.call(ctx, "GET", "/mail/mailboxes", nil)
 		})),
 	mailTool("list_mail", "List or search mail",
-		"Mail, newest first. Without mailbox_id it covers all Gmail and IMAP mailboxes together; the ones in \"not_included\" are web mailboxes, ask for those one at a time. With query it searches.",
+		"Mail, newest first. Without mailbox_id it covers all mailboxes together. Of web mailboxes that is the start of the inbox as it was at checked_at in \"web_mailboxes\"; give their mailbox_id for what is there now, or to search in all of their mail. The ones in \"not_included\" were never opened. With query it searches.",
 		object(nil, props{
 			"mailbox_id":    typed("string", mailboxHelp+" Leave it out for all Gmail and IMAP mailboxes."),
 			"folder":        choice("Which folder. Default: the inbox, or everywhere when searching.", "inbox", "sent", "drafts", "archive", "junk", "trash"),

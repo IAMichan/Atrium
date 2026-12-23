@@ -294,6 +294,8 @@ interface ChatPickerProps {
   limit: number
   placeholder?: string
   disabled?: boolean
+  /** Leaves out chats that this cannot go to. */
+  fits?: (chat: Chat) => boolean
 }
 
 /** Search and pick chats, newest first. */
@@ -303,6 +305,7 @@ export function ChatPicker({
   limit,
   placeholder = 'Search chats…',
   disabled,
+  fits,
 }: ChatPickerProps) {
   const chats = useStore((s) => s.chats)
   const [query, setQuery] = useState('')
@@ -314,8 +317,8 @@ export function ChatPicker({
     [chats],
   )
   const results = useMemo(
-    () => (query.trim() ? sorted.filter((c) => matches(query, c.title)) : sorted),
-    [sorted, query],
+    () => sorted.filter((c) => (!query.trim() || matches(query, c.title)) && (!fits || fits(c))),
+    [sorted, query, fits],
   )
   const full = selected.size >= limit
   return (

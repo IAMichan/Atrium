@@ -57,6 +57,16 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		return s.Mail.Reconnect(r.Context(), r.PathValue("id"))
 	})
 	route("PUT /v1/mail/mailboxes/{id}/unread", s.webUnread)
+	route("PUT /v1/mail/mailboxes/{id}/recent", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in mail.WebPage
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return nil, s.Mail.PutWeb(r.Context(), r.PathValue("id"), in)
+	})
+	route("DELETE /v1/mail/mailboxes/{id}/recent", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return nil, s.Mail.ForgetWeb(r.Context(), r.PathValue("id"))
+	})
 	route("GET /v1/mail/mailboxes/{id}/folders", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Mail.Folders(r.Context(), r.PathValue("id"))
 	})
@@ -72,7 +82,7 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		return map[string]int{"added": n}, err
 	})
 	route("POST /v1/mail/search", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		if err := s.Mail.SearchServer(r.Context(), mailQuery(r)); err != nil {
+		if err := s.searchEverywhere(r.Context(), mailQuery(r)); err != nil {
 			return nil, err
 		}
 		return s.Mail.List(r.Context(), mailQuery(r))
@@ -164,7 +174,17 @@ func (s *Server) markMail(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.Mail.Mark(r.Context(), in.IDs, in.Unread, in.Starred)
+	web, own := splitWeb(in.IDs)
+	if len(web) > 0 {
+		if in.Starred != nil || in.Unread == nil {
+			return nil, errInPage
+		}
+		action := map[bool]string{true: mail.JobUnread, false: mail.JobSeen}[*in.Unread]
+		if err := s.changeWeb(r.Context(), web, action); err != nil || len(own) == 0 {
+			return nil, err
+		}
+	}
+	return nil, s.Mail.Mark(r.Context(), own, in.Unread, in.Starred)
 }
 
 func (s *Server) moveMail(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -176,7 +196,17 @@ func (s *Server) moveMail(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.Mail.Move(r.Context(), in.IDs, in.Role, in.FolderID)
+	web, own := splitWeb(in.IDs)
+	if len(web) > 0 {
+		action := map[string]string{mail.RoleArchive: mail.JobArchive, mail.RoleTrash: mail.JobTrash}[in.Role]
+		if action == "" {
+			return nil, errInPage
+		}
+		if err := s.changeWeb(r.Context(), web, action); err != nil || len(own) == 0 {
+			return nil, err
+		}
+	}
+	return nil, s.Mail.Move(r.Context(), own, in.Role, in.FolderID)
 }
 
 func decodeMail(w http.ResponseWriter, r *http.Request) (mail.Outgoing, error) {

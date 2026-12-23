@@ -5,6 +5,7 @@ import { useStore } from '@/store'
 import { closeDialog } from '../dialogs/kit'
 import { AddMailbox } from './AddMailbox'
 import { EditMailbox } from './EditMailbox'
+import { ShareDialog } from './ShareDialog'
 import { WhenDialog } from './WhenDialog'
 
 const RuleEditor = lazy(() => import('./RuleEditor').then((m) => ({ default: m.RuleEditor })))
@@ -34,6 +35,8 @@ export function MailDialogs() {
           <TemplateDialog start={dialog.start} />
         </Suspense>
       )
+    case 'mail-share':
+      return <ShareDialog share={dialog.share} />
     case 'mail-picture':
       return (
         <Dialog label={dialog.name} width={1100} onClose={closeDialog}>

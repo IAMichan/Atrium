@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Info,
   Languages,
+  Mail,
   MessagesSquare,
   Pencil,
   Plus,
@@ -26,6 +27,7 @@ import { QUICK_REACTIONS } from '@/lib/app'
 import { useStore } from '@/store'
 import { Floating, type Anchor } from './Floating'
 import { useSecret } from './hooks'
+import { mailMessage } from '../mail/share'
 import { copyPicture, isPicture, saveAttachments } from './save'
 import { isViewOnce } from './ViewOnce'
 
@@ -69,6 +71,8 @@ export function MessageMenu({
   const aiReady = useSecret('ai')
   const t3 = useT3()
   const chatKey = useStore((s) => s.activeKey)
+  // A window with one chat has no place to write a mail.
+  const canMail = useStore((s) => !s.soloKey && s.mail.boxes.some((b) => b.kind === 'imap'))
   const { toggleReaction, setReplyTo, setEditing, toggleBookmark, openDialog, setSide, showToast } =
     useStore.getState()
 
@@ -159,6 +163,9 @@ export function MessageMenu({
   }
   if (live && settled && !message.poll && !isViewOnce(message)) {
     add('forward', <Forward size={15} />, 'Forward', () => openDialog({ type: 'forward', message }))
+  }
+  if (canMail && live && settled && !message.poll && !isViewOnce(message)) {
+    add('mail', <Mail size={15} />, 'Send as mail…', () => void mailMessage(message))
   }
   if (t3 && chatKey && live && settled && !isViewOnce(message)) {
     add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>

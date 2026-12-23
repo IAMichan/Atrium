@@ -1,7 +1,8 @@
-import type { MailWebBox, MailWebJob } from '../shared/ipc'
+import type { MailWebBox, MailWebJob, MailWebRecent } from '../shared/ipc'
 import { wait, type MailPage } from './mailWebPage'
 import {
   COMMANDS,
+  inboxTabs,
   notAsAsked,
   parseRow,
   readFacts,
@@ -45,6 +46,7 @@ export interface JobPage {
 
 export class MailJob {
   private readonly page: MailPage
+  private lang = ''
 
   constructor(
     private readonly box: MailWebBox,
@@ -87,6 +89,7 @@ export class MailJob {
       const facts = await this.page.facts()
       if (!facts) return null
       const { status } = readFacts(this.box, facts)
+      this.lang = facts.lang
       if (status === 'ready' || status === 'signed_out') return status
       // Passing by a sign-in page is normal, staying there is not.
       if (status !== 'elsewhere' || this.page.contents.isLoading()) away = 0
@@ -106,7 +109,7 @@ export class MailJob {
 
   private async rows(): Promise<MailRow[] | null> {
     const rows = await this.page.call<RawRow[]>('rows', this.page.kind)
-    return rows && rows.map(parseRow)
+    return rows && rows.map((row) => parseRow(row, this.lang))
   }
 
   /** The rows once they stay the same for a moment. */
@@ -138,7 +141,50 @@ export class MailJob {
       await this.leave()
     } else await this.page.call('scroll', this.page.kind, true)
     await this.ready()
-    return this.settledRows()
+    const rows = await this.settledRows()
+    if (folder !== 'inbox') return rows
+    const tabs = await this.tabs()
+    return tabs && tabs.selected !== 'focused' ? this.openTab(tabs.focused) : rows
+  }
+
+  private async tabs(): Promise<ReturnType<typeof inboxTabs>> {
+    const facts = await this.page.facts()
+    return facts && inboxTabs(facts)
+  }
+
+  /** Another part of the inbox. Its rows come a moment after it is selected. */
+  private async openTab(name: string): Promise<MailRow[]> {
+    await this.page.call('remember', this.page.kind)
+    if (!(await this.page.call<boolean>('pressTab', name))) {
+      throw new Error(`The list of ${this.box.name} did not appear. Try again in a moment.`)
+    }
+    return this.settledRows(async () => {
+      const now = await this.rows()
+      return now?.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind))
+    })
+  }
+
+  /** The newest mail in the inbox, for each part of it. */
+  async recent(limit: number): Promise<Omit<MailWebRecent, 'id'>[]> {
+    const part = async (
+      tab: MailWebRecent['tab'],
+      first: MailRow[],
+    ): Promise<Omit<MailWebRecent, 'id'>> => {
+      const until = this.by(FIND_MS)
+      const rows = await this.collect(first, (found) => found.size >= limit, until)
+      // A page that is slow or still busy may have more than it showed.
+      const all = rows.length < limit && Date.now() < until
+      const complete = all && (await this.page.call<boolean>('busy')) === false
+      await this.page.call('scroll', this.page.kind, true)
+      return { tab, complete, messages: rows.slice(0, limit) }
+    }
+    const first = await this.openFolder('inbox')
+    const tabs = await this.tabs()
+    if (!tabs) return [await part('', first)]
+    const out = [await part('focused', first)]
+    out.push(await part('other', await this.openTab(tabs.other)))
+    await this.openTab(tabs.focused)
+    return out
   }
 
   /** Waits until the page of before is gone, so nothing is read from it. */
@@ -173,7 +219,11 @@ export class MailJob {
   }
 
   private async list(limit: number): Promise<{ messages: MailRow[] }> {
-    return this.upTo(await this.openFolder('inbox'), limit)
+    const parts = await this.recent(limit)
+    const messages = parts.flatMap((part) => part.messages as MailRow[])
+    // Two parts become one list, unless a time in it could not be read.
+    if (parts.length > 1 && messages.every((m) => m.date)) messages.sort((a, b) => b.date - a.date)
+    return { messages: messages.slice(0, limit) }
   }
 
   private async search(text: string, limit: number): Promise<{ messages: MailRow[] }> {
@@ -207,8 +257,13 @@ export class MailJob {
       if (here) return here
     }
     const rows = await this.openFolder('inbox')
-    const all = await this.collect(rows, (found) => found.has(key), this.by(FIND_MS))
-    return all.find((row) => row.key === key) ?? null
+    const look = async (first: MailRow[]): Promise<MailRow | null> => {
+      const all = await this.collect(first, (found) => found.has(key), this.by(FIND_MS))
+      return all.find((row) => row.key === key) ?? null
+    }
+    const found = await look(rows)
+    const tabs = found ? null : await this.tabs()
+    return tabs ? look(await this.openTab(tabs.other)) : found
   }
 
   private notFound(): Error {

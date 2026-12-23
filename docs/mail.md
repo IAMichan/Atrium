@@ -6,7 +6,8 @@ Atrium shows your mail next to your chats. There are two kinds of mailbox, and y
 | --- | --- | --- |
 | For | Gmail, iCloud, Fastmail, your own domain | Outlook for work or school, outlook.com, Gmail on the web, your own Exchange server |
 | Sign in | App password or password | On the page of the provider, as in a browser |
-| Where you read | In Atrium, with one inbox for all mailboxes | In the web page of that mailbox, inside Atrium |
+| Where you read | In Atrium | In the web page of that mailbox, inside Atrium |
+| In the one inbox, Today and search | All mail that is on this computer | The newest mail of its inbox; a click opens it in its page |
 | Search over all mailboxes, offline | Yes | No |
 
 ## Outlook without an app registration
@@ -30,7 +31,7 @@ Some schools and companies turn app passwords off. Use **Gmail on the web** ther
 
 ## What you can do with it
 
-All of this is for Gmail and IMAP mailboxes. A web mailbox has the functions of its provider.
+All of this is for Gmail and IMAP mailboxes. A web mailbox has the functions of its provider. Its newest mail is in **All inboxes** and **Today** with the rest, also the part that Outlook calls Other. From there you can open, archive, trash, and mark it as read or unread; Atrium does that in the page, which takes a few seconds for each. Also search on the server looks in the web mailboxes too.
 
 - **Today.** The first page: unread mail from people, newsletters as one line, who did not answer you, what goes out today and what needs you.
 - **Send later.** The arrow next to Send has a few times, or type one: "friday 9am", "over 2 uur". The mail waits in the outbox, where you can change, send or cancel it. Atrium has to be open at that time; otherwise the mail goes out at the next start. When the connection breaks while a mail is being sent, nobody knows whether it arrived. Atrium then says so and never sends it again by itself.
@@ -41,6 +42,9 @@ All of this is for Gmail and IMAP mailboxes. A web mailbox has the functions of 
 - **Signatures and templates.** One signature for each mailbox, above the old mail. Type / at the start of a line for a template; `{first name}` and other fields fill themselves in.
 - **Files** of all mailboxes on one page.
 - **When you read:** a sign-in code with a copy button, the trackers that were blocked, a warning when something is odd about the sender or a link, and the rest of the conversation. Click the face of the sender (I) for everything from that person, also their chats, so that you can answer there instead. When a network does not know the address, Atrium asks once whether somebody with the same name is the same person.
+- **Files open in Atrium.** PDF, Word, Excel, csv and text open in the same window as files from a chat, without access to Atrium or the internet. Other files are downloaded.
+- **Invitations.** A card above the mail says what, when (in your own time zone), where and from whom, and whether something changed or is cancelled. Yes, Maybe and No send the standard answer to the organiser, after Atrium says to whom it goes. The same answer goes out once. When the mail does not come from the organiser, the card says so. Your calendar does not know about your answer: use **Add to calendar** for that. An event that repeats is downloaded as a file, which you open with your calendar.
+- **To a chat and back.** Send the text of a mail, what you selected in it, or a file to a chat, and a chat message as a mail. It opens with everything filled in, and you send it. In a mail with formatting, a selection does not count: shorten the text in the window that opens.
 - **AI**, only after you added your own AI service in Settings, Extras, and only when you click: a summary, a translation, a first version of an answer, or your text shorter or friendlier. The text of that mail then goes to that service. What comes back is only text; Atrium never sends it by itself.
 
 G and then a letter goes to a page: T today, I inbox, S snoozed, O outbox, W waiting for an answer, F files, N newsletters, R rules.

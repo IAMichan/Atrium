@@ -324,6 +324,10 @@ func (c *mailCLI) list(ctx context.Context, search bool, args []string) error {
 			MailboxID string `json:"mailbox_id"`
 			Name      string `json:"name"`
 		} `json:"not_included"`
+		Web []struct {
+			Name string `json:"name"`
+			At   int64  `json:"checked_at"`
+		} `json:"web_mailboxes,omitempty"`
 	}
 	if err = c.call(ctx, "list_mail", in, &res); err != nil {
 		return err
@@ -361,7 +365,10 @@ func (c *mailCLI) list(ctx context.Context, search bool, args []string) error {
 		return err
 	}
 	for _, b := range res.NotIncluded {
-		fmt.Fprintf(c.out, "Not shown: %s runs in its own web page. Use its name, or --all.\n", plain(b.Name))
+		fmt.Fprintf(c.out, "Not shown: %s, which was not opened in Atrium yet. Use its name, or --all.\n", plain(b.Name))
+	}
+	for _, b := range res.Web {
+		fmt.Fprintf(c.out, "%s: as it was at %s. Use its name for now.\n", plain(b.Name), when(b.At))
 	}
 	return errors.Join(problems...)
 }

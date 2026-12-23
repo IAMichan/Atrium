@@ -27,7 +27,14 @@ export default function Today() {
     )
 
   const signIns = boxes.filter((b) => b.kind === 'web' && boxProblem(b, web[b.id]))
-  const pages = boxes.filter((b) => b.kind === 'web' && b.unread > 0 && !signIns.includes(b))
+  // Only for a page of which no unread mail is known here, or it would say everything twice.
+  const pages = boxes.filter(
+    (b) =>
+      b.kind === 'web' &&
+      b.unread > 0 &&
+      !signIns.includes(b) &&
+      !o.unread.messages.some((m) => m.mailbox_id === b.id),
+  )
   const tomorrow = startOfDay(now + DAY)
   const going = o.planned.filter((p) => p.state === 'waiting' && p.send_at < tomorrow)
   const later = o.planned.filter((p) => p.state === 'waiting').length - going.length
@@ -73,7 +80,9 @@ export default function Today() {
           <ul className="mail-lines">
             {o.unread.messages.map((m) => (
               <MailLine key={m.id} m={m}>
-                <LineTool icon={Clock} label="Snooze" onClick={() => askSnooze([m.id])} />
+                {!m.web && (
+                  <LineTool icon={Clock} label="Snooze" onClick={() => askSnooze([m.id])} />
+                )}
                 <LineTool
                   icon={Archive}
                   label="Archive"

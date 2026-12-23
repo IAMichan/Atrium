@@ -7,7 +7,7 @@ import {
   MapPin,
   Play,
 } from 'lucide-react'
-import { displayName } from '@/lib/files'
+import { displayName, readerName } from '@/lib/files'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Attachment, GeoLocation, LinkPreview, Message } from '@/api/types'
 import { getClient } from '@/api/session'
@@ -182,21 +182,17 @@ export function Album({ messages }: { messages: Message[] }) {
   )
 }
 
-const isPdf = (a: Attachment): boolean => a.mime === 'application/pdf' || /\.pdf$/i.test(a.name)
-/** The same list as in main/office/page.ts. */
-const READABLE =
-  /\.(docx|docm|dotx|xlsx|xlsm|csv|tsv|txt|md|log|json|xml|ya?ml|ini|sql|js|ts|tsx|css|py|go|sh|ps1|srt|vtt)$/i
-
 function FileCard({ attachment: a }: { attachment: Attachment }) {
   const ext = (a.name.split('.').pop() ?? '').slice(0, 4).toUpperCase()
   const name = displayName(a.name) || 'File'
-  const reader = (isPdf(a) || READABLE.test(a.name)) && !!window.atrium?.openFile
+  const readable = readerName(name, a.name, a.mime)
+  const reader = !!readable && !!window.atrium?.openFile
   const save = (): void => void saveAttachments([a])
   const read = (): void =>
     void window
       .atrium!.openFile({
         url: srcOf(a),
-        name: !isPdf(a) || /\.pdf$/i.test(a.name) ? a.name : `${name}.pdf`,
+        name: readable ?? a.name,
       })
       .catch((e: unknown) =>
         useStore

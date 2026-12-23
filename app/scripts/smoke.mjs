@@ -156,6 +156,20 @@ try {
     )
   })
 
+  await step('an invitation asks before it answers', async () => {
+    await page.click('.mail-row', 'Planning of the launch')
+    await page.waitFor(`document.querySelector('.mail-invite')?.innerText.includes('Every week')`)
+    await page.click('.mail-invite button', 'Yes')
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('jonas@example.com')`,
+    )
+    await page.click('[role="dialog"] button', 'Send')
+    await page.waitFor(
+      `document.querySelector('.mail-invite')?.innerText.includes('You answered “Yes”')`,
+    )
+    await page.waitFor(`!document.querySelector('[role="dialog"]')`)
+  })
+
   await step('mail can wait: snoozed and back, planned and taken back', async () => {
     const row = `[...document.querySelectorAll('.mail-row')].find((e) => e.innerText.includes('Offer for the new'))`
     await page.click('.mail-row', 'Offer for the new')

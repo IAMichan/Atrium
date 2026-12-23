@@ -393,9 +393,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   })
   useEffect(() => {
     if (!dropped || useStore.getState().dropped !== dropped) return
+    const { chatId } = dropped
+    // First the right network; this runs again for it.
+    if (chatId && chatId !== chat.id && canSwitch) return onSwitch(chatId)
     useStore.setState({ dropped: null })
     takeFiles.current(dropped.files)
-  }, [dropped])
+  }, [dropped, chat.id, canSwitch, onSwitch])
 
   const removeFile = (item: PendingFile): void => {
     if (item.preview) URL.revokeObjectURL(item.preview)

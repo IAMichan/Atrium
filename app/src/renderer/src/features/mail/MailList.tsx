@@ -408,7 +408,11 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
               <Check size={compact ? 15 : 18} aria-hidden="true" />
             </span>
           ) : (
-            <Avatar name={name.replace(/^To /, '')} seed={m.from.email} size={compact ? 26 : 34} />
+            <Avatar
+              name={name.replace(/^To /, '')}
+              seed={m.from.email || name}
+              size={compact ? 26 : 34}
+            />
           )}
         </span>
         <span className="row-text">
@@ -430,12 +434,20 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
         </span>
       </button>
       <CodeChip id={id} />
+      {!m.web && <RowTools m={m} />}
+    </div>
+  )
+})
+
+function RowTools({ m }: { m: MailMessage }) {
+  return (
+    <>
       <button
         className="mail-later"
         aria-label="Snooze"
         title="Snooze (H)"
         tabIndex={-1}
-        onClick={() => askSnooze([id])}
+        onClick={() => askSnooze([m.id])}
       >
         <Clock size={15} aria-hidden="true" />
       </button>
@@ -444,13 +456,13 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
         aria-label={m.starred ? 'Remove the star' : 'Add a star'}
         aria-pressed={m.starred}
         tabIndex={-1}
-        onClick={() => void useStore.getState().markMail([id], { starred: !m.starred })}
+        onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
       >
         <Star size={15} aria-hidden="true" />
       </button>
-    </div>
+    </>
   )
-})
+}
 
 function Skeleton() {
   return (

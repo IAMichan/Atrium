@@ -190,7 +190,9 @@ export function MailLine({
   return (
     <Line
       mail={m.id}
-      mark={<Avatar name={personName(m.from)} seed={m.from.email} size={34} />}
+      mark={
+        <Avatar name={personName(m.from)} seed={m.from.email || personName(m.from)} size={34} />
+      }
       title={
         <>
           {unread && <span className="mail-dot" role="img" aria-label="Unread" />}
