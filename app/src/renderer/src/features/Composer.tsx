@@ -48,7 +48,6 @@ import {
   GateBar,
   micMessage,
   PendingFiles,
-  PrivateLine,
   RecordingBar,
   ScheduledStrip,
   type PendingFile,
@@ -242,7 +241,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const smileys = useStore((s) => s.prefs.smileys)
   /** Text in the field is selected, so there is something to format. */
   const [marked, setMarked] = useState(false)
-  const incognito = useStore((s) => !privacyOf(s.prefs, key).receipts)
   const typingAllowed = useStore((s) => privacyOf(s.prefs, key).typing)
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -712,7 +710,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     <div className="composer-wrap" ref={root}>
       {dragging && <div className="drop-hint">Drop to send via {via}</div>}
       <ScheduledStrip chatIds={conversation.chatIds} />
-      {incognito && <PrivateLine conversationKey={key} />}
       {note && (
         <p className="composer-note" role="alert">
           {note}
