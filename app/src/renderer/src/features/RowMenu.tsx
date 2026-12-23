@@ -20,7 +20,6 @@ import {
   PinOff,
   ShieldAlert,
   Sparkles,
-  SquareTerminal,
   Tag,
   Trash2,
   UserCheck,
@@ -36,6 +35,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { T3Icon } from '@/components/T3Icon'
 import { useDismiss } from '@/hooks/useDismiss'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
@@ -276,7 +276,7 @@ export function ChatMenu({
       )}
       {t3 && (
         <Item
-          icon={SquareTerminal}
+          icon={T3Icon}
           label="Send to T3 Code…"
           onClick={done(() => s.openDialog({ type: 't3', key: c.key }))}
         />

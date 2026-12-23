@@ -17,12 +17,12 @@ import {
   Reply,
   RotateCcw,
   TextSelect,
-  SquareTerminal,
   Trash2,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Message } from '@/api/types'
 import { EmojiGrid } from '@/components/EmojiGrid'
+import { T3Icon } from '@/components/T3Icon'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { useStore } from '@/store'
 import { favourites } from '@/lib/prefs'
@@ -172,7 +172,7 @@ export function MessageMenu({
     add('mail', <Mail size={15} />, 'Send as mail…', () => void mailMessage(message))
   }
   if (can('t3') && chatKey) {
-    add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>
+    add('t3', <T3Icon size={15} />, 'Send to T3 Code…', () =>
       openDialog({ type: 't3', key: chatKey, message }),
     )
   }

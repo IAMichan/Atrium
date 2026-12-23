@@ -8,11 +8,11 @@ import {
   Pencil,
   Reply,
   SmilePlus,
-  SquareTerminal,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
 import type { ChatCapabilities, Message } from '@/api/types'
+import { T3Icon } from '@/components/T3Icon'
 import type { HotkeyId } from '@/lib/hotkeys'
 import type { MessageAction } from '@/lib/quick'
 import { useStore } from '@/store'
@@ -36,7 +36,7 @@ export const MESSAGE_META: Record<
   edit: { label: 'Edit', icon: Pencil, hotkey: 'msgEdit' },
   select: { label: 'Select', icon: ListChecks, hotkey: 'msgSelect' },
   delete: { label: 'Delete', icon: Trash2, hotkey: 'msgDelete' },
-  t3: { label: 'Send to T3 Code', icon: SquareTerminal },
+  t3: { label: 'Send to T3 Code', icon: T3Icon },
 }
 
 /** Whether the network and the state of the message allow it. */
