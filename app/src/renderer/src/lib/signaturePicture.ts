@@ -39,6 +39,9 @@ export async function readPicture(file: File): Promise<MailPicture> {
     blob = small
   }
   bitmap.close()
+  // One of our own words, and not what the file says about itself: it becomes part of an address.
+  const type = KINDS.find((kind) => kind === blob.type)
+  if (!type) throw new Error('Use a PNG, JPEG or GIF picture')
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 60)
-  return { name, type: blob.type, width: Math.min(WIDTH, width), data: await toBase64(blob) }
+  return { name, type, width: Math.min(WIDTH, width), data: await toBase64(blob) }
 }
