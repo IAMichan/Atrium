@@ -156,6 +156,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Pressing a folder in Outlook on the web opens that folder, and never another one whose name starts the same.
 - After you or an agent removed a mail in Outlook on the web, reading the next one no longer gives the text of the removed one, and a draft that is open can be removed.
 - When the 1Password app is closed or locked, Atrium says that, and not that a setting is off.
+- Moving your accounts to another Atrium could damage the sign-in of a network that was still finishing something. Atrium now waits until it is done.
 - Searching in the first moments after an update no longer fails with "database schema has changed".
 - On Linux, Atrium could take 20 seconds to open after a restart of the computer, and then closed a Chrome tab or another program built on Chrome. It took that program for an Atrium that was still running. It now opens right away and leaves other programs alone.
 - Atrium finds updates again. The project on GitHub got a capital letter in its name, and Atrium then took every release for one of another project and said that you had the newest version. If yours still says so, download the newest version once from GitHub.
