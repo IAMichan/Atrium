@@ -10,6 +10,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { getClient } from '@/api/session'
 import type { Account } from '@/api/types'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
@@ -41,12 +42,37 @@ interface RailNetwork {
   mark: string
   /** The colour of the account, the same as everywhere else it is shown. */
   color?: string
+  /** The user's own profile photo on this account. */
+  photo?: string
   problem: string | null
 }
 
 function initialOf(label: string): string {
   const letter = [...label.replace(/^[^\p{L}\p{N}]+/u, '')][0] ?? ''
   return letter.toLocaleUpperCase()
+}
+
+/** Which of several accounts a button is for: its photo, or its letter without one. */
+function AccountBadge({ mark, color, photo }: { mark: string; color?: string; photo?: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (photo && photo !== failed)
+    return (
+      <span className="rail-account photo" aria-hidden="true">
+        <img
+          src={getClient().mediaUrl(photo, 14)}
+          alt=""
+          draggable={false}
+          decoding="async"
+          onError={() => setFailed(photo)}
+        />
+      </span>
+    )
+  if (!mark) return null
+  return (
+    <span className="rail-account" style={{ background: color }} aria-hidden="true">
+      {mark}
+    </span>
+  )
 }
 
 interface ButtonProps {
@@ -137,6 +163,7 @@ export function Rail() {
   const labelFilter = useStore((s) => s.labelFilter)
   const view = useStore((s) => s.view)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const photos = useStore((s) => s.prefs.accountPhotos)
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const { setNetworkFilter, setLabelFilter, toggleTheme, openSettings, setView, openDialog } =
     useStore.getState()
@@ -184,6 +211,7 @@ export function Rail() {
           name: label ? `${name} · ${label}` : name,
           mark: initialOf(label),
           color: accountMark(accounts, account.id)?.color,
+          photo: account.avatar_url,
           problem: problemOf(account),
         })
       }
@@ -269,7 +297,7 @@ export function Rail() {
           />
         )}
         {networkList.length > 0 && <div className="rail-sep" role="separator" />}
-        {networkList.map(({ id, account, name, mark, color, problem }) => {
+        {networkList.map(({ id, account, name, mark, color, photo, problem }) => {
           const pressed = inbox && networkFilter === id && accountFilter === account
           return (
             <RailButton
@@ -283,11 +311,7 @@ export function Rail() {
               onTip={setTip}
             >
               <NetworkBadge id={id} size={24} />
-              {mark && (
-                <span className="rail-account" style={{ background: color }} aria-hidden="true">
-                  {mark}
-                </span>
-              )}
+              <AccountBadge mark={mark} color={color} photo={photos ? photo : undefined} />
             </RailButton>
           )
         })}

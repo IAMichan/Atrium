@@ -38,7 +38,7 @@ var prefKinds = map[string]int{
 	"reactionClick": kindString, "swipeReply": kindBool, "rowActions": kindStringList,
 	"rowMiddleClick": kindString, "rowDoubleClick": kindString, "rowSwipeLeft": kindString, "rowSwipeRight": kindString,
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
-	"bigEmoji": kindBool, "linkPreviews": kindBool,
+	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 }
 
 var (

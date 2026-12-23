@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium stickers: a pack of sixteen of our own, in the sticker tab next to the ones people sent you.
 - Polls, locations, stickers and voice messages work on every network. Where a network lacks one, a poll goes as a numbered list, a location as a map link, and a sticker or voice message as an ordinary picture or audio file.
 - A Zinc look in Settings, Appearance, in the manner of T3 Code: black or near-white, neutral greys, one blue, a two-line message field and your own messages in grey.
+- With several accounts on one network, the side bar shows your profile photo on each of them. A letter stays where there is no photo, or everywhere when you turn it off in Settings, Appearance, Photos of your accounts.
 - Network logos can be quiet: one colour, without a coloured tile. They are in their own colours unless you pick Quiet in Settings, Appearance, Logo colours.
 - Desktop app (Electron, React) and local core `atriumd` (Go, SQLite) with built-in connectors for WhatsApp, Telegram, Instagram, Messenger, Slack, LinkedIn, Google Messages, X and Bluesky. Not yet tested with real accounts on every network.
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.

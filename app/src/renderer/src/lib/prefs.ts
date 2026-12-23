@@ -69,6 +69,8 @@ export interface Prefs {
   showAvatars: boolean
   logoSize: LogoSize
   logoTone: LogoTone
+  /** Your own photo instead of a letter, where a network has several accounts. */
+  accountPhotos: boolean
   clock: ClockFormat
   /** Width of the inbox in px. */
   inboxWidth: number
@@ -156,6 +158,7 @@ export const defaultPrefs: Prefs = {
   showAvatars: true,
   logoSize: 'normal',
   logoTone: 'color',
+  accountPhotos: true,
   clock: 'system',
   inboxWidth: 340,
   panelSide: 'right',

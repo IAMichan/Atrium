@@ -204,6 +204,9 @@ const APP: Record<AppName, Setting<any>> = {
   showAvatars: onOff('Show pictures of people.'),
   logoSize: oneOf('Size of the network logos.', 'small', 'normal', 'large'),
   logoTone: oneOf('Network logos in quiet or their own colours.', 'quiet', 'color'),
+  accountPhotos: onOff(
+    'With several accounts on a network, show the profile photo of each in the side bar instead of a letter.',
+  ),
   clock: oneOf('Clock with 12 or 24 hours.', 'system', '12', '24'),
   inboxWidth: width,
   panelSide: oneOf('Side of the details panel.', 'right', 'left'),
