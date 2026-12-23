@@ -150,6 +150,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Moving accounts to an always-on Atrium waits until the network has really let go of its data. On a busy computer the copy could miss the last change, or the move failed because the file was still in use.
 - Searching in the first moments after an update no longer fails with "database schema has changed".
 - On Linux, Atrium could take 20 seconds to open after a restart of the computer, and then closed a Chrome tab or another program built on Chrome. It took that program for an Atrium that was still running. It now opens right away and leaves other programs alone.
 - Atrium finds updates again. The project on GitHub got a capital letter in its name, and Atrium then took every release for one of another project and said that you had the newest version. If yours still says so, download the newest version once from GitHub.

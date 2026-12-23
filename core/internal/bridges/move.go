@@ -85,6 +85,15 @@ func (nb *netBridge) stop() {
 	nb.br.StopWithTimeout(5 * time.Second)
 	nb.cancel()
 	_ = nb.db.Close()
+	waitClosed(nb.db.RawDB)
+}
+
+// waitClosed waits until a database that was closed is really closed. Close leaves a connection that
+// is in use to whoever uses it, and what that still writes would be missing in a copy.
+func waitClosed(db *sql.DB) {
+	for end := time.Now().Add(5 * time.Second); db.Stats().OpenConnections > 0 && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (m *Manager) bridgesDir() string { return filepath.Join(m.dataDir, "bridges") }
@@ -151,8 +160,11 @@ func (m *Manager) CheckNetwork(ctx context.Context, network, dir string) error {
 	}
 	defer theirs.Close()
 	var ok string
-	if err = theirs.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&ok); err != nil || ok != "ok" {
-		return errors.New("the copy is damaged")
+	if err = theirs.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&ok); err != nil {
+		return fmt.Errorf("the copy cannot be read: %w", err)
+	}
+	if ok != "ok" {
+		return fmt.Errorf("the copy is damaged: %s", ok)
 	}
 	have, err := versions(ctx, nb.db.RawDB)
 	if err != nil {
