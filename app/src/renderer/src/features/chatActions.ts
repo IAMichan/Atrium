@@ -1,9 +1,24 @@
+import {
+  AppWindow,
+  Archive,
+  ArchiveRestore,
+  Bell,
+  BellOff,
+  Clock,
+  Mail,
+  MailOpen,
+  Pin,
+  PinOff,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat } from '@/api/types'
 import { downloadBlob, fileName } from '@/lib/files'
+import type { HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
+import type { ChatAction } from '@/lib/quick'
 import { useStore } from '@/store'
 
 const HOUR = 3_600_000
@@ -68,6 +83,55 @@ export function toggleLater(c: Conversation): void {
   const s = useStore.getState()
   if (c.snoozedUntil !== null) s.unsnooze(c.key)
   else s.openDialog({ type: 'snooze', key: c.key })
+}
+
+/** What an action would do to this chat now: a chat in the archive is moved back, and so on. */
+export function chatActionLook(
+  c: Conversation,
+  action: ChatAction,
+): { label: string; icon: LucideIcon; hotkey?: HotkeyId } {
+  switch (action) {
+    case 'read':
+      return c.unread > 0
+        ? { label: 'Mark as read', icon: MailOpen, hotkey: 'unread' }
+        : { label: 'Mark as unread', icon: Mail, hotkey: 'unread' }
+    case 'archive':
+      return c.archived
+        ? { label: 'Move to inbox', icon: ArchiveRestore, hotkey: 'archive' }
+        : { label: 'Archive', icon: Archive, hotkey: 'archive' }
+    case 'pin':
+      return c.pinned
+        ? { label: 'Unpin', icon: PinOff, hotkey: 'pin' }
+        : { label: 'Pin to the top', icon: Pin, hotkey: 'pin' }
+    case 'mute':
+      return c.muted || isMentionsOnly(c)
+        ? { label: 'Unmute', icon: Bell, hotkey: 'mute' }
+        : { label: 'Mute', icon: BellOff, hotkey: 'mute' }
+    case 'later':
+      return c.snoozedUntil !== null
+        ? { label: 'Bring back now', icon: Clock }
+        : { label: 'Remind me later', icon: Clock, hotkey: 'later' }
+    case 'window':
+      return { label: 'Open in own window', icon: AppWindow, hotkey: 'window' }
+  }
+}
+
+export function runChatAction(c: Conversation, action: ChatAction): void {
+  const s = useStore.getState()
+  switch (action) {
+    case 'read':
+      return toggleRead(c)
+    case 'archive':
+      return c.archived ? s.unarchive(c.key) : s.archive(c.key)
+    case 'pin':
+      return s.togglePin(c.key)
+    case 'mute':
+      return isMentionsOnly(c) ? unmute(c) : s.toggleMute(c.key)
+    case 'later':
+      return toggleLater(c)
+    case 'window':
+      if (hasOwnWindow()) openOwnWindow(c)
+  }
 }
 
 /** Saves the conversation as a file; a merged conversation gives one file per network. */

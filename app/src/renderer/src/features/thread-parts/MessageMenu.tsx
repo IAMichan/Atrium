@@ -22,8 +22,10 @@ import {
 import type { ReactNode } from 'react'
 import type { Message } from '@/api/types'
 import { EmojiGrid } from '@/components/EmojiGrid'
-import { QUICK_REACTIONS } from '@/lib/app'
+import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { useStore } from '@/store'
+import { favourites } from '@/lib/prefs'
+import { allows, copyText, isSettled, runAction } from '../messageActions'
 import { Floating, type Anchor } from './Floating'
 import { useSecret } from './hooks'
 import { copyPicture, isPicture, saveAttachments } from './save'
@@ -52,8 +54,6 @@ interface Props {
   onClose: () => void
 }
 
-export const isSettled = (m: Message): boolean => m.status !== 'pending' && m.status !== 'failed'
-
 /** What can be done to a message, as the network and the message state allow it. */
 export function MessageMenu({
   message,
@@ -69,8 +69,9 @@ export function MessageMenu({
   const aiReady = useSecret('ai')
   const t3 = useT3()
   const chatKey = useStore((s) => s.activeKey)
-  const { toggleReaction, setReplyTo, setEditing, toggleBookmark, openDialog, setSide, showToast } =
-    useStore.getState()
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const quick = useStore((s) => s.prefs.quickReactions)
+  const { toggleReaction, openDialog } = useStore.getState()
 
   if (state.mode === 'react') {
     return (
@@ -93,8 +94,9 @@ export function MessageMenu({
     )
   }
 
-  const me = message.sender.is_me
   const settled = isSettled(message)
+  const can = (action: Parameters<typeof allows>[1]): boolean =>
+    allows(message, action, caps, { panel: context === 'panel', t3: t3 && !!chatKey })
   const failed = message.status === 'failed'
   const live = !message.deleted
   const hasText = message.text !== '' && !isViewOnce(message)
@@ -107,12 +109,6 @@ export function MessageMenu({
     onClose()
     action()
   }
-  const copy = (text: string) => (): void => {
-    navigator.clipboard.writeText(text).then(
-      () => showToast('Copied'),
-      () => showToast('Could not copy', { tone: 'error' }),
-    )
-  }
 
   const items: ReactNode[] = []
   const add = (
@@ -120,17 +116,19 @@ export function MessageMenu({
     icon: ReactNode,
     label: string,
     action: () => void,
-    options: { danger?: boolean; keepOpen?: boolean } = {},
+    options: { danger?: boolean; hotkey?: HotkeyId } = {},
   ): void => {
+    const keys = options.hotkey ? showCombo(keysOf(options.hotkey, hotkeys)) : ''
     items.push(
       <button
         key={id}
         type="button"
         role="menuitem"
         className={`menu-item ${options.danger ? 'danger' : ''}`}
-        onClick={options.keepOpen ? action : run(action)}
+        onClick={run(action)}
       >
-        {icon} {label}
+        {icon} <span className="truncate">{label}</span>
+        {keys && <span className="hint">{keys}</span>}
       </button>,
     )
   }
@@ -147,31 +145,41 @@ export function MessageMenu({
     )
     sep('s0')
   }
-  if (live && settled && caps?.reply) {
-    add('reply', <Reply size={15} />, 'Reply', () =>
-      onReply ? onReply(message) : setReplyTo(message),
+  if (can('reply')) {
+    add('reply', <Reply size={15} />, 'Reply', () => runAction(message, 'reply', { onReply }), {
+      hotkey: 'reply',
+    })
+  }
+  if (can('thread')) {
+    add(
+      'thread',
+      <MessagesSquare size={15} />,
+      'Reply in thread',
+      () => runAction(message, 'thread'),
+      { hotkey: 'msgThread' },
     )
   }
-  if (live && settled && caps?.threads && context === 'timeline') {
-    add('thread', <MessagesSquare size={15} />, 'Reply in thread', () =>
-      setSide({ type: 'thread', root: message }),
-    )
+  if (can('forward')) {
+    add('forward', <Forward size={15} />, 'Forward', () => runAction(message, 'forward'), {
+      hotkey: 'msgForward',
+    })
   }
-  if (live && settled && !message.poll && !isViewOnce(message)) {
-    add('forward', <Forward size={15} />, 'Forward', () => openDialog({ type: 'forward', message }))
-  }
-  if (t3 && chatKey && live && settled && !isViewOnce(message)) {
+  if (can('t3') && chatKey) {
     add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>
       openDialog({ type: 't3', key: chatKey, message }),
     )
   }
-  if (context === 'timeline' && live && settled && !isViewOnce(message)) {
-    add('select', <ListChecks size={15} />, 'Select', () => onSelect())
+  if (can('select')) {
+    add('select', <ListChecks size={15} />, 'Select', () => onSelect(), { hotkey: 'msgSelect' })
   }
   sep('s1')
-  if (live && hasText) add('copy', <Copy size={15} />, 'Copy text', copy(message.text))
+  if (live && hasText) {
+    add('copy', <Copy size={15} />, 'Copy text', () => copyText(message.text), {
+      hotkey: 'msgCopy',
+    })
+  }
   if (live && state.selection) {
-    add('copysel', <TextSelect size={15} />, 'Copy selection', copy(state.selection))
+    add('copysel', <TextSelect size={15} />, 'Copy selection', () => copyText(state.selection))
   }
   if (live && hasText && aiReady) {
     add('translate', <Languages size={15} />, 'Translate', onTranslate)
@@ -194,32 +202,24 @@ export function MessageMenu({
       'bookmark',
       message.bookmarked_at ? <BookmarkMinus size={15} /> : <Bookmark size={15} />,
       message.bookmarked_at ? 'Remove bookmark' : 'Bookmark',
-      () => void toggleBookmark(message),
+      () => runAction(message, 'bookmark'),
+      { hotkey: 'msgBookmark' },
     )
-    add('remind', <AlarmClock size={15} />, 'Remind me', () =>
-      openDialog({ type: 'remind', message }),
-    )
+    add('remind', <AlarmClock size={15} />, 'Remind me', () => runAction(message, 'remind'), {
+      hotkey: 'msgRemind',
+    })
   }
-  if (live && settled && me && caps?.edit && hasText && !message.poll) {
-    add('edit', <Pencil size={15} />, 'Edit', () => setEditing(message))
+  if (can('edit')) {
+    add('edit', <Pencil size={15} />, 'Edit', () => runAction(message, 'edit'), {
+      hotkey: 'msgEdit',
+    })
   }
-  if (live && settled && me && caps?.delete) {
+  if (can('delete')) {
     sep('s3')
-    add(
-      'delete',
-      <Trash2 size={15} />,
-      'Delete',
-      () =>
-        openDialog({
-          type: 'confirm',
-          title: 'Delete this message?',
-          text: 'It is removed for everyone in this chat. This cannot be undone.',
-          action: 'Delete',
-          danger: true,
-          run: () => useStore.getState().deleteMessage(message),
-        }),
-      { danger: true },
-    )
+    add('delete', <Trash2 size={15} />, 'Delete', () => runAction(message, 'delete'), {
+      danger: true,
+      hotkey: 'msgDelete',
+    })
   }
   if (failed && live) {
     sep('s4')
@@ -251,7 +251,7 @@ export function MessageMenu({
     >
       {canReact && (
         <div className="menu-react">
-          {QUICK_REACTIONS.map((e) => {
+          {favourites(quick).map((e) => {
             const mine = message.reactions.some((r) => r.key === e && r.me)
             return (
               <button

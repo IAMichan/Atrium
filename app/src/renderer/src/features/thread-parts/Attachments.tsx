@@ -150,11 +150,7 @@ function Grid({ items }: { items: Shot[] }) {
   return (
     <div className={`media-grid n${shown.length}`}>
       {shown.map(({ attachment: a, message }, i) => (
-        <div
-          key={a.id || a.retry_ref || `${message.id}:${i}`}
-          className="cell"
-          data-of={message.id}
-        >
+        <div key={`${message.id}:${i}`} className="cell" data-of={message.id}>
           {a.state ? (
             <NotDownloaded attachment={a} message={message} />
           ) : (

@@ -30,6 +30,7 @@ export function Shell() {
   const status = useStore((s) => s.coreStatus)
   const agentLogin = useStore((s) => s.agentLogin?.id)
   const finding = useStore((s) => s.side?.type === 'find')
+  const wide = useStore((s) => s.inboxHidden && s.activeKey !== null)
   return (
     <>
       {status !== 'ready' && (
@@ -52,7 +53,7 @@ export function Shell() {
           <StatsPage />
         ) : (
           <>
-            <Inbox />
+            {!wide && <Inbox />}
             <Conversation />
           </>
         )}

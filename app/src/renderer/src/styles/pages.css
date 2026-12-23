@@ -610,7 +610,12 @@
 }
 
 .srow.account {
+  flex-wrap: wrap;
   align-items: center;
+}
+
+.srow.account > .srow-text {
+  flex-basis: 180px;
 }
 
 .srow.toggle {
@@ -718,6 +723,8 @@
 
 .keybtn {
   min-height: 30px;
+  /* The key itself lines up with the other controls, not the space around it. */
+  margin-right: -10px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
@@ -730,6 +737,7 @@
 }
 
 .keybtn.recording {
+  margin-right: 0;
   border-color: var(--link);
   color: var(--link);
 }

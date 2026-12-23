@@ -580,9 +580,10 @@ function SharedMedia({ chatIds }: { chatIds: string[] }) {
       </div>
       {preview.length > 0 ? (
         <div className="media-grid">
-          {preview.map(({ attachment }, index) => (
+          {preview.map(({ attachment, message }, index) => (
             <button
-              key={attachment.id}
+              // The same photo sent twice is one file, so its id alone is not unique.
+              key={`${message.id}:${index}`}
               aria-label={`Open ${attachment.kind === 'video' ? 'video' : attachment.name || 'image'}`}
               onClick={() => useStore.getState().setLightbox({ items: media, index })}
             >

@@ -25,6 +25,11 @@
 :root {
   color-scheme: light;
 
+  /* The column of messages and everything that lines up with it */
+  --thread-max: 820px;
+  --thread-pad: 40px;
+  --scrollbar: 10px;
+
   /* Colour: surfaces, text, lines */
   --bg: #ffffff;
   --rail: #f7f7f9;

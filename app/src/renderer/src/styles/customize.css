@@ -61,7 +61,7 @@
 }
 
 :root[data-message-style='flat'] .timeline:has(.msg-avatar) .msg.me {
-  padding-left: 36px;
+  padding-left: calc(var(--thread-pad) + 36px);
 }
 
 :root[data-message-style='flat'] .msg-body,
@@ -116,7 +116,7 @@
 
 :root[data-message-style='flat'] .msg.me .msg-actions {
   right: auto;
-  left: 0;
+  left: max(0px, min(100% - 28px, var(--col) - 36px - var(--size)));
 }
 
 /* ---- Bubble width ---- */
@@ -182,7 +182,7 @@
 }
 
 :root[data-avatars='off'] .timeline .msg.me {
-  padding-left: 40px;
+  padding-left: var(--thread-pad);
 }
 
 /* ---- Layout: inbox width and panel side ---- */

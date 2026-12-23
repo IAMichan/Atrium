@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Quick actions on a message: point at it for your own reactions and buttons, double click beside it to reply, or swipe it sideways with two fingers on a trackpad. One key does it too: R replies, 1 to 8 react, C copies, F forwards, B bookmarks, and more.
+- Quick actions on a chat in the inbox: buttons when you point at it, and swipe it to archive it or mark it as read.
+- Settings, Quick actions: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
+- More shortcuts: Alt with the arrow keys opens the next or previous chat, Alt+1 to Alt+4 switch between the filters, Ctrl with the arrow keys picks the message you answer, Ctrl+Z takes back the last action, and Ctrl+\ hides the inbox. Press ? for all of them.
+- Buttons for bold, italic, strikethrough and code when you select text in the message field. In Settings, Writing you can also send with Ctrl+Enter, turn smileys into emoji and switch off the spelling check.
+- Messages with only emoji are large, and previews of links can be switched off, in Settings, Appearance.
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
 - Hold Ctrl or Cmd to see which number opens which of the first nine chats.
@@ -75,6 +81,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.
+- The same photo sent twice no longer confuses the photos in the details of a chat.
 - Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
 - When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.

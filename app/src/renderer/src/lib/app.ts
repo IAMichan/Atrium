@@ -1,9 +1,6 @@
 export { REPO_URL } from '@shared/repo'
 export const LICENSE_NAME = 'AGPL-3.0'
 
-/** Emoji offered in the quick reaction bar and the picker. */
-export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
-
 export const EMOJI = [
   '😀',
   '😄',

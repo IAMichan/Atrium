@@ -68,6 +68,8 @@ export function ThreadPanel({ root }: { root: Message }) {
   }
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    const { enterSends } = useStore.getState().prefs
+    if (enterSends === 'mod' && !event.ctrlKey && !event.metaKey) return
     event.preventDefault()
     send()
   }

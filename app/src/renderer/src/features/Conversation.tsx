@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   MoreHorizontal,
+  PanelLeft,
   PanelRight,
   Plus,
   Search,
@@ -253,6 +254,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useStore((s) => s.side)
   const solo = useStore((s) => s.soloKey !== null)
+  const wide = useStore((s) => s.inboxHidden && s.soloKey === null)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const incognito = useStore((s) => !privacyOf(s.prefs, conversation.key).receipts)
   const subtitle = useSubtitle(conversation)
@@ -264,6 +266,17 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
 
   return (
     <header className="chat-head">
+      {wide && (
+        <Tip text={`Show the inbox${keyHint('focus', hotkeys)}`}>
+          <button
+            className="icon-btn"
+            aria-label="Show the inbox"
+            onClick={() => useStore.getState().setInboxHidden(false)}
+          >
+            <PanelLeft size={18} />
+          </button>
+        </Tip>
+      )}
       <button className="chat-who" onClick={showDetails} aria-label={`Details of ${title}`}>
         <Avatar
           name={title}
@@ -327,7 +340,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
         </Tip>
         <Tip text={`Remind me later${keyHint('later', hotkeys)}`}>
           <button
-            className="icon-btn"
+            className="icon-btn spare"
             aria-label="Remind me later"
             onClick={() => openDialog({ type: 'snooze', key: conversation.key })}
           >
@@ -339,7 +352,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
         >
           {conversation.archived ? (
             <button
-              className="icon-btn"
+              className="icon-btn spare"
               aria-label="Move to inbox"
               onClick={() => unarchive(conversation.key)}
             >
@@ -347,7 +360,7 @@ function Header({ conversation, lane, onLane }: HeaderProps) {
             </button>
           ) : (
             <button
-              className="icon-btn"
+              className="icon-btn spare"
               aria-label="Archive"
               onClick={() => archive(conversation.key)}
             >

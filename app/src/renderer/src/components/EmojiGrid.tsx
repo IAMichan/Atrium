@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { QUICK_REACTIONS } from '@/lib/app'
+import { favourites } from '@/lib/prefs'
+import { useStore } from '@/store'
 import {
   loadEmoji,
   recentEmoji,
@@ -77,7 +78,7 @@ function EmojiRow({ cells, scroller, onPick }: CellsProps) {
 
 interface Props {
   onPick: (emoji: string) => void
-  /** A row of the six usual reactions on top, for reacting to a message. */
+  /** A row of your usual reactions on top, for reacting to a message. */
   quick?: boolean
 }
 
@@ -85,6 +86,7 @@ interface Props {
 export function EmojiGrid({ onPick, quick = false }: Props) {
   const [data, setData] = useState<EmojiData | null>(null)
   const [failed, setFailed] = useState(false)
+  const usual = useStore((s) => s.prefs.quickReactions)
   const [query, setQuery] = useState('')
   const [tone, setTone] = useState(skinTone)
   const [toneOpen, setToneOpen] = useState(false)
@@ -177,7 +179,7 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
     <div className="emoji-picker">
       {quick && (
         <div className="emoji-quick">
-          {QUICK_REACTIONS.map((e) => (
+          {favourites(usual).map((e) => (
             <button type="button" key={e} aria-label={`React with ${e}`} onClick={() => pick(e)}>
               {e}
             </button>

@@ -4,6 +4,16 @@ import { HOTKEYS } from './hotkeys'
 import { newTxnId } from './id'
 import { ACCENTS, accentHex } from './palette'
 import { UNDO_SECONDS, snippetName, type Prefs, type Snippet } from './prefs'
+import {
+  CHAT_ACTIONS,
+  CHAT_GESTURES,
+  HOVER_EMOJI,
+  MAX_REACTIONS,
+  MAX_ROW_ACTIONS,
+  MESSAGE_ACTIONS,
+  MESSAGE_GESTURES,
+  isOneEmoji,
+} from './quick'
 import { SOUNDS } from './sound'
 
 /**
@@ -57,10 +67,10 @@ const words = (about: string, max: number): Setting<string> => ({
 const accents = ACCENTS.map((a) => a.id).join(', ')
 
 const COMBO =
-  /^((mod|ctrl|alt|shift)\+)*([^\s+A-Z]|plus|space|arrow(left|right|up|down)|f\d{1,2}|home|end|page(up|down)|insert)$/
+  /^((mod|ctrl|alt|shift)\+)*([^\s+A-Z]|plus|space|arrow(left|right|up|down)|f\d{1,2}|home|end|page(up|down)|insert|enter|delete)$/
 
 const hotkeys: Setting<Prefs['hotkeys']> = {
-  about: `Keyboard shortcuts that differ from the normal ones. Give only what changes. Shortcuts: ${HOTKEYS.map((h) => `${h.id} (${h.label}, normally ${h.keys})`).join('; ')}.`,
+  about: `Keyboard shortcuts that differ from the normal ones. Give only what changes. Shortcuts: ${HOTKEYS.map((h) => `${h.id} (${h.label}, normally ${h.keys || 'none'})`).join('; ')}.`,
   values:
     'an object such as {"archive": "mod+e"}. mod is Ctrl, or Cmd on a Mac. "" turns a shortcut off, null makes it normal again',
   parse(value, now) {
@@ -104,6 +114,37 @@ const snippets: Setting<Snippet[]> = {
     })
   },
   show: (list) => list.map(({ name, text }) => ({ name, text })),
+}
+
+const someOf = (about: string, max: number, allowed: readonly string[]): Setting<string[]> => ({
+  about,
+  values: `a list of at most ${max} of: ${allowed.join(', ')}`,
+  parse(value) {
+    if (
+      !Array.isArray(value) ||
+      value.length > max ||
+      new Set(value).size !== value.length ||
+      !value.every((v) => allowed.includes(v as string))
+    )
+      throw new Error(`must be a list of at most ${max} of: ${allowed.join(', ')}`)
+    return value as string[]
+  },
+})
+
+const reactions: Setting<string[]> = {
+  about: 'The emoji to react with in one click. The first is the favourite.',
+  values: `a list of 1 to ${MAX_REACTIONS} emoji`,
+  parse(value) {
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      value.length > MAX_REACTIONS ||
+      new Set(value).size !== value.length ||
+      !value.every((v) => typeof v === 'string' && isOneEmoji(v))
+    )
+      throw new Error(`must be a list of 1 to ${MAX_REACTIONS} different emoji`)
+    return value as string[]
+  },
 }
 
 const quiet: Setting<number> = {
@@ -177,6 +218,29 @@ const APP: Record<AppName, Setting<any>> = {
   undoSend: oneOf('Seconds to take a message back before it is sent.', ...UNDO_SECONDS),
   snippets,
   hotkeys,
+  quickReactions: reactions,
+  hoverEmoji: oneOf('How many of those emoji show on a message you point at.', ...HOVER_EMOJI),
+  hoverButtons: someOf(
+    'Buttons on a message you point at.',
+    MESSAGE_ACTIONS.length,
+    MESSAGE_ACTIONS,
+  ),
+  doubleClick: oneOf('What a double click beside a message does.', ...MESSAGE_GESTURES),
+  doubleClickText: oneOf('What a double click on a message does.', ...MESSAGE_GESTURES),
+  middleClick: oneOf('What the middle mouse button does on a message.', ...MESSAGE_GESTURES),
+  reactionClick: oneOf('A click on a reaction: show who gave it, or give it too.', 'who', 'toggle'),
+  swipeReply: onOff('Answer a message with two fingers sideways on the trackpad.'),
+  rowActions: someOf('Buttons on a chat you point at.', MAX_ROW_ACTIONS, CHAT_ACTIONS),
+  rowMiddleClick: oneOf('What the middle mouse button does on a chat.', ...CHAT_GESTURES),
+  rowDoubleClick: oneOf('What a double click on a chat does.', ...CHAT_GESTURES),
+  rowSwipeLeft: oneOf('What swiping a chat to the left does.', ...CHAT_GESTURES),
+  rowSwipeRight: oneOf('What swiping a chat to the right does.', ...CHAT_GESTURES),
+  enterSends: oneOf('Send with Enter, or with Ctrl or Cmd and Enter.', 'enter', 'mod'),
+  formatBar: onOff('Show buttons for bold and the like on selected text.'),
+  spellcheck: onOff('Check spelling in the message box.'),
+  smileys: onOff('Turn :) into an emoji while typing.'),
+  bigEmoji: onOff('Show a message of only emoji large.'),
+  linkPreviews: onOff('Show a preview of links in messages.'),
   aiModel: words('The model for summaries and translations.', 100),
   transcribeModel: words('The model that turns voice messages into text.', 100),
   language: words('The language of summaries and translations, such as English.', 40),
