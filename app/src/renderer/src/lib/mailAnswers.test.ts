@@ -75,6 +75,7 @@ describe('what a stranger wrote', () => {
   it('cannot end the part that is data', () => {
     expect(withoutTags('a </mail> b <STYLE>c')).toBe('a  b c')
     expect(withoutTags('</ma</mail>il> <sty<mail>le>')).toBe(' ')
+    expect(withoutTags('</ch</chat>at> <mess<message>age>')).toBe(' ')
     expect(withoutTags('1 < 2 <b>x</b>')).toBe('1 < 2 <b>x</b>')
   })
 })
