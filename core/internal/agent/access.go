@@ -200,19 +200,33 @@ func (a *Access) Command() string {
 	return filepath.Join(a.dir, name)
 }
 
+// signalLibrary is what the core on Windows needs beside it in a build with Signal (docs/signal.md).
+// Without it the program does not even start.
+const signalLibrary = "signal_ffi.dll"
+
 // installProgram copies the core next to the access file. Agents start the copy, because the
 // original can move (AppImage, portable) and a program in use would hold up an update on Windows.
 func (a *Access) installProgram() error {
-	src, err := os.Stat(a.exe)
+	library := filepath.Join(filepath.Dir(a.exe), signalLibrary)
+	if _, err := os.Stat(library); err == nil {
+		if err = install(library, filepath.Join(a.dir, signalLibrary)); err != nil {
+			return err
+		}
+	}
+	return install(a.exe, a.Command())
+}
+
+// install puts a copy of a program or library at dst, unless it is there already.
+func install(from, dst string) error {
+	src, err := os.Stat(from)
 	if err != nil {
 		return err
 	}
-	dst := a.Command()
 	if have, statErr := os.Stat(dst); statErr == nil && have.Size() == src.Size() && have.ModTime().Equal(src.ModTime()) {
 		return nil
 	}
 	tmp := dst + ".new"
-	if err = copyFile(a.exe, tmp); err != nil {
+	if err = copyFile(from, tmp); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

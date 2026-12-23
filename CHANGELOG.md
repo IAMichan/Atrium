@@ -80,6 +80,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- AI agents and the commands work on Windows again: since Signal came with the installer, the program they start missed a file.
 - Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
 - When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.
