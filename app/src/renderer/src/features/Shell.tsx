@@ -1,6 +1,7 @@
 import { StatsPage } from './stats/StatsPage'
 import { useEffect } from 'react'
 import { useActiveConversation } from '@/hooks/useConversations'
+import { usePhone } from '@/hooks/useNarrow'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { AddAccount } from './AddAccount'
@@ -35,7 +36,17 @@ export function Shell() {
   // In the browser, networks can be connected on an always-on Atrium only.
   const elsewhere = useStore((s) => isWebVersion && !s.health?.always_on)
   const finding = useStore((s) => s.side?.type === 'find')
-  const wide = useStore((s) => s.inboxHidden && s.activeKey !== null)
+  const phone = usePhone()
+  // On a phone the list waits behind the chat, so there is nothing to hide.
+  const wide = useStore((s) => s.inboxHidden && s.activeKey !== null) && !phone
+  const chatOpen = useStore((s) => s.view === 'inbox' && !!s.activeKey)
+  const firstRun = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
+  const classes = [
+    'shell',
+    finding && 'find-open',
+    chatOpen && 'chat-open',
+    firstRun && 'first-run',
+  ]
   return (
     <>
       {status !== 'ready' && (
@@ -44,7 +55,7 @@ export function Shell() {
           safe.
         </div>
       )}
-      <div className={finding ? 'shell find-open' : 'shell'}>
+      <div className={classes.filter(Boolean).join(' ')}>
         <Rail />
         {(elsewhere && view === 'add-account') || (isWebVersion && view === 'move-accounts') ? (
           <OnComputerOnly />

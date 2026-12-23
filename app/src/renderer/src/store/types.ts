@@ -137,6 +137,8 @@ export interface UiState {
   /** The network to sign in to when the add-account page opens. */
   signInTo: NetworkID | null
   settingsSection: SettingsSection
+  /** On a phone: whether a page of the settings is open, or the list of pages. */
+  settingsPage: boolean
   tab: InboxTab
   networkFilter: NetworkID | null
   /** One account of the filtered network, when the user has several there. */
@@ -200,6 +202,7 @@ export interface Actions {
   setView(view: View): void
   /** Opens the sign-in page of one network. */
   signIn(network: NetworkID): void
+  /** With a section it opens that page, also where the list of pages comes first. */
   openSettings(section?: SettingsSection): void
   setTab(tab: InboxTab): void
   /** Shows one network only, or with an account only that account of it. */

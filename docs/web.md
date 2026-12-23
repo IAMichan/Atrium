@@ -30,8 +30,17 @@ These only work in the app on the computer, and the computer refuses them when a
 - AI agents, backups and cleaning up files
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 
-There are no notifications in the browser, and an account is made in the app, not here. The page
-is made for the width of a computer screen. It opens on a phone, but the layout does not fit yet.
+There are no notifications in the browser, and an account is made in the app, not here.
+
+## On a phone
+
+It is the same interface as the desktop app, and both adapt to the width they get. On a phone, or
+in a narrow window, you see one thing at a time: the list, one chat, or a page. The networks are in
+a bar along the bottom. The Back button or gesture of the phone goes back a step inside Atrium. Hold
+a chat or message for its menu. Enter starts a new line there; the button sends.
+
+An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
+to be on at home, and networks can be connected from the browser.
 
 An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
 to be on at home, and networks can be connected from the browser.

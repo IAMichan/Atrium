@@ -2132,3 +2132,33 @@ button.mail-file:hover:not(:disabled) {
 .mail.on-page .mail-back {
   display: inline-flex;
 }
+
+/* ---- One thing at a time (PHONE_QUERY in lib/screen.ts): an open mail gets the whole width ---- */
+@media (max-width: 720px) {
+  .mail.reading:not(.has-web) > .mail-boxes,
+  .mail.on-page:has(> :is(.mail-reader, .mail-composer)) > .mail-boxes {
+    display: none;
+  }
+
+  .mail-boxes {
+    width: 56px;
+  }
+
+  .mail-boxes-list {
+    padding: 0 4px 8px;
+  }
+
+  .mail-who {
+    flex-wrap: wrap;
+  }
+
+  .mail-who > time {
+    flex-basis: 100%;
+    padding-left: 48px;
+  }
+
+  .app:has(.mail.has-web) :is(.toast, .update-notice) {
+    width: auto;
+    max-width: calc(100% - 24px);
+  }
+}

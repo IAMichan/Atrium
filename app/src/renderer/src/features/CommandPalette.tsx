@@ -1,3 +1,4 @@
+import { usePhone } from '@/hooks/useNarrow'
 import { viaName } from '@/lib/accounts'
 import { Clock, CornerDownLeft, Search, SlidersHorizontal, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -217,6 +218,7 @@ function chipLabel(chip: Chip): string {
 }
 
 export function CommandPalette() {
+  const phone = usePhone()
   const [text, setText] = useState('')
   const [chips, setChips] = useState<Chip[]>([])
   const [selected, setSelected] = useState(0)
@@ -652,7 +654,13 @@ export function CommandPalette() {
             onKeyDown={onKeyDown}
           />
         </div>
-        <span className="kbd">esc</span>
+        {phone ? (
+          <button className="icon-btn small" aria-label="Close" onClick={close}>
+            <X size={16} />
+          </button>
+        ) : (
+          <span className="kbd">esc</span>
+        )}
       </div>
       <div className="palette-list scroll" id="palette-list" role="listbox" ref={list}>
         {groups.map((group) => (

@@ -553,7 +553,7 @@
 }
 
 .ap-art.font {
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   font-weight: var(--fw-medium);
   color: var(--text);
 }

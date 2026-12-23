@@ -36,6 +36,7 @@ import { imageSize } from '@/lib/files'
 import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
 import { completeSmiley } from '@/lib/quick'
 import { openedByKeyboard } from '@/lib/navIntent'
+import { isTouch } from '@/lib/screen'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
@@ -261,9 +262,11 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
-  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does not.
+  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does
+  // not, and with a finger the on-screen keyboard would cover what you came to read.
   useEffect(() => {
-    if (!lastWasKeyboard && !openedByKeyboard()) input.current?.focus({ preventScroll: true })
+    if (!lastWasKeyboard && !openedByKeyboard() && !isTouch())
+      input.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
     if (replyTo || editing) input.current?.focus({ preventScroll: true })
@@ -516,8 +519,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       }
     }
     if (event.key === 'Enter') {
+      // An on-screen keyboard has no Shift+Enter, so there Enter starts a line and the button sends.
+      const newLine = enterSends === 'mod' || isTouch()
       // Ctrl, Shift and Enter together is the shortcut for sending later.
-      if (event.shiftKey || (enterSends === 'mod' && !mod)) return
+      if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
       submit()
     } else if (event.key === 'ArrowUp' && text === '' && !editing) {

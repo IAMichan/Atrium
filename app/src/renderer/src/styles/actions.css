@@ -9,7 +9,7 @@
 }
 
 .mini-btn.emoji {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
   line-height: 1;
 }
 
@@ -166,7 +166,7 @@
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background: var(--field);
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale));
 }
 
 .react-editor > button:hover,

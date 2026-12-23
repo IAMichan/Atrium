@@ -3,8 +3,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
+import { usePhone } from '@/hooks/useNarrow'
 import { useNow } from '@/hooks/useNow'
 import type { Conversation } from '@/lib/merge'
+import { isPhone } from '@/lib/screen'
 import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
 import { PanelShell } from './SidePanel'
@@ -27,6 +29,8 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
   const [index, setIndex] = useState(-1)
   const input = useRef<HTMLInputElement>(null)
   const now = useNow()
+  // On a phone the list covers the chat, so it steps aside for the message you picked.
+  const aside = usePhone() && index >= 0
   const merged = conversation.chats.length > 1
   const q = query.trim()
   const idsKey = conversation.chatIds.join(',')
@@ -68,6 +72,7 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
     if (!hit) return
     setIndex(at)
     void useStore.getState().openMessage(hit)
+    if (isPhone()) input.current?.blur()
     document
       .querySelector(`[data-hit="${CSS.escape(hit.id)}"]`)
       ?.scrollIntoView({ block: 'nearest' })
@@ -95,7 +100,11 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
           : `${hits.length}${hits.length >= 100 ? '+' : ''} ${hits.length === 1 ? 'match' : 'matches'}`
 
   return (
-    <PanelShell title="Find in chat" subtitle={conversation.title}>
+    <PanelShell
+      title="Find in chat"
+      subtitle={conversation.title}
+      className={aside ? 'aside' : undefined}
+    >
       <div className="side-search">
         <label className="side-field">
           <Search size={15} aria-hidden="true" />
@@ -108,6 +117,7 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
             aria-label="Search this chat"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
+            onFocus={() => isPhone() && setIndex(-1)}
           />
         </label>
         <button
@@ -132,7 +142,7 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
       <p className="side-summary" role="status">
         {summary}
       </p>
-      <ul className="side-body scroll hits" aria-label="Matches">
+      <ul className="side-body scroll hits" aria-label="Matches" hidden={aside}>
         {hits.map((hit, i) => (
           <li key={hit.id}>
             <button
