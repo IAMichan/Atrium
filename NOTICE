@@ -67,6 +67,7 @@ App (Node)
   Network logos (app/src/renderer/src/lib/logos.ts, docs/images/networks)
     Paths from Simple Icons                    CC0-1.0
     LinkedIn and Slack marks do not come from Simple Icons; see logos.ts
+    Microsoft Teams colour icon                by Microsoft, via Wikimedia Commons
 
 Build and test tools (Vite, electron-vite, electron-builder, Vitest, TypeScript,
 ESLint, Prettier and their dependencies) are used to build Atrium but are not

@@ -61,6 +61,7 @@
 - **Fast.** Search runs locally: about 10 ms for a common word in a test inbox of 500,000 messages ([measurements](docs/performance.md)).
 - **Easy to switch.** Atrium reads which accounts you have in Beeper, or you tick the networks you use in another app, and takes you through the sign-ins one by one ([how it works](docs/switching.md)).
 - **Works with your AI agent.** Let Claude Code, Codex or another MCP client catch up on your chats, write and edit messages, tidy up and change settings, or script it all from the command line. Off by default; you choose how much it may do and approve what it sends ([how it works](docs/ai-agents.md)).
+- **Hands-free.** Hear your messages and answer by voice, at your computer or on the way with AirPods, Apple Watch or Android. Hand a message to a coding agent in T3 Code, hear when it is done and send the result back ([how it works](docs/hands-free.md)).
 - **Made for the keyboard.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to search or run a command.
 - **Open.** The whole stack is AGPL, and a [documented local API](docs/api.md) lets you script your own inbox.
 
@@ -189,7 +190,7 @@ npm run dev
 
 Contributions are welcome, and testing a network with a real account helps a lot right now. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Switching](docs/switching.md) · [AI agents](docs/ai-agents.md) · [Sync](docs/sync.md) · [Always-on](docs/always-on.md) · [Browser](docs/web.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
+**Documentation:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Switching](docs/switching.md) · [AI agents](docs/ai-agents.md) · [Hands-free](docs/hands-free.md) · [Sync](docs/sync.md) · [Always-on](docs/always-on.md) · [Browser](docs/web.md) · [Performance](docs/performance.md) · [Privacy](docs/privacy.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
 
 ## License and credits
 

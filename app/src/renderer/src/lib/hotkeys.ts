@@ -59,6 +59,7 @@ export const HOTKEYS = [
   { id: 'low', label: 'Low priority', keys: 'y', group: 'Tidy up' },
   { id: 'labels', label: 'Labels', keys: 'l', group: 'Tidy up' },
   { id: 'merge', label: 'Merge with another contact', keys: 'mod+m', group: 'Tidy up' },
+  { id: 'handsfree', label: 'Talk to Atrium', keys: 'mod+shift+space', group: 'App' },
   { id: 'rename', label: 'Rename', keys: '', group: 'Tidy up' },
   { id: 'archiveRead', label: 'Archive all read chats', keys: '', group: 'Tidy up' },
   { id: 'readAll', label: 'Mark everything as read', keys: '', group: 'Tidy up' },

@@ -9,6 +9,7 @@ import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
+import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
 import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
@@ -39,6 +40,7 @@ export function App() {
       )}
       {!solo && <UpdateNotice />}
       {!solo && <AgentRequests />}
+      {!solo && <Handsfree />}
       {!solo && <MailDialogs />}
       <Overlays />
       <SyncBridge />
@@ -122,7 +124,8 @@ function SystemHooks(): null {
       window.atrium?.onNotificationClick((id) => {
         const s = useStore.getState()
         if (/^mail(box)?:/.test(id)) s.openMailLink(id)
-        else s.openChat(id)
+        // Work of an agent does not always belong to a chat.
+        else if (id) s.openChat(id)
       }),
     [],
   )

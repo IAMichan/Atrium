@@ -85,7 +85,7 @@ Yes, over MCP or from the command line, once you turn on **Let AI agents use Atr
 
 ## Is there a phone app?
 
-No, but Atrium in the browser works on a phone. See [web.md](web.md) and the [roadmap](../ROADMAP.md).
+No, but Atrium in the browser works on a phone. See [web.md](web.md) and the [roadmap](../ROADMAP.md). You can also hear and answer your messages by voice on the way, with Siri or a page on Android. See [hands-free.md](hands-free.md).
 
 ## Can I use it in a browser?
 

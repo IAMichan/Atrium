@@ -2,40 +2,70 @@ name: Set up Go
 description: Installs Go with a build cache of its own per kind of job
 # setup-go has one cache for all jobs on a system: the first job to finish fills it and the others
 # compile everything again. Compiling the connectors from scratch takes minutes.
+# GitHub keeps 10 GB of caches per repository, so the modules are apart and shared by all jobs on a
+# system, without the zip files they were unpacked from: building does not need those.
 inputs:
   cache:
     description: Name of the cache, such as test or linux-amd64. Jobs that build with the same flags can share one.
     required: true
   save:
-    description: '"true" to fill the cache when it is missing. Only for pushes to main; everyone else reads that one.'
+    description: '"true" to fill the caches when they are missing. Only for pushes to main; everyone else reads those.'
     default: "false"
 runs:
   using: composite
   steps:
+    # The folder for temporary files is on the fast disk of a Windows runner; the default folders
+    # are on the slow one, where unpacking the cache takes longer than the tests.
+    - name: Choose the cache folders
+      shell: bash
+      env:
+        FOLDER: ${{ runner.temp }}
+      run: |
+        {
+          echo "GOCACHE=$FOLDER/go-build"
+          echo "GOMODCACHE=$FOLDER/go-modules"
+        } >> "$GITHUB_ENV"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          mkdir -p "$FOLDER/tmp"
+          {
+            echo "TMP=$FOLDER\\tmp"
+            echo "TEMP=$FOLDER\\tmp"
+          } >> "$GITHUB_ENV"
+        fi
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      id: go
       with:
         go-version-file: core/go.mod
         cache: false
-    - name: Find the cache folders
-      id: folders
+
+    - id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/go-modules
+        key: go-modules-${{ runner.os }}-${{ hashFiles('core/go.sum') }}
+        restore-keys: go-modules-${{ runner.os }}-
+    - name: Get all modules
+      if: inputs.save == 'true' && steps.modules.outputs.cache-hit != 'true'
       shell: bash
+      working-directory: core
       run: |
-        echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-        echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+        go mod download
+        find "$(go env GOMODCACHE)/cache/download" -name '*.zip' -delete
+    - if: inputs.save == 'true' && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/go-modules
+        key: go-modules-${{ runner.os }}-${{ hashFiles('core/go.sum') }}
+
+    # go.mod names the exact version of Go. The app-core action looks for the same key.
     - if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: |
-          ${{ steps.folders.outputs.build }}
-          ${{ steps.folders.outputs.modules }}
-        key: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('core/go.sum') }}
-        restore-keys: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+        path: ${{ runner.temp }}/go-build
+        key: go-build-${{ inputs.cache }}-${{ runner.os }}-${{ hashFiles('core/go.mod', 'core/go.sum') }}
+        restore-keys: go-build-${{ inputs.cache }}-${{ runner.os }}-
     - if: inputs.save != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: |
-          ${{ steps.folders.outputs.build }}
-          ${{ steps.folders.outputs.modules }}
-        key: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('core/go.sum') }}
-        restore-keys: go-${{ inputs.cache }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+        path: ${{ runner.temp }}/go-build
+        key: go-build-${{ inputs.cache }}-${{ runner.os }}-${{ hashFiles('core/go.mod', 'core/go.sum') }}
+        restore-keys: go-build-${{ inputs.cache }}-${{ runner.os }}-

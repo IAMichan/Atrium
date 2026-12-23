@@ -5,7 +5,7 @@
  * The page speaks the language of the person, so names are lists of words in several languages and
  * there is always another way to tell when none of them fits.
  */
-import type { MailWebBox, MailWebJob, MailWebState } from '../../shared/ipc'
+import type { MailWebBox, MailWebFolder, MailWebJob, MailWebState } from '../../shared/ipc'
 import { parseMailDate } from './mailWebDate'
 import { onProvider } from './mailWebUrls'
 
@@ -16,6 +16,8 @@ export interface FolderFact {
   text: string
   icon: string
   selected: boolean
+  /** How deep it is in the tree of folders. */
+  depth?: number
 }
 
 export interface PageFacts {
@@ -228,13 +230,87 @@ export function readFacts(
 ): {
   status: Exclude<MailWebState['status'], 'asleep' | 'failed'> | 'elsewhere'
   unread: number | null
+  /** Only when the mail is there; undefined keeps what was known. */
+  folders?: MailWebFolder[]
 } {
   if (!onProvider(box, facts.url)) {
     if (!facts.url || facts.url === 'about:blank') return { status: 'loading', unread: null }
     return { status: facts.asksSignIn ? 'signed_out' : 'elsewhere', unread: null }
   }
-  if (facts.app) return { status: 'ready', unread: unreadIn(facts) }
+  if (facts.app) {
+    const folders = foldersOf(box, facts)
+    return { status: 'ready', unread: unreadIn(facts), ...(folders.length ? { folders } : {}) }
+  }
   return { status: facts.asksSignIn ? 'signed_out' : 'loading', unread: null }
+}
+
+/** Folders that are headings of the tree, or something else than a folder. */
+const NOT_FOLDERS =
+  /^(favou?rites?|favorieten|favoriten|favoris|favoritos|preferiti|folders?|mappen|ordner|dossiers|carpetas|cartelle|pastas|groups?|groepen|gruppen|groupes|grupos|gruppi|grupper|search folders?|zoekmappen|suchordner|dossiers de recherche|categories|categorie[eë]n|kategorien|catégories|categorías|categorie|categorias)$/i
+
+/** "Inbox - 1,024 items (12 unread)" is "Inbox". */
+const COUNT_WORDS =
+  /(\s*[-–(]\s*\d|\s+\d[\d.,']*\s*(unread|ongelezen|ungelesen|non lus?|no le[ií]dos?|non letti|n[aã]o lidos?|items?|berichten|elementen|elemente|éléments)\b).*$/i
+
+function nameOfFolder(f: FolderFact): string {
+  // A title is the name; a year can be one. Elsewhere a number is the count, not the name.
+  const title = tidy(tidy(f.title).replace(COUNT_WORDS, ''))
+  if (title) return title
+  const label = tidy(tidy(f.label).replace(COUNT_WORDS, ''))
+  if (label && !/^\d/.test(label)) return label
+  const own = tidy(f.text.replace(/\d[\d.,']*\s*$/, ''))
+  if (own) return own
+  // The page's own word ("sentitems"), better than nothing.
+  return f.name ? f.name.charAt(0).toUpperCase() + f.name.slice(1) : ''
+}
+
+const GMAIL_FOLDERS: [string, string][] = [
+  ['#inbox', 'Inbox'],
+  ['#starred', 'Starred'],
+  ['#snoozed', 'Snoozed'],
+  ['#sent', 'Sent'],
+  ['#drafts', 'Drafts'],
+  ['#imp', 'Important'],
+  ['#all', 'All mail'],
+  ['#spam', 'Spam'],
+  ['#trash', 'Trash'],
+]
+
+/**
+ * The folders of the page, in the order and depth it shows them. A page that sleeps keeps what was
+ * known, so this is only for a page where the mail is.
+ */
+export function foldersOf(box: Pick<MailWebBox, 'provider'>, facts: PageFacts): MailWebFolder[] {
+  if (box.provider === 'gmail-web') {
+    const at = hashOf(facts.url).split('?')[0] || '#inbox'
+    const inbox = unreadIn(facts) ?? 0
+    return GMAIL_FOLDERS.map(([key, name]) => ({
+      key,
+      name,
+      unread: key === '#inbox' ? inbox : 0,
+      depth: 0,
+      selected: at === key,
+    }))
+  }
+  const found = new Map<string, MailWebFolder>()
+  facts.folders.forEach((f, index) => {
+    const name = nameOfFolder(f)
+    if (!name || NOT_FOLDERS.test(name) || name.length > 80) return
+    // A folder can be there twice, in the favourites and in the tree: the tree is the later one.
+    found.set(name.toLowerCase(), {
+      key: `${index}|${name}`,
+      name,
+      unread: countIn(f),
+      depth: f.depth ?? 0,
+      selected: f.selected,
+    })
+  })
+  const list = [...found.values()]
+  const top = Math.min(...list.map((f) => f.depth))
+  return list
+    .map((f) => ({ ...f, depth: Math.min(f.depth - top, 4) }))
+    .sort((a, b) => Number(a.key.split('|')[0]) - Number(b.key.split('|')[0]))
+    .slice(0, 60)
 }
 
 const isDate = (leaf: Leaf): boolean =>

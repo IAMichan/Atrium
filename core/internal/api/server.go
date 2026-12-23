@@ -19,6 +19,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/beeper"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/handsfree"
 	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -109,6 +110,8 @@ type Options struct {
 	Sync *sync.Engine
 	// Agent is the switch for AI agents; nil when not available.
 	Agent *agent.Access
+	// Handsfree is the voice control; nil when not available.
+	Handsfree *handsfree.Service
 	// Mail is the part for mailboxes; nil when not available.
 	Mail           *mail.Service
 	Token          string
@@ -253,6 +256,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.webHostRoutes(route)
 	s.agentRoutes(route)
 	s.importRoutes(route)
+	s.handsfreeRoutes(mux, route)
 	s.mailRoutes(mux, route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)

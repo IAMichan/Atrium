@@ -44,6 +44,7 @@ type UiActions = Pick<
   | 'setTheme'
   | 'toggleTheme'
   | 'setPref'
+  | 'toggleAccountHidden'
 >
 
 let toastId = 0
@@ -218,6 +219,14 @@ export function createUiActions(set: Set, get: Get): UiActions {
       const prefs = { ...get().prefs, [key]: value }
       set({ prefs })
       savePrefs(prefs)
+    },
+
+    toggleAccountHidden(accountId) {
+      const now = get().prefs.hiddenAccounts
+      get().setPref(
+        'hiddenAccounts',
+        now.includes(accountId) ? now.filter((id) => id !== accountId) : [...now, accountId],
+      )
     },
 
     setChatPref(key, patch) {

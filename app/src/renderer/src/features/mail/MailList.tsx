@@ -16,6 +16,7 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent 
 import { VList, type VListHandle } from 'virtua'
 import { useShallow } from 'zustand/react/shallow'
 import type { Mailbox, MailMessage } from '@/api/mail'
+import type { MailWebState } from '@shared/ipc'
 import { Avatar } from '@/components/Avatar'
 import { useNow } from '@/hooks/useNow'
 import { hasMod, isTypingTarget } from '@/lib/keys'
@@ -23,7 +24,7 @@ import { folderName, personName, viewKey, type MailFilter } from '@/lib/mail'
 import { showMailKey } from '@/lib/mailKeys'
 import { formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
-import { BoxTag } from './BoxMark'
+import { BoxMark, BoxTag } from './BoxMark'
 import { CodeChip } from './CodeChip'
 import { toggleUnread } from './keys'
 import { askSnooze } from './later'
@@ -52,6 +53,10 @@ export function MailList() {
     const folder = s.mail.folders[box.id]?.find((f) => f.id === view.folder)
     return folder && folder.role !== 'inbox' ? folderName(folder) : box.name
   })
+  // Mail of web mailboxes has no stars here, so without another mailbox there is nothing to show.
+  const stars = useStore(
+    (s) => view.filter === 'starred' || s.mail.boxes.some((b) => b.kind === 'imap'),
+  )
   const { setMailFilter, loadMailList, loadMoreMail } = useStore.getState()
   const handle = useRef<VListHandle>(null)
   const ids = list?.ids ?? []
@@ -105,7 +110,7 @@ export function MailList() {
           <SelectionBar />
         ) : (
           <div className="tabs" role="group" aria-label="Show">
-            {FILTERS.map((f) => (
+            {FILTERS.filter((f) => f.id !== 'starred' || stars).map((f) => (
               <button
                 key={f.id}
                 aria-pressed={view.filter === f.id}
@@ -171,7 +176,27 @@ function End() {
   )
 }
 
+/** Whether somebody has to sign in or give a new password first. */
+const locked = (b: Mailbox, web?: MailWebState): boolean =>
+  b.state === 'needs_password' || web?.status === 'signed_out'
+
+/** Mailboxes that have mail or need a sign-in while nothing of them is in the list. */
+function useWaitingBoxes(): Mailbox[] {
+  return useStore(
+    useShallow((s) =>
+      s.mail.boxes.filter(
+        (b) =>
+          (!s.mail.view.mailbox || s.mail.view.mailbox === b.id) &&
+          (locked(b, s.mail.web[b.id]) || (b.kind === 'web' && b.unread > 0)),
+      ),
+    ),
+  )
+}
+
 function Empty({ searching }: { searching: boolean }) {
+  const waiting = useWaitingBoxes()
+  const web = useStore((s) => s.mail.web)
+  const servers = useStore((s) => s.mail.boxes.some((b) => b.kind === 'imap'))
   const filter = useStore((s) => s.mail.view.filter)
   const older = useStore((s) => {
     const list = s.mail.lists[s.mail.showing]
@@ -184,11 +209,39 @@ function Empty({ searching }: { searching: boolean }) {
       : filter === 'starred'
         ? ['No stars yet', 'Press S on a mail to find it back here.']
         : ['No mail here', 'New mail shows up by itself.']
+  if (!searching && filter === 'all' && waiting.length > 0) {
+    const signIn = waiting.some((b) => locked(b, web[b.id]))
+    return (
+      <div className="empty">
+        <h2>{signIn ? 'Sign in to see your mail' : 'There is new mail in a mailbox'}</h2>
+        <p>
+          {signIn
+            ? 'You do this once for each mailbox.'
+            : 'Open it, and its newest mail shows here too.'}
+        </p>
+        <div className="mail-waiting">
+          {waiting.map((b) => (
+            <button
+              key={b.id}
+              className="box-row"
+              onClick={() => useStore.getState().openMail({ mailbox: b.id, folder: null })}
+            >
+              <BoxMark box={b} />
+              <span className="truncate">
+                <bdi>{b.name}</bdi>
+              </span>
+              <span className="mail-waiting-go">{locked(b, web[b.id]) ? 'Sign in' : 'Open'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="empty">
       <h2>{title}</h2>
       <p>{text}</p>
-      {!searching && filter !== 'unread' && older && (
+      {!searching && filter !== 'unread' && older && servers && (
         <button className="btn" onClick={() => void useStore.getState().loadMoreMail()}>
           Get older mail
         </button>

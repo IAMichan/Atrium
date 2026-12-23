@@ -9,7 +9,15 @@ import { visibleConversations } from '@/store/selectors'
 import { useStore } from '@/store'
 
 /** Keys that work while an overlay is open: they close or switch it, never act behind it. */
-const ALWAYS = new Set(['palette', 'theme', 'settings', 'zoomIn', 'zoomOut', 'zoomReset'])
+const ALWAYS = new Set([
+  'palette',
+  'theme',
+  'settings',
+  'zoomIn',
+  'zoomOut',
+  'zoomReset',
+  'handsfree',
+])
 
 /** Only a held modifier makes a shortcut safe to use while typing. */
 const hasModifier = (combo: string): boolean => /(^|\+)(mod|ctrl|alt)\+/.test(combo)

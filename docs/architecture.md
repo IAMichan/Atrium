@@ -22,6 +22,7 @@ Atrium is a desktop app with a separate local daemon. This page explains the par
 |  internal/mail      mailboxes: IMAP, SMTP, and jobs for web mailboxes             |
 |  internal/media     files stored by content hash                                   |
 |  internal/schedule  scheduled messages, reminders, snooze wake-ups                 |
+|  internal/handsfree understands and answers by voice, page for a phone, T3 Code    |
 |  internal/webaccess lets your own signed-in browser in (docs/web.md)               |
 |  internal/demo      sample data and a simulated network (--demo)                   |
 +--------------------------------------+------------------------------------------+
@@ -82,6 +83,10 @@ Files are stored by SHA-256 of their content (`internal/media`), so the same pic
 ### Scheduling
 
 `internal/schedule` is one loop that sends scheduled messages, fires reminders (and drops "if no reply" ones when an answer came) and wakes snoozed chats at their time. They live in the database, so they survive a restart.
+
+### Hands-free
+
+`internal/handsfree` is the conversation: text goes in, a sentence to say comes out. Every device uses the same one, so the clients only listen and talk: the app window (`app/src/renderer/src/lib/handsfree.ts`), the page for a phone (`page/`) and a Siri shortcut. Rules in `parse.go` understand Dutch and English without a network; an AI only gets what they do not know, and only if the person wants that. What it does goes through the routes of the local API, in the process, so the same checks apply. Work for T3 Code is started with its command line and looked at until it is done. The phone has a listener of its own with its own key (`phone.go`), apart from the local API. See [hands-free.md](hands-free.md).
 
 ## The app
 

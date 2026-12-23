@@ -518,6 +518,83 @@ export interface AgentAct {
   report?: boolean
 }
 
+export type VoiceLanguage = 'nl' | 'en'
+
+/** The settings of hands-free that the core keeps, and how it is doing. */
+export interface HandsfreeStatus {
+  /** Empty follows the app. */
+  lang: VoiceLanguage | ''
+  confirm: boolean
+  messages: boolean
+  ai: boolean
+  agents: boolean
+  project: string
+  phone: boolean
+  port: number
+  address: string
+  push: boolean
+  push_server: string
+  push_topic: string
+  push_messages: boolean
+  push_text: boolean
+  /** Opens the page on a phone. */
+  key: string
+  listening: boolean
+  problem?: string
+  t3: boolean
+}
+
+export type HandsfreePatch = Partial<
+  Omit<HandsfreeStatus, 'key' | 'listening' | 'problem' | 't3'>
+> & { app_lang?: VoiceLanguage }
+
+export interface VoiceTurn {
+  text: string
+  client: string
+  /** The last announcement that was said out loud. */
+  heard?: number
+  /** Makes "this" the work of an agent. */
+  job?: string
+}
+
+export interface VoiceAnswer {
+  say: string
+  end: boolean
+  ask: '' | 'yes' | 'text'
+  chat_id?: string
+}
+
+/** Something to say without being asked (`handsfree.say`). */
+export interface Announcement {
+  id: number
+  kind: 'message' | 'agent' | 'reminder'
+  say: string
+  chat_id?: string
+  job_id?: string
+  at: number
+  /** `text` when this is a question that waits for an answer. */
+  ask?: VoiceAnswer['ask']
+}
+
+/** Work that was handed to T3 Code by voice (`handsfree.job`). */
+export interface VoiceJob {
+  id: string
+  state: 'starting' | 'running' | 'waiting' | 'done' | 'failed'
+  ask: string
+  project: string
+  chat_id?: string
+  chat_title?: string
+  /** What can be read out. For waiting work it is the question. */
+  short?: string
+  /** What T3 Code asks now. With more than one, they can only be answered in T3 Code. */
+  questions?: { text: string; options?: { label: string; about?: string }[] }[]
+  answer?: string
+  error?: string
+  created_at: number
+  changed_at: number
+  heard: boolean
+}
+
 /** Something an AI agent asks of this window (`agent.app`). */
 export interface AgentAppCall {
   id: string

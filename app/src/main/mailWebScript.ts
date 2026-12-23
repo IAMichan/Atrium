@@ -207,6 +207,11 @@ return {
           text: own(el),
           icon: attr(el.querySelector('[data-icon-name]'), 'data-icon-name'),
           selected: attr(el, 'aria-selected') === 'true',
+          depth: (() => {
+            let d = 0
+            for (let p = el.parentElement; p; p = p.parentElement) if (attr(p, 'role') === 'group') d++
+            return d
+          })(),
         }))
     const composing = !!bodyEditor()
     const field = searchField()
@@ -236,6 +241,17 @@ return {
     return !el || el.scrollTop < 5
   },
   /** One of the parts of the inbox, by the name it has in facts. */
+  openFolder(key) {
+    const [index, ...rest] = String(key).split('|')
+    const name = rest.join('|')
+    const items = all('[role=treeitem]').slice(0, 80)
+    const text = (el) => [attr(el, 'title') || attr(el.querySelector('[title]'), 'title'), attr(el, 'aria-label'), el.textContent].map(clean).join(' ')
+    let el = items[Number(index)]
+    if (!el || !text(el).includes(name)) el = items.find((e) => text(e).includes(name))
+    if (!el) return false
+    press(el)
+    return true
+  },
   pressTab(name) {
     const tab = all('[role=tab]').find((el) => shown(el) && clean(el.innerText).slice(0, 60) === name)
     if (!tab) return false
@@ -405,6 +421,7 @@ export type MailCall =
   | 'busy'
   | 'atTop'
   | 'pressTab'
+  | 'openFolder'
   | 'remember'
   | 'renewed'
   | 'scroll'

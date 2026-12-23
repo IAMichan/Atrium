@@ -38,6 +38,9 @@ export function NetworkBadge({
   } as CSSProperties
   return (
     <span className={brand ? 'net-badge brand' : 'net-badge'} aria-hidden="true" style={style}>
+      {logo?.image && (
+        <img src={logo.image} alt="" style={{ width: scaled(mark), height: scaled(mark) }} />
+      )}
       {logo ? (
         <svg
           width={mark}

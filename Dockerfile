@@ -1,6 +1,6 @@
 # Atrium sync server with Atrium in the browser (docs/web.md). The build context is the
 # repository root, because the page is built from app/ and the server from core/:
-#   docker build -f deploy/sync/Dockerfile -t atrium-sync .
+#   docker build -t atrium-sync .
 #
 # For the server alone, without the page, use core/Dockerfile. Keep the server part of both
 # the same.

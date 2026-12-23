@@ -93,6 +93,14 @@ export interface AiTranscribeParams {
   mediaUrl: string
 }
 
+/** Something that was just said, to turn into text. */
+export interface AiHearParams {
+  baseUrl: string
+  model: string
+  audio: ArrayBuffer
+  language: 'en' | 'nl'
+}
+
 export interface Gif {
   id: string
   title: string
@@ -181,12 +189,25 @@ export interface MailWebDoubt {
   error: string
 }
 
+/** A folder as the page of a web mailbox shows it. */
+export interface MailWebFolder {
+  /** What to give back to open it. */
+  key: string
+  name: string
+  unread: number
+  /** 0 for the folders at the top, 1 for one inside, and so on. */
+  depth: number
+  selected: boolean
+}
+
 export interface MailWebState {
   id: string
   /** asleep: no page in memory. signed_out: the sign-in page shows. */
   status: 'asleep' | 'loading' | 'ready' | 'signed_out' | 'failed'
   /** null when the page does not show it (yet). */
   unread: number | null
+  /** The folders at the last look. They stay while the page sleeps. */
+  folders?: MailWebFolder[]
 }
 
 /** The start of the inbox as the page of a web mailbox shows it, newest first. */
@@ -243,6 +264,12 @@ export interface AtriumBridge {
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
   aiChat(params: AiChatParams): Promise<string>
   aiTranscribe(params: AiTranscribeParams): Promise<string>
+  /** Turns something that was said into text. */
+  aiHear(params: AiHearParams): Promise<string>
+  /** Keeps this window awake for hands-free. False when another app has the key to talk. */
+  setHandsfree(on: boolean): Promise<boolean>
+  /** The key to talk was pressed, in any app. */
+  onTalk(listener: () => void): () => void
   /** Trending GIFs for an empty query. */
   searchGifs(query: string): Promise<Gif[]>
   downloadGif(id: string): Promise<ArrayBuffer>
@@ -281,10 +308,12 @@ export interface AtriumBridge {
   /** Takes the page out of the window; it stays in memory. */
   mailWebHide(): void
   mailWebAction(id: string, action: 'reload' | 'home' | 'back'): void
+  /** Opens a folder in the page of a mailbox, as soon as that is ready. False when it cannot. */
+  mailWebFolder(id: string, key: string): Promise<boolean>
   /** The logins in 1Password that fit the page of a mailbox. Rejects with a readable reason. */
   mailWebLogins(id: string, address: string): Promise<SignInChoices>
   /** Signs in on the page with one of them, through the 1Password app. */
-  mailWebSignIn(id: string, ref: string): Promise<'done' | 'partly' | 'stuck'>
+  mailWebSignIn(id: string, ref: string): Promise<'done' | 'partly' | 'stuck' | 'passkey'>
   /** Opens one message in the page of a mailbox, as soon as that is shown. */
   mailWebOpen(id: string, key: string): void
   /** Looks for new mail in all web mailboxes now. */
@@ -322,6 +351,9 @@ export const IPC = {
   setSecret: 'atrium:set-secret',
   aiChat: 'atrium:ai-chat',
   aiTranscribe: 'atrium:ai-transcribe',
+  aiHear: 'atrium:ai-hear',
+  setHandsfree: 'atrium:set-handsfree',
+  talk: 'atrium:talk',
   searchGifs: 'atrium:search-gifs',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',
@@ -342,6 +374,7 @@ export const IPC = {
   mailWebShow: 'atrium:mail-web-show',
   mailWebHide: 'atrium:mail-web-hide',
   mailWebAction: 'atrium:mail-web-action',
+  mailWebFolder: 'atrium:mail-web-folder',
   mailWebLogins: 'atrium:mail-web-logins',
   mailWebSignIn: 'atrium:mail-web-sign-in',
   mailWebSignOut: 'atrium:mail-web-sign-out',

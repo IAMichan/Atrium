@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { usePhone } from '@/hooks/useNarrow'
 import { HOTKEYS, comboOf, showCombo } from '@/lib/hotkeys'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
 import { AboutSettings } from './settings-parts/About'
@@ -17,6 +18,7 @@ import { AccountsSettings } from './settings-parts/Accounts'
 import { appearanceEntries } from './customize/AppearanceSettings'
 import { AppearanceSettings } from './settings-parts/Appearance'
 import { ExtrasSettings } from './settings-parts/Extras'
+import { HandsfreeSettings } from './settings-parts/Handsfree'
 import { LabelSettings } from './settings-parts/LabelSettings'
 import { NotificationSettings } from './settings-parts/Notifications'
 import { PrivacySettings } from './settings-parts/Privacy'
@@ -42,14 +44,21 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   actions: () => <ActionSettings />,
   labels: () => <LabelSettings />,
   shortcuts: () => <ShortcutSettings />,
+  handsfree: () => <HandsfreeSettings />,
   extras: () => <ExtrasSettings />,
   system: () => <SystemSettings />,
   about: () => <AboutSettings />,
 }
 
+/** Hands-free belongs to the computer with the core, and a browser cannot reach that part of it. */
+const isHere = (section: SettingsSection): boolean => !isWebVersion || section !== 'handsfree'
+
 const MENU: { title: string; sections: SettingsSection[] }[] = [
   { title: 'Connections', sections: ['accounts', 'sync'] },
-  { title: 'Chats', sections: ['notifications', 'privacy', 'writing', 'actions', 'labels'] },
+  {
+    title: 'Chats',
+    sections: ['notifications', 'handsfree', 'privacy', 'writing', 'actions', 'labels'],
+  },
   { title: 'App', sections: ['appearance', 'shortcuts', 'extras', 'system', 'about'] },
 ]
 
@@ -280,6 +289,27 @@ const INDEX: SettingEntry[] = [
   },
   { id: 'ai-language', section: 'extras', title: 'AI language', words: 'translate summary' },
   { id: 'ai-key', section: 'extras', title: 'AI key', words: 'api secret token' },
+  {
+    id: 'hf-on',
+    section: 'handsfree',
+    title: 'Hands-free',
+    words: 'voice talk speak listen microphone airpods speakers stem praten',
+  },
+  { id: 'hf-wake', section: 'handsfree', title: 'Listen for “Atrium”', words: 'wake word always' },
+  { id: 'hf-voice', section: 'handsfree', title: 'Voice', words: 'speech speed language' },
+  {
+    id: 'hf-agents',
+    section: 'handsfree',
+    title: 'Start agents in T3 Code by voice',
+    words: 'coding agent project',
+  },
+  {
+    id: 'hf-phone',
+    section: 'handsfree',
+    title: 'Use your phone, watch and AirPods',
+    words: 'siri shortcuts android iphone apple watch homepod tunnel tailscale cloudflare',
+  },
+  { id: 'hf-push', section: 'handsfree', title: 'Notify my phone', words: 'ntfy push agent done' },
   { id: 'giphy-key', section: 'extras', title: 'Giphy key', words: 'gif api' },
   { id: 'tray', section: 'system', title: 'Keep running in the tray', words: 'background close' },
   { id: 'login', section: 'system', title: 'Open at login', words: 'startup autostart boot' },
@@ -340,7 +370,15 @@ export function Settings() {
   const search = useRef<HTMLInputElement>(null)
   const searching = query.trim() !== ''
 
-  const results = useMemo(() => searchSettings(INDEX, query, SECTION_TITLES), [query])
+  const results = useMemo(
+    () =>
+      searchSettings(
+        INDEX.filter((e) => isHere(e.section)),
+        query,
+        SECTION_TITLES,
+      ),
+    [query],
+  )
 
   const find = (value: string): void => {
     setQuery(value)
@@ -462,7 +500,7 @@ export function Settings() {
             <span className="settings-group-title" aria-hidden="true">
               {group.title}
             </span>
-            {group.sections.map((id) => {
+            {group.sections.filter(isHere).map((id) => {
               const Icon = SECTION_ICONS[id]
               return (
                 <button

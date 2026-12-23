@@ -38,6 +38,7 @@ export type SettingsSection =
   | 'actions'
   | 'labels'
   | 'shortcuts'
+  | 'handsfree'
   | 'extras'
   | 'system'
   | 'about'
@@ -242,6 +243,8 @@ export interface Actions {
 
   setTheme(mode: ThemeMode): void
   toggleTheme(): void
+  /** Keeps the chats of an account out of All chats, or puts them back. */
+  toggleAccountHidden(accountId: string): void
   setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void
   setChatPref(key: string, patch: ChatPrefs): void
   toggleIncognito(key?: string): void

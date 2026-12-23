@@ -30,6 +30,21 @@ export async function doForAgent(call: AgentAppCall, get: Get, set: Set): Promis
   const data: Data = call.data ?? {}
   const bridge = window.atrium
   switch (call.type) {
+    // These two come from hands-free in the core, never from an agent.
+    case 'voice.ai': {
+      const { askAi } = await import('@/lib/ai')
+      return { text: await askAi(String(data.instruction ?? ''), String(data.text ?? '')) }
+    }
+
+    case 'voice.transcribe': {
+      const { transcribe } = await import('@/lib/ai')
+      return {
+        text: await transcribe(
+          getClient().mediaUrl(`/v1/media/${encodeURIComponent(String(data.media_id ?? ''))}`),
+        ),
+      }
+    }
+
     case 'settings.get':
       return describeSettings(get().prefs, (await bridge?.getDesktopSettings?.()) ?? null)
 

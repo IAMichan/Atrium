@@ -416,6 +416,17 @@ describe('several accounts on one network', () => {
     expect(keys('a2')).toEqual(['c:p1@a2'])
   })
 
+  it('keeps a hidden account out of the list until its own inbox is open', () => {
+    const list = buildConversations([work, home, tg], contacts, NOW, accounts)
+    const keys = (patch: Partial<InboxFilter>) =>
+      filterConversations(list, filterFor('all', patch)).map((c) => c.key)
+    expect(keys({ hidden: ['a2'] })).toEqual(['c:p1'])
+    expect(keys({ hidden: ['a2'], network: 'whatsapp', account: 'a2' })).toEqual(['c:p1@a2'])
+    // Merged with a chat on Telegram, which is not hidden.
+    expect(keys({ hidden: ['a1', 'a2'] })).toEqual(['c:p1'])
+    expect(keys({ hidden: ['a1', 'a2', 't1'] })).toEqual([])
+  })
+
   it('names and colours each account where the network has several', () => {
     expect(viaName(accounts, 'a2', 'WhatsApp')).toBe('WhatsApp · a2')
     expect(viaName(accounts, 't1', 'Telegram')).toBe('Telegram')

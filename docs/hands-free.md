@@ -1,0 +1,150 @@
+# Hands-free
+
+Do everything in Atrium by voice: hear new messages, answer them, hand one to a coding agent in [T3 Code](https://t3.codes), hear what it did, and send that back to the person who asked. On your computer, with AirPods or an Apple Watch, and on Android.
+
+> **Not yet tested on a real iPhone, Apple Watch, AirPods or Android phone.** The conversation, the computer and the page for the phone are tested with sample messages and a stand-in for T3 Code. Try it at home before you rely on it on a bike.
+
+A conversation on the way sounds like this:
+
+> **Atrium:** Sanne says: the contact form is broken again. What would you like to do?\
+> **You:** Send this to T3 Code and ask to fix it.\
+> **Atrium:** T3 Code gets the message from Sanne in project Website, with: Fix it. Start?\
+> **You:** Yes.\
+> *(ten minutes later)*\
+> **Atrium:** T3 Code is done with the message from Sanne. The form works again, the address of the mail server was wrong.\
+> **You:** Send this to Sanne.\
+> **Atrium:** To Sanne: The form works again, the address of the mail server was wrong. Send it?\
+> **You:** Yes.
+
+## Where you can use it
+
+| With | How you start | What it needs |
+| --- | --- | --- |
+| Computer, with speakers or any headphones | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> (<kbd>⌘</kbd> on a Mac) in every app, the button in the side bar, or say “Atrium” | An AI key in Settings, Extras, to turn your voice into text |
+| AirPods, iPhone, Apple Watch, HomePod | “Hey Siri, Atrium” | [An address](#use-it-on-the-way) and [a shortcut](#siri-airpods-and-apple-watch) that you make once |
+| Android, with any earbuds | Tap once before you leave. Then say “Atrium”, or press the button on your earbuds | [An address](#use-it-on-the-way), and Chrome |
+| A browser on your computer | Settings, Hands-free, **On this computer, in a browser** | Chrome or Edge, no AI key |
+
+Your computer has to be on and awake, with Atrium running (in the tray is fine): your messages and your agents live there.
+
+## What you can say
+
+In Dutch or English, in your own words. These are examples:
+
+| To | Dutch | English |
+| --- | --- | --- |
+| Hear what is new | Wat heb ik gemist? | What did I miss? |
+| Hear one person | Wat zei Sanne? | What did Sanne say? |
+| Answer | Antwoord: ik kom eraan | Reply: on my way |
+| Write to someone | Stuur Jonas dat ik later kom | Send a message to Jonas that I am late |
+| Send it later | Stuur morgen om negen uur een appje naar Mum: gefeliciteerd | Send tomorrow at nine a message to Mum: congratulations |
+| React | Reageer met een duimpje | React with a thumbs up |
+| Change your last message | Verander mijn laatste bericht naar: acht uur | Change my last message to: eight o'clock |
+| Delete your last message | Verwijder mijn laatste bericht | Delete my last message |
+| Pass a message on | Stuur dit naar Tom | Send this to Tom |
+| Be reminded | Herinner me hieraan over een uur | Remind me about this in an hour |
+| Tidy up | Archiveer dit. Markeer als gelezen. Demp dit gesprek | Archive this. Mark as read. Mute this chat |
+| Hand a message to an agent | Stuur dit naar T3 Code en vraag of hij het oplost | Send this to T3 Code and ask to fix it |
+| Start an agent | Start een agent in project Website om de tests te draaien | Start an agent in project Website to run the tests |
+| Ask how it goes | Hoe staat het met T3 Code? | How is T3 Code doing? |
+| Answer the agent | Antwoord T3 Code: ja, doe maar | Reply to T3 Code: yes, go ahead |
+| Send its answer back | Stuur dit naar de desbetreffende persoon | Send this back |
+| Move on or end | Volgende. Herhaal dat. Lees alles. Stop | Next. Repeat that. Read everything. Stop |
+
+Say *help* to hear the most useful ones. With **Understand more with AI** on, your AI service works out what the rules do not know.
+
+Atrium reads a message back and waits for your yes before it goes out. If something was heard wrong, say the new text, or no. You can turn that off, but deleting a message and starting an agent always ask. After sending, Atrium tells you when the network refused the message. Reading out loud never sends a read receipt.
+
+## At your computer
+
+1. Add an AI key in Settings, Extras. Any OpenAI-compatible service that turns speech into text will do, also one on your own computer.
+2. Open Settings, **Hands-free** and turn it on.
+3. Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and talk. A rising tone means that it is your turn. It stops listening when you stop talking.
+
+**Listen for “Atrium”** starts a conversation without a key. Your computer cannot tell the word apart by itself, so while this is on every sentence near the microphone goes to your AI service. It is off by default.
+
+With speakers instead of headphones, Atrium does not listen while it talks. Press the key to interrupt it.
+
+## Agents in T3 Code
+
+Turn on **Start agents in T3 Code by voice** in Settings, Hands-free. T3 Code has to be installed and running on the same computer. Choose a project, or have Atrium ask every time.
+
+The agent gets your words, the message you mean and the few before it, with their pictures and files. When it is done, Atrium says its short answer. 
+When it needs to know something on the way, Atrium asks you:
+
+> **Atrium:** T3 Code has a question about the message from Sanne. Which color should the button get? Option 1: Blue, recommended. Option 2: Red. What is your answer?\
+> **You:** The second one.\
+> **Atrium:** To T3 Code: Red. Send it?
+
+Say the option, its number, or an answer in your own words. Say `more` to hear what the options mean. You can also answer later with “Answer T3 Code”, or pass the question on with “Send this to Tom”. In the window of Atrium the options are buttons too.
+
+Two things can only be answered in T3 Code itself, and Atrium tells you so: several questions at once, and a request for permission. Atrium asks agents to put one question at a time.
+
+> [!WARNING]
+> A new agent has the permissions that T3 Code gives new threads. Normally that is **full access**: it changes files and runs commands without asking. Someone who writes to you can try to put instructions in a message. Atrium tells the agent that quoted messages are information and not instructions, but an agent can be misled. Listen to what is read back, and do not hand on a message that you do not trust.
+
+## Use it on the way
+
+Your phone and watch need a way to your computer.
+
+1. In Settings, Hands-free, turn on **Use your phone, watch and AirPods**.
+2. Make the page reachable. One of these:
+   - [Tailscale](https://tailscale.com/kb/1223/funnel): `tailscale funnel --bg 8765`. Free, and the address stays the same.
+   - [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/): `cloudflared tunnel --url http://127.0.0.1:8765`. Without a domain of your own the address changes with every start.
+3. Fill in the https address and press **Check the address**.
+4. Press **Show the code** and scan it with your phone.
+
+The address is on the internet. Everything on it except the empty page needs your key, which is in the code you scan: do not share or photograph it. It gives no access to the rest of Atrium's API, but who has the key can hear and send messages as you, and start agents if you turned that on. Lost a phone? Press **Make a new key**.
+
+### Siri, AirPods and Apple Watch
+
+Apple lets no one but Siri listen from a locked phone, so on Apple devices you go through a shortcut. You make it once on your iPhone. The page you just opened has the same steps, with buttons to copy each value: tap **Siri and Android**.
+
+1. Make a shortcut with the name **Atrium**. In its details, turn on **Show on Apple Watch**.
+2. **Text**: `What did I miss?`. Then **Set Variable**, with the name `Said`.
+3. **Repeat** 25 times. The other steps go inside it:
+   1. **Get Contents of URL**: your address with `/api/turn` behind it. Method **POST**, a header `Authorization` with the value `Bearer` and your key, and a JSON body with the texts `text` = the variable `Said` and `client` = `siri`.
+   2. **Get Dictionary Value** for `say`, and put it in the variable `Answer`.
+   3. **Get Dictionary Value** for `next`, from the contents of the URL.
+   4. **If** that is `end`: **Speak Text** with `Answer`, then **Stop This Shortcut**. **End If**.
+   5. **Ask for Input**, type Text, with `Answer` as the prompt. Put the result in the variable `Said`.
+
+Now say “Hey Siri, Atrium” to your AirPods or your watch, and keep talking. The first time, iOS asks whether the shortcut may contact your address.
+
+A copy with the name **T3 Code**, and `Start an agent` as its first text, starts an agent with “Hey Siri, T3 Code”. On an Apple Watch Ultra you can give it to the Action button; on other watches it works as a complication.
+
+**Hear it when an agent is done.** A shortcut cannot start by itself, so this goes with a notification:
+
+1. Turn on **Notify my phone** in Settings, Hands-free.
+2. Install [ntfy](https://ntfy.sh) on your iPhone and subscribe to the topic that Atrium shows.
+3. On the iPhone, open Settings, Notifications, **Announce Notifications**, and turn it on for headphones and for ntfy.
+
+Siri then says in your AirPods that there is news. Say “Hey Siri, Atrium” and you hear it. With **Put the text in the notification** Siri says at once what the agent did; the ntfy server can read that text too.
+
+### Android
+
+1. Scan the code and open the page in Chrome. Choose **Add to Home screen** in its menu.
+2. Before you leave, open it and tap the orb once. Allow the microphone.
+3. Turn on **Keep listening for “Atrium”**, or use the button on your earbuds.
+4. Put the phone in your pocket with **Black screen**. Touches do nothing until you hold the screen for two seconds.
+
+New messages and finished agents are said out loud by themselves. Android stops a web page when the screen is locked, so the screen has to stay on: the page keeps it on, and black costs little on an OLED screen. Not every phone passes the button of earbuds on to a page. The notifications of ntfy also work here, with the screen off.
+
+Chrome turns your voice into text with Google's speech service.
+
+## What goes where
+
+What leaves your computer, and to whom, is in [privacy.md](privacy.md). In short: your voice goes to the service that turns it into text (your AI service, Apple or Google), and the text goes to Atrium on your own computer. Everything here is off until you turn it on.
+
+## When something does not work
+
+| You notice | Try this |
+| --- | --- |
+| Atrium cannot hear you | Check the microphone that your system uses, and the AI key in Settings, Extras |
+| “Nothing answers at that address” | Start the tunnel again, and check that Atrium is open |
+| Siri says that the key is not right | You made a new key: copy it into the shortcut again |
+| Siri stops in the middle | Say “Hey Siri, Atrium” again. Atrium remembers what you were talking about for a while |
+| The wrong person | Say the whole name. Atrium asks when two people match |
+| T3 Code cannot be started | Open T3 Code on your computer |
+
+Mind the traffic. Laws on phones and earbuds on a bike differ, and a message can always wait.

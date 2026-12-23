@@ -66,11 +66,15 @@ export function WebMail({ box }: { box: Mailbox }) {
   const bridge = window.atrium
   const possible = !!bridge?.mailWebShow
   useWebPage(page, box.id, state?.status !== 'failed')
-  const status =
-    state?.status === 'signed_out'
-      ? 'Sign in on the page below'
-      : possible && (!state || state.status === 'asleep')
-        ? 'Loading…'
+  const signedOut = state?.status === 'signed_out'
+  const opening = possible && (!state || state.status === 'asleep' || state.status === 'loading')
+  // Nothing to say when all is well: the mail itself shows that.
+  const status = signedOut
+    ? 'Sign in on the page below'
+    : opening
+      ? 'Loading…'
+      : state?.status === 'ready'
+        ? ''
         : boxStatus(box, state)
 
   return (
@@ -110,20 +114,13 @@ export function WebMail({ box }: { box: Mailbox }) {
           </b>
           {box.email !== box.name && <span className="truncate">{box.email}</span>}
         </span>
-        {possible && <SignInMenu box={box} />}
-        <span className="mail-web-state" role="status">
-          <span
-            className={`status-dot${
-              state?.status === 'signed_out' || state?.status === 'failed'
-                ? ' warn'
-                : state?.status === 'ready'
-                  ? ''
-                  : ' syncing'
-            }`}
-            aria-hidden="true"
-          />
-          {status}
-        </span>
+        {status && (
+          <span className="mail-web-state" role="status">
+            <span className={`status-dot${opening ? ' syncing' : ' warn'}`} aria-hidden="true" />
+            {status}
+          </span>
+        )}
+        {possible && <SignInMenu box={box} needed={signedOut} />}
       </header>
       <div className="mail-web-page" ref={page}>
         {!possible ? (
@@ -142,7 +139,14 @@ export function WebMail({ box }: { box: Mailbox }) {
               Try again
             </button>
           </div>
-        ) : null}
+        ) : (
+          opening && (
+            <div className="empty">
+              <span className="spinner" aria-hidden="true" />
+              <p>{`Opening ${box.name}…`}</p>
+            </div>
+          )
+        )}
       </div>
     </section>
   )

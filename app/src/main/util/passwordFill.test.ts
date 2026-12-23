@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, isRef, parseLogins, parseSecrets, sameSite, siteOf } from './passwordFill'
+import {
+  asksPasskey,
+  choicesFor,
+  isRef,
+  parseLogins,
+  parseSecrets,
+  sameSite,
+  siteOf,
+} from './passwordFill'
 
 const ACCOUNT = 'UYV7DSFKZRE7ZNLT2QH4CQLTCA'
 const item = (id: string, username: string, ...urls: string[]) => ({
@@ -112,6 +120,10 @@ describe('what 1Password says', () => {
     })
     // One account that does not answer does not stop the other.
     expect((await op.logins()).map((l) => l.ref)).toEqual([`${ACCOUNT}:${A}`])
+    // One that has what is needed stops the rest: each account is a question of the 1Password app.
+    calls.length = 0
+    await op.logins((l) => l.length > 0)
+    expect(calls.filter((c) => c[1] === 'list' && c[0] === 'item')).toHaveLength(1)
     await op.secrets(`${ACCOUNT}:${A}`)
     expect(calls.at(-1)).toEqual([
       'item',
@@ -125,4 +137,10 @@ describe('what 1Password says', () => {
     ])
     await expect(op.secrets('--help:x')).rejects.toThrow(/not a login/)
   })
+})
+
+it('knows the passkey page of Microsoft', () => {
+  expect(asksPasskey('https://login.microsoft.com/common/bridge/fido')).toBe(true)
+  expect(asksPasskey('https://login.microsoftonline.com/common/login')).toBe(false)
+  expect(asksPasskey('https://evil.example.com/common/fido/get')).toBe(false)
 })

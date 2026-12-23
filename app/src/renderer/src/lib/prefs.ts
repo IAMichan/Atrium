@@ -89,6 +89,8 @@ export interface Prefs {
   /** Pin, mute and mark as unread on the network itself too. */
   mirror: boolean
   chats: Record<string, ChatPrefs>
+  /** Accounts whose chats stay out of All chats and show only when you open their own inbox. */
+  hiddenAccounts: string[]
 
   /** Seconds to take back a message before it goes out. */
   undoSend: number
@@ -171,6 +173,7 @@ export const defaultPrefs: Prefs = {
   hideDeleted: false,
   mirror: false,
   chats: {},
+  hiddenAccounts: [],
   undoSend: 0,
   snippets: [],
   hotkeys: {},

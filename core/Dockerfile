@@ -6,7 +6,7 @@
 # works with a read-only root filesystem, and writes only to /data (the volume)
 # and /tmp (a tmpfs).
 #
-# deploy/sync/Dockerfile makes the same server with Atrium in the browser.
+# The Dockerfile in the root of the repository makes the same server with Atrium in the browser.
 
 ARG GO_VERSION=1.27
 

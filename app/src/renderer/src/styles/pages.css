@@ -848,47 +848,182 @@
   max-width: 600px;
 }
 
+/* One bar per step, as wide as the card below it. */
 .stages {
   display: flex;
-  gap: var(--space-5);
-  margin: 0 0 10px;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 440px;
+  margin: 0 0 var(--space-2);
   padding: 0;
   color: var(--muted);
   font-size: var(--fs-sm);
   list-style: none;
+  text-align: left;
 }
 
 .stages li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.stages li::before {
+  display: block;
+  height: 3px;
+  margin-bottom: 10px;
+  border-radius: var(--r-xs);
+  background: var(--border-strong);
+  content: '';
+}
+
+.stages li:is([data-done='true'], [aria-current='step'])::before {
+  background: var(--accent);
 }
 
 .stages li span {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--field);
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  gap: 5px;
+}
+
+.stages li svg {
+  flex-shrink: 0;
+  color: var(--link);
 }
 
 .stages li[aria-current='step'] {
   color: var(--text);
-  font-weight: 500;
+  font-weight: var(--fw-semibold);
 }
 
-.stages li[aria-current='step'] span {
-  background: var(--accent);
-  color: var(--on-accent);
+/* Without colours of its own a page still shows which steps are behind you. */
+@media (forced-colors: active) {
+  .stages li::before {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  .stages li:is([data-done='true'], [aria-current='step'])::before {
+    background: Highlight;
+  }
 }
 
-.stages li[data-done='true'] span {
+/* One network being connected: everything about it on one surface. */
+.connect-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 440px;
+  padding: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--rail);
+}
+
+.connect-card h1 {
+  margin-top: var(--space-1);
+  text-wrap: balance;
+}
+
+.connect-card h1 + p {
+  margin-top: calc(-1 * var(--space-2));
+  text-wrap: balance;
+}
+
+.connect-card .flows,
+.connect-card .fields {
+  max-width: none;
+}
+
+.connect-card .flows button {
+  background: var(--bg);
+}
+
+.connect-card .flows button:hover {
+  background: var(--hover);
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+}
+
+.pair img {
+  width: calc(56px * var(--logo-scale));
+  height: calc(56px * var(--logo-scale));
+}
+
+.pair-line {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 20px;
+}
+
+.pair-line::before {
+  position: absolute;
+  inset: 9px 8px auto;
+  border-top: 2px dotted var(--border-strong);
+  content: '';
+}
+
+.pair[data-done='true'] .pair-line::before {
+  inset-inline: 0;
+  border-top: 2px solid var(--ok);
+}
+
+.pair-line span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   background: var(--ok);
-  color: var(--on-accent);
+  color: var(--rail);
+}
+
+.btn.wide {
+  width: 100%;
+  min-height: 44px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.btn.wide .spinner {
+  width: 16px;
+  height: 16px;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+}
+
+.assurances {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-5) 0 0;
+  border-top: 1px solid var(--border);
+  color: var(--soft);
+  font-size: var(--fs-base);
+  list-style: none;
+  text-align: left;
+}
+
+.assurances li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.assurances svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--muted);
 }
 
 .networks {
@@ -1050,9 +1185,27 @@
   gap: 8px;
 }
 
+/* The buttons sit next to the text, and go under it when there is no room. */
+#s-update {
+  position: relative;
+  flex-wrap: wrap;
+}
+
+#s-update > .srow-text {
+  flex-basis: 180px;
+}
+
+#s-update > .srow-control {
+  max-width: 100%;
+}
+
 .update-progress {
-  width: 100%;
-  height: 6px;
+  position: absolute;
+  right: 16px;
+  bottom: 3px;
+  left: 16px;
+  width: calc(100% - 32px);
+  height: 4px;
   accent-color: var(--accent);
 }
 

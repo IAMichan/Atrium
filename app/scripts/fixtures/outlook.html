@@ -258,7 +258,7 @@
       function mail() {
         const NAMES = { inbox: w.inbox, sentitems: w.sent, drafts: w.drafts }
         const STORE = { inbox: 'inbox', sentitems: 'sent', drafts: 'drafts' }
-        const open = /\/(sentitems|drafts)/.exec(location.pathname)?.[1] ?? 'inbox'
+        let open = /\/(sentitems|drafts)/.exec(location.pathname)?.[1] ?? 'inbox'
         let state,
           selected,
           query = '',
@@ -449,6 +449,16 @@
                   role: 'treeitem',
                   'aria-level': '2',
                   'aria-selected': String(f === open),
+                  // Like Outlook: a click opens the folder and changes the address.
+                  onclick: () => {
+                    open = f
+                    history.pushState(
+                      {},
+                      '',
+                      location.pathname.replace(/(\/mail\/(?:[^/]+@[^/]+\/)?).*/, '$1' + f),
+                    )
+                    draw()
+                  },
                   ...(settings.bare
                     ? {}
                     : {

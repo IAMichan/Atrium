@@ -15,7 +15,8 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('core/internal/api/server.go'), 'core smoke')
   assert.equal(jobs('core/internal/api/server_test.go'), 'core')
   assert.equal(jobs('core/internal/syncserver/server.go'), 'core smoke image')
-  assert.equal(jobs('deploy/sync/Dockerfile'), 'image')
+  assert.equal(jobs('Dockerfile'), 'image')
+  assert.equal(jobs('.dockerignore'), 'image')
   assert.equal(jobs('deploy/always-on/Dockerfile'), 'image')
   assert.equal(jobs('core/cmd/atriumd/alwayson.go'), 'core smoke image')
   assert.equal(jobs('app/src/renderer/src/App.tsx'), 'app smoke')
@@ -29,7 +30,8 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('app/src/main/util/updateFlow.ts'), 'app smoke installers')
   assert.equal(jobs('app/src/main/util/updateFlow.test.ts'), 'app')
   assert.equal(jobs('.github/workflows/build.yml'), 'workflows installers')
-  assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke installers')
+  assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke image installers')
+  assert.equal(jobs('core/scripts/build-signal.sh'), 'core smoke installers')
 })
 test('everything runs when CI itself changes or the changes are unknown', () => {
   const all = 'workflows core app smoke image'

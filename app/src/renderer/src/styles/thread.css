@@ -1300,18 +1300,37 @@
 }
 
 /* Group photo, in the details panel */
-.group-photo .btn {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding-inline: 10px;
+.photo-edit {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 3px var(--rail);
+  color: var(--soft);
 }
 
-.group-photo {
-  display: flex;
-  white-space: nowrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
+.photo-edit:hover:not(:disabled),
+.photo-edit[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* The menu hangs centred under the photo: beside the button it would leave the panel. */
+.group-photo .popover {
+  position: static;
+}
+
+.group-photo .popover .menu {
+  inset: calc(100% + 10px) auto auto 50%;
+  width: 200px;
+  margin-left: -100px;
+  text-align: left;
 }
 
 .account-rename {

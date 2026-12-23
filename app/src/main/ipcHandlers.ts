@@ -9,12 +9,13 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron'
 import { IPC, type CoreConnection, type LoginWindowParams } from '../shared/ipc'
-import { aiChat, aiTranscribe } from './ai'
+import { aiChat, aiHear, aiTranscribe } from './ai'
 import { makeBackup, restoreBackup } from './backup'
 import type { CoreSupervisor } from './core'
 import type { DesktopSettingsStore } from './desktop'
 import { mt, setLanguage } from './lang'
 import { downloadGif, searchGifs } from './giphy'
+import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
 import type { MailWeb } from './mailWeb'
@@ -194,6 +195,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.aiTranscribe, (_event, params: unknown) =>
     aiTranscribe(secrets, params as Parameters<typeof aiTranscribe>[1], readyConnection(core)),
   )
+  handle(IPC.aiHear, (_event, params: unknown) =>
+    aiHear(secrets, params as Parameters<typeof aiHear>[1]),
+  )
+  handle(IPC.setHandsfree, (event, on: unknown) => setHandsfree(event.sender, on === true))
   handle(IPC.searchGifs, (_event, query: unknown) => searchGifs(secrets, query))
   handle(IPC.downloadGif, (_event, id: unknown) => downloadGif(secrets, id))
   handle(IPC.saveMedia, (event, files: unknown) =>
@@ -237,6 +242,7 @@ export function registerIpc(deps: IpcDeps): void {
   listenMain(IPC.mailWebCheck, () => mailWeb.checkNow())
   handleMain(IPC.mailWebLogins, (id: unknown, address: unknown) => mailWeb.logins(id, address))
   handleMain(IPC.mailWebSignIn, (id: unknown, ref: unknown) => mailWeb.signInWith(id, ref))
+  handleMain(IPC.mailWebFolder, (id: unknown, key: unknown) => mailWeb.openFolder(id, key))
   handleMain(IPC.mailWebSignOut, (id: unknown) => mailWeb.signOut(id))
   handleMain(IPC.mailWebRun, (job: unknown) => mailWeb.run(job))
   handleMain(IPC.mailtoDefault, (choose: unknown) => mailto.asDefault(choose === true))

@@ -71,6 +71,9 @@ export function MailPage() {
 }
 
 function Nothing() {
+  // Beside an empty list there is nothing to choose, and that list already says why.
+  const empty = useStore((s) => !s.mail.lists[s.mail.showing]?.ids.length)
+  if (empty) return <section className="mail-reader" aria-hidden="true" />
   return (
     <section className="mail-reader">
       <div className="empty">

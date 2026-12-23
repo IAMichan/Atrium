@@ -6,7 +6,7 @@ services:
     # The server with Atrium in the browser. Without the page: build: ../../core
     build:
       context: ../..
-      dockerfile: deploy/sync/Dockerfile
+      dockerfile: Dockerfile
     image: atrium-sync:latest
     # Exactly one instance: the data is one SQLite database.
     deploy:

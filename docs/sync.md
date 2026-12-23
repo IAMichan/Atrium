@@ -355,7 +355,7 @@ proxy (never of a client).
 ### Read-only container
 
 `core/Dockerfile` builds the image (`docker build -t atrium-sync core`), and
-`deploy/sync/Dockerfile` the one that also has [Atrium in the browser](web.md); `deploy/sync/`
+`Dockerfile` in the root the one that also has [Atrium in the browser](web.md); `deploy/sync/`
 has compose examples and an `.env.example`. The container runs as a non-root user with a read-only
 root filesystem. Only `/tmp` (tmpfs) and the one data folder are writable. SQLite
 uses write-ahead logging with temp files in memory, so it needs nothing else.

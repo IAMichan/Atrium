@@ -15,6 +15,8 @@ import type {
   FileOptions,
   GroupSpec,
   Health,
+  HandsfreePatch,
+  HandsfreeStatus,
   HistoryImport,
   ImportedAccount,
   Label,
@@ -34,6 +36,9 @@ import type {
   Space,
   Stats,
   Storage,
+  VoiceAnswer,
+  VoiceJob,
+  VoiceTurn,
   SyncApproval,
   SyncCodeSent,
   SyncCredentials,
@@ -201,6 +206,18 @@ export function createHttpClient(
         signal,
       ),
     cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
+
+    handsfree: () => get<HandsfreeStatus>('/v1/handsfree'),
+    setHandsfree: (body: HandsfreePatch) => patch<HandsfreeStatus>('/v1/handsfree', body),
+    newHandsfreeKey: () => post<HandsfreeStatus>('/v1/handsfree/key'),
+    voiceTurn: (body: VoiceTurn, signal?: AbortSignal) =>
+      post<VoiceAnswer>('/v1/handsfree/turn', body, signal),
+    voiceProjects: () =>
+      get<{ projects: { id: string; title: string }[] }>('/v1/handsfree/projects'),
+    voiceJobs: () => get<{ jobs: VoiceJob[] }>('/v1/handsfree/jobs'),
+    removeVoiceJob: (id: string) => del(`/v1/handsfree/jobs/${enc(id)}`),
+    checkHandsfreeAddress: () => post<void>('/v1/handsfree/check'),
+    testHandsfreePush: () => post<void>('/v1/handsfree/push'),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
     setAgentAccess: (change: { enabled?: boolean; level?: AgentLevel; mail?: MailLevel }) =>

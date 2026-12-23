@@ -287,6 +287,36 @@ async function testPages(display) {
       server.user('anna').inbox[5].unread = true
       await page.until('anna', 'ready', 4)
     })
+    await step('the folders are in the state, and one of them opens in the page', async () => {
+      await page.poll(
+        async () =>
+          ((await page.state('anna'))?.folders?.length ?? 0) > 2 || (await page.state('anna')),
+        'the folders of anna',
+      )
+      const { folders } = await page.state('anna')
+      assert(
+        folders.every((f) => f.name && f.key && f.depth >= 0),
+        'a folder without a name',
+      )
+      const other = folders.find((f) => !f.selected && !/in$/i.test(f.name))
+      assert(other, `no other folder in ${JSON.stringify(folders)}`)
+      same(
+        await page.evaluate(`window.atrium.mailWebFolder('anna', ${JSON.stringify(other.key)})`),
+        true,
+        'opened',
+      )
+      await page.poll(
+        async () =>
+          (await page.state('anna')).folders.find((f) => f.selected)?.name === other.name ||
+          (await page.state('anna')).folders.map((f) => f.name + f.selected),
+        `${other.name} to be the open folder`,
+      )
+      same(
+        await page.evaluate(`window.atrium.mailWebFolder('anna', 'nope|Nothing at all')`),
+        false,
+        'unknown',
+      )
+    })
     await step('outlook.com without folder names works (German)', async () => {
       await page.show('bert')
       await page.signIn('bert')

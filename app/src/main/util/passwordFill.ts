@@ -160,12 +160,27 @@ export const FIELD_SCRIPT = `(() => {
   const password = find('input[type="password"]')
   const code = find('input[name="otc"], input[name="totpPin"], input[name="idTxtBx_SAOTCC_OTC"], input[autocomplete="one-time-code"]')
   const name = find('input[name="loginfmt"], input[type="email"], input[name="identifier"], input[autocomplete="username"], input[name="username"], input[name="login"]')
+  // "Stay signed in?" of Microsoft: a page without a field, where the button is the answer.
+  if (!password && !code && !name && find('#KmsiCheckboxField, #KmsiDescription')) return 'stay'
   const found = password ? ['password', password] : code ? ['code', code] : name ? ['name', name] : null
   if (!found) return null
   found[1].focus()
   if (found[1].select) found[1].select()
   return found[0]
 })()`
+
+/** Runs in the page: whether it says that what was typed is not right. It reads no values. */
+export const REFUSED_SCRIPT = `(() => {
+  ${VISIBLE}
+  return [...document.querySelectorAll('#usernameError, #passwordError, #idSpan_SAOTCC_Error_OTC, form [role="alert"], form [aria-invalid="true"]')]
+    .some((el) => visible(el) && (el.tagName === 'INPUT' || !!el.textContent.trim()))
+})()`
+
+/** The page of Microsoft that asks for a passkey, which only the computer or a phone can give. */
+export const asksPasskey = (url: string): boolean => {
+  const page = parse(url)
+  return !!page && siteOf(page.hostname) === 'microsoft.com' && /\/fido(\/|$)/i.test(page.pathname)
+}
 
 /**
  * Runs in the page after something was typed: presses the button that goes on ("Next", "Sign in"),

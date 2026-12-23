@@ -1,6 +1,7 @@
 import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
+import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
 import { emptyRule, ruleFrom } from '@/lib/mailRules'
@@ -202,6 +203,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     const key = targetKey(s)
     if (key?.startsWith('c:')) s.openDialog({ type: 'merge' })
   },
+  handsfree: () => (isWebVersion ? undefined : useHands.getState().talk()),
   rename: (s) => {
     const key = targetKey(s)
     if (key) s.openDialog({ type: 'rename', key })

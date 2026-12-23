@@ -60,6 +60,8 @@ export interface InboxFilter {
   /** One account of a network that has several. */
   account?: string | null
   label: string | null
+  /** Accounts that only show in their own inbox. */
+  hidden?: readonly string[]
   labels: Record<string, Label>
   drafts: Record<string, Draft>
   now: number
@@ -206,15 +208,23 @@ function isTuckedAway(c: Conversation, filter: InboxFilter): boolean {
   })
 }
 
+/** Only when every account it is on is hidden: a person you also talk to elsewhere stays. */
+export function isHidden(c: Conversation, hidden: readonly string[]): boolean {
+  return hidden.length > 0 && c.accountIds.every((id) => hidden.includes(id))
+}
+
 export function filterConversations(
   conversations: Conversation[],
   filter: InboxFilter,
 ): Conversation[] {
   const { tab, network, account, label, drafts } = filter
+  // Opening one network or label shows everything in it.
+  const hidden = network || label ? [] : (filter.hidden ?? [])
   return conversations.filter((c) => {
     if (network && !c.networks.includes(network)) return false
     if (account && !c.accountIds.includes(account)) return false
     if (label && !c.labels.includes(label)) return false
+    if (isHidden(c, hidden)) return false
     if (tab === 'archived') return c.archived
     if (tab === 'drafts') return !!drafts[c.key]
     if (c.archived) return false

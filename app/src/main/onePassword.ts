@@ -85,43 +85,43 @@ async function runOp(args: string[]): Promise<string> {
 export class OnePassword {
   constructor(private readonly run: Runner = runOp) {}
 
-  /** The logins of all accounts. One account that does not answer does not stop the others. */
-  async logins(): Promise<Login[]> {
+  /** The account that had the login last time. It is asked first. */
+  private last = ''
+
+  /**
+   * The logins, one account after another: the 1Password app asks for permission for each, so it
+   * stops as soon as `enough` says so. An account that does not answer does not stop the others.
+   */
+  async logins(enough: (logins: Login[]) => boolean = () => false): Promise<Login[]> {
     const accounts = JSON.parse(await this.run(['account', 'list', '--format', 'json'])) as {
       account_uuid?: string
     }[]
     const uuids = accounts.map((a) => a.account_uuid).filter((id): id is string => !!id)
     if (uuids.length === 0) throw new Error(SET_UP)
-    const lists = await Promise.allSettled(
-      uuids.map(async (uuid) =>
-        parseLogins(
-          uuid,
-          JSON.parse(
-            await this.run([
-              'item',
-              'list',
-              '--account',
-              uuid,
-              '--categories',
-              'Login',
-              '--format',
-              'json',
-            ]),
-          ),
-        ),
-      ),
-    )
-    const worked = lists.filter(
-      (l): l is PromiseFulfilledResult<Login[]> => l.status === 'fulfilled',
-    )
-    if (worked.length === 0) throw (lists[0] as PromiseRejectedResult).reason
-    return worked.flatMap((l) => l.value)
+    uuids.sort((a, b) => Number(b === this.last) - Number(a === this.last))
+    const found: Login[] = []
+    let worked = false
+    let problem: unknown
+    for (const uuid of uuids) {
+      const args = ['item', 'list', '--account', uuid, '--categories', 'Login', '--format', 'json']
+      try {
+        found.push(...parseLogins(uuid, JSON.parse(await this.run(args))))
+        worked = true
+      } catch (error) {
+        problem ??= error
+        continue
+      }
+      if (enough(found)) break
+    }
+    if (!worked) throw problem
+    return found
   }
 
   /** One login with its password. Hold it as short as possible. */
   async secrets(ref: string): Promise<Secrets> {
     if (!isRef(ref)) throw new Error('That is not a login of 1Password.')
     const [account, item] = ref.split(':') as [string, string]
+    this.last = account
     const got = parseSecrets(
       JSON.parse(
         await this.run(['item', 'get', item, '--account', account, '--format', 'json', '--reveal']),
