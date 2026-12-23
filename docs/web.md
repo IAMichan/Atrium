@@ -42,6 +42,9 @@ a chat or message for its menu. Enter starts a new line there; the button sends.
 An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
 to be on at home, and networks can be connected from the browser.
 
+An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
+to be on at home, and networks can be connected from the browser.
+
 ## How it works
 
 ```
