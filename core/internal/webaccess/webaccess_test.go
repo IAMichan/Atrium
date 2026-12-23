@@ -274,7 +274,7 @@ func TestBrowserUsesTheComputer(t *testing.T) {
 	if kind, _, content := b.read(); kind != 7 || !strings.Contains(string(content), `"hello"`) {
 		t.Fatalf("%d %s", kind, content)
 	}
-	for _, typ := range []string{"login.updated", "agent.request", "agent.app"} {
+	for _, typ := range []string{"login.updated", "agent.request", "agent.app", "handsfree.say", "handsfree.job"} {
 		c.hub.Publish(typ, "secret")
 	}
 	c.hub.Publish("chat.updated", strings.Repeat("x", 100_000))
