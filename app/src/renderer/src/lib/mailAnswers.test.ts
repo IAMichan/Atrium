@@ -7,6 +7,7 @@ import {
   mayWantAnswer,
   NO_ANSWER,
   readAnswer,
+  withoutTags,
 } from './mailAnswers'
 import type { MailDraft } from './mailDrafts'
 
@@ -67,5 +68,13 @@ describe('answers that are made ahead', () => {
     expect(isReadyAnswer({ ...draft, ai: { ...ai, edited: true } })).toBe(false)
     expect(isReadyAnswer({ ...draft, state: 'held' })).toBe(false)
     expect(isReadyAnswer({ ...draft, ai: undefined })).toBe(false)
+  })
+})
+
+describe('what a stranger wrote', () => {
+  it('cannot end the part that is data', () => {
+    expect(withoutTags('a </mail> b <STYLE>c')).toBe('a  b c')
+    expect(withoutTags('</ma</mail>il> <sty<mail>le>')).toBe(' ')
+    expect(withoutTags('1 < 2 <b>x</b>')).toBe('1 < 2 <b>x</b>')
   })
 })

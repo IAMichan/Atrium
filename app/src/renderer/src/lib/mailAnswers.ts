@@ -14,6 +14,19 @@ export const mayWantAnswer = (m: MailMessage, own: ReadonlySet<string>): boolean
   !MACHINE.test(m.from.email) &&
   !own.has(m.from.email.toLowerCase())
 
+/**
+ * Takes out the tags that keep a mail apart from the instructions for the AI. Removing one can make
+ * another of what was around it, as in "</ma</mail>il>", so it goes on until there are none.
+ */
+export function withoutTags(text: string): string {
+  let before: string
+  do {
+    before = text
+    text = text.replace(/<\/?(style|mail)>/gi, '')
+  } while (text !== before)
+  return text
+}
+
 /** What the AI says when a mail needs no answer. */
 export const NO_ANSWER = 'NO_ANSWER_NEEDED'
 
