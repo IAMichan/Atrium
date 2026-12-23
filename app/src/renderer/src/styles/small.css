@@ -385,6 +385,14 @@
     padding: 60px 16px 32px;
   }
 
+  .connect-card {
+    padding: 28px 20px;
+  }
+
+  .stages li svg {
+    display: none;
+  }
+
   .btn {
     max-width: 100%;
     white-space: normal;

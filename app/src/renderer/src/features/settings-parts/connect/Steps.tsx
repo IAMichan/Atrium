@@ -1,4 +1,13 @@
-import { CircleAlert, CircleCheck, ExternalLink, Eye, EyeOff, RefreshCw } from 'lucide-react'
+import {
+  AppWindow,
+  CircleAlert,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Globe,
+  LockKeyhole,
+  RefreshCw,
+} from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import type { LoginField, LoginStep } from '@/api/types'
@@ -354,8 +363,12 @@ export function CookieLogin({
   return (
     <>
       {error && <Problem text={error} />}
-      <button className="btn primary" disabled={open || busy} onClick={() => void signIn()}>
-        <ExternalLink size={15} />
+      <button className="btn primary wide" disabled={open || busy} onClick={() => void signIn()}>
+        {open || busy ? (
+          <span className="spinner" aria-hidden="true" />
+        ) : (
+          <ExternalLink size={16} aria-hidden="true" />
+        )}
         {open
           ? 'Finish in the other window…'
           : busy
@@ -364,10 +377,20 @@ export function CookieLogin({
               ? 'Try again'
               : `Sign in to ${name}`}
       </button>
-      <p className="fine">
-        You sign in on the page of {name}, in a separate window that is wiped when it closes. Atrium
-        never sees your password.
-      </p>
+      <ul className="assurances">
+        <li>
+          <Globe size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>You sign in on the page of {name} itself.</span>
+        </li>
+        <li>
+          <LockKeyhole size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>Atrium never sees your password.</span>
+        </li>
+        <li>
+          <AppWindow size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>The window is wiped when it closes.</span>
+        </li>
+      </ul>
     </>
   )
 }
@@ -377,7 +400,6 @@ export function Done({ accountId, name }: { accountId?: string; name: string }) 
   const { finishLogin, setView } = useStore.getState()
   return (
     <>
-      <CircleCheck size={36} color="var(--ok)" aria-hidden="true" />
       <p>
         {account?.handle || account?.display_name
           ? `Signed in as ${account.handle || account.display_name}. `

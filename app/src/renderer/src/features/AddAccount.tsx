@@ -88,9 +88,11 @@ export function AddAccount() {
     const done = login.step?.type === 'complete'
     return (
       <Page stage={done ? 2 : 1} onBack={done ? undefined : back}>
-        <NetworkBadge id={info.id} size={48} brand />
-        <h1>{done ? `${info.name} is connected` : `Connect ${info.name}`}</h1>
-        <Step name={info.name} network={info.id} onBack={back} onRestart={restart} />
+        <div className="connect-card">
+          <Pair network={info.id} done={done} />
+          <h1>{done ? `${info.name} is connected` : `Connect ${info.name}`}</h1>
+          <Step name={info.name} network={info.id} onBack={back} onRestart={restart} />
+        </div>
       </Page>
     )
   }
@@ -98,19 +100,21 @@ export function AddAccount() {
   if (choosing) {
     return (
       <Page stage={0} onBack={() => setChoosing(null)}>
-        <NetworkBadge id={choosing.id} size={48} brand />
-        <h1>Connect {choosing.name}</h1>
-        <p>How would you like to sign in?</p>
-        <div className="flows">
-          {choosing.login_flows.map((f, i) => (
-            <button key={f.id} onClick={() => begin(choosing.id, f.id)}>
-              <b>
-                {tidy(f.name)}
-                {i === 0 && <em>Recommended</em>}
-              </b>
-              <span>{tidy(f.description)}</span>
-            </button>
-          ))}
+        <div className="connect-card">
+          <Pair network={choosing.id} />
+          <h1>Connect {choosing.name}</h1>
+          <p>How would you like to sign in?</p>
+          <div className="flows">
+            {choosing.login_flows.map((f, i) => (
+              <button key={f.id} onClick={() => begin(choosing.id, f.id)}>
+                <b>
+                  {tidy(f.name)}
+                  {i === 0 && <em>Recommended</em>}
+                </b>
+                <span>{tidy(f.description)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </Page>
     )
@@ -187,6 +191,23 @@ function Overview({
   )
 }
 
+/** Atrium and the network side by side; the line between them closes once they are connected. */
+export function Pair({ network, done = false }: { network: string; done?: boolean }) {
+  return (
+    <div className="pair" data-done={done} aria-hidden="true">
+      <Logo size={56} />
+      <span className="pair-line">
+        {done && (
+          <span>
+            <Check size={12} strokeWidth={3} />
+          </span>
+        )}
+      </span>
+      <NetworkBadge id={network} size={56} brand />
+    </div>
+  )
+}
+
 export function Page({
   stages = STAGES,
   stage,
@@ -209,8 +230,10 @@ export function Page({
         <ol className="stages" aria-label="Progress">
           {stages.map((label, i) => (
             <li key={label} aria-current={i === stage ? 'step' : undefined} data-done={i < stage}>
-              <span>{i < stage ? <Check size={11} /> : i + 1}</span>
-              {label}
+              <span>
+                {i < stage && <Check size={13} aria-hidden="true" />}
+                {label}
+              </span>
             </li>
           ))}
         </ol>
@@ -231,6 +254,7 @@ export function Step({
   network: string
   onBack: () => void
   onRestart: () => void
+  /** Shows a button of its own under the step, for a page without a Back button. */
   backLabel?: string
 }) {
   const { step, busy, error } = useStore((s) => s.login)
@@ -296,9 +320,9 @@ export function Step({
         <Problem text="This sign-in needs a passkey, which Atrium does not support yet. Go back and choose another way to sign in." />
       )}
       {step.type === 'complete' && <Done accountId={step.complete?.account_id} name={name} />}
-      {step.type !== 'complete' && (
+      {backLabel && step.type !== 'complete' && (
         <button className="link-btn fine" onClick={onBack}>
-          {backLabel ?? 'Cancel and go back'}
+          {backLabel}
         </button>
       )}
     </>

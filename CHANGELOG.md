@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Settings, About the update buttons are next to the text instead of under it, and the download progress is a thin line at the bottom of the row.
 - Photos in a chat are sharper and a little larger. Atrium keeps larger, better thumbnails and asks for one with room to spare, so text and faces in a photo stay clear. The full size in the viewer is unchanged.
 - On Windows, closing the window now keeps Atrium running in the tray, so messages keep arriving. Quit from the icon in the tray, or switch it off in Settings, This computer. A choice you saved earlier stays as it is.
+- Connecting a network has a calmer page: everything on one card, with a large sign-in button and in three short lines what happens to your password.
 - The line under the inbox only shows when something needs attention, such as an account that is not connected or no internet. It no longer counts the accounts that work.
 - "Sign in again" opens the sign-in of that network, and an account that has a problem says what is wrong in words instead of a code.
 - A new, calmer screen for making a sync account and signing in, one step at a time.

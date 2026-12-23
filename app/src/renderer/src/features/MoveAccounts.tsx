@@ -6,7 +6,7 @@ import { NetworkBadge } from '@/components/NetworkBadge'
 import { moveList, type MoveItem } from '@/lib/move'
 import { networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
-import { Page, Step } from './AddAccount'
+import { Page, Pair, Step } from './AddAccount'
 import { Problem, tidy } from './settings-parts/connect/Steps'
 
 const STAGES = ['Choose accounts', 'Sign in', 'Done']
@@ -311,18 +311,20 @@ function SignIn({
   return (
     <Page stages={STAGES} stage={1}>
       <span className="fine">{position}</span>
-      <NetworkBadge id={item.network} size={48} />
-      <h1>Connect {info.name}</h1>
-      {item.label && <p className="fine">{item.label}</p>}
-      {!complete && (
-        <Step
-          name={info.name}
-          network={item.network}
-          onBack={skip}
-          onRestart={() => begin(flow)}
-          backLabel="Skip this account"
-        />
-      )}
+      <div className="connect-card">
+        <Pair network={item.network} done={complete} />
+        <h1>Connect {info.name}</h1>
+        {item.label && <p className="fine">{item.label}</p>}
+        {!complete && (
+          <Step
+            name={info.name}
+            network={item.network}
+            onBack={skip}
+            onRestart={() => begin(flow)}
+            backLabel="Skip this account"
+          />
+        )}
+      </div>
       {others.length > 0 && (
         <div className="move-add">
           {others.map((f) => (
