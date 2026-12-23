@@ -151,8 +151,10 @@ func (m *Manager) CheckNetwork(ctx context.Context, network, dir string) error {
 	}
 	defer theirs.Close()
 	var ok string
-	if err = theirs.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&ok); err != nil || ok != "ok" {
-		return errors.New("the copy is damaged")
+	if err = theirs.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&ok); err != nil {
+		return fmt.Errorf("the copy cannot be read: %w", err)
+	} else if ok != "ok" {
+		return fmt.Errorf("the copy is damaged: %s", ok)
 	}
 	have, err := versions(ctx, nb.db.RawDB)
 	if err != nil {
