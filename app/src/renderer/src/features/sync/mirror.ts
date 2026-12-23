@@ -40,8 +40,9 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 /**
  * Settings that never travel: an address says where requests go, so a hostile
  * document must not be able to set it, and it may carry a login or a key.
+ * Hidden accounts are local ids, which mean nothing on another computer.
  */
-export const NEVER_SYNCED: ReadonlySet<string> = new Set(['aiUrl'])
+export const NEVER_SYNCED: ReadonlySet<string> = new Set(['aiUrl', 'hiddenAccounts'])
 
 /** What a value may look like after it came from another computer. */
 function plausible(name: string, value: unknown): boolean {

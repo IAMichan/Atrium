@@ -2820,5 +2820,11 @@
   "The invitation in this mail could not be read. The file is with the mail": "De uitnodiging in deze mail kon niet worden gelezen. Het bestand staat bij de mail",
   "An answer to this invitation is being sent right now": "Er wordt nu een antwoord op deze uitnodiging verstuurd",
   "This answer may have been sent already. Look in your sent mail before you send it again": "Dit antwoord is misschien al verstuurd. Kijk bij je verzonden mail voordat je het opnieuw verstuurt",
-  "For mail in a web mailbox that only works in its own page": "Bij mail in een webmailbox kan dat alleen op de eigen pagina"
+  "For mail in a web mailbox that only works in its own page": "Bij mail in een webmailbox kan dat alleen op de eigen pagina",
+  "Show in All chats": "Tonen in Alle chats",
+  "Hide from All chats": "Verbergen in Alle chats",
+  "not in All chats": "niet in Alle chats",
+  "{0} (not in All chats)": "{0} (niet in Alle chats)",
+  "Every inbox is hidden": "Elke inbox is verborgen",
+  "Click the logo of a network to open it, or show it here again from the filter menu.": "Klik op het logo van een netwerk om het te openen, of toon het hier weer via het filtermenu."
 }

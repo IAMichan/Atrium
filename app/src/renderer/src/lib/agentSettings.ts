@@ -180,7 +180,7 @@ const accent: Setting<string> = {
   },
 }
 
-type AppName = Exclude<keyof Prefs, 'chats' | 'aiUrl' | 'panelOpen'>
+type AppName = Exclude<keyof Prefs, 'chats' | 'aiUrl' | 'panelOpen' | 'hiddenAccounts'>
 type DesktopName = Exclude<keyof DesktopSettings, 'proxy'>
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- every parse gives the type of its setting */

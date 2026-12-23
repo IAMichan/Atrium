@@ -2,6 +2,8 @@ import {
   AudioLines,
   ChartNoAxesColumn,
   CircleDashed,
+  Eye,
+  EyeOff,
   Inbox,
   Mail,
   Moon,
@@ -29,6 +31,7 @@ import { resolveTheme } from '@/lib/theme'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
+import { ContextMenu } from './RowMenu'
 
 interface Tip {
   text: string
@@ -39,6 +42,8 @@ interface RailNetwork {
   id: string
   /** Set when the network has several accounts and this button is for one of them. */
   account: string | null
+  /** The account behind this button, also when it is the only one of its network. */
+  accountId: string
   name: string
   /** The first letter of the account, to tell its button apart. */
   mark: string
@@ -84,6 +89,9 @@ interface ButtonProps {
   pressed?: boolean
   unread?: number
   warn?: boolean
+  /** Its chats are kept out of All chats. */
+  hidden?: boolean
+  onMenu?: (x: number, y: number) => void
   onClick: () => void
   onTip: (tip: Tip | null) => void
   children: ReactNode
@@ -95,6 +103,8 @@ function RailButton({
   pressed,
   unread = 0,
   warn,
+  hidden,
+  onMenu,
   onClick,
   onTip,
   children,
@@ -105,14 +115,32 @@ function RailButton({
   }
   return (
     <button
-      className="rail-btn"
-      aria-label={[label, unread > 0 && `${unread} unread`, warn && 'needs attention']
+      className={`rail-btn ${hidden ? 'hidden-inbox' : ''}`}
+      aria-label={[
+        label,
+        unread > 0 && `${unread} unread`,
+        warn && 'needs attention',
+        hidden && 'not in All chats',
+      ]
         .filter(Boolean)
         .join(', ')}
       aria-pressed={pressed}
       onClick={() => {
         onTip(null)
         onClick()
+      }}
+      onContextMenu={(e) => {
+        if (!onMenu) return
+        e.preventDefault()
+        onTip(null)
+        onMenu(e.clientX, e.clientY)
+      }}
+      onKeyDown={(e) => {
+        if (!onMenu || (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey))) return
+        e.preventDefault()
+        onTip(null)
+        const box = e.currentTarget.getBoundingClientRect()
+        onMenu(box.right, box.top)
       }}
       onPointerEnter={(e) => show(e.currentTarget)}
       onPointerLeave={() => onTip(null)}
@@ -166,12 +194,14 @@ export function Rail() {
   const view = useStore((s) => s.view)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const photos = useStore((s) => s.prefs.accountPhotos)
+  const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const { setNetworkFilter, setLabelFilter, toggleTheme, openSettings, setView, openDialog } =
     useStore.getState()
   const talking = useHands((h) => h.on)
   const now = useNow()
   const phone = usePhone()
+  const [menu, setMenu] = useState<{ item: RailNetwork; x: number; y: number } | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ top: false, bottom: false })
@@ -202,7 +232,15 @@ export function Rail() {
       const problemOf = (account: Account): string | null =>
         accountLevel(account) === 'warn' ? accountStatusText(account, name, now) : null
       if (list.length === 1) {
-        out.push({ id, account: null, name, mark: '', problem: problemOf(list[0] as Account) })
+        const only = list[0] as Account
+        out.push({
+          id,
+          account: null,
+          accountId: only.id,
+          name,
+          mark: '',
+          problem: problemOf(only),
+        })
         continue
       }
       list.sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0) || a.id.localeCompare(b.id))
@@ -211,6 +249,7 @@ export function Rail() {
         out.push({
           id,
           account: account.id,
+          accountId: account.id,
           name: label ? `${name} · ${label}` : name,
           mark: initialOf(label),
           color: accountMark(accounts, account.id)?.color,
@@ -237,13 +276,13 @@ export function Rail() {
       if (chat.unread_count === 0 || chat.archived || isMuted(chat, now) || isSnoozed(chat, now))
         continue
       if (chat.request || chat.low_priority || isStatusChat(chat)) continue
-      total += 1
+      if (!hiddenAccounts.includes(chat.account_id)) total += 1
       byNetwork.set(chat.network, (byNetwork.get(chat.network) ?? 0) + 1)
       byAccount.set(chat.account_id, (byAccount.get(chat.account_id) ?? 0) + 1)
       for (const id of chat.labels) byLabel.set(id, (byLabel.get(id) ?? 0) + 1)
     }
     return { total, byNetwork, byAccount, byLabel }
-  }, [chats, now])
+  }, [chats, hiddenAccounts, now])
 
   const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
 
@@ -300,13 +339,17 @@ export function Rail() {
           />
         )}
         {networkList.length > 0 && <div className="rail-sep" role="separator" />}
-        {networkList.map(({ id, account, name, mark, color, photo, problem }) => {
+        {networkList.map((item) => {
+          const { id, account, accountId, name, mark, color, photo, problem } = item
+          const hidden = hiddenAccounts.includes(accountId)
           const pressed = inbox && networkFilter === id && accountFilter === account
           return (
             <RailButton
               key={account ?? id}
               label={name}
-              tip={problem ?? name}
+              tip={problem ?? (hidden ? `${name} (not in All chats)` : name)}
+              hidden={hidden}
+              onMenu={(x, y) => setMenu({ item, x, y })}
               pressed={pressed}
               unread={account ? unread.byAccount.get(account) : unread.byNetwork.get(id)}
               warn={!!problem}
@@ -380,6 +423,33 @@ export function Rail() {
           <Settings size={18} />
         </RailButton>
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={`Actions for ${menu.item.name}`}
+          onClose={() => setMenu(null)}
+        >
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              setMenu(null)
+              useStore.getState().toggleAccountHidden(menu.item.accountId)
+            }}
+          >
+            {hiddenAccounts.includes(menu.item.accountId) ? (
+              <>
+                <Eye size={15} aria-hidden="true" /> <span>Show in All chats</span>
+              </>
+            ) : (
+              <>
+                <EyeOff size={15} aria-hidden="true" /> <span>Hide from All chats</span>
+              </>
+            )}
+          </button>
+        </ContextMenu>
+      )}
       {tip && !phone && (
         <span className="rail-tip" role="tooltip" style={{ top: tip.top }}>
           {tip.text}

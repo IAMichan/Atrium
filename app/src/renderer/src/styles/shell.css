@@ -525,6 +525,20 @@
   height: 11px;
 }
 
+/* Kept out of All chats; the logo still opens it. */
+.rail-btn.hidden-inbox > :first-child {
+  opacity: 0.4;
+}
+
+.menu-title {
+  padding: 4px 10px;
+}
+
+.menu-inboxes {
+  max-height: 208px;
+  overflow-y: auto;
+}
+
 /* The photo or first letter of one of several accounts of a network. */
 .rail-account {
   position: absolute;

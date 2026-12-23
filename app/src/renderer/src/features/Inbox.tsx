@@ -59,7 +59,7 @@ import { healthLines } from '@/lib/health'
 import { keysOf, showCombo } from '@/lib/hotkeys'
 import { formatShortcut, hasMod } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
-import type { Conversation, InboxTab } from '@/lib/merge'
+import { isHidden, type Conversation, type InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
 import {
   CHAT_ACTIONS,
@@ -158,6 +158,7 @@ export function Inbox() {
   const networks = useStore((s) => s.networks)
   // Which chats have a draft, not what it says: typing must not render the inbox.
   const draftKeys = useStore((s) => Object.keys(s.drafts).join('\n'))
+  const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
   const noAccounts = useStore((s) => Object.keys(s.accounts).length === 0)
   const { setTab, setPaletteOpen, loadAll, setNetworkFilter, setLabelFilter } = useStore.getState()
   const all = useAllConversations()
@@ -171,7 +172,9 @@ export function Inbox() {
   const counts = useMemo(() => {
     const drafts = new Set(draftKeys.split('\n'))
     const out = { unread: 0, requests: 0, low: 0, lowUnread: 0, drafts: 0 }
+    const hidden = networkFilter || labelFilter ? [] : hiddenAccounts
     for (const c of all) {
+      if (isHidden(c, hidden)) continue
       const waiting = c.unread > 0 && c.snoozedUntil === null
       if (waiting && !c.archived && !c.muted) out.unread += 1
       if (networkFilter && !c.networks.includes(networkFilter)) continue
@@ -185,7 +188,7 @@ export function Inbox() {
       }
     }
     return out
-  }, [all, draftKeys, networkFilter, accountFilter])
+  }, [all, draftKeys, networkFilter, accountFilter, labelFilter, hiddenAccounts])
   const { unread } = counts
 
   const items = useMemo<Item[]>(() => {
@@ -258,6 +261,12 @@ export function Inbox() {
     }
   } else if (network && tab === 'all') {
     empty = { title: `No ${network.name} chats`, text: 'Chats from this network show up here.' }
+  }
+  if (!filtered && Object.keys(accounts).every((id) => hiddenAccounts.includes(id))) {
+    empty = {
+      title: 'Every inbox is hidden',
+      text: 'Click the logo of a network to open it, or show it here again from the filter menu.',
+    }
   }
   if (noAccounts) {
     empty = { title: 'No chats yet', text: 'Connect an account and your chats show up here.' }
@@ -424,7 +433,17 @@ function SelectionBar({ visible }: { visible: Conversation[] }) {
 
 function FilterMenu({ counts }: { counts: { requests: number; low: number; drafts: number } }) {
   const tab = useStore((s) => s.tab)
-  const { setTab, archiveRead } = useStore.getState()
+  const accounts = useStore((s) => s.accounts)
+  const networks = useStore((s) => s.networks)
+  const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
+  const { setTab, archiveRead, toggleAccountHidden } = useStore.getState()
+  const inboxes = Object.values(accounts)
+    .map((a) => ({
+      id: a.id,
+      network: a.network,
+      name: viaName(accounts, a.id, networkInfo(networks, a.network).name),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
   const active = MORE.find((m) => m.id === tab)
   const hints: Partial<Record<InboxTab, number>> = {
     requests: counts.requests,
@@ -488,6 +507,30 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
             <Archive size={15} aria-hidden="true" />
             <span>Archive all read</span>
           </button>
+          {inboxes.length > 0 && (
+            <>
+              <div className="menu-sep" role="separator" />
+              <div className="section-label menu-title">Show in All chats</div>
+              <div className="menu-inboxes scroll" role="group" aria-label="Show in All chats">
+                {inboxes.map(({ id, network, name }) => {
+                  const shown = !hiddenAccounts.includes(id)
+                  return (
+                    <button
+                      key={id}
+                      className="menu-item"
+                      role="menuitemcheckbox"
+                      aria-checked={shown}
+                      onClick={() => toggleAccountHidden(id)}
+                    >
+                      <NetworkBadge id={network} size={16} />
+                      <span className="truncate">{name}</span>
+                      {shown && <Check size={14} className="menu-check" aria-hidden="true" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
         </>
       )}
     </Popover>
