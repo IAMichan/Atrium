@@ -311,7 +311,21 @@ textarea::placeholder {
   user-select: none;
 }
 
-.net-badge svg {
+.net-badge svg,
+.net-badge img {
+  display: block;
+}
+
+/* A mark with a picture of its own shows that; its one-colour paths are for quiet logos. */
+.net-badge img + svg {
+  display: none;
+}
+
+:root[data-logo-tone='quiet'] .net-badge:not(.brand) img {
+  display: none;
+}
+
+:root[data-logo-tone='quiet'] .net-badge:not(.brand) img + svg {
   display: block;
 }
 
