@@ -1,0 +1,32 @@
+# Example only (docs/cloud.md). Put a proxy with https in front of the port.
+services:
+  cloud:
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/Dockerfile
+    image: atrium-cloud:latest
+    environment:
+      ATRIUM_CLOUD_SYNC: https://sync.example.org
+      ATRIUM_CLOUD_MAX: "25"
+      # Nothing is downloaded by itself when the disk has less room than this.
+      ATRIUM_MIN_FREE_MB: "2048"
+    # Exactly one instance: every account is one database and one set of network sessions.
+    deploy:
+      replicas: 1
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - 127.0.0.1:8090:8080
+    volumes:
+      # Messages and network sign-ins of everybody who uses it, not encrypted: use an encrypted disk.
+      - cloud-data:/data
+    stop_grace_period: 30s
+
+volumes:
+  cloud-data:

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -539,6 +540,11 @@ func (e *Engine) DeleteAccount(ctx context.Context) error {
 	if _, err := e.signedInOnly(); err != nil {
 		return err
 	}
+	// The chats in the cloud go first: once the account is gone nobody can ask for that any more.
+	// Without an answer it stops by itself and removes them later.
+	cctx, stop := context.WithTimeout(ctx, 15*time.Second)
+	_ = e.cloudOff(cctx)
+	stop()
 	req := proto.DeleteAccountRequest{}
 	p, err := e.proof(ctx, "delete", req.Bind())
 	if err != nil {

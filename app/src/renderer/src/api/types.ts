@@ -731,6 +731,17 @@ export interface SyncMailSignIn {
   moved?: boolean
 }
 
+/** Atrium in the cloud: an always-on Atrium that the owner of the sync server runs for the account. */
+export interface SyncCloud {
+  /** This sync server offers it. */
+  available: boolean
+  /** stopped: signed out, or from before a new key; turning it on goes on with the same chats. */
+  state: 'off' | 'on' | 'stopped' | 'deleting'
+  device_id?: string
+  /** It takes no new accounts now. */
+  full?: boolean
+}
+
 /** An always-on Atrium of the account. */
 export interface SyncSource {
   id: string

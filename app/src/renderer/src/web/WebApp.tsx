@@ -7,8 +7,19 @@ import { Logo } from '@/components/Logo'
 import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
 import { EmailFlow } from '@/features/sync/EmailFlow'
 import { syncError } from '@/features/sync/forms'
+import { CloudTerms } from '@/features/sync/Cloud'
+import type { SyncCloud } from '@/api/types'
 import { useStore } from '@/store'
-import { authInfo, computers, isSignedOut, SignIn, type AuthInfo, type Computer } from './account'
+import {
+  authInfo,
+  cloudStatus,
+  computers,
+  isSignedOut,
+  setCloud,
+  SignIn,
+  type AuthInfo,
+  type Computer,
+} from './account'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
 import { sessionEnded, signOutOfBrowser } from './runtime'
@@ -161,6 +172,91 @@ function PasswordForm({ signIn, onBack }: { signIn: SignIn; onBack?: () => void 
 
 const LOOK_AGAIN = 4000
 
+/** Nothing to connect to: offers the cloud where the server has it, or says how to go on with a computer. */
+function NoComputer({
+  session,
+  error,
+  signOut,
+}: {
+  session: WebSession
+  error: string | null
+  signOut: React.ReactNode
+}) {
+  const [cloud, setCloudState] = useState<SyncCloud | null>(null)
+  const [asking, setAsking] = useState(false)
+  const submit = useSubmit()
+  useEffect(() => {
+    let alive = true
+    cloudStatus(session).then(
+      (c) => alive && setCloudState(c),
+      () => undefined, // the page works without it
+    )
+    return () => {
+      alive = false
+    }
+  }, [session])
+
+  if (cloud?.available && cloud.state === 'on')
+    return (
+      <AuthCard
+        title="Atrium in the cloud is starting"
+        sub="This page goes on by itself as soon as it is there."
+      >
+        <span className="spinner" role="status" aria-label="Connecting" />
+        {error && <Problem text={error} />}
+        {signOut}
+      </AuthCard>
+    )
+  if (asking)
+    return (
+      <AuthCard title="Turn on Atrium in the cloud?" onBack={() => setAsking(false)}>
+        <CloudTerms />
+        {submit.error && <Problem text={submit.error} />}
+        <button
+          className="btn primary"
+          type="button"
+          disabled={submit.busy}
+          onClick={() =>
+            void submit.run(async () => {
+              setCloudState(await setCloud(session, true))
+              setAsking(false)
+            })
+          }
+        >
+          {submit.busy ? 'Turning on…' : 'Turn on'}
+        </button>
+      </AuthCard>
+    )
+  const offer = cloud?.available && cloud.state !== 'deleting' && !cloud.full
+  return (
+    <AuthCard
+      title={offer ? 'Your computer cannot be reached' : 'No computer to connect to'}
+      sub={
+        offer
+          ? 'Your chats are on your own computer. Turn it on, or let Atrium run in the cloud so that it no longer has to be on.'
+          : 'Your chats are on your own computer, so this page needs it to be on.'
+      }
+    >
+      {offer && (
+        <button className="btn primary" type="button" onClick={() => setAsking(true)}>
+          Use Atrium in the cloud
+        </button>
+      )}
+      {offer && <p>Or use your computer:</p>}
+      <ol className="web-steps">
+        <li>Turn the computer on and open Atrium.</li>
+        <li>Go to Settings, Account and sync.</li>
+        <li>Turn on “Open this computer in the browser”.</li>
+      </ol>
+      {error && <Problem text={error} />}
+      <p className="auth-switch" role="status">
+        This page goes on by itself as soon as it finds one.
+      </p>
+      {signOut}
+    </AuthCard>
+  )
+}
+
 /** Finds the computer. With one there is nothing to choose; without one it keeps looking. */
 function Computers({ session, onReady }: { session: WebSession; onReady: () => void }) {
   const [list, setList] = useState<Computer[] | null>(null)
@@ -230,24 +326,7 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
         <span className="spinner" role="status" aria-label="Connecting to your computer" />
       </div>
     )
-  if (!list?.length)
-    return (
-      <AuthCard
-        title="No computer to connect to"
-        sub="Your chats are on your own computer, so this page needs it to be on."
-      >
-        <ol className="web-steps">
-          <li>Turn the computer on and open Atrium.</li>
-          <li>Go to Settings, Account and sync.</li>
-          <li>Turn on “Open this computer in the browser”.</li>
-        </ol>
-        {error && <Problem text={error} />}
-        <p className="auth-switch" role="status">
-          This page goes on by itself as soon as it finds one.
-        </p>
-        {signOut}
-      </AuthCard>
-    )
+  if (!list?.length) return <NoComputer session={session} error={error} signOut={signOut} />
   return (
     <AuthCard title="Choose a computer" sub="These have Atrium running right now.">
       <div className="sync-form">

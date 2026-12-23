@@ -18,6 +18,7 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('Dockerfile'), 'image')
   assert.equal(jobs('.dockerignore'), 'image')
   assert.equal(jobs('deploy/always-on/Dockerfile'), 'image')
+  assert.equal(jobs('deploy/cloud/Dockerfile'), 'image')
   assert.equal(jobs('core/cmd/atriumd/alwayson.go'), 'core smoke image')
   assert.equal(jobs('app/src/renderer/src/App.tsx'), 'app smoke')
   assert.equal(jobs('app/src/renderer/src/lib/chats.test.ts', 'app/README.md'), 'app')

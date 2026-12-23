@@ -120,6 +120,12 @@ const INDEX: SettingEntry[] = [
     words: 'account other computer settings labels recovery key backup',
   },
   {
+    id: 'cloud',
+    section: 'sync',
+    title: 'Atrium in the cloud',
+    words: 'server always on laptop computer off web hosted',
+  },
+  {
     id: 'web-access',
     section: 'sync',
     title: 'Open this computer in the browser',

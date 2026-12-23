@@ -10,6 +10,7 @@ import {
   openRecord,
   pairCommit,
   pairSession,
+  proofSign,
   text,
   toBase64,
   unwrapKey,
@@ -31,6 +32,12 @@ const bytes = (name: string) => fromBase64(v[name] as string)
 const str = (name: string) => v[name] as string
 
 describe('the same steps as the core', () => {
+  it('proves that it has the data key', () => {
+    expect(toBase64(proofSign(bytes('data_key'), bytes('salt'), 'cloud-session'))).toBe(
+      str('proof'),
+    )
+  })
+
   it('signs in', async () => {
     const keys = await fromPassword(str('recovery_key'), bytes('salt'), v.kdf)
     expect(toBase64(keys.auth)).toBe(str('auth'))

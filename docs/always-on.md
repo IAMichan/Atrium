@@ -6,8 +6,8 @@ networks are connected there **once**, and the app on every computer and every b
 same accounts, chats and messages. It works while your computers are off, and you can connect a
 network from the browser.
 
-It is optional and nothing changes until you set it up. There is no hosted version: you run it
-yourself.
+It is optional and nothing changes until you set it up. You run it yourself. The owner of a sync
+server can also run one for its accounts: see [cloud.md](cloud.md).
 
 ## Read this first
 

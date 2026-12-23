@@ -1,5 +1,5 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
-import { x25519 } from '@noble/curves/ed25519.js'
+import { ed25519, x25519 } from '@noble/curves/ed25519.js'
 import { argon2idAsync } from '@noble/hashes/argon2.js'
 import { hkdf } from '@noble/hashes/hkdf.js'
 import { hmac } from '@noble/hashes/hmac.js'
@@ -61,6 +61,13 @@ function open(key: Uint8Array, blob: Uint8Array, aad: string): Bytes {
   } catch {
     throw damaged()
   }
+}
+
+/** Shows the server that this browser has the data key: a signature over its challenge, for one action. */
+export function proofSign(dataKey: Uint8Array, challenge: Uint8Array, action: string): Bytes {
+  const nothing = sha256(new Uint8Array(0)) // the action has no data of its own
+  const message = concat(utf8(`atrium-proof|${action}|`), challenge, utf8('|'), nothing)
+  return new Uint8Array(ed25519.sign(message, derive(dataKey, 'proof-ed25519')))
 }
 
 // --- signing in ---------------------------------------------------------------------------

@@ -39,11 +39,9 @@ in a narrow window, you see one thing at a time: the list, one chat, or a page. 
 a bar along the bottom. The Back button or gesture of the phone goes back a step inside Atrium. Hold
 a chat or message for its menu. Enter starts a new line there; the button sends.
 
-An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
-to be on at home, and networks can be connected from the browser.
-
-An [always-on Atrium](always-on.md) on a server of your own replaces the computer: then nothing has
-to be on at home, and networks can be connected from the browser.
+An [always-on Atrium](always-on.md) on a server of your own, or
+[Atrium in the cloud](cloud.md) where the sync server offers it, replaces the computer: then nothing
+has to be on at home, and networks can be connected from the browser.
 
 ## How it works
 

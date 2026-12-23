@@ -29,11 +29,14 @@ func checkWebDir(dir string) error {
 	return nil
 }
 
-// webPolicy only lets the page load its own files, and talk to this server and the sign-in service.
-func webPolicy(authURL string) string {
+// webPolicy only lets the page load its own files, and talk to this server, the sign-in service and
+// Atrium in the cloud.
+func webPolicy(others ...string) string {
 	connect := "'self'"
-	if u, err := url.Parse(authURL); err == nil && u.Host != "" {
-		connect += " " + u.Scheme + "://" + u.Host
+	for _, other := range others {
+		if u, err := url.Parse(other); err == nil && u.Host != "" {
+			connect += " " + u.Scheme + "://" + u.Host
+		}
 	}
 	return strings.Join([]string{
 		"default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self' data:",
@@ -44,7 +47,7 @@ func webPolicy(authURL string) string {
 
 func (s *Server) webRoutes(mux *http.ServeMux) {
 	files := os.DirFS(s.cfg.WebDir)
-	policy := webPolicy(s.cfg.AuthURL)
+	policy := webPolicy(s.cfg.AuthURL, s.cfg.CloudURL)
 	serve := func(w http.ResponseWriter, r *http.Request, name, cache string) {
 		if st, err := fs.Stat(files, name); err != nil || st.IsDir() {
 			http.NotFound(w, r)

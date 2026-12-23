@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Group, Row } from '@/features/settings-parts/kit'
-import { computers, type Computer } from './account'
+import { CloudSettings } from '@/features/sync/Cloud'
+import { cloudStatus, computers, setCloud, type Computer } from './account'
 import { signOutOfBrowser } from './runtime'
 import { chooseComputer, chosenComputer, loadSession } from './session'
 
@@ -58,6 +59,20 @@ export default function WebAccount() {
           )}
         </Row>
       </Group>
+      {session && (
+        <CloudSettings
+          load={() => cloudStatus(session)}
+          change={async (on) => {
+            const was = on ? null : await cloudStatus(session)
+            const now = await setCloud(session, on)
+            if (was?.device_id && was.device_id === current) {
+              chooseComputer(null) // the chats on the screen are gone
+              location.reload()
+            }
+            return now
+          }}
+        />
+      )}
     </>
   )
 }

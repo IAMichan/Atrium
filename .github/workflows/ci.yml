@@ -265,16 +265,18 @@ jobs:
           image="golang:$(sed -n 's/^ARG GO_VERSION=//p' core/Dockerfile)-alpine"
           mkdir -p "$GOCACHE"
           printf 'FROM %s\nCOPY . /root/.cache/go-build\n' "$image" | docker build -t "$image" -f - "$GOCACHE"
-      - name: Build the server, the server with Atrium in the browser, and the always-on Atrium
+      - name: Build the server, the server with Atrium in the browser, the always-on Atrium and the cloud
         run: |
           docker build -t atrium-sync core > "$RUNNER_TEMP/sync.log" 2>&1 & sync=$!
           docker build -t atrium-sync-web . > "$RUNNER_TEMP/web.log" 2>&1 & web=$!
           docker build -t atrium-always-on -f deploy/always-on/Dockerfile . > "$RUNNER_TEMP/always-on.log" 2>&1 & always=$!
+          docker build -t atrium-cloud -f deploy/cloud/Dockerfile . > "$RUNNER_TEMP/cloud.log" 2>&1 & cloud=$!
           failed=""
           wait "$sync" || failed="$failed sync"
           wait "$web" || failed="$failed web"
           wait "$always" || failed="$failed always-on"
-          for name in sync web always-on; do
+          wait "$cloud" || failed="$failed cloud"
+          for name in sync web always-on cloud; do
             echo "::group::$name"
             cat "$RUNNER_TEMP/$name.log"
             echo "::endgroup::"
@@ -297,6 +299,20 @@ jobs:
           cat log.txt
           grep -q 'Run atriumd login first' log.txt
           test "$(docker inspect -f '{{len .Config.ExposedPorts}}' always-on)" = 0
+      - name: Check that Atrium in the cloud starts, and refuses who is not signed in
+        run: |
+          docker run -d --name cloud --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -e ATRIUM_CLOUD_SYNC=https://sync.example.org \
+            -p 127.0.0.1:8090:8080 atrium-cloud
+          for _ in $(seq 30); do
+            if curl -fsS http://127.0.0.1:8090/healthz; then break; fi
+            sleep 1
+          done
+          docker logs cloud
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/v1/cloud)" = 401
+          docker exec cloud /atriumd cloud -healthcheck
+          docker stop cloud
+          test "$(docker inspect -f '{{.State.ExitCode}}' cloud)" = 0
       - name: Run it locked down, restart it and check that it keeps its data
         run: |
           docker run -d --name sync --read-only --tmpfs /tmp --cap-drop ALL \

@@ -1,5 +1,5 @@
 import { ApiError } from '@/api/client'
-import type { SyncCodeSent, SyncPairStatus } from '@/api/types'
+import type { SyncCloud, SyncCodeSent, SyncPairStatus } from '@/api/types'
 import {
   equal,
   formatRecoveryKey,
@@ -10,6 +10,7 @@ import {
   openRecord,
   pairCommit,
   pairSession,
+  proofSign,
   random,
   text,
   toBase64,
@@ -68,6 +69,8 @@ export interface AuthInfo {
   url?: string
   key?: string
   passwords?: boolean
+  /** The service that runs an Atrium for an account (docs/cloud.md). */
+  cloud?: string
 }
 
 export const authInfo = (): Promise<AuthInfo> => call('GET', '/v1/auth')
@@ -371,6 +374,59 @@ export class SignIn {
       dataKey,
     })
     return { state: 'approved' }
+  }
+}
+
+// --- Atrium in the cloud ----------------------------------------------------------------------
+
+type CloudAnswer = Omit<SyncCloud, 'available'>
+
+async function callCloud(
+  url: string,
+  method: string,
+  token: string,
+  body?: unknown,
+): Promise<SyncCloud> {
+  try {
+    const answer = await call<CloudAnswer>(method, `${url}/v1/cloud`, { token, body })
+    return { available: true, ...answer }
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'offline')
+      throw new Error('Atrium in the cloud cannot be reached right now. Try again in a moment.', {
+        cause: e,
+      })
+    throw e
+  }
+}
+
+export async function cloudStatus(s: WebSession): Promise<SyncCloud> {
+  const { cloud } = await authInfo()
+  return cloud ? callCloud(cloud, 'GET', s.token) : { available: false, state: 'off' }
+}
+
+/** On gives the service a session of its own and the data key. Off removes the chats there. */
+export async function setCloud(s: WebSession, on: boolean): Promise<SyncCloud> {
+  const { cloud } = await authInfo()
+  if (!cloud) throw new Error('This sync server does not offer Atrium in the cloud')
+  const data_key = toBase64(s.dataKey)
+  if (!on) return callCloud(cloud, 'DELETE', s.token, { data_key })
+  const ch = await call<{ id: string; challenge: string }>('POST', '/v1/challenge', {
+    token: s.token,
+  })
+  const sig = toBase64(proofSign(s.dataKey, fromBase64(ch.challenge), 'cloud-session'))
+  const made = await call<{ token: string; device_id: string }>('POST', '/v1/cloud/session', {
+    token: s.token,
+    body: { proof: { challenge: ch.id, sig } },
+  })
+  try {
+    return await callCloud(cloud, 'PUT', made.token, {
+      data_key,
+      device_id: made.device_id,
+      user: s.name,
+    })
+  } catch (e) {
+    void logOut(made.token) // nobody uses it
+    throw e
   }
 }
 

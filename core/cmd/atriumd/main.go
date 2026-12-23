@@ -74,6 +74,9 @@ func main() {
 	if len(os.Args) > 1 && alwaysOnCommands[os.Args[1]] != nil {
 		if err := runAlwaysOn(os.Args[1], os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "atriumd "+os.Args[1]+":", err)
+			if errors.Is(err, errSignedOut) || errors.Is(err, errNoLogin) {
+				os.Exit(exitSignedOut)
+			}
 			os.Exit(1)
 		}
 		return

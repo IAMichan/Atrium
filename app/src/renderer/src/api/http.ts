@@ -40,6 +40,7 @@ import type {
   VoiceJob,
   VoiceTurn,
   SyncApproval,
+  SyncCloud,
   SyncCodeSent,
   SyncCredentials,
   SyncDevice,
@@ -398,6 +399,9 @@ export function createHttpClient(
     syncAcceptWarning: () => post<SyncStatus>('/v1/sync/warning/accept'),
     syncConfirmRecoveryKey: () => post<void>('/v1/sync/recovery-key/confirm'),
     syncDeleteAccount: () => del('/v1/sync/account'),
+    syncCloud: () => get<SyncCloud>('/v1/sync/cloud'),
+    /** Off signs its networks out and removes the chats there. */
+    syncSetCloud: (on: boolean) => put<SyncCloud>('/v1/sync/cloud', { on }),
     /** The always-on Atriums that can be reached now. */
     syncSources: () => get<SyncSource[]>('/v1/sync/sources'),
     /** Where the chats come from; an empty id is this computer. Every window starts again. */

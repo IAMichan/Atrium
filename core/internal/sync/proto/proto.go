@@ -50,6 +50,8 @@ type AuthInfo struct {
 	Invite bool   `json:"invite,omitempty"`
 	// Passwords says that accounts from before Infaris Auth can still sign in with theirs.
 	Passwords bool `json:"passwords,omitempty"`
+	// Cloud is the address of the service that runs an Atrium for an account (docs/cloud.md).
+	Cloud string `json:"cloud,omitempty"`
 }
 
 // IdentityResponse says which account belongs to an identity token.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +41,9 @@ type Config struct {
 	// WebDir is the built browser version of Atrium. With it, the server also connects browsers
 	// to the computers of their account; without it, both are off.
 	WebDir string
-	Log    *slog.Logger
+	// CloudURL is the service that runs an Atrium for accounts of this server (atriumd cloud).
+	CloudURL string
+	Log      *slog.Logger
 	// TestKDF lets tests use cheap Argon2 parameters on the fake salt path.
 }
 
@@ -58,6 +61,7 @@ type Config struct {
 //	ATRIUM_SYNC_SESSION_DAYS          a device not seen for this long is signed out (default 180)
 //	ATRIUM_SYNC_SNAPSHOT_HOURS        consistent backup copy interval (default 6, 0 is off)
 //	ATRIUM_SYNC_WEB                   folder with the browser version of Atrium (default none: off)
+//	ATRIUM_SYNC_CLOUD                 address of Atrium in the cloud for these accounts (default none: off)
 //	INFARIS_AUTH_URL                  sign in with a code by email, through this Infaris Auth project
 //	INFARIS_AUTH_KEY                  its publishable key. Both also work with NEXT_PUBLIC_ in front, as Hosting sets them
 func ConfigFromEnv(get func(string) string) (Config, error) {
@@ -85,6 +89,12 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 	}
 	c.InviteCode = get("ATRIUM_SYNC_INVITE_CODE")
 	c.WebDir = get("ATRIUM_SYNC_WEB")
+	if v := strings.TrimRight(get("ATRIUM_SYNC_CLOUD"), "/"); v != "" {
+		if u, err := url.Parse(v); err != nil || u.Host == "" || u.Path != "" || (u.Scheme != "https" && u.Scheme != "http") {
+			return c, errors.New("ATRIUM_SYNC_CLOUD must be an address such as https://cloud.example.org")
+		}
+		c.CloudURL = v
+	}
 	either := func(name string) string {
 		if v := get(name); v != "" {
 			return v

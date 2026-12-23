@@ -22,6 +22,7 @@ import {
   RevokeDialog,
   SignOutDialog,
 } from './AccountDialogs'
+import { CloudSettings } from './Cloud'
 import { EmailFlow } from './EmailFlow'
 import { syncError } from './forms'
 import { MailPasswords, MailSignInRow } from './MailSync'
@@ -201,6 +202,10 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         />
       </Group>
 
+      <CloudSettings
+        load={() => getClient().syncCloud()}
+        change={(on) => getClient().syncSetCloud(on)}
+      />
       <WhereFrom status={status} />
       <InTheBrowser status={status} />
       {!status.follow && <Networks status={status} />}

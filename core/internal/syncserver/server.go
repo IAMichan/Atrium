@@ -465,6 +465,9 @@ func (s *Server) Handler() http.Handler {
 	authed("POST /v1/challenge", s.challenge)
 	current("POST /v1/rekey/stage", s.rekeyStage)
 	current("POST /v1/rekey/commit", s.rekeyCommit)
+	if s.cfg.CloudURL != "" {
+		current("POST /v1/cloud/session", s.cloudSession)
+	}
 	authed("GET /v1/account", s.account)
 	authed("POST /v1/logout", s.logout)
 	authed("GET /v1/devices", s.devices)
@@ -803,6 +806,21 @@ func (s *Server) account(u *user, _ http.ResponseWriter, r *http.Request) (any, 
 		info.ResetPendingUntil = resetAt + s.resetDelay(fast == 1).Milliseconds()
 	}
 	return info, nil
+}
+
+// cloudSession makes the session that Atrium in the cloud gets of a device. Like approving a new
+// computer it needs a proof: a stolen token alone must not give a session that outlives it.
+func (s *Server) cloudSession(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
+	var in proto.ProofRequest
+	if err := decode(w, r, maxSmallBody, &in); err != nil {
+		return nil, err
+	}
+	if err := s.proven(r.Context(), u, proto.CloudAction, nil, in.OldAuthKey, in.Proof); err != nil {
+		return nil, err
+	}
+	sess, err := s.newSession(r.Context(), u.ID)
+	sess.Epoch = u.Epoch
+	return sess, err
 }
 
 func (s *Server) logout(u *user, _ http.ResponseWriter, r *http.Request) (any, error) {

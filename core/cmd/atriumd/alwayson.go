@@ -33,6 +33,7 @@ var alwaysOnCommands = map[string]func(context.Context, options, console) error{
 	"login": login,
 	"serve": func(_ context.Context, o options, _ console) error { return run(o) },
 	"erase": erase,
+	"cloud": runCloud,
 }
 
 const (
@@ -72,7 +73,17 @@ func runAlwaysOn(name string, args []string) error {
 		f.StringVar(&c.server, "server", defaultServer, "the sync server of your Atrium account")
 		f.StringVar(&c.name, "name", defaultName, "what this Atrium is called in the app")
 	}
+	check := new(bool)
+	switch name {
+	case "serve":
+		f.BoolVar(&o.withParent, "with-parent", false, "exit when stdin closes (used by atriumd cloud)")
+	case "cloud":
+		check = f.Bool("healthcheck", false, "ask a running service if it is healthy and exit (for container health checks)")
+	}
 	_ = f.Parse(args) // ExitOnError
+	if *check {
+		return checkCloud()
+	}
 	if f.NArg() > 0 {
 		return fmt.Errorf("unexpected %q", f.Arg(0))
 	}
