@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"mime"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -104,15 +103,13 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 	base, _, _ := mime.ParseMediaType(meta.Mime)
 	// ?w=N asks for a thumbnail of a photo: made once, cached on disk. Anything
 	// that cannot be thumbnailed gets the original.
-	var f *os.File
+	var f *media.File
 	var thumbType string
 	etag := `"` + id + `"`
 	if want, _ := strconv.Atoi(r.URL.Query().Get("w")); want > 0 && (base == "image/jpeg" || base == "image/png") {
-		if p, ct, terr := s.Media.Thumb(id, want); terr == nil {
-			if tf, oerr := os.Open(p); oerr == nil { // #nosec G304 -- path built by the media store
-				f, thumbType = tf, ct
-				etag = `"` + id + "-" + strconv.Itoa(media.ThumbWidth(want)) + `"`
-			}
+		if tf, ct, terr := s.Media.OpenThumb(id, want); terr == nil {
+			f, thumbType = tf, ct
+			etag = `"` + id + "-" + strconv.Itoa(media.ThumbWidth(want)) + `"`
 		}
 	}
 	if f == nil {

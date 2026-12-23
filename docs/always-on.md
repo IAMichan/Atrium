@@ -4,7 +4,8 @@ Normally your networks are connected on your computer, and a second computer con
 for itself. An always-on Atrium is the other way: one Atrium runs on a server of your own, your
 networks are connected there **once**, and the app on every computer and every browser shows the
 same accounts, chats and messages. It works while your computers are off, and you can connect a
-network from the browser.
+network from the browser. If one of your computers is on when you need your chats, you do not need
+this: another computer can [show the chats of that one](web.md#on-your-other-computers).
 
 It is optional and nothing changes until you set it up. You run it yourself. The owner of a sync
 server can also run one for its accounts: see [cloud.md](cloud.md).

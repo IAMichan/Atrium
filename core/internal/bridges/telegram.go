@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Telegram gives every app its own API keys. A build can bring its own with
@@ -61,10 +61,10 @@ type telegramSetup struct{}
 
 func telegramKeyFile(dir string) string { return filepath.Join(dir, "telegram-app.json") }
 
-func (telegramSetup) Load(nc bridgev2.NetworkConnector, dir string) bool {
+func (telegramSetup) Load(nc bridgev2.NetworkConnector, dir string, v *vault.Vault) bool {
 	tc := nc.(*connector.TelegramConnector)
 	keys, err := parseTelegramKeys(TelegramAPIID, TelegramAPIHash)
-	if raw, rerr := os.ReadFile(telegramKeyFile(dir)); rerr == nil {
+	if raw, rerr := v.ReadFile(telegramKeyFile(dir)); rerr == nil {
 		var saved telegramKeys
 		if json.Unmarshal(raw, &saved) == nil && saved.ID > 0 {
 			keys, err = saved, nil
@@ -91,7 +91,7 @@ func (telegramSetup) Step() *model.LoginStep {
 	}
 }
 
-func (s telegramSetup) Save(nc bridgev2.NetworkConnector, dir string, fields map[string]string) error {
+func (s telegramSetup) Save(nc bridgev2.NetworkConnector, dir string, v *vault.Vault, fields map[string]string) error {
 	keys, err := parseTelegramKeys(fields["api_id"], fields["api_hash"])
 	if err != nil {
 		return err
@@ -100,10 +100,10 @@ func (s telegramSetup) Save(nc bridgev2.NetworkConnector, dir string, fields map
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile(telegramKeyFile(dir), raw, 0o600); err != nil {
+	if err = v.WriteFile(telegramKeyFile(dir), raw); err != nil {
 		return fmt.Errorf("save the Telegram keys: %w", err)
 	}
-	if !s.Load(nc, dir) {
+	if !s.Load(nc, dir, v) {
 		return errors.New("the Telegram keys could not be read back")
 	}
 	return nil

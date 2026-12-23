@@ -25,6 +25,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/merge"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // States of Status.State.
@@ -54,8 +55,10 @@ type Options struct {
 	Store      *store.Store
 	Mail       *mail.Service // nil: mailboxes do not sync
 	Hub        *events.Hub
-	Dir        string // where credentials and sync state live
-	DeviceName string // suggested name for this computer
+	Dir        string       // where credentials and sync state live
+	Keychain   bool         // seal the credentials with a key in the keychain of the system
+	Vault      *vault.Vault // seals the folder of an Atrium in the cloud; nil elsewhere
+	DeviceName string       // suggested name for this computer
 	Platform   string
 	Now        func() time.Time
 	// Debounce is how long local changes settle before they are sent.
@@ -73,6 +76,8 @@ type Engine struct {
 
 	mu      gosync.Mutex // one cycle or account change at a time
 	creds   *Credentials
+	keep    *keeper
+	locked  bool // there is a sign-in, but the keychain did not open yet
 	srv     *server
 	recs    map[string]*rec
 	domains []domain
@@ -128,7 +133,7 @@ func New(o Options) (*Engine, error) {
 	if o.PollWait == 0 {
 		o.PollWait = 25
 	}
-	st, err := openState(o.Dir)
+	st, err := openState(o.Dir, o.Vault)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +147,15 @@ func New(o Options) (*Engine, error) {
 			e.foreign[r.Key] = true
 		}
 	}
-	if e.creds, err = loadCreds(o.Dir); err != nil {
+	e.keep = newKeeper(o.Dir, o.Keychain)
+	e.keep.vault = o.Vault
+	e.keep.wait = startWait
+	e.creds, err = e.keep.load()
+	e.keep.wait = keychainWait
+	if errors.Is(err, errLocked) {
+		e.locked = true // the worker tries again
+		o.Log.Warn().Msg("The keychain is locked, so the Atrium account waits for it")
+	} else if err != nil {
 		_ = st.close()
 		return nil, err
 	}
@@ -773,7 +786,7 @@ type Status struct {
 	WebAccess  bool   `json:"web_access"`
 	WebState   string `json:"web_state,omitempty"`
 	WebClients int    `json:"web_clients,omitempty"`
-	// Follow is the always-on Atrium that the app here shows; nil for the chats of this computer.
+	// Follow is the other Atrium that the app here shows; nil for the chats of this computer.
 	Follow  *Follow  `json:"follow,omitempty"`
 	Warning *Warning `json:"warning,omitempty"`
 }
@@ -808,7 +821,7 @@ func (e *Engine) setState(state, msg string) {
 func (e *Engine) setEpoch(ep int64) {
 	if e.creds != nil && ep > e.creds.Epoch {
 		e.creds.Epoch = ep
-		_ = saveCreds(e.Dir, e.creds)
+		_ = e.keep.save(e.creds)
 	}
 }
 
@@ -908,6 +921,35 @@ func (e *Engine) Start(ctx context.Context) {
 	e.Kick()
 }
 
+// unlock tries the keychain again when it was locked at the start. It says false when it still is.
+func (e *Engine) unlock() bool {
+	e.mu.Lock()
+	locked := e.locked
+	e.mu.Unlock()
+	if !locked {
+		return true
+	}
+	// Not under the lock: it can wait for a person, who may sign in here meanwhile.
+	k := newKeeper(e.Dir, e.Keychain)
+	c, err := k.load()
+	if errors.Is(err, errLocked) {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.locked {
+		return true
+	}
+	e.locked = false
+	if c != nil {
+		e.keep = k
+		e.attach(c)
+		e.setState(StateOffline, "")
+		e.Kick()
+	}
+	return true
+}
+
 // Kick asks for a round soon.
 func (e *Engine) Kick() {
 	select {
@@ -926,6 +968,12 @@ func jitter(d time.Duration) time.Duration {
 func (e *Engine) worker(ctx context.Context) {
 	periodic := time.NewTicker(time.Minute)
 	defer periodic.Stop()
+	for range unlockTries {
+		if e.unlock() {
+			break
+		}
+		sleep(ctx, time.Minute)
+	}
 	for {
 		select {
 		case <-ctx.Done():

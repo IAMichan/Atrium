@@ -123,7 +123,7 @@ type Options struct {
 	// AlwaysOn is an Atrium on a server (atriumd serve): what may only be done at a computer can
 	// be done from elsewhere there, because nobody sits in front of it.
 	AlwaysOn bool
-	// Source is the always-on Atrium this computer can follow; nil when not available.
+	// Source is the other Atrium this computer can follow; nil when not available.
 	Source Source
 	// Move takes accounts from this computer to an always-on Atrium; nil when not available.
 	Move *move.Sender
@@ -141,6 +141,7 @@ type Server struct {
 
 	agentRequests *agent.Requests
 	appCalls      appCallbox
+	cloudKick     chan struct{} // see KeepCloud
 	beeper        *beeper.Importer
 	mailSent      sendLimit
 	webPlaces     webPlaces
@@ -153,7 +154,7 @@ func New(o Options) (*Server, error) {
 		return nil, errors.New("api: token is too short")
 	}
 	o.AllowedOrigins = append([]string{AppOrigin}, o.AllowedOrigins...)
-	s := &Server{Options: o, started: time.Now(), beeper: beeper.New()}
+	s := &Server{Options: o, started: time.Now(), beeper: beeper.New(), cloudKick: make(chan struct{}, 1)}
 	s.agentRequests = agent.NewRequests(func(r agent.Request) { o.Hub.Publish("agent.request", r) })
 	return s, nil
 }

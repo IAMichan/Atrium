@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/IAMichan/atrium/core/internal/infarisauth"
@@ -20,6 +21,7 @@ const (
 const (
 	metaWebAccess = "web_access"
 	metaFollow    = "follow"
+	metaChosen    = "follow_chosen"
 )
 
 // WebLogin is the sign-in of this computer, as a copy that does not change.
@@ -71,7 +73,7 @@ func (e *Engine) SetWebState(state string, clients int) {
 	}
 }
 
-// Follow is the always-on Atrium whose chats the app on this computer shows, instead of the
+// Follow is the other Atrium, always-on or a computer, whose chats the app on this computer shows, instead of the
 // ones that are connected here.
 type Follow struct {
 	ID   string `json:"id"`
@@ -90,13 +92,17 @@ func (e *Engine) loadFollow() {
 	}
 }
 
+// SourceChosen says whether it was decided where the chats on this computer come from, since it was
+// signed in to this account.
+func (e *Engine) SourceChosen() bool { return e.Following() != nil || e.st.meta(metaChosen) == "1" }
+
 // SetFollow takes nil to go back to this computer.
 func (e *Engine) SetFollow(f *Follow) error {
 	raw, err := json.Marshal(f)
 	if err != nil {
 		return err
 	}
-	if err = e.st.setMeta(metaFollow, string(raw)); err != nil {
+	if err = errors.Join(e.st.setMeta(metaChosen, "1"), e.st.setMeta(metaFollow, string(raw))); err != nil {
 		return err
 	}
 	e.loadFollow()

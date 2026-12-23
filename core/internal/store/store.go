@@ -21,6 +21,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/backup"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -31,6 +32,7 @@ type Store struct {
 	r    *sql.DB
 	hub  *events.Hub
 	path string
+	v    *vault.Vault // nil: the database is stored as it is
 
 	// tsIndex is set once messages_ts exists (see buildIndexes); searches
 	// that walk messages newest first need it.
@@ -56,7 +58,9 @@ type Store struct {
 //   - cache_size: pages stay in memory between queries (the default is 2 MB).
 //   - mmap_size: readers map the file, which the OS shares between all of them.
 //   - temp_store=MEMORY: sorts and temp tables never touch the disk.
-func dsn(path string, readOnly bool) string {
+//
+// With a vault some of these are others, see vault.DSN.
+func dsn(v *vault.Vault, name, path string, readOnly bool) (string, error) {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
@@ -72,13 +76,33 @@ func dsn(path string, readOnly bool) string {
 		q.Add("_pragma", "wal_autocheckpoint(8000)")
 		q.Add("_pragma", "journal_size_limit(67108864)")
 	}
-	return "file:" + path + "?" + q.Encode()
+	return v.DSN(name, path, q)
+}
+
+// What the vault calls the databases here: that of the chats, and one with the accounts that another
+// computer moves to this one.
+const (
+	DBName       = "atrium"
+	MovingDBName = "atrium-moving"
+)
+
+func openDB(driver string, v *vault.Vault, name, path string, readOnly bool) (*sql.DB, error) {
+	at, err := dsn(v, name, path, readOnly)
+	if err != nil {
+		return nil, err
+	}
+	return sql.Open(driver, at)
 }
 
 // Open opens (and migrates) the database at path. Indexes that take long to
 // build on a big database are built in the background afterwards.
 func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
-	w, err := sql.Open(driverName, dsn(path, false))
+	return OpenSealed(ctx, path, hub, nil)
+}
+
+// OpenSealed is Open for a database that is sealed on the disk.
+func OpenSealed(ctx context.Context, path string, hub *events.Hub, v *vault.Vault) (*Store, error) {
+	w, err := openDB(driverName, v, DBName, path, false)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +116,7 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 		_ = w.Close()
 		return nil, fmt.Errorf("extra tables: %w", err)
 	}
-	r, err := sql.Open(driverName, dsn(path, true))
+	r, err := openDB(driverName, v, DBName, path, true)
 	if err != nil {
 		_ = w.Close()
 		return nil, err
@@ -102,7 +126,7 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 	const readers = 4
 	r.SetMaxOpenConns(readers)
 	r.SetMaxIdleConns(readers)
-	s := &Store{w: w, r: r, hub: hub, path: path}
+	s := &Store{w: w, r: r, hub: hub, path: path, v: v}
 	// A message that was being sent when the program ended may or may not have gone out.
 	// It is never sent again by itself; the person decides (see ScheduledInterrupted).
 	_, _ = w.ExecContext(ctx, `UPDATE scheduled SET error = ? WHERE error = ?`, ScheduledInterrupted, ScheduledSending)
@@ -113,7 +137,7 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 
 // Snapshot copies the database into dir while it stays in use.
 func (s *Store) Snapshot(ctx context.Context, dir string) error {
-	db, err := sql.Open("sqlite", dsn(s.path, true))
+	db, err := openDB("sqlite", s.v, DBName, s.path, true)
 	if err != nil {
 		return err
 	}
@@ -122,21 +146,26 @@ func (s *Store) Snapshot(ctx context.Context, dir string) error {
 }
 
 // CheckFile says whether a database file can be used by this version: whole, and not newer.
-func CheckFile(ctx context.Context, path string) error {
-	db, err := sql.Open("sqlite", dsn(path, true))
+func CheckFile(ctx context.Context, path string) error { return checkFile(ctx, nil, path) }
+
+// CheckMoving is CheckFile for what ImportNetworks takes.
+func (s *Store) CheckMoving(ctx context.Context, path string) error { return checkFile(ctx, s.v, path) }
+
+func checkFile(ctx context.Context, v *vault.Vault, path string) error {
+	db, err := openDB("sqlite", v, MovingDBName, path, true)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	var v int
-	if err = db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
+	var version int
+	if err = db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return backup.ErrDamaged
 	}
-	if v > len(migrations) {
+	if version > len(migrations) {
 		return errors.New("this backup was made by a newer version of Atrium: update Atrium first")
 	}
 	var result string
-	if err = db.QueryRowContext(ctx, "PRAGMA quick_check(1)").Scan(&result); err != nil || result != "ok" || v == 0 {
+	if err = db.QueryRowContext(ctx, "PRAGMA quick_check(1)").Scan(&result); err != nil || result != "ok" || version == 0 {
 		return backup.ErrDamaged
 	}
 	return nil

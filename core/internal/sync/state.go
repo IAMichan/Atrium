@@ -3,23 +3,24 @@ package sync
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 
 	_ "modernc.org/sqlite"
 
 	"github.com/IAMichan/atrium/core/internal/sync/merge"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
-// Credentials are what this device keeps to stay signed in. They live in the
-// core's data directory in a file only the owner can read, the way the core
-// keeps the Telegram keys. Network sign-in sessions are never part of this.
+// VaultDB is what the vault calls the database of the sync state.
+const VaultDB = "sync"
+
+// Credentials are what this device keeps to stay signed in. They live in a file in the
+// core's data directory; keep.go says how it is protected. Network sign-in sessions are
+// never part of this.
 type Credentials struct {
 	Server string `json:"server"`
 	User   string `json:"user"`
@@ -34,67 +35,14 @@ type Credentials struct {
 	// KDF is the password hashing cost this device has seen for the account. It
 	// is never lowered: a server that offers less is refused.
 	KDF proto.KDF `json:"kdf"`
+	// OldCloudKey is crypt.CloudKey of the data key from before, for as long as the Atrium in the
+	// cloud was not told of the new one.
+	OldCloudKey []byte `json:"old_cloud_key,omitempty"`
 }
 
-func credPath(dir string) string { return filepath.Join(dir, "credentials.json") }
+const credName = "credentials.json"
 
-// The file is the JSON of Credentials. On Windows it is "ATRIUMDPAPI1:" and the
-// DPAPI-sealed JSON in base64. A plain file from before is read and sealed on
-// the next load.
-const sealedPrefix = "ATRIUMDPAPI1:"
-
-func loadCreds(dir string) (*Credentials, error) {
-	b, err := os.ReadFile(credPath(dir))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	wasPlain := true
-	if s := string(b); strings.HasPrefix(s, sealedPrefix) {
-		wasPlain = false
-		raw, derr := base64.StdEncoding.DecodeString(strings.TrimSpace(s[len(sealedPrefix):]))
-		if derr == nil {
-			b, derr = unprotect(raw)
-		}
-		if derr != nil {
-			return nil, nil // another user or computer, or damaged: act as signed out
-		}
-	}
-	var c Credentials
-	if err = json.Unmarshal(b, &c); err != nil || len(c.DataKey) != 32 || c.Token == "" {
-		return nil, nil // damaged: act as signed out rather than crash
-	}
-	if wasPlain && protectedBy == "windows-dpapi" {
-		_ = saveCreds(dir, &c)
-	}
-	return &c, nil
-}
-
-func saveCreds(dir string, c *Credentials) error {
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	if protectedBy == "windows-dpapi" {
-		sealed, perr := protect(b)
-		if perr != nil {
-			return perr
-		}
-		b = []byte(sealedPrefix + base64.StdEncoding.EncodeToString(sealed))
-	}
-	tmp := credPath(dir) + ".tmp"
-	if err = os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, credPath(dir))
-}
-
-// CredentialProtection says how this build keeps the sign-in on disk.
-func CredentialProtection() string { return protectedBy }
-
-func deleteCreds(dir string) { _ = os.Remove(credPath(dir)) }
+func credPath(dir string) string { return filepath.Join(dir, credName) }
 
 // field is one value of a record as this device knows it. A is the value this
 // device last saw in its own data, so a difference with the real data is an edit.
@@ -148,7 +96,7 @@ func (r *rec) mergeIn(o *merge.Record) {
 // can be thrown away on sign-out without touching the chats.
 type db struct{ sql *sql.DB }
 
-func openState(dir string) (*db, error) {
+func openState(dir string, v *vault.Vault) (*db, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -156,7 +104,11 @@ func openState(dir string) (*db, error) {
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "busy_timeout(5000)")
-	d, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "sync.db"))+"?"+q.Encode())
+	dsn, err := v.DSN(VaultDB, filepath.ToSlash(filepath.Join(dir, "sync.db")), q)
+	if err != nil {
+		return nil, err
+	}
+	d, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}

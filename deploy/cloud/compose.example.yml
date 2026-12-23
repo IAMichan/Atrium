@@ -24,8 +24,12 @@ services:
     ports:
       - 127.0.0.1:8090:8080
     volumes:
-      # Messages and network sign-ins of everybody who uses it, not encrypted: use an encrypted disk.
+      # Sealed with keys that are only in memory, except for files that are on their way (docs/cloud.md).
+      # An encrypted disk covers those too.
       - cloud-data:/data
+    # Keeps the keys out of core dumps. Switch off swap on the machine as well.
+    ulimits:
+      core: 0
     stop_grace_period: 30s
 
 volumes:

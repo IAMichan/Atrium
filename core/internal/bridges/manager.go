@@ -30,6 +30,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Connector describes a compiled-in network connector.
@@ -61,9 +62,9 @@ type Connector struct {
 // Setup asks the user for values a connector needs once, such as API keys.
 type Setup interface {
 	// Load applies saved values and reports whether the connector is ready.
-	Load(nc bridgev2.NetworkConnector, dir string) bool
+	Load(nc bridgev2.NetworkConnector, dir string, v *vault.Vault) bool
 	Step() *model.LoginStep
-	Save(nc bridgev2.NetworkConnector, dir string, fields map[string]string) error
+	Save(nc bridgev2.NetworkConnector, dir string, v *vault.Vault, fields map[string]string) error
 }
 
 var registry []Connector
@@ -85,6 +86,9 @@ type netBridge struct {
 
 // Manager owns all bridges and implements the API backend.
 type Manager struct {
+	// Vault seals the databases and keys on the disk of a server; nil on a computer. Set it before Start.
+	Vault *vault.Vault
+
 	log     zerolog.Logger
 	store   *store.Store
 	media   *media.Store
@@ -143,15 +147,18 @@ func AccountID(network string, loginID networkid.UserLoginID) string {
 	return "a" + hex.EncodeToString(h[:9])
 }
 
-func bridgeDSN(path string) string {
+func bridgeDSN(v *vault.Vault, network, path string) (string, error) {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "busy_timeout(10000)")
 	q.Set("_txlock", "immediate")
-	return "file:" + path + "?" + q.Encode()
+	return v.DSN(VaultDB(network), path, q)
 }
+
+// VaultDB is what the vault calls the database of a network.
+func VaultDB(network string) string { return "bridge/" + network }
 
 func bridgeConfig() *bridgeconfig.BridgeConfig {
 	all := &bridgeconfig.Permissions{SendEvents: true, Commands: true, Login: true, DoublePuppet: true, Admin: true}
@@ -235,7 +242,11 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	if err != nil {
 		return err
 	}
-	db, err := dbutil.NewWithDialect(bridgeDSN(filepath.Join(dir, c.Network+".db")), "sqlite")
+	dsn, err := bridgeDSN(m.Vault, c.Network, filepath.Join(dir, c.Network+".db"))
+	if err != nil {
+		return err
+	}
+	db, err := dbutil.NewWithDialect(dsn, "sqlite")
 	if err != nil {
 		return err
 	}
@@ -253,7 +264,7 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 		dl.SetUseDirectMedia()
 	}
 	nb := &netBridge{network: c.Network, conn: c, dir: dir, br: br, mx: mx, db: db, cancel: cancel}
-	nb.ready.Store(c.Setup == nil || c.Setup.Load(nc, dir))
+	nb.ready.Store(c.Setup == nil || c.Setup.Load(nc, dir, m.Vault))
 	m.mu.Lock()
 	m.nets[c.Network] = nb
 	m.mu.Unlock()

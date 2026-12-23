@@ -2,10 +2,12 @@
 
 package sync
 
-// Outside Windows the credentials rely on the file mode (0600) and the data
-// folder (0700), the way the core keeps the Telegram keys. There is no
-// operating system key store used.
-const protectedBy = "file-mode-0600"
+import "errors"
 
-func protect(plain []byte) ([]byte, error)    { return plain, nil }
-func unprotect(sealed []byte) ([]byte, error) { return sealed, nil }
+// Only Windows has DPAPI. keep.go uses the keychain of the system instead.
+const hasDPAPI = false
+
+var errNoDPAPI = errors.New("only Windows has this")
+
+func protect([]byte) ([]byte, error)   { return nil, errNoDPAPI }
+func unprotect([]byte) ([]byte, error) { return nil, errNoDPAPI }
