@@ -267,6 +267,7 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 		}
 		mx.resolveStatus(ctx, st.RemoteID)
 		mx.resolveChannels(st.RemoteID)
+		mx.resolveOwnPhoto(st.RemoteID)
 	}
 	accountID := AccountID(mx.network, st.RemoteID)
 	mx.m.accountMu.Lock()

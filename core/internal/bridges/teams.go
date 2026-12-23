@@ -81,6 +81,15 @@ func (c *teamsClient) GetCapabilities(ctx context.Context, portal *bridgev2.Port
 	return teamsFeatures(c.TeamsClient.GetCapabilities(ctx, portal), portal.ID)
 }
 
+// ownPhoto gets the user's own profile photo. The connector only gets those of other people.
+func (c *teamsClient) ownPhoto(ctx context.Context) ([]byte, error) {
+	data, _, err := c.Client.FetchAvatar(ctx, c.UserMRI)
+	if errors.Is(err, msteams.ErrNotFound) {
+		return nil, nil
+	}
+	return data, err
+}
+
 // teamsFeatures corrects the features of a chat. Teams has threads in channels only, where an answer
 // always belongs to one. In other chats an answer quotes the message.
 func teamsFeatures(from *event.RoomFeatures, portalID networkid.PortalID) *event.RoomFeatures {
