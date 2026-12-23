@@ -1,39 +1,86 @@
 import { Check, CheckCheck, CircleAlert, Clock } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import type { Message, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
+import { firstNames } from '@/lib/people'
 import { formatClock, formatMoment } from '@/lib/time'
 import { useStore } from '@/store'
+import { HoverCard, useHoverCard } from './HoverCard'
+import { useReads } from './useReads'
 
 const MAX_SEEN = 5
 
 const showInfo = (message: Message): void =>
   useStore.getState().openDialog({ type: 'message-info', message })
 
-/** Small faces under a message in a group: who has read up to here. */
+/** Small faces under a message in a group: who has read up to here. Point at them for names. */
 export function SeenBy({ people, message }: { people: Receipt[]; message: Message }) {
+  const { card, enter, leave, keep, close } = useHoverCard<true>()
   if (people.length === 0) return null
-  const now = Date.now()
-  const names = people.map((p) => p.name)
-  const readBy = people
-    .map((p) => (p.read_at ? `${p.name}, ${formatMoment(p.read_at, now)}` : p.name))
-    .join('\n')
   const shown = people.slice(0, MAX_SEEN)
   return (
-    <button
-      type="button"
-      className="seen"
-      aria-label={`Seen by ${names.join(', ')}. Show when`}
-      title={readBy}
-      onClick={() => showInfo(message)}
-    >
-      {shown.map((p) => (
-        <span key={p.person_id}>
-          <Avatar name={p.name} seed={p.person_id} url={p.avatar_url} size={16} />
-        </span>
-      ))}
-      {people.length > MAX_SEEN && <span className="seen-more">+{people.length - MAX_SEEN}</span>}
-    </button>
+    <>
+      <button
+        type="button"
+        className="seen"
+        aria-label={`Seen by ${firstNames(people.map((p) => p.name))}. Show when`}
+        onPointerEnter={(event) => enter(event, true)}
+        onPointerLeave={leave}
+        onClick={() => {
+          close()
+          showInfo(message)
+        }}
+      >
+        {shown.map((p) => (
+          <span key={p.person_id}>
+            <Avatar name={p.name} seed={p.person_id} url={p.avatar_url} size={16} />
+          </span>
+        ))}
+        {people.length > MAX_SEEN && <span className="seen-more">+{people.length - MAX_SEEN}</span>}
+      </button>
+      {card && (
+        <ReadCard
+          message={message}
+          people={people}
+          place={card.place}
+          onKeep={keep}
+          onLeave={leave}
+          onClose={close}
+        />
+      )}
+    </>
+  )
+}
+
+/** Everyone who read the message, also those whose face has moved on to a later one. */
+function ReadCard({
+  message,
+  people,
+  ...card
+}: { message: Message; people: Receipt[] } & Pick<
+  ComponentProps<typeof HoverCard>,
+  'place' | 'onKeep' | 'onLeave' | 'onClose'
+>) {
+  const { reads } = useReads(message)
+  const now = Date.now()
+  const list = reads && reads.length > 0 ? reads : people
+  return (
+    <HoverCard
+      {...card}
+      head={
+        <>
+          <CheckCheck size={15} aria-hidden="true" />
+          Read by {list.length}
+        </>
+      }
+      people={list.map((p) => ({
+        id: p.person_id,
+        name: p.name,
+        avatar_url: p.avatar_url,
+        note: p.read_at ? formatMoment(p.read_at, now) : undefined,
+      }))}
+      onAll={() => showInfo(message)}
+    />
   )
 }
 

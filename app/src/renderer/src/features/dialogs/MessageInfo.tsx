@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
-import { getClient } from '@/api/session'
-import type { Message, MessageRead } from '@/api/types'
-import { Avatar } from '@/components/Avatar'
+import type { Message } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { gist } from '@/lib/moments'
 import { formatClock, formatDayLabel, formatMoment, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
+import { useMembers } from '../members'
+import { PeopleList } from '../thread-parts/PeopleList'
+import { useReads } from '../thread-parts/useReads'
 import { closeDialog, Empty, errorMessage, Loading, Modal } from './kit'
 
 const STATE = {
@@ -18,29 +18,18 @@ const STATE = {
 
 /** When a message was sent and changed, and who read it at what time. */
 export function MessageInfoDialog({ message }: { message: Message }) {
-  const [reads, setReads] = useState<MessageRead[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  // A receipt that comes in while this is open shows at once.
-  const receipts = useStore((s) => s.receipts[message.chat_id])
+  const { reads, failure } = useReads(message)
+  const inGroup = useStore((s) => s.chats[message.chat_id]?.kind === 'group')
+  const { people } = useMembers(inGroup ? message.chat_id : null)
   const live = useStore(
     (s) => s.messages[message.chat_id]?.find((m) => m.id === message.id) ?? message,
   )
   const now = Date.now()
 
-  useEffect(() => {
-    let open = true
-    getClient()
-      .reads(message.id)
-      .then((list) => open && setReads(list))
-      .catch((e: unknown) => {
-        if (!open) return
-        setReads([])
-        setError(errorMessage(e, 'Could not load who read this.'))
-      })
-    return () => {
-      open = false
-    }
-  }, [message.id, receipts])
+  const error = failure ? errorMessage(failure, 'Could not load who read this.') : null
+  // Someone who left can still be among the readers; then the number of members says nothing.
+  const others = people?.filter((p) => !p.is_me && p.id !== live.sender.id).length ?? 0
+  const count = reads?.length ?? 0
 
   const full = (ts: number): string => `${formatDayLabel(ts, now)} ${formatClock(ts)}`
   return (
@@ -76,21 +65,21 @@ export function MessageInfoDialog({ message }: { message: Message }) {
           </>
         )}
       </dl>
-      {reads === null && <Loading />}
+      {reads === null && !error && <Loading />}
       {reads && reads.length > 0 && (
         <>
-          <h3 className="info-head">Read by</h3>
-          <ul className="info-reads">
-            {reads.map((r) => (
-              <li key={r.person_id}>
-                <Avatar name={r.name} seed={r.person_id} url={r.avatar_url} size={28} />
-                <span className="truncate">
-                  <bdi>{displayName(r.name) || 'Unknown'}</bdi>
-                </span>
-                <time>{r.read_at ? formatMoment(r.read_at, now) : 'time unknown'}</time>
-              </li>
-            ))}
-          </ul>
+          <h3 className="info-head">
+            Read by <span>{others >= count ? `${count} of ${others}` : count}</span>
+          </h3>
+          <PeopleList
+            rows={reads.map((r) => ({
+              key: r.person_id,
+              id: r.person_id,
+              name: r.name,
+              avatar_url: r.avatar_url,
+              end: <time>{r.read_at ? formatMoment(r.read_at, now) : 'time unknown'}</time>,
+            }))}
+          />
         </>
       )}
       {reads?.length === 0 && !live.sender.is_me && !error && (

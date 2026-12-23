@@ -448,7 +448,11 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 	if c.kind == "dm" {
 		readers = []person{{id: c.other}}
 	}
-	if c.kind != model.KindStatus && c.title != crowdTitle {
+	if c.title == crowdTitle {
+		if err = s.crowdAnswers(ctx, ch.ID, ids[len(ids)-1], now.Add(-c.lines[len(c.lines)-1].ago)); err != nil {
+			return err
+		}
+	} else if c.kind != model.KindStatus {
 		for i, m := range readers {
 			for _, l := range c.lines[:max(1, len(c.lines)-i)] {
 				at := now.Add(-l.ago)
@@ -469,6 +473,31 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 	}
 	_, err = s.store.PatchChat(ctx, ch.ID, p)
 	return err
+}
+
+// crowdAnswers lets most of the big group read the last message and some react, to try long lists.
+func (s *Sim) crowdAnswers(ctx context.Context, chatID, messageID string, at time.Time) error {
+	keys := []string{"❤️", "👍", "❤️", "😂", "❤️", "🙌"}
+	for i, p := range crowd {
+		if _, err := s.store.UpsertIdentity(ctx, store.IdentityInput{
+			Network: "whatsapp", RemoteID: p.id, AccountID: accountID("whatsapp"), Name: p.name, Handle: p.handle,
+		}); err != nil {
+			return err
+		}
+		if i%8 == 7 {
+			continue
+		}
+		read := at.Add(time.Duration(i+1) * 5 * time.Minute)
+		if err := s.store.SetReceipt(ctx, chatID, p.id, at.UnixMilli(), read.UnixMilli()); err != nil {
+			return err
+		}
+		if i%4 == 0 {
+			if _, err := s.store.AddReaction(ctx, s.nextID(), messageID, p.id, p.name, false, keys[i/4%len(keys)], read.UnixMilli()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Sim) nextID() string { return fmt.Sprintf("mdemo%d", s.seq.Add(1)) }

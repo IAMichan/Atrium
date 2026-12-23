@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Point at a reaction, or at the faces of who has read your message, and a card shows names, photos and times. The full list can be searched and stays fast in groups with thousands of people, and message info tells how many of the group have read it.
 - Voice messages as text: download the speech model once in Settings, Extras, and new voice messages show what is said under the player. It happens on your own computer, in 25 European languages, and search finds the words. Older ones have a button. Without the model the button uses your AI service, as before, and that text is now kept too.
 - Microsoft 365 and Outlook.com mailboxes in Atrium itself: sign in once in your own browser, where your password manager and passkeys work, and read, search and send like with Gmail, also offline and on Linux. No password in Atrium, and shared mailboxes open with the account that has access. Organisations that do not allow it can still use the web page. Not yet tested with a real account ([docs/mail.md](docs/mail.md)).
 - Channels have a list of their own, with a button in the side bar, instead of standing between your chats. Atrium now gets all WhatsApp channels you follow with their last posts, not only those that post while it is open. They do not notify you, unless you put them among your chats in Settings, Notifications.

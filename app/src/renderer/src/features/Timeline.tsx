@@ -62,7 +62,9 @@ function useSeenBy(conversation: Conversation, messages: Message[]): Map<string,
         if (!r.person_id || ownIds.has(r.person_id)) continue
         const at = mine.findLast((m) => m.timestamp <= r.read_up_to)
         if (!at) continue
-        seen.set(at.id, [...(seen.get(at.id) ?? []), r])
+        const readers = seen.get(at.id)
+        if (readers) readers.push(r)
+        else seen.set(at.id, [r])
       }
     }
     return seen

@@ -1529,26 +1529,120 @@
   color: var(--text);
 }
 
-.who-list {
-  max-height: 280px;
-  margin: 0;
-  padding: 4px 0;
+/* People below each other: who reacted, who read */
+.side-field.people-search {
+  flex: none;
+  margin: 6px 0 2px;
+}
+
+.people-list {
+  max-height: min(320px, 45vh);
   overflow-y: auto;
+}
+
+.people-list ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.who-list li {
+.people-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px;
+  min-height: 44px;
+  padding: 4px 8px;
 }
 
-.who-list bdi,
+.people-row bdi,
 .who-me {
   flex: 1;
   min-width: 0;
   text-align: left;
+}
+
+.people-row time {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.people-none {
+  padding: 14px 8px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Names and faces while you point at a reaction or at who has read */
+.hover-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 6px;
+  font-size: var(--fs-base);
+}
+
+.hover-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.hover-head svg {
+  color: var(--link);
+}
+
+.hover-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.hover-people {
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.hover-people li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 6px;
+}
+
+.hover-people .truncate {
+  flex: 1;
+}
+
+.hover-people time {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hover-all {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding: 6px;
+  border-radius: var(--r-md);
+  color: var(--link);
+  font-weight: var(--fw-medium);
+  text-align: left;
+}
+
+.hover-all:hover {
+  background: var(--hover);
 }
 
 .who-me b {

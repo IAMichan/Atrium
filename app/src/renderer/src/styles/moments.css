@@ -149,26 +149,10 @@ button.seen:hover {
   font-weight: var(--fw-semibold);
 }
 
-.info-reads {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.info-reads li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-}
-
-.info-reads .truncate {
-  flex: 1;
-}
-
-.info-reads time {
+.info-head span {
+  margin-left: 4px;
   color: var(--muted);
-  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
   font-variant-numeric: tabular-nums;
 }
 

@@ -14,13 +14,14 @@ import {
   type RefObject,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
-import type { Message, Receipt } from '@/api/types'
+import type { Message, Reaction, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { translate } from '@/lib/ai'
 import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
 import { codeIn } from '@/lib/facts'
 import { keysOf, showCombo } from '@/lib/hotkeys'
+import { firstNames } from '@/lib/people'
 import { favourites } from '@/lib/prefs'
 import { createSwipe, known, MESSAGE_ACTIONS, SWIPE_AT, type MessageGesture } from '@/lib/quick'
 import { plainText, richText } from '@/lib/richtext'
@@ -38,6 +39,7 @@ import { Foldable } from './thread-parts/Foldable'
 import { Album, AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
 import { fullDate } from './thread-parts/format'
+import { HoverCard, useHoverCard, type CardPerson } from './thread-parts/HoverCard'
 import { CodeButton, factsOf } from './thread-parts/Facts'
 import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { PollView } from './thread-parts/PollView'
@@ -596,23 +598,34 @@ function Toolbar(props: {
   )
 }
 
+/** Who gave this reaction, you first. Until the core answers there are only names. */
+const reactors = (r: Reaction): CardPerson[] =>
+  (r.people ?? r.senders.map((name, i) => ({ id: `${name}:${i}`, name, me: false })))
+    .slice()
+    .sort((a, b) => Number(b.me) - Number(a.me))
+
 function Reactions({ message }: { message: Message }) {
   const canReact = useStore((s) => s.chats[message.chat_id]?.capabilities.react ?? false)
   const toggles = useStore((s) => s.prefs.reactionClick === 'toggle') && canReact
   const [open, setOpen] = useState<{ el: HTMLElement; key: string } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const { card, enter, leave, keep, close } = useHoverCard<string>()
+  const hovered = card && message.reactions.find((r) => r.key === card.value)
   return (
-    <div className="reactions">
+    <div className="reactions" ref={box}>
       {message.reactions.map((r) => {
-        const who = r.senders.length > 0 ? r.senders.join(', ') : ''
+        const who = firstNames(r.senders)
         return (
           <button
             key={r.key}
             type="button"
             aria-pressed={r.me}
             aria-haspopup={toggles ? undefined : 'dialog'}
-            title={who}
+            onPointerEnter={(event) => enter(event, r.key)}
+            onPointerLeave={leave}
             aria-label={`${r.key}, ${r.count}${who ? `: ${who}` : ''}`}
             onClick={(event) => {
+              close()
               if (toggles) void useStore.getState().toggleReaction(message, r.key)
               else setOpen({ el: event.currentTarget, key: r.key })
             }}
@@ -620,6 +633,7 @@ function Reactions({ message }: { message: Message }) {
             onContextMenu={(event) => {
               event.preventDefault()
               event.stopPropagation()
+              close()
               setOpen({ el: event.currentTarget, key: r.key })
             }}
           >
@@ -628,6 +642,22 @@ function Reactions({ message }: { message: Message }) {
           </button>
         )
       })}
+      {card && hovered && !open && (
+        <HoverCard
+          place={card.place}
+          head={
+            <>
+              <span className="hover-emoji">{hovered.key}</span>
+              {hovered.count === 1 ? '1 reaction' : `${hovered.count} reactions`}
+            </>
+          }
+          people={reactors(hovered)}
+          onKeep={keep}
+          onLeave={leave}
+          onClose={close}
+          onAll={() => box.current && setOpen({ el: box.current, key: hovered.key })}
+        />
+      )}
       {open && message.reactions.length > 0 && (
         <ReactionList
           message={message}

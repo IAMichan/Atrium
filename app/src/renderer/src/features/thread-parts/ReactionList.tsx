@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import type { Message } from '@/api/types'
-import { Avatar } from '@/components/Avatar'
-import { displayName } from '@/lib/files'
 import { useStore } from '@/store'
 import { Floating } from './Floating'
+import { PeopleList } from './PeopleList'
 
 interface Props {
   message: Message
   anchor: HTMLElement
-  /** The emoji that was clicked; its people show first. */
+  /** The emoji that was clicked; its people show first. Empty for all of them. */
   start: string
   canReact: boolean
   onClose: () => void
@@ -60,27 +59,27 @@ export function ReactionList({ message, anchor, start, canReact, onClose }: Prop
           </button>
         ))}
       </div>
-      <ul className="who-list scroll">
-        {rows.map((p) => (
-          <li key={`${p.id}:${p.emoji}`}>
-            <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={32} />
-            {p.me ? (
-              <button
-                type="button"
-                className="who-me"
-                disabled={!canReact}
-                onClick={() => toggle(p.emoji)}
-              >
-                <b>You</b>
-                {canReact && <small>Click to remove</small>}
-              </button>
-            ) : (
-              <bdi className="truncate">{displayName(p.name) || 'Unknown'}</bdi>
-            )}
-            <span className="who-emoji">{p.emoji}</span>
-          </li>
-        ))}
-      </ul>
+      <PeopleList
+        key={shown}
+        rows={rows.map((p, i) => ({
+          key: `${p.id}:${p.emoji}:${i}`,
+          id: p.id,
+          name: p.name,
+          avatar_url: p.avatar_url,
+          label: p.me ? (
+            <button
+              type="button"
+              className="who-me"
+              disabled={!canReact}
+              onClick={() => toggle(p.emoji)}
+            >
+              <b>You</b>
+              {canReact && <small>Click to remove</small>}
+            </button>
+          ) : undefined,
+          end: <span className="who-emoji">{p.emoji}</span>,
+        }))}
+      />
       {canReact && shown && !mine && (
         <button type="button" className="menu-item who-add" onClick={() => toggle(shown)}>
           React with {shown} too
