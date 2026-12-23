@@ -2,7 +2,7 @@
 
 The Atrium core (`atriumd`) serves a small HTTP and WebSocket API on your own computer. The desktop app is its main client, and your own scripts can be one too. This page lists every route, what it takes and what it returns. The code is in `core/internal/api`, the shapes are in `core/internal/model` and, for TypeScript, in `app/src/renderer/src/api/types.ts`.
 
-Everything on this page was checked against a core started with `atriumd --demo`. The optional sync account has its own routes, described in [sync.md](sync.md).
+Everything on this page was checked against a core started with `atriumd --demo`. The optional sync account has its own routes, described in [sync.md](sync.md). A browser that is signed in to that account may use part of this API; the rest answers it with `403 only_on_computer`. See [web.md](web.md).
 
 Contents: [Start and connect](#start-and-connect) · [Access rules](#access-rules) · [Conventions](#conventions) · [Routes](#routes) · [Events](#events) · [Examples](#examples)
 
@@ -70,7 +70,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 | Route | Answer |
 | --- | --- |
-| `GET /v1/health` | `{version, uptime_ms, demo, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. |
+| `GET /v1/health` | `{version, uptime_ms, demo, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. `always_on` is there when the answers come from an [always-on Atrium](always-on.md); the core then passes requests about chats and networks on to it, and answers `503 offline` when it cannot be reached. |
 | `GET /v1/networks` | List of `Network`: `{id, name, letter, color, status: "available" \| "planned", login_flows: [{id, name, description}]}`. Available networks come first. |
 
 ### Accounts and logins

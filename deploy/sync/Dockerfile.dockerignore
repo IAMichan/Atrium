@@ -1,0 +1,18 @@
+# Only the sources of the page and of the server.
+*
+!app
+!core
+app/node_modules
+app/out*
+app/release
+core/bin
+core/dist
+core/tmp_*
+**/*_test.go
+**/*.exe
+**/*.test
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.env
+**/.env.*

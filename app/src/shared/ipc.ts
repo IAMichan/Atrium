@@ -1,5 +1,16 @@
 /** Contract between the main process, the preload bridge and the renderer. */
 
+export interface CalendarEvent {
+  title: string
+  notes: string
+  start: number
+  /** Without it the appointment takes an hour. */
+  end?: number
+  /** For an appointment of whole days, in place of the times: "2026-12-24", both included. */
+  days?: { first: string; last: string }
+  place?: string
+}
+
 export interface CoreConnection {
   baseUrl: string
   token: string
@@ -124,6 +135,80 @@ export type UpdateState = { auto: boolean } & (
   | { status: 'error'; message: string; version?: string }
 )
 
+/** A mailbox that runs in the web page of its provider. */
+export interface MailWebBox {
+  id: string
+  name: string
+  provider: 'outlook' | 'outlook-live' | 'gmail-web' | 'owa'
+  url: string
+  /** The mailbox whose sign-in this one uses: its own id, or that of another for a shared mailbox. */
+  session: string
+}
+
+/** Where the page goes in the window, in CSS pixels of the renderer. */
+export interface MailWebBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Something to do in the page of a web mailbox, from the core ("mail.job"). */
+export interface MailWebJob {
+  id: string
+  mailbox_id: string
+  action: 'list' | 'search' | 'read' | 'send' | 'draft' | 'archive' | 'trash' | 'unread' | 'seen'
+  text?: string
+  key?: string
+  limit?: number
+  mail?: {
+    to: { name?: string; email: string }[]
+    cc: { name?: string; email: string }[]
+    bcc: { name?: string; email: string }[]
+    subject: string
+    text: string
+  }
+}
+
+/** The answer to a job that pressed Send without seeing what came of it: it may have been sent. */
+export interface MailWebDoubt {
+  maybeSent: true
+  error: string
+}
+
+export interface MailWebState {
+  id: string
+  /** asleep: no page in memory. signed_out: the sign-in page shows. */
+  status: 'asleep' | 'loading' | 'ready' | 'signed_out' | 'failed'
+  /** null when the page does not show it (yet). */
+  unread: number | null
+}
+
+/** The start of the inbox as the page of a web mailbox shows it, newest first. */
+export interface MailWebRecent {
+  id: string
+  /** Outlook can split the inbox in two; otherwise empty. */
+  tab: 'focused' | 'other' | ''
+  /** All there is, and not only the start. */
+  complete: boolean
+  messages: {
+    key: string
+    from: string
+    subject: string
+    snippet: string
+    /** 0 when the page has it in a way that Atrium does not understand. */
+    date: number
+    unread: boolean
+  }[]
+}
+
+export interface MailWebSettings {
+  /** How many pages stay in memory at the same time, 1 to 10. */
+  awake: number
+  /** Look for new mail in sleeping mailboxes every so many minutes; 0 is never. */
+  checkMinutes: number
+}
+
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface AtriumBridge {
@@ -164,8 +249,10 @@ export interface AtriumBridge {
   downloadGif(id: string): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
-  /** Shows a PDF from core media in a window of its own. */
-  openPdf(file: { url: string; name: string }): Promise<void>
+  /** Shows a PDF, Word, Excel, csv or text file of a chat or a mail in a window of its own. */
+  openFile(file: { url: string; name: string }): Promise<void>
+  /** Hands an appointment to the calendar app of the computer, which asks before it saves it. */
+  openEvent(event: CalendarEvent): Promise<void>
   /** Whether T3 Code is on this computer. */
   t3Installed(): Promise<boolean>
   /** The threads of T3 Code on this computer, last opened first. */
@@ -187,6 +274,31 @@ export interface AtriumBridge {
   /** Opens the download of the newer version in the browser. */
   openUpdateDownload(): Promise<void>
   onNotificationClick(listener: (chatId: string) => void): () => void
+
+  /** The web mailboxes there are. One that is gone loses its page and its sign-in. */
+  mailWebSync(boxes: MailWebBox[], settings: MailWebSettings): Promise<void>
+  /** Puts the page of a mailbox in the window at this place, above the renderer. */
+  mailWebShow(id: string, bounds: MailWebBounds): void
+  /** Takes the page out of the window; it stays in memory. */
+  mailWebHide(): void
+  mailWebAction(id: string, action: 'reload' | 'home' | 'back'): void
+  /** Opens one message in the page of a mailbox, as soon as that is shown. */
+  mailWebOpen(id: string, key: string): void
+  /** Looks for new mail in all web mailboxes now. */
+  mailWebCheck(): void
+  /** Forgets the sign-in of a mailbox on this computer. */
+  mailWebSignOut(id: string): Promise<void>
+  /** Does a job in the page and gives what came out, or a MailWebDoubt. Rejects with a readable reason. */
+  mailWebRun(job: MailWebJob): Promise<unknown>
+  onMailWebState(listener: (state: MailWebState) => void): () => void
+  onMailWebRecent(listener: (recent: MailWebRecent) => void): () => void
+  /** Someone clicked an email address in another program: the mailto: address. */
+  onMailto(listener: (url: string) => void): () => void
+  /**
+   * Whether mailto: links open in Atrium. With `choose` it asks the system for that first: only
+   * after a person said so. The system can refuse, so look at the answer.
+   */
+  mailtoDefault(choose: boolean): Promise<boolean>
 }
 
 export const IPC = {
@@ -213,7 +325,8 @@ export const IPC = {
   searchGifs: 'atrium:search-gifs',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',
-  openPdf: 'atrium:open-pdf',
+  openFile: 'atrium:open-file',
+  openEvent: 'atrium:open-event',
   t3Installed: 'atrium:t3-installed',
   t3Threads: 'atrium:t3-threads',
   t3Files: 'atrium:t3-files',
@@ -225,4 +338,16 @@ export const IPC = {
   checkForUpdate: 'atrium:check-for-update',
   installUpdate: 'atrium:install-update',
   openUpdateDownload: 'atrium:open-update-download',
+  mailWebSync: 'atrium:mail-web-sync',
+  mailWebShow: 'atrium:mail-web-show',
+  mailWebHide: 'atrium:mail-web-hide',
+  mailWebAction: 'atrium:mail-web-action',
+  mailWebSignOut: 'atrium:mail-web-sign-out',
+  mailWebRun: 'atrium:mail-web-run',
+  mailWebState: 'atrium:mail-web-state',
+  mailWebOpen: 'atrium:mail-web-open',
+  mailWebCheck: 'atrium:mail-web-check',
+  mailWebRecent: 'atrium:mail-web-recent',
+  mailto: 'atrium:mailto',
+  mailtoDefault: 'atrium:mailto-default',
 } as const

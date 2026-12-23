@@ -25,8 +25,8 @@ body {
 
 /* The standard scrollbar properties bring back the arrow buttons on Windows. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar);
+  height: var(--scrollbar);
 }
 
 ::-webkit-scrollbar-thumb {
@@ -428,7 +428,7 @@ textarea::placeholder {
   margin-left: auto;
   padding-left: 16px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Dialogs */
@@ -484,7 +484,7 @@ textarea::placeholder {
 
 .empty h2 {
   color: var(--text);
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale));
   font-weight: 600;
 }
 

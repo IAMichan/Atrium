@@ -11,6 +11,7 @@ import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dial
 import { LabelDialog, LabelsDialog } from './dialogs/LabelDialogs'
 import { BookmarksDialog, EditsDialog, RemindersDialog } from './dialogs/ListDialogs'
 import { MessageInfoDialog } from './dialogs/MessageInfo'
+import { ShortcutsDialog } from './dialogs/ShortcutsDialog'
 import { SpacesDialog } from './dialogs/SpacesDialog'
 import { T3Dialog } from './dialogs/T3Dialog'
 import { RemindDialog, RescheduleDialog, ScheduleDialog, SnoozeDialog } from './dialogs/TimeDialogs'
@@ -28,6 +29,8 @@ export function Dialogs() {
       return <RemindersDialog />
     case 'bookmarks':
       return <BookmarksDialog />
+    case 'shortcuts':
+      return <ShortcutsDialog />
     case 'merge':
       return <MergeDialog />
     case 'new-chat':
@@ -41,7 +44,7 @@ export function Dialogs() {
     case 't3':
       return <T3Dialog chatKey={dialog.key} message={dialog.message} />
     case 'forward':
-      return <ForwardDialog message={dialog.message} />
+      return <ForwardDialog message={dialog.message} more={dialog.more} />
     case 'poll':
       return <PollDialog chatId={dialog.chatId} out={dialog.out} />
     case 'location':

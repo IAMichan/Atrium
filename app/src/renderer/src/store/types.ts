@@ -1,4 +1,5 @@
 import type { ThemeMode } from '@shared/ipc'
+import type { AtriumClient } from '@/api/client'
 import type {
   HistoryImport,
   AgentRequest,
@@ -17,12 +18,16 @@ import type {
   Reminder,
   StreamEvent,
 } from '@/api/types'
+import type { MailRule, MailTemplate, NewMailRule } from '@/api/mail'
 import type { InboxTab } from '@/lib/merge'
 import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
+import type { MailShare } from '@/lib/share'
+import type { MailActions, MailState } from './mail'
 import type { DataState } from './reducers'
 
 export type CoreUiStatus = 'connecting' | 'ready' | 'restarting' | 'failed'
-export type View = 'inbox' | 'status' | 'stats' | 'add-account' | 'move-accounts' | 'settings'
+export type View =
+  'inbox' | 'mail' | 'status' | 'stats' | 'add-account' | 'move-accounts' | 'settings'
 export type SettingsSection =
   | 'accounts'
   | 'sync'
@@ -30,6 +35,7 @@ export type SettingsSection =
   | 'privacy'
   | 'notifications'
   | 'writing'
+  | 'actions'
   | 'labels'
   | 'shortcuts'
   | 'handsfree'
@@ -79,7 +85,7 @@ export type DialogState =
   | { type: 'location'; chatId: string }
   | { type: 'schedule'; chatId: string; text: string; mentions: Mention[]; onDone: () => void }
   | { type: 'reschedule'; id: string }
-  | { type: 'forward'; message: Message }
+  | { type: 'forward'; message: Message; more?: Message[] }
   | { type: 't3'; key: string; message?: Message }
   | { type: 'remind'; message: Message }
   | { type: 'edits'; message: Message }
@@ -90,8 +96,24 @@ export type DialogState =
   | { type: 'add-member'; chatId: string }
   | { type: 'bookmarks' }
   | { type: 'reminders' }
+  | { type: 'shortcuts' }
   | { type: 'spaces'; accountId: string }
   | { type: 'summary'; key: string }
+  /** With `ask` it is an AI agent that wants this mailbox. */
+  | { type: 'mail-add'; ask?: AgentRequest }
+  | { type: 'mail-edit'; id: string }
+  | {
+      type: 'mail-when'
+      title: string
+      sub?: string
+      action: string
+      at?: number
+      run: (at: number) => Promise<void> | void
+    }
+  | { type: 'mail-rule'; rule: MailRule | NewMailRule }
+  | { type: 'mail-template'; start: Partial<MailTemplate> }
+  | { type: 'mail-share'; share: MailShare }
+  | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {
       type: 'confirm'
       title: string
@@ -118,6 +140,8 @@ export interface UiState {
   /** The network to sign in to when the add-account page opens. */
   signInTo: NetworkID | null
   settingsSection: SettingsSection
+  /** On a phone: whether a page of the settings is open, or the list of pages. */
+  settingsPage: boolean
   tab: InboxTab
   networkFilter: NetworkID | null
   /** One account of the filtered network, when the user has several there. */
@@ -131,9 +155,14 @@ export interface UiState {
   cursorKey: string | null
   /** Chats picked in the inbox to change together. */
   selected: readonly string[]
-  /** Files dropped on a chat in the inbox, until its message field takes them. */
-  dropped: { key: string; files: File[] } | null
+  /**
+   * Files dropped on a chat in the inbox, until its message field takes them. `chatId` is the one
+   * to write in when a conversation has several.
+   */
+  dropped: { key: string; files: File[]; chatId?: string } | null
   panelOpen: boolean
+  /** The open chat has the room of the inbox too, until the inbox is shown again. */
+  inboxHidden: boolean
   paletteOpen: boolean
   dialog: DialogState | null
   side: SidePanel | null
@@ -154,6 +183,8 @@ export interface UiState {
   lightbox: Lightbox | null
   toast: Toast | null
   replyTo: Message | null
+  /** Ids of the messages that are ticked; null when nothing is being selected. */
+  selection: string[] | null
   editing: Message | null
   timelines: Record<string, TimelineMeta>
   /** Chats of which the network has nothing older than what is here. */
@@ -163,11 +194,13 @@ export interface UiState {
   agentRequests: AgentRequest[]
   /** The request whose sign-in page is open. */
   agentLogin: AgentRequest | null
+  mail: MailState
   prefs: Prefs
 }
 
 export interface Actions {
-  connect(): Promise<void>
+  /** Starts with the core of the desktop app, or with a client that is there already. */
+  connect(client?: AtriumClient): Promise<void>
   retryCore(): Promise<void>
   loadAll(): Promise<void>
   handleEvent(event: StreamEvent): void
@@ -175,6 +208,7 @@ export interface Actions {
   setView(view: View): void
   /** Opens the sign-in page of one network. */
   signIn(network: NetworkID): void
+  /** With a section it opens that page, also where the list of pages comes first. */
   openSettings(section?: SettingsSection): void
   setTab(tab: InboxTab): void
   /** Shows one network only, or with an account only that account of it. */
@@ -187,9 +221,13 @@ export interface Actions {
   setSide(side: SidePanel | null): void
   setLightbox(lightbox: Lightbox | null): void
   setReplyTo(message: Message | null): void
+  setSelection(ids: string[] | null): void
   setEditing(message: Message | null): void
   showToast(text: string, options?: Partial<Pick<Toast, 'tone' | 'undo' | 'action'>>): void
   dismissToast(): void
+  /** Takes back the last thing that offered Undo, also when its message is gone. */
+  undoLast(): void
+  setInboxHidden(hidden: boolean): void
   setCursor(key: string | null): void
   moveCursor(delta: 1 | -1): void
   openCursor(): void
@@ -197,7 +235,7 @@ export interface Actions {
   select(key: string, range?: boolean): void
   clearSelection(): void
   /** Opens a chat with these files in its message field. Nothing is sent. */
-  dropFiles(key: string, files: File[]): void
+  dropFiles(key: string, files: File[], chatId?: string): void
   goBack(): void
   goForward(): void
   openNextUnread(): void
@@ -305,8 +343,8 @@ export interface Actions {
     request: AgentRequest,
     status: 'accepted' | 'done' | 'declined',
     accountId?: string,
-  ): Promise<void>
+  ): Promise<AgentRequest>
   endAgentLogin(request: AgentRequest): void
 }
 
-export type AppState = DataState & UiState & Actions
+export type AppState = DataState & UiState & Actions & MailActions

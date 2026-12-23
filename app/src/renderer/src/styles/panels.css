@@ -264,8 +264,9 @@ mark {
 }
 
 .panel-actions .btn {
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 .panel-actions .btn[aria-label] {
@@ -595,6 +596,8 @@ mark {
 }
 
 .side-thread {
+  --thread-pad: 8px;
+  container-type: inline-size;
   padding: 12px 8px;
 }
 
@@ -973,5 +976,5 @@ html[lang='nl'] .panel-actions .btn:not([aria-label]) svg {
   margin-top: 3px;
   /* Not the muted small line it follows. */
   color: color-mix(in oklab, var(--account) 70%, var(--text));
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--text-scale));
 }

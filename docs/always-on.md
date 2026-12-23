@@ -1,0 +1,106 @@
+# An always-on Atrium
+
+Normally your networks are connected on your computer, and a second computer connects them again
+for itself. An always-on Atrium is the other way: one Atrium runs on a server of your own, your
+networks are connected there **once**, and the app on every computer and every browser shows the
+same accounts, chats and messages. It works while your computers are off, and you can connect a
+network from the browser.
+
+It is optional and nothing changes until you set it up. There is no hosted version: you run it
+yourself.
+
+## Read this first
+
+- **Whoever manages the server can read your messages.** They are stored there in clear, together
+  with the sign-ins of your networks. The connection to it is end-to-end encrypted; the disk is
+  not. Use a server that only you manage, with an encrypted disk.
+- The networks see a new device that connects from the address of the server. Some of them trust an
+  address in a data centre less and may ask you to confirm it, or sign you out. The
+  [risks per network](faq.md) are the same as in the app.
+- Whoever gets into your browser session can read and answer your chats, and here also connect and
+  remove networks. Only stay signed in on devices that are yours.
+- Signal is not in the image.
+
+## Setting it up
+
+You need an Atrium account ([sync.md](sync.md)) with one computer signed in, and a sync server that
+serves [Atrium in the browser](web.md).
+
+With Docker, from a copy of this repository:
+
+```sh
+cp deploy/always-on/compose.example.yml deploy/always-on/compose.yml
+cd deploy/always-on
+docker compose run --rm atrium login -server https://sync.example.org
+docker compose up -d
+```
+
+Without Docker, as a user of its own:
+
+```sh
+cd core && go build -o atriumd ./cmd/atriumd
+export ATRIUM_DATA=/var/lib/atrium
+./atriumd login -server https://sync.example.org
+./atriumd serve
+```
+
+`login` asks for your account name, or for your email address and the code you get by email. Then
+it shows six digits. Open Atrium on your computer, go to Settings, Account and sync, and type them
+there. Your password and your recovery key are never typed on the server.
+
+| Command | |
+| --- | --- |
+| `atriumd login` | Adds the server to your account. `-server` is the sync server, `-name` what it is called in the app. |
+| `atriumd serve` | Connects the networks and takes connections of your own account. Stop it with Ctrl+C or SIGTERM. |
+| `atriumd erase` | Signs out of every network and of the account, and removes all data. It asks first. |
+
+All three take `-data-dir` (or `ATRIUM_DATA`) and `-log-level`, and one of them at a time can use
+the folder: stop the container before `login` or `erase`.
+
+## Using it
+
+- **In the browser**: sign in on the address of your sync server. The always-on Atrium is at the
+  top of the list. Add account connects a network there.
+- **In the app**: Settings, Account and sync, **Which chats this app shows**. Choose the always-on
+  Atrium and every window shows its chats. Choose This computer to go back; nothing is lost or
+  copied either way.
+
+Instagram, Messenger, Slack and others that sign in through a web page need a window that only the
+app can open. Choose the always-on Atrium in the app and connect them there; the browser shows
+them right after. Snapchat cannot run on a server, because it needs the app itself all the time.
+
+Networks that were already connected on a computer stay connected there. Sign them out there if you
+do not need them twice: some networks limit the number of devices.
+
+While an app shows the chats of an always-on Atrium, these still belong to the computer
+itself: your mail, backups, AI agents, the Atrium account and desktop settings. Without a
+connection to the server the app shows no chats, and tells about new mail only once it is
+back. AI agents can use your mail then, but no chats until the app shows those of the
+computer again.
+
+## Stopping
+
+Sign the server out in the app, under **Your computers**. It ends its connections right away, stops
+and does not connect any network again, also not after a restart. The data stays on the server
+until you run `atriumd erase` there. A server that was switched off when you signed it out finds out
+before it connects anything, provided that it can reach the sync server.
+
+Make backups of the data folder only while it is stopped, and treat them like the server itself.
+
+## How it is protected
+
+- **It opens no port.** It connects out to the sync server and to the networks, and nothing can
+  connect to it. There is no local API either.
+- What a browser or app asks goes through the connection of [web.md](web.md#how-it-works): sealed from
+  end to end with keys that the sync server does not have.
+- Only a fixed list of routes is allowed (`core/internal/api/remote.go`). On top of what a browser
+  may do with a computer that is connecting and removing networks, and cleaning up files. Your
+  account, its password and other devices cannot be changed through it.
+- An answer from it is not trusted by the app either: the local core sets its own content security
+  policy and only shows safe media types.
+- The folder belongs to one account. Another account cannot sign in on it without `erase`.
+- The image has one program in it, runs without root and works with a read-only file system and
+  without any capability.
+
+The code: `core/cmd/atriumd/alwayson.go` (commands), `core/internal/webaccess` (both ends of the
+connection) and `core/internal/api/follow.go` (the app that shows it).

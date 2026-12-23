@@ -9,6 +9,7 @@ import {
   guardedScript,
   loginTitle,
   pageAllowed,
+  redirectValue,
   requestAllowed,
 } from './util/loginScope'
 import type { CookieField, CookieSource, LoginWindowParams, LoginWindowResult } from '../shared/ipc'
@@ -204,6 +205,8 @@ export function openLoginWindow(
       if (typeof value === 'string') values[field.id] = value
     }
     for (const [field, source] of sourcesOf('redirect_url')) {
+      // With a pattern only the address that matched it counts, see onNavigated.
+      if (source.request_url_regex) continue
       const fromParam = source.name ? new URL(currentUrl).searchParams.get(source.name) : null
       values[field.id] = fromParam ?? currentUrl
     }
@@ -256,6 +259,10 @@ export function openLoginWindow(
     }
 
     const onNavigated = (url: string): void => {
+      for (const [field, source] of sourcesOf('redirect_url')) {
+        const value = redirectValue(url, source.name, safeRegex(source.request_url_regex), allowed)
+        if (value) captured[field.id] = value
+      }
       if (urlPattern?.test(url)) {
         reachedTarget = true
         setTimeout(() => void check(), SETTLE_MS)

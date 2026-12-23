@@ -193,15 +193,6 @@ button.seen:hover {
   color: var(--danger);
 }
 
-.row-more {
-  background: transparent;
-  box-shadow: none;
-}
-
-.row-more:hover {
-  background: var(--rail-active);
-}
-
 .tabs button[aria-pressed='true'] {
   background: var(--field);
   color: var(--text);

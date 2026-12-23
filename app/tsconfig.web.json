@@ -26,6 +26,7 @@
   "include": [
     "src/renderer/src/**/*",
     "src/shared/**/*",
+    "vite.browser.config.mts",
     "vite.web.config.mts",
     "vitest.config.mts"
   ]

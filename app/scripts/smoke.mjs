@@ -138,6 +138,77 @@ try {
     await page.key('Escape')
   })
 
+  await step('mail opens, shows its page in a frame and can be archived', async () => {
+    await page.click('.rail button', 'Mail')
+    await page.waitFor(`document.querySelector('.mail-page h1')?.innerText === 'Today'`)
+    await page.waitFor(`document.querySelectorAll('.mail-line').length >= 5`)
+    await page.click('.mail-boxes .box-row', 'Work')
+    await page.waitFor(`document.querySelectorAll('.mail-row').length >= 5`)
+    await page.click('.mail-row', 'Your order is ready')
+    await page.waitFor(`document.querySelector('iframe.mail-frame')`)
+    await page.click('.mail-row', 'Notes of Monday')
+    await page.waitFor(
+      `document.querySelector('.mail-text')?.innerText.includes('two more photos')`,
+    )
+    await page.key('e')
+    await page.waitFor(
+      `![...document.querySelectorAll('.mail-row')].some((e) => e.innerText.includes('Notes of Monday'))`,
+    )
+  })
+
+  await step('an invitation asks before it answers', async () => {
+    await page.click('.mail-row', 'Planning of the launch')
+    await page.waitFor(`document.querySelector('.mail-invite')?.innerText.includes('Every week')`)
+    await page.click('.mail-invite button', 'Yes')
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('jonas@example.com')`,
+    )
+    await page.click('[role="dialog"] button', 'Send')
+    await page.waitFor(
+      `document.querySelector('.mail-invite')?.innerText.includes('You answered “Yes”')`,
+    )
+    await page.waitFor(`!document.querySelector('[role="dialog"]')`)
+  })
+
+  await step('mail can wait: snoozed and back, planned and taken back', async () => {
+    const row = `[...document.querySelectorAll('.mail-row')].find((e) => e.innerText.includes('Offer for the new'))`
+    await page.click('.mail-row', 'Offer for the new')
+    await page.key('h')
+    await page.click('.when .menu-item', 'Tomorrow')
+    await page.waitFor(`!${row}`)
+    await page.click('.mail-boxes .box-row', 'Snoozed')
+    await page.waitFor(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new'))`,
+    )
+    await page.evaluate(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new')).querySelector('[aria-label^="Back to the inbox"]').click()`,
+    )
+    await page.waitFor(
+      `![...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Offer for the new'))`,
+    )
+
+    await page.click('.mail-boxes .box-row', 'Work')
+    await page.waitFor(row)
+    await page.click('.mail-row', 'Offer for the new')
+    await page.key('r')
+    await page.waitFor(`document.querySelector('.mail-body')?.value.includes('Studio Halden')`)
+    await page.type('Thursday is fine')
+    await page.click('.split-more')
+    await page.click('.menu-item', 'Next week')
+    await page.waitFor(`document.querySelector('.toast')?.innerText.includes('Goes out')`)
+    await page.click('.mail-boxes .box-row', 'Outbox')
+    await page.waitFor(
+      `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Re: Offer for the new'))`,
+    )
+    await page.click('.toast button', 'Undo')
+    await page.waitFor(`document.querySelector('.mail-body')?.value.startsWith('Thursday is fine')`)
+    await page.click('.rail button', 'All chats')
+    await page.waitFor(`document.querySelector('.inbox-list .row-name')`)
+  })
+
+  /** After an answer the dialog takes a moment to go, and until then it catches the next click. */
+  const dialogGone = () => page.waitFor(`!document.querySelector('[role="dialog"]')`)
+
   let agent
   await step('an AI agent connects and lists the accounts', async () => {
     await page.click('button', 'Settings')
@@ -187,6 +258,7 @@ try {
       `document.querySelector('[role="dialog"]')?.innerText.includes('Add a WhatsApp account?')`,
     )
     await page.click('[role="dialog"] button', 'Continue')
+    await dialogGone()
     await page.waitFor(`document.querySelector('.connect h1')?.innerText === 'Connect WhatsApp'`)
     await page.waitFor(`document.querySelector('.connect').innerText.includes('Sign-in 1')`)
     // Leaving the page without signing in is a "no".
@@ -207,6 +279,7 @@ try {
       `document.querySelector('[role="dialog"]')?.innerText.includes('connect 3 accounts')`,
     )
     await page.click('[role="dialog"] button', 'Continue')
+    await dialogGone()
     await page.waitFor(`document.querySelectorAll('.move-list li').length === 2`)
     // The demo has no Telegram.
     await page.waitFor(
@@ -234,6 +307,7 @@ try {
     )
     assert(await has(), 'the account went without a confirmation')
     await page.click('[role="dialog"] button', 'Remove account')
+    await dialogGone()
     const { status } = await agent.tool('check_request', { request_id: asked.id })
     assert(status === 'done', `the request is ${status}`)
     assert(!(await has()), 'the account is still there')
@@ -261,12 +335,62 @@ try {
     assert(agent.chat, 'the chat with Sanne is not in the list')
   })
 
+  await step('mail has a level of its own, and a mail of the agent waits for a yes', async () => {
+    const refused = await agent.tool('list_mail').then(
+      () => false,
+      (error) => error.message.includes('does not allow'),
+    )
+    assert(refused, 'the mail was open to an agent that may use the chats')
+    await page.click('#s-agents-mail button', 'Ask me')
+    await page.waitFor(
+      `document.querySelector('#s-agents-mail [aria-pressed="true"]').innerText === 'Ask me'`,
+    )
+    const { mailboxes } = await agent.tool('list_mailboxes')
+    const words = `mail ${text}`
+    const asked = await agent.tool('send_mail', {
+      mailbox_id: mailboxes[0].id,
+      to: ['noor@example.com'],
+      subject: 'Smoke',
+      text: words,
+    })
+    assert(asked.status === 'waiting', `the mail is ${asked.status}`)
+    await dialogSays(words)
+    await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
+    await page.click('[role="dialog"] [type="submit"]')
+    await dialogGone()
+    const { status } = await agent.tool('check_request', { request_id: asked.id })
+    assert(status === 'done', `the request is ${status}`)
+    const { messages } = await agent.tool('list_mail', { folder: 'sent' })
+    assert(messages[0]?.subject === 'Smoke', 'the mail is not with the sent mail')
+  })
+
+  await step('a mail rule and unsubscribing are shown first, with the focus on No', async () => {
+    const { messages } = await agent.tool('list_mail', { limit: 50 })
+    const letter = messages.find((m) => m.from.email === 'offers@lumen.example')
+    const rule = { when: { from: ['noor'] }, then: { move: 'trash' } }
+    for (const [tool, args, words] of [
+      ['save_mail_rule', { rule }, ['“noor”', 'Move to the trash', 'mails in the inbox now']],
+      ['unsubscribe_mail', { id: letter?.id }, ['Unsubscribe from Lumen Shop?', 'lumen.example']],
+    ]) {
+      const asked = await agent.tool(tool, args)
+      for (const w of words) await dialogSays(w)
+      await page.waitFor(
+        `document.activeElement?.closest('[role="dialog"]') && document.activeElement.innerText === 'No'`,
+      )
+      await page.click('[role="dialog"] button', 'No')
+      await dialogGone()
+      const { status } = await agent.tool('check_request', { request_id: asked.id })
+      assert(status === 'declined', `${tool} is ${status}`)
+    }
+  })
+
   await step('a message of the agent goes out after a yes, exactly as shown', async () => {
     const words = `agent ${text}`
     const sending = agent.tool('send_message', { chat_id: agent.chat.id, text: words })
     await dialogSays(words)
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] button', 'Send')
+    await dialogGone()
     agent.message = await sending
     assert(agent.message.text === words, `sent ${JSON.stringify(agent.message)}`)
   })
@@ -279,6 +403,7 @@ try {
     await dialogSays('Delete this message')
     await page.waitFor(`document.querySelector('[role="dialog"] [type="submit"]:not(:disabled)')`)
     await page.click('[role="dialog"] button', 'Not now')
+    await dialogGone()
     assert((await deleting).includes('said no'), `the answer was ${await deleting}`)
     const { deleted } = await agent.tool('get_message', { message_id: agent.message.id })
     assert(!deleted, 'it was deleted after a no')
@@ -302,11 +427,13 @@ try {
 
   await step('the same tools work as commands', async () => {
     const { command } = agent.setup
-    const out = execFileSync(command, ['cli', 'list-chats', '--limit', '3', '--compact'], {
-      encoding: 'utf8',
-      timeout: 30_000,
-    })
+    const run = (...args) => execFileSync(command, args, { encoding: 'utf8', timeout: 30_000 })
+    const out = run('cli', 'list-chats', '--limit', '3', '--compact')
     assert(JSON.parse(out).chats.length === 3, out.slice(0, 200))
+    const found = run('mail', 'search', '--folder', 'inbox', 'Invitation: Planning')
+    const id = /^[* ] (\S+)/m.exec(found)?.[1] ?? ''
+    const invite = run('mail', 'invite', id)
+    assert(/When +20\d\d-/.test(invite) && /Jonas/.test(invite), `${found}\n${invite}`)
   })
   agent?.stop()
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -9,7 +10,12 @@ import (
 )
 
 func (s *Server) listNetworks(http.ResponseWriter, *http.Request) (any, error) {
-	return s.Backend.Networks(), nil
+	networks := s.Backend.Networks()
+	if s.AlwaysOn {
+		// Snapchat runs in a window of the desktop app, and a server has none.
+		networks = slices.DeleteFunc(slices.Clone(networks), func(n model.Network) bool { return n.ID == "snapchat" })
+	}
+	return networks, nil
 }
 
 func (s *Server) listAccounts(_ http.ResponseWriter, r *http.Request) (any, error) {

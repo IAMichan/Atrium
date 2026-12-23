@@ -13,13 +13,18 @@ interface Input {
   name: string
 }
 
-export function checkFiles(files: unknown, core: CoreConnection | null): Input[] {
+/** `fits` says which addresses of the core are allowed; without it only the media of chats. */
+export function checkFiles(
+  files: unknown,
+  core: CoreConnection | null,
+  fits: (url: unknown, baseUrl: string) => boolean = isCoreMediaUrl,
+): Input[] {
   if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES) {
     throw new Error('Choose at least one file to save.')
   }
   if (!core) throw new Error('Atrium is still starting. Try again in a moment.')
   for (const file of files as Partial<Input>[]) {
-    if (!file || typeof file.name !== 'string' || !isCoreMediaUrl(file.url, core.baseUrl)) {
+    if (!file || typeof file.name !== 'string' || !fits(file.url, core.baseUrl)) {
       throw new Error('Atrium can only save its own media.')
     }
   }

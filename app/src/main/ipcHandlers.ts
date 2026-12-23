@@ -17,7 +17,10 @@ import { mt, setLanguage } from './lang'
 import { downloadGif, searchGifs } from './giphy'
 import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
-import { openPdf } from './pdf'
+import type { Mailto } from './mailto'
+import type { MailWeb } from './mailWeb'
+import { openFile } from './reader'
+import { openEvent } from './calendar'
 import { saveMedia } from './saveMedia'
 import { t3Files, t3Installed, t3Open, t3Threads } from './t3code'
 import { isSecretName, type Secrets } from './secrets'
@@ -35,6 +38,8 @@ export interface IpcDeps {
   desktop: DesktopSettingsStore
   secrets: Secrets
   updates: Updates
+  mailWeb: MailWeb
+  mailto: Mailto
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
   origins: string[]
 }
@@ -82,7 +87,7 @@ function isInFront(win: BrowserWindow | null): boolean {
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  const { core, windows, desktop, secrets, updates, origins } = deps
+  const { core, windows, desktop, secrets, updates, mailWeb, mailto, origins } = deps
 
   function handle<A extends unknown[], R>(
     channel: string,
@@ -199,7 +204,8 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),
   )
-  handle(IPC.openPdf, (_event, file: unknown) => openPdf(file, readyConnection(core)))
+  handle(IPC.openFile, (_event, file: unknown) => openFile(file, readyConnection(core)))
+  handle(IPC.openEvent, (_event, event: unknown) => openEvent(event))
   handle(IPC.t3Installed, () => t3Installed())
   handle(IPC.t3Threads, () => t3Threads())
   handle(IPC.t3Files, (_event, files: unknown) => t3Files(files, readyConnection(core)))
@@ -215,6 +221,31 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.checkForUpdate, () => updates.check())
   handle(IPC.installUpdate, () => updates.installNow())
   handle(IPC.openUpdateDownload, () => updates.openDownload())
+
+  // The mailboxes are part of the main window; MailWeb checks every argument itself.
+  const fromMain = (event: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+    event.sender === windows.mainWindow?.webContents
+  const handleMain = <A extends unknown[], R>(channel: string, fn: (...args: A) => R): void =>
+    handle(channel, (event, ...args: A) => {
+      if (!fromMain(event)) throw new Error('Untrusted sender')
+      return fn(...args)
+    })
+  const listenMain = <A extends unknown[]>(channel: string, fn: (...args: A) => void): void =>
+    listen(channel, (event, ...args: A) => {
+      if (fromMain(event)) fn(...args)
+    })
+  handleMain(IPC.mailWebSync, (boxes: unknown, settings: unknown) => mailWeb.sync(boxes, settings))
+  listenMain(IPC.mailWebShow, (id: unknown, bounds: unknown) => mailWeb.show(id, bounds))
+  listenMain(IPC.mailWebHide, () => mailWeb.hide())
+  listenMain(IPC.mailWebAction, (id: unknown, action: unknown) => mailWeb.action(id, action))
+  listenMain(IPC.mailWebOpen, (id: unknown, key: unknown) => mailWeb.open(id, key))
+  listenMain(IPC.mailWebCheck, () => mailWeb.checkNow())
+  handleMain(IPC.mailWebSignOut, (id: unknown) => mailWeb.signOut(id))
+  handleMain(IPC.mailWebRun, (job: unknown) => mailWeb.run(job))
+  handleMain(IPC.mailtoDefault, (choose: unknown) => mailto.asDefault(choose === true))
+  listen(IPC.mailto, (event) => {
+    if (fromMain(event)) mailto.listens(event.sender)
+  })
 
   core.onStatus((status) => windows.broadcast(IPC.coreStatus, status))
   nativeTheme.on('updated', () => windows.updateChrome())

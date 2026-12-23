@@ -7,13 +7,16 @@ import { useNetwork } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import { td } from '@/lib/i18n'
 import { accountLevel, accountStatusText } from '@/lib/health'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { hasSpaces } from '../dialogs/SpacesDialog'
+import { MailSettings } from '../mail/MailSettings'
 import { AgentSettings } from './Agents'
 import { Group, Problem, Switch } from './kit'
 
 export function AccountsSettings() {
   const accounts = useStore((s) => s.accounts)
+  const hosted = useStore((s) => s.health?.always_on)
   const mirror = useStore((s) => s.prefs.mirror)
   const list = useMemo(
     () => Object.values(accounts).sort((a, b) => a.network.localeCompare(b.network)),
@@ -26,7 +29,11 @@ export function AccountsSettings() {
           <div className="srow stacked">
             <div className="srow-text">
               <b>No accounts yet</b>
-              <span>Connect WhatsApp, Telegram and more. Your chats stay on this computer.</span>
+              <span>
+                {hosted
+                  ? 'Connect WhatsApp, Telegram and more. Your chats are kept on your always-on Atrium.'
+                  : 'Connect WhatsApp, Telegram and more. Your chats stay on this computer.'}
+              </span>
             </div>
           </div>
         ) : (
@@ -41,16 +48,19 @@ export function AccountsSettings() {
           >
             <Plus size={15} aria-hidden="true" /> Add account
           </button>
-          <button
-            className="btn quiet"
-            type="button"
-            id="s-move-accounts"
-            onClick={() => useStore.getState().setView('move-accounts')}
-          >
-            Bring accounts over from another app
-          </button>
+          {!isWebVersion && (
+            <button
+              className="btn quiet"
+              type="button"
+              id="s-move-accounts"
+              onClick={() => useStore.getState().setView('move-accounts')}
+            >
+              Bring accounts over from another app
+            </button>
+          )}
         </div>
       </Group>
+      {!isWebVersion && <MailSettings />}
       <Group title="On the network itself">
         <Switch
           id="mirror"
@@ -60,7 +70,7 @@ export function AccountsSettings() {
           onChange={(v) => useStore.getState().setPref('mirror', v)}
         />
       </Group>
-      <AgentSettings />
+      {!isWebVersion && <AgentSettings />}
     </>
   )
 }
@@ -68,6 +78,7 @@ export function AccountsSettings() {
 function AccountRow({ account }: { account: Account }) {
   const { name } = useNetwork(account.network)
   const now = useNow()
+  const hosted = useStore((s) => s.health?.always_on)
   const chatCount = useStore((s) => {
     let n = 0
     for (const c of Object.values(s.chats)) if (c.account_id === account.id) n += 1
@@ -197,25 +208,29 @@ function AccountRow({ account }: { account: Account }) {
               {busy ? 'Connecting…' : 'Reconnect'}
             </button>
           ))}
-        <button
-          type="button"
-          className="btn quiet"
-          onClick={() =>
-            useStore.getState().openDialog({
-              type: 'confirm',
-              title: `Remove this ${name} account?`,
-              text: `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
-              action: 'Remove account',
-              danger: true,
-              run: async () => {
-                await useStore.getState().removeAccount(account.id)
-                useStore.getState().showToast(`Removed ${title}`)
-              },
-            })
-          }
-        >
-          Remove
-        </button>
+        {(!isWebVersion || hosted) && (
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() =>
+              useStore.getState().openDialog({
+                type: 'confirm',
+                title: `Remove this ${name} account?`,
+                text: hosted
+                  ? `Your always-on Atrium signs out and deletes this account’s chats, so they are gone on all your computers and in the browser. Your messages stay on ${name} itself.`
+                  : `Atrium signs out and deletes this account’s chats from this computer. Your messages stay on ${name} itself.`,
+                action: 'Remove account',
+                danger: true,
+                run: async () => {
+                  await useStore.getState().removeAccount(account.id)
+                  useStore.getState().showToast(`Removed ${title}`)
+                },
+              })
+            }
+          >
+            Remove
+          </button>
+        )}
       </div>
     </div>
   )

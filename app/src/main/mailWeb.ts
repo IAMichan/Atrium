@@ -1,0 +1,656 @@
+import { BrowserWindow, WebContentsView, net } from 'electron'
+import type {
+  MailWebBounds,
+  MailWebBox,
+  MailWebDoubt,
+  MailWebRecent,
+  MailWebSettings,
+  MailWebState,
+} from '../shared/ipc'
+import { MailJob, type JobPage } from './mailWebJobs'
+import { MailPage, wait } from './mailWebPage'
+import {
+  clearMailSession,
+  guardHelper,
+  guardUserPage,
+  mailSession,
+  pagePreferences,
+  removeLeftSessions,
+  renewMailProxies,
+} from './mailWebSession'
+import {
+  isMailId,
+  parseBoxes,
+  parseJob,
+  parseMailBounds,
+  parseMailSettings,
+} from './util/mailWebArgs'
+import { pagesToEnd } from './util/mailWebPool'
+import {
+  inboxTabs,
+  parseRow,
+  readFacts,
+  showsInbox,
+  tabsOf,
+  type PageFacts,
+  type RawRow,
+} from './util/mailWebRead'
+import { isAdvertisement, messageUrl, signInUrl, viewBounds } from './util/mailWebUrls'
+
+/** How often to look at a page: while it opens, on the screen, and awake but out of sight. */
+const LOOK_MS = { loading: 600, visible: 4000, hidden: 20_000 }
+/** A page on its way to the mail passes a sign-in page; one that stays there wants a person. */
+const AWAY_MS = 4000
+/** A page that shows no mail after this long is shown as it is. */
+const OPEN_MS = 45_000
+const FIRST_CHECK_MS = 10_000
+const CHECK_PAGE_MS = 40_000
+/** How much of the inbox is read, and how long that may take on top of the check. */
+const RECENT = 30
+const RECENT_MS = 25_000
+/** The core waits 60 s for a job. Later than that nobody hears the answer, so nothing may start. */
+const JOB_MS = 55_000
+/** One job often follows another, so the page of a job stays for a moment. */
+const LINGER_MS = 45_000
+/** Outlook can hold a mail back for 10 s after Send, and needs its page for that. */
+const AFTER_SEND_MS = 12_000
+const HELPER_SIZE = { width: 1280, height: 900 }
+const HELPER_FPS = 8
+
+interface Awake {
+  box: MailWebBox
+  view: WebContentsView
+  page: MailPage
+  windows: Set<BrowserWindow>
+  lastUsed: number
+  openedAt: number
+  awaySince: number
+  sentToSignIn: boolean
+  composing: boolean
+  timer: NodeJS.Timeout | null
+  /** What the list was at the last look, and what was told of it. */
+  list: string
+  told: string
+  /** Which tabs were selected when the page first had these. */
+  tabs: Map<string, string>
+}
+
+interface Helper extends JobPage {
+  box: MailWebBox
+  win: BrowserWindow
+  timer: NodeJS.Timeout | null
+  /** A mail may still be on its way out until then. */
+  restUntil: number
+}
+
+/** A new name is no reason to open the page again. */
+const samePage = (a: MailWebBox | undefined, b: MailWebBox): boolean =>
+  a?.id === b.id && a.url === b.url && a.session === b.session
+
+export interface MailWebOptions {
+  mainWindow: () => BrowserWindow | null
+  changed: (state: MailWebState) => void
+  recent: (list: MailWebRecent) => void
+}
+
+/**
+ * The mailboxes that run in the web page of their provider. At most `awake` of them have a page,
+ * and next to those there is at most one hidden page, for a job or to look for new mail. That one
+ * is separate so that it never touches what a person is looking at or writing.
+ */
+export class MailWeb {
+  private boxes = new Map<string, MailWebBox>()
+  private settings: MailWebSettings = { awake: 1, checkMinutes: 0 }
+  private readonly states = new Map<string, MailWebState>()
+  private readonly awake = new Map<string, Awake>()
+  private readonly opening = new Set<string>()
+  private readonly ending = new Set<Promise<void>>()
+  private visible: { id: string; bounds: MailWebBounds } | null = null
+  private helper: Helper | null = null
+  private helperQueue: Promise<unknown> = Promise.resolve()
+  private jobsWaiting = 0
+  private readonly jobs = new Map<string, Promise<unknown>>()
+  /** The message with which the page of a mailbox opens. */
+  private readonly startAt = new Map<string, string>()
+  private checkTimer: NodeJS.Timeout | null = null
+  private started = false
+  private checking = false
+  private readonly watched = new WeakSet<BrowserWindow>()
+
+  constructor(private readonly options: MailWebOptions) {}
+
+  async sync(rawBoxes: unknown, rawSettings: unknown): Promise<void> {
+    const boxes = parseBoxes(rawBoxes)
+    const settings = parseMailSettings(rawSettings)
+    if (!boxes || !settings) throw new Error('Invalid mailboxes')
+
+    const before = this.boxes
+    this.boxes = new Map(boxes.map((box) => [box.id, box]))
+    const checksChanged = settings.checkMinutes !== this.settings.checkMinutes
+    this.settings = settings
+
+    for (const old of before.values()) {
+      const now = this.boxes.get(old.id)
+      if (now && samePage(now, old)) {
+        const page = this.awake.get(old.id)
+        if (page) page.box = now
+        continue
+      }
+      this.sleep(old.id)
+      if (this.helper?.box.id === old.id) this.endHelper()
+      this.states.delete(old.id)
+      if (this.visible?.id !== old.id) continue
+      if (now) void this.wake(now)
+      else this.visible = null
+    }
+    const used = new Set(boxes.map((box) => box.session))
+    const gone = new Set([...before.values()].map((b) => b.session).filter((s) => !used.has(s)))
+    for (const id of gone) await clearMailSession(id).catch(() => undefined)
+    // An empty list can also mean that the core has not answered yet: then keep every sign-in.
+    if (!this.started && boxes.length > 0) {
+      this.started = true
+      await removeLeftSessions([...used])
+    }
+
+    this.makeRoom()
+    // The window may have loaded again: tell it everything.
+    for (const box of boxes) this.options.changed(this.state(box.id))
+    if (checksChanged) this.planCheck(FIRST_CHECK_MS)
+  }
+
+  show(id: unknown, rawBounds: unknown): void {
+    const bounds = parseMailBounds(rawBounds)
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    if (!box || !bounds) return
+    const again = this.visible?.id === box.id
+    if (!again) this.hide()
+    this.visible = { id: box.id, bounds }
+    const page = this.awake.get(box.id)
+    if (page) this.place(page)
+    // A page that failed opens again when someone comes back to it, not on every new size.
+    else if (!again || this.state(box.id).status !== 'failed') void this.wake(box)
+  }
+
+  hide(): void {
+    const page = this.visible && this.awake.get(this.visible.id)
+    this.visible = null
+    if (page) {
+      page.lastUsed = Date.now()
+      this.takeOut(page)
+    }
+    this.makeRoom()
+  }
+
+  action(id: unknown, action: unknown): void {
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    if (!box) return
+    const page = this.awake.get(box.id)
+    if (!page) {
+      if (this.visible?.id === box.id && (action === 'reload' || action === 'home')) {
+        void this.wake(box)
+      }
+      return
+    }
+    const { contents } = page.page
+    if (action === 'reload') contents.reload()
+    else if (action === 'home') page.page.go(box.url)
+    else if (action === 'back' && contents.navigationHistory.canGoBack()) {
+      contents.navigationHistory.goBack()
+    } else return
+    this.look(page, LOOK_MS.loading)
+  }
+
+  /** Opens a message in the page that the person sees next. */
+  open(id: unknown, key: unknown): void {
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    if (!box || typeof key !== 'string' || !key || key.length > 2048) return
+    const page = this.awake.get(box.id)
+    const url = messageUrl(box, key, page?.page.url)
+    if (!page) {
+      if (url) this.startAt.set(box.id, url)
+      return
+    }
+    // Never away from a mail that somebody is writing.
+    if (page.composing) return
+    void (async () => {
+      const pressed =
+        page.page.kind !== 'gmail' && (await page.page.call<boolean>('open', page.page.kind, key))
+      if (!pressed && url && this.awake.get(box.id) === page && !page.composing) page.page.go(url)
+    })()
+  }
+
+  /** Looks in all mailboxes now, for a person who asks. */
+  checkNow(): void {
+    if (this.checking) return
+    this.planCheck(0, true)
+    for (const page of this.awake.values()) {
+      page.told = ''
+      this.look(page, 300)
+    }
+  }
+
+  async signOut(id: unknown): Promise<void> {
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    if (!box) throw new Error('That mailbox is not in Atrium any more.')
+    const shared = [...this.boxes.values()].filter((other) => other.session === box.session)
+    for (const other of shared) {
+      this.sleep(other.id)
+      if (this.helper?.box.id === other.id) this.endHelper()
+    }
+    await clearMailSession(box.session)
+    for (const other of shared) this.set(other.id, { status: 'signed_out', unread: null })
+    const shown = shared.find((other) => other.id === this.visible?.id)
+    if (shown) await this.wake(shown)
+  }
+
+  /** Does one job. The same job again gives the same answer: it is never done twice. */
+  run(raw: unknown): Promise<unknown> {
+    const job = parseJob(raw)
+    if (!job) return Promise.reject(new Error('Atrium cannot do this in a web mailbox.'))
+    const box = this.boxes.get(job.mailbox_id)
+    if (!box) return Promise.reject(new Error('That mailbox is not in Atrium any more.'))
+    const known = this.jobs.get(job.id)
+    if (known) return known
+
+    const until = Date.now() + JOB_MS
+    this.jobsWaiting += 1
+    const answer = this.inTurn(async () => {
+      this.jobsWaiting -= 1
+      if (!this.boxes.has(box.id)) throw new Error('That mailbox is not in Atrium any more.')
+      const rest = (this.helper?.restUntil ?? 0) - Date.now()
+      if (rest > 0) await wait(rest)
+      if (Date.now() > until - 5000) {
+        throw new Error('Atrium was busy with other mail. Nothing was done; try again in a moment.')
+      }
+      const helper = await this.openHelper(box)
+      helper.pressedSend = false
+      let ok = false
+      try {
+        const result = await new MailJob(box, helper, until).run(job)
+        ok = true
+        return result
+      } catch (error) {
+        // An error loses everything but its text on the way to the window, and this must not get lost.
+        if (!helper.pressedSend) throw error
+        const message = error instanceof Error ? error.message : String(error)
+        return { maybeSent: true, error: message } satisfies MailWebDoubt
+      } finally {
+        this.restHelper(helper, ok)
+      }
+    })
+    this.jobs.set(job.id, answer)
+    if (this.jobs.size > 200) this.jobs.delete(this.jobs.keys().next().value ?? '')
+    return answer
+  }
+
+  /** The proxy changed: pages that are open would keep using the old one. */
+  proxyChanged(): void {
+    void renewMailProxies()
+  }
+
+  /** Ends every page; the sign-ins stay. */
+  stop(): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer)
+    this.checkTimer = null
+    this.endHelper()
+    for (const id of [...this.awake.keys()]) this.sleep(id)
+    this.visible = null
+  }
+
+  private state(id: string): MailWebState {
+    return this.states.get(id) ?? { id, status: 'asleep', unread: null }
+  }
+
+  private set(id: string, next: Partial<MailWebState>): void {
+    if (!this.boxes.has(id)) return
+    const old = this.state(id)
+    const state = { ...old, ...next }
+    if (this.states.has(id) && state.status === old.status && state.unread === old.unread) return
+    this.states.set(id, state)
+    this.options.changed(state)
+  }
+
+  // The pages a person uses.
+
+  private async wake(box: MailWebBox): Promise<void> {
+    if (this.awake.has(box.id) || this.opening.has(box.id)) return
+    const wanted = (): boolean =>
+      samePage(this.boxes.get(box.id), box) && this.visible?.id === box.id
+    this.opening.add(box.id)
+    let ses
+    try {
+      ses = await mailSession(box.session)
+      // Someone may have gone on to another mailbox in the meantime.
+      if (!wanted()) return
+      this.makeRoom(1)
+      // First out, then in: also for a moment there is no page too many.
+      await Promise.race([Promise.all(this.ending), wait(1000)])
+    } finally {
+      this.opening.delete(box.id)
+    }
+    if (!wanted()) return
+
+    const view = new WebContentsView({ webPreferences: pagePreferences(ses) })
+    view.setBackgroundColor('#ffffff')
+    const contents = view.webContents
+    const page: Awake = {
+      box,
+      view,
+      page: new MailPage(contents, box),
+      windows: new Set(),
+      lastUsed: Date.now(),
+      openedAt: Date.now(),
+      awaySince: 0,
+      sentToSignIn: false,
+      composing: false,
+      timer: null,
+      list: '',
+      told: '',
+      tabs: new Map(),
+    }
+    this.awake.set(box.id, page)
+    guardUserPage(contents, box, page.windows, () => this.visible?.id === box.id)
+    contents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return
+      const key = input.key.toLowerCase()
+      const history = contents.navigationHistory
+      if (key === 'f5' || ((input.control || input.meta) && !input.alt && key === 'r')) {
+        contents.reload()
+      } else if (input.alt && key === 'arrowleft' && history.canGoBack()) history.goBack()
+      else return
+      event.preventDefault()
+    })
+    const soon = (): void => this.look(page, 300)
+    contents.on('page-title-updated', soon)
+    contents.on('did-navigate', soon)
+    contents.on('did-navigate-in-page', soon)
+    contents.on('did-fail-load', soon)
+    contents.on('render-process-gone', soon)
+    this.set(box.id, { status: 'loading' })
+    page.page.go(this.startAt.get(box.id) ?? box.url)
+    this.startAt.delete(box.id)
+    this.place(page)
+    this.look(page, LOOK_MS.loading)
+  }
+
+  private place(page: Awake): void {
+    const win = this.options.mainWindow()
+    if (!win || !this.visible) return
+    this.watch(win)
+    page.lastUsed = Date.now()
+    const [width = 0, height = 0] = win.getContentSize()
+    const zoom = win.webContents.getZoomFactor()
+    page.view.setBounds(viewBounds(this.visible.bounds, zoom, { width, height }))
+    if (!win.contentView.children.includes(page.view)) {
+      win.contentView.addChildView(page.view)
+      this.look(page, LOOK_MS.loading)
+    }
+  }
+
+  /** Out of the window Chromium treats the page as hidden, and slows it down. */
+  private takeOut(page: Awake): void {
+    const win = this.options.mainWindow()
+    if (win?.contentView.children.includes(page.view)) win.contentView.removeChildView(page.view)
+  }
+
+  private watch(win: BrowserWindow): void {
+    if (this.watched.has(win)) return
+    this.watched.add(win)
+    win.on('closed', () => this.stop())
+    // The window loads again: it asks for the page when it has drawn its place.
+    win.webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) this.hide()
+    })
+  }
+
+  private makeRoom(room = 0): void {
+    const pages = [...this.awake.values()].map((page) => ({
+      id: page.box.id,
+      lastUsed: page.lastUsed,
+      visible: page.box.id === this.visible?.id,
+      busy: page.composing || page.windows.size > 0,
+    }))
+    for (const id of pagesToEnd(pages, this.settings.awake, room)) this.sleep(id)
+  }
+
+  private sleep(id: string, status: MailWebState['status'] = 'asleep'): void {
+    const page = this.awake.get(id)
+    if (!page) return
+    this.awake.delete(id)
+    if (page.timer) clearTimeout(page.timer)
+    for (const win of page.windows) win.destroy()
+    this.takeOut(page)
+    const { webContents } = page.view
+    if (!webContents.isDestroyed()) {
+      const ended = new Promise<void>((resolve) => webContents.once('destroyed', () => resolve()))
+      this.ending.add(ended)
+      void ended.then(() => this.ending.delete(ended))
+      webContents.close()
+    }
+    const signedOut = this.state(id).status === 'signed_out'
+    this.set(id, { status: status === 'asleep' && signedOut ? 'signed_out' : status })
+  }
+
+  private look(page: Awake, ms: number): void {
+    if (page.timer) clearTimeout(page.timer)
+    page.timer = setTimeout(() => {
+      page.timer = null
+      void this.observe(page)
+    }, ms)
+  }
+
+  private async observe(page: Awake): Promise<void> {
+    const { box } = page
+    const here = (): boolean => this.awake.get(box.id) === page
+    const facts = await page.page.facts()
+    if (!here()) return
+    if (!page.page.alive) {
+      // Its place in the window goes back to Atrium, which can say what is wrong.
+      this.sleep(box.id, 'failed')
+      return
+    }
+    if (page.timer) return
+    if (facts) {
+      page.composing = facts.composing
+      const { status: read, unread } = readFacts(box, facts)
+      let status = read
+      if (status !== 'elsewhere' || page.page.contents.isLoading()) page.awaySince = 0
+      else page.awaySince ||= Date.now()
+      if (status === 'elsewhere') {
+        const address = signInUrl(box)
+        if (address && !page.sentToSignIn && isAdvertisement(facts.url)) {
+          page.sentToSignIn = true
+          page.page.go(address)
+        }
+        const stays = page.awaySince > 0 && Date.now() - page.awaySince > AWAY_MS
+        status = stays ? 'signed_out' : 'loading'
+      }
+      if (status === 'loading' && Date.now() - page.openedAt > OPEN_MS) status = 'ready'
+      // No number in a page that is still opening says nothing about the one of before.
+      this.set(box.id, status === 'loading' ? { status } : { status, unread })
+      if (status === 'ready') {
+        this.signedIn(box)
+        await this.readList(page, facts)
+        if (!here() || page.timer) return
+      }
+    }
+    const loading = this.state(box.id).status === 'loading'
+    const visible = this.visible?.id === box.id
+    this.look(page, loading ? LOOK_MS.loading : visible ? LOOK_MS.visible : LOOK_MS.hidden)
+  }
+
+  /** Passes on the start of the inbox while that is on the screen. */
+  private async readList(page: Awake, facts: PageFacts): Promise<void> {
+    if (facts.composing || !showsInbox(page.box, facts)) return
+    const parts = inboxTabs(facts)
+    if (!parts) {
+      // Perhaps parts of the inbox in a language that Atrium does not know: then only the first one,
+      // or mail would seem to come and go with every click.
+      const { all, selected } = tabsOf(facts)
+      if (!page.tabs.has(all)) page.tabs.set(all, selected)
+      if (page.tabs.get(all) !== selected) return
+    }
+    const [top, raw] = await Promise.all([
+      page.page.call<boolean>('atTop', page.page.kind),
+      page.page.call<RawRow[]>('rows', page.page.kind),
+    ])
+    if (!top || !raw || raw.length === 0) return
+    const messages = raw.map((row) => parseRow(row, facts.lang))
+    const tab = parts?.selected ?? ''
+    const list = JSON.stringify([tab, messages])
+    // The rows change a moment after the tab does, so a list counts when it is still the same.
+    const settled = page.list === list
+    page.list = list
+    if (!settled || page.told === list) return
+    page.told = list
+    this.options.recent({ id: page.box.id, tab, complete: false, messages })
+  }
+
+  /** Shared mailboxes use the same sign-in, so new mail can be looked for there again. */
+  private signedIn(box: MailWebBox): void {
+    for (const other of this.boxes.values()) {
+      if (other.session !== box.session || this.awake.has(other.id)) continue
+      if (this.state(other.id).status === 'signed_out') this.set(other.id, { status: 'asleep' })
+    }
+  }
+
+  // The one hidden page.
+
+  private inTurn<T>(task: () => Promise<T>): Promise<T> {
+    const turn = this.helperQueue.then(task, task)
+    this.helperQueue = turn.catch(() => undefined)
+    return turn
+  }
+
+  private async openHelper(box: MailWebBox): Promise<Helper> {
+    const old = this.helper
+    if (old && samePage(old.box, box) && old.page.alive) {
+      if (old.timer) clearTimeout(old.timer)
+      old.win.webContents.setBackgroundThrottling(false)
+      return old
+    }
+    this.endHelper()
+    const ses = await mailSession(box.session)
+    // Drawn off the screen: a page that draws nothing at all does not fill its list. No pictures,
+    // which is lighter and tells no sender that a mail was read.
+    const win = new BrowserWindow({
+      show: false,
+      ...HELPER_SIZE,
+      webPreferences: {
+        ...pagePreferences(ses),
+        offscreen: true,
+        backgroundThrottling: false,
+        images: false,
+        spellcheck: false,
+      },
+    })
+    win.webContents.setFrameRate(HELPER_FPS)
+    win.webContents.setAudioMuted(true)
+    guardHelper(win.webContents)
+    const page = new MailPage(win.webContents, box)
+    this.helper = { box, win, page, at: 'new', timer: null, pressedSend: false, restUntil: 0 }
+    return this.helper
+  }
+
+  private restHelper(helper: Helper, ok: boolean): void {
+    if (this.helper !== helper) return
+    if (helper.pressedSend) helper.restUntil = Date.now() + AFTER_SEND_MS
+    else if (!ok || !helper.page.alive) {
+      this.endHelper()
+      return
+    }
+    if (!helper.win.isDestroyed()) helper.win.webContents.setBackgroundThrottling(true)
+    helper.timer = setTimeout(() => {
+      if (this.helper === helper) this.endHelper()
+    }, LINGER_MS)
+  }
+
+  private endHelper(): void {
+    const helper = this.helper
+    this.helper = null
+    if (helper?.timer) clearTimeout(helper.timer)
+    if (helper && !helper.win.isDestroyed()) helper.win.destroy()
+  }
+
+  // Looking for new mail in mailboxes without a page.
+
+  private planCheck(ms: number, asked = false): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer)
+    this.checkTimer = null
+    if (this.settings.checkMinutes <= 0 && !asked) return
+    this.checkTimer = setTimeout(() => {
+      this.checking = true
+      void this.checkAll().finally(() => {
+        this.checking = false
+        // Stopped, or planned anew, while it was busy.
+        if (this.checkTimer) this.planCheck(this.settings.checkMinutes * 60_000)
+      })
+    }, ms)
+  }
+
+  private async checkAll(): Promise<void> {
+    for (const { id } of [...this.boxes.values()]) {
+      if (!net.isOnline() || !this.checkTimer) return
+      // Jobs go first; the same mailbox gets its turn after them.
+      for (let left = 5; left > 0; left -= 1) {
+        while (this.jobsWaiting > 0) await wait(500)
+        if (await this.inTurn(() => this.check(id))) break
+      }
+    }
+  }
+
+  /** False when a job came in between. */
+  private async check(id: string): Promise<boolean> {
+    const box = this.boxes.get(id)
+    // Nobody can sign in here, so a mailbox that is signed out waits for a person.
+    if (!box || this.awake.has(id) || this.state(id).status === 'signed_out') return true
+    if (this.helper && this.helper.restUntil > Date.now()) await wait(AFTER_SEND_MS)
+    this.endHelper()
+    const helper = await this.openHelper(box)
+    const { page } = helper
+    page.go(box.url)
+    const until = Date.now() + CHECK_PAGE_MS
+    let away = 0
+    let readySince = 0
+    try {
+      const found = await page.poll(async () => {
+        if (this.jobsWaiting > 0) return 'interrupted'
+        const facts = await page.facts()
+        if (!facts) return null
+        const { status, unread } = readFacts(box, facts)
+        if (status !== 'elsewhere' || page.contents.isLoading()) away = 0
+        else away ||= Date.now()
+        if (status === 'signed_out' || (away && Date.now() - away > AWAY_MS)) {
+          return { status: 'signed_out' as const, unread: null }
+        }
+        if (status !== 'ready') return null
+        readySince ||= Date.now()
+        // The number can come a moment after the folders.
+        const settled = Date.now() - readySince > (unread ? 0 : 2000)
+        return settled ? { status: 'asleep' as const, unread } : null
+      }, until)
+      if (found === 'interrupted') return false
+      // Someone may have opened it meanwhile; then its own page knows better.
+      if (found && !this.awake.has(id)) this.set(id, found)
+      if (found?.status === 'asleep') {
+        helper.at = 'inbox'
+        let reading = true
+        const jobComes = async (): Promise<null> => {
+          while (reading && this.jobsWaiting === 0) await wait(200)
+          return null
+        }
+        const parts = await Promise.race([
+          new MailJob(box, helper, Date.now() + RECENT_MS).recent(RECENT).catch(() => []),
+          jobComes(),
+        ])
+        reading = false
+        if (!parts) return false
+        if (!this.boxes.has(id)) return true
+        for (const part of parts) this.options.recent({ id, ...part })
+      }
+      return true
+    } finally {
+      this.endHelper()
+    }
+  }
+}

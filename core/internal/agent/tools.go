@@ -20,6 +20,8 @@ type tool struct {
 	title string
 	help  string
 	level Level
+	// mail is what the person has to allow for mail, on top of level; empty is nothing.
+	mail string
 	// reads only looks. public can be noticed by other people. destroys cannot be undone.
 	reads, public, destroys bool
 	// detail keeps what a chat can do in the answer, exact leaves the answer as it is.
@@ -49,7 +51,7 @@ func (t tool) do(ctx context.Context, c *client, raw json.RawMessage) (any, erro
 	return shape(out, t.detail), nil
 }
 
-var tools = slices.Concat(accountTools, readTools, sendTools, organizeTools, groupTools, appTools)
+var tools = slices.Concat(accountTools, readTools, sendTools, organizeTools, groupTools, mailTools, mailToolsExtra, appTools)
 
 func findTool(name string) (tool, bool) {
 	i := slices.IndexFunc(tools, func(t tool) bool { return t.name == name })

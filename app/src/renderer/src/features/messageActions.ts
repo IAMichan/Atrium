@@ -1,0 +1,145 @@
+import {
+  AlarmClock,
+  Bookmark,
+  Copy,
+  Forward,
+  ListChecks,
+  MessagesSquare,
+  Pencil,
+  Reply,
+  SmilePlus,
+  SquareTerminal,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
+import type { ChatCapabilities, Message } from '@/api/types'
+import type { HotkeyId } from '@/lib/hotkeys'
+import type { MessageAction } from '@/lib/quick'
+import { useStore } from '@/store'
+import { quickT3 } from './t3Actions'
+import { isViewOnce } from './thread-parts/ViewOnce'
+
+export const isSettled = (m: Message): boolean => m.status !== 'pending' && m.status !== 'failed'
+
+/** How an action looks and which key does it; the same on the buttons, in the menu and in Settings. */
+export const MESSAGE_META: Record<
+  MessageAction,
+  { label: string; icon: LucideIcon; hotkey?: HotkeyId }
+> = {
+  react: { label: 'React', icon: SmilePlus, hotkey: 'msgReact' },
+  reply: { label: 'Reply', icon: Reply, hotkey: 'reply' },
+  thread: { label: 'Reply in thread', icon: MessagesSquare, hotkey: 'msgThread' },
+  forward: { label: 'Forward', icon: Forward, hotkey: 'msgForward' },
+  copy: { label: 'Copy text', icon: Copy, hotkey: 'msgCopy' },
+  bookmark: { label: 'Bookmark', icon: Bookmark, hotkey: 'msgBookmark' },
+  remind: { label: 'Remind me', icon: AlarmClock, hotkey: 'msgRemind' },
+  edit: { label: 'Edit', icon: Pencil, hotkey: 'msgEdit' },
+  select: { label: 'Select', icon: ListChecks, hotkey: 'msgSelect' },
+  delete: { label: 'Delete', icon: Trash2, hotkey: 'msgDelete' },
+  t3: { label: 'Send to T3 Code', icon: SquareTerminal },
+}
+
+/** Whether the network and the state of the message allow it. */
+export function allows(
+  m: Message,
+  action: MessageAction,
+  caps: ChatCapabilities | undefined,
+  where: { panel?: boolean; t3?: boolean } = {},
+): boolean {
+  if (m.deleted || !isSettled(m)) return false
+  const me = m.sender.is_me
+  const once = isViewOnce(m)
+  const hasText = m.text !== '' && !once
+  switch (action) {
+    case 'react':
+      return !!caps?.react
+    case 'reply':
+      return !!caps?.reply
+    case 'thread':
+      return !!caps?.threads && !where.panel
+    case 'forward':
+      return !m.poll && !once
+    case 'copy':
+      return hasText
+    case 'bookmark':
+    case 'remind':
+      return true
+    case 'edit':
+      return me && !!caps?.edit && hasText && !m.poll
+    case 'select':
+      return !where.panel && !once
+    case 'delete':
+      return me && !!caps?.delete
+    case 't3':
+      return !!where.t3 && !once
+  }
+}
+
+export function copyText(text: string): void {
+  const { showToast } = useStore.getState()
+  navigator.clipboard.writeText(text).then(
+    () => showToast('Copied'),
+    () => showToast('Could not copy', { tone: 'error' }),
+  )
+}
+
+export function confirmDeleteMessage(message: Message): void {
+  useStore.getState().openDialog({
+    type: 'confirm',
+    title: 'Delete this message?',
+    text: 'It is removed for everyone in this chat. This cannot be undone.',
+    action: 'Delete',
+    danger: true,
+    run: () => useStore.getState().deleteMessage(message),
+  })
+}
+
+/** Everything but the picker and selecting, which belong to the row on the screen. */
+export function runAction(
+  message: Message,
+  action: Exclude<MessageAction, 'react' | 'select'>,
+  options: { onReply?: (message: Message) => void; selection?: string } = {},
+): void {
+  const s = useStore.getState()
+  switch (action) {
+    case 'reply':
+      return options.onReply ? options.onReply(message) : s.setReplyTo(message)
+    case 'thread':
+      return s.setSide({ type: 'thread', root: message })
+    case 'forward':
+      return s.openDialog({ type: 'forward', message })
+    case 'copy':
+      return copyText(options.selection || message.text)
+    case 'bookmark':
+      return void s.toggleBookmark(message)
+    case 'remind':
+      return s.openDialog({ type: 'remind', message })
+    case 'edit':
+      return s.setEditing(message)
+    case 'delete':
+      return confirmDeleteMessage(message)
+    case 't3':
+      return void quickT3(message, options.selection)
+  }
+}
+
+/** What a key asks of a row: an action, or the reaction with this number. */
+export interface RowRequest {
+  action: MessageAction | 'like'
+  emoji?: number
+}
+export const ROW_EVENT = 'atrium:act'
+
+/** The message a key is about: its menu is open, it has the focus, or the mouse is on it. */
+export function pointedRow(): HTMLElement | null {
+  const focused = document.activeElement?.closest<HTMLElement>('.msg[data-message]')
+  return (
+    document.querySelector<HTMLElement>('.msg.menu-open[data-message]') ??
+    focused ??
+    document.querySelector<HTMLElement>('.msg[data-message]:hover')
+  )
+}
+
+export function askRow(request: RowRequest): void {
+  pointedRow()?.dispatchEvent(new CustomEvent<RowRequest>(ROW_EVENT, { detail: request }))
+}

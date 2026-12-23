@@ -1,16 +1,20 @@
 import { AccountTag } from '@/components/AccountTag'
 import { viaName } from '@/lib/accounts'
 import {
+  Bold,
   Check,
   ChevronDown,
+  Code,
   CalendarClock,
   Image as ImageIcon,
+  Italic,
   MapPin,
   Mic,
   Paperclip,
   Plus,
   SendHorizontal,
   Smile,
+  Strikethrough,
   Vote,
   X,
 } from 'lucide-react'
@@ -29,8 +33,10 @@ import { Popover } from '@/components/Popover'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { loadEmoji, shortcodesFor, type EmojiData } from '@/lib/emoji'
 import { imageSize } from '@/lib/files'
-import { comboOf, keysOf } from '@/lib/hotkeys'
+import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
+import { completeSmiley } from '@/lib/quick'
 import { openedByKeyboard } from '@/lib/navIntent'
+import { isTouch } from '@/lib/screen'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
@@ -68,6 +74,13 @@ interface Props {
 
 const TYPING_REPEAT_MS = 4000
 const TYPING_IDLE_MS = 5000
+
+const FORMATS = [
+  { key: 'b', label: 'Bold', icon: Bold, combo: 'mod+b' },
+  { key: 'i', label: 'Italic', icon: Italic, combo: 'mod+i' },
+  { key: 'x', label: 'Strikethrough', icon: Strikethrough, combo: 'mod+shift+x' },
+  { key: 'e', label: 'Code', icon: Code, combo: 'mod+e' },
+]
 
 let fileId = 0
 
@@ -204,6 +217,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const storeDraft = useStore((s) => s.drafts[key]?.text)
   const snippets = useStore((s) => s.prefs.snippets)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const enterSends = useStore((s) => s.prefs.enterSends)
+  const formatBar = useStore((s) => s.prefs.formatBar)
+  const spellcheck = useStore((s) => s.prefs.spellcheck)
+  const smileys = useStore((s) => s.prefs.smileys)
+  /** Text in the field is selected, so there is something to format. */
+  const [marked, setMarked] = useState(false)
   const incognito = useStore((s) => !privacyOf(s.prefs, key).receipts)
   const typingAllowed = useStore((s) => privacyOf(s.prefs, key).typing)
   const root = useRef<HTMLDivElement>(null)
@@ -243,9 +262,11 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
-  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does not.
+  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does
+  // not, and with a finger the on-screen keyboard would cover what you came to read.
   useEffect(() => {
-    if (!lastWasKeyboard && !openedByKeyboard()) input.current?.focus({ preventScroll: true })
+    if (!lastWasKeyboard && !openedByKeyboard() && !isTouch())
+      input.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
     if (replyTo || editing) input.current?.focus({ preventScroll: true })
@@ -356,6 +377,15 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
         requestAnimationFrame(() => input.current?.setSelectionRange(position, position))
       }
     }
+    // Only while text is added: taking a space away must not change what stands before it.
+    if (smileys && next === value && value.length > text.length) {
+      const done = completeSmiley(value, at)
+      if (done) {
+        next = done.text
+        position = done.caret
+        requestAnimationFrame(() => input.current?.setSelectionRange(position, position))
+      }
+    }
     setText(next)
     setCaret(position)
     setPick(0)
@@ -393,9 +423,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   })
   useEffect(() => {
     if (!dropped || useStore.getState().dropped !== dropped) return
+    const { chatId } = dropped
+    // First the right network; this runs again for it.
+    if (chatId && chatId !== chat.id && canSwitch) return onSwitch(chatId)
     useStore.setState({ dropped: null })
     takeFiles.current(dropped.files)
-  }, [dropped])
+  }, [dropped, chat.id, canSwitch, onSwitch])
 
   const removeFile = (item: PendingFile): void => {
     if (item.preview) URL.revokeObjectURL(item.preview)
@@ -488,7 +521,11 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
         return
       }
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter') {
+      // An on-screen keyboard has no Shift+Enter, so there Enter starts a line and the button sends.
+      const newLine = enterSends === 'mod' || isTouch()
+      // Ctrl, Shift and Enter together is the shortcut for sending later.
+      if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
       submit()
     } else if (event.key === 'ArrowUp' && text === '' && !editing) {
@@ -568,8 +605,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   // Shortcuts that belong to writing.
   const attachKey = keysOf('attach', hotkeys)
   const voiceKey = keysOf('voice', hotkeys)
+  const emojiKeys = showCombo(keysOf('emoji', hotkeys))
   const toggleVoice = useRef<() => void>(() => undefined)
+  const sendLater = useRef<() => void>(() => undefined)
   useEffect(() => {
+    sendLater.current = () => {
+      if (editing || voiceMode) return
+      if (files.length > 0) showToast('Files cannot be sent later')
+      else if (text.trim()) schedule()
+      else showToast('Write a message first')
+    }
     toggleVoice.current = () => {
       if (recorder.active) void stopRecording()
       else if (!recording) void startRecording()
@@ -596,7 +641,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     window.addEventListener('keydown', onKey)
     window.addEventListener('atrium:attach', onAttach)
     window.addEventListener('atrium:voice', onVoice)
+    const onEmoji = (): void => setPicker((open) => !open)
+    const onSchedule = (): void => sendLater.current()
+    window.addEventListener('atrium:emoji', onEmoji)
+    window.addEventListener('atrium:schedule', onSchedule)
     return () => {
+      window.removeEventListener('atrium:emoji', onEmoji)
+      window.removeEventListener('atrium:schedule', onSchedule)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('atrium:attach', onAttach)
       window.removeEventListener('atrium:voice', onVoice)
@@ -673,6 +724,26 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
             </button>
           </div>
         )}
+        {formatBar && marked && !voiceMode && (
+          <div className="format-bar" role="toolbar" aria-label="Formatting">
+            {FORMATS.map(({ key: k, label, icon: Icon, combo }) => (
+              <button
+                key={k}
+                type="button"
+                className="mini-btn"
+                aria-label={label}
+                title={`${label} (${showCombo(combo)})`}
+                // The text stays selected: the button never takes the focus.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (input.current) toggleMarker(input.current, MARKERS[k] ?? '')
+                }}
+              >
+                <Icon size={15} />
+              </button>
+            ))}
+          </div>
+        )}
         {files.length > 0 && <PendingFiles files={files} onRemove={removeFile} onMove={moveFile} />}
         {voiceMode ? (
           <RecordingBar
@@ -737,9 +808,17 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               aria-controls={showSuggest ? 'composer-suggest' : undefined}
               data-composer
               onChange={(e) => change(e.target.value, e.target.selectionStart)}
-              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              spellCheck={spellcheck}
+              onSelect={(e) => {
+                const el = e.currentTarget
+                setCaret(el.selectionStart)
+                setMarked(el.selectionStart !== el.selectionEnd)
+              }}
               onKeyDown={onKeyDown}
-              onBlur={typing.stop}
+              onBlur={() => {
+                typing.stop()
+                setMarked(false)
+              }}
               onPaste={(e) => {
                 if (e.clipboardData.files.length === 0) return
                 e.preventDefault()
@@ -752,7 +831,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               type="button"
               className="tool-btn"
               aria-label="Emoji, GIFs and stickers"
-              title="Emoji"
+              title={emojiKeys ? `Emoji (${emojiKeys})` : 'Emoji'}
               aria-expanded={picker}
               onClick={() => setPicker((o) => !o)}
             >

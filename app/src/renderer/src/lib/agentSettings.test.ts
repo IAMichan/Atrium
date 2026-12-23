@@ -92,3 +92,19 @@ describe('settings for an AI agent', () => {
     expect(app.undoSend).toBe(10)
   })
 })
+
+describe('quick actions', () => {
+  it('takes known buttons and real emoji', () => {
+    expect(() => change({ rowActions: ['pin', 'archive'], quickReactions: ['🎉'] })).not.toThrow()
+  })
+
+  it.each([
+    [{ rowActions: ['explode'] }],
+    [{ hoverButtons: 'reply' }],
+    [{ quickReactions: [] }],
+    [{ quickReactions: ['ok'] }],
+    [{ doubleClick: 'delete' }],
+  ])('refuses %j', (input) => {
+    expect(() => change(input)).toThrow()
+  })
+})

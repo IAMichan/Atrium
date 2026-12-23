@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { hotkeyActions } from '@/features/commands'
+import { mailBack, onMailKey } from '@/features/mail/keys'
+import { askRow, pointedRow } from '@/features/messageActions'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
-import { hasMod, isTypingTarget } from '@/lib/keys'
+import { hasMod, isMac, isTypingTarget } from '@/lib/keys'
 import { visibleConversations } from '@/store/selectors'
 import { useStore } from '@/store'
 
@@ -20,6 +22,9 @@ const ALWAYS = new Set([
 /** Only a held modifier makes a shortcut safe to use while typing. */
 const hasModifier = (combo: string): boolean => /(^|\+)(mod|ctrl|alt)\+/.test(combo)
 
+const textIn = (target: EventTarget | null): string =>
+  target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement ? target.value : ''
+
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return
   const s = useStore.getState()
@@ -27,7 +32,16 @@ function onKeyDown(event: KeyboardEvent): void {
   const done = (): void => event.preventDefault()
 
   if (event.key === 'Escape') {
-    if (s.closeOverlays()) done()
+    const open = s.lightbox || s.paletteOpen || s.dialog
+    if (s.view === 'mail' && !open) {
+      // Mail is a place of its own: Esc goes back in it, never out of it.
+      if (!event.repeat) mailBack()
+      done()
+    } else if (!open && document.activeElement?.matches('.timeline .msg:focus-visible')) {
+      // Back from walking through the messages to where you write.
+      hotkeyActions.reply(s)
+      done()
+    } else if (s.closeOverlays()) done()
     else if (s.panelOpen && s.activeKey && window.matchMedia(NARROW_QUERY).matches) {
       // The details are a sheet in a narrow window; closing it does not change the saved choice.
       useStore.setState({ panelOpen: false })
@@ -45,13 +59,23 @@ function onKeyDown(event: KeyboardEvent): void {
   const overlay = s.paletteOpen || !!s.dialog || !!s.lightbox
   const typing = isTypingTarget(event.target)
 
+  if (s.view === 'mail' && !overlay && (!typing || hasModifier(combo))) {
+    if (onMailKey(combo, event.target)) return done()
+  }
   const id = findHotkey(combo, s.prefs.hotkeys)
   if (id) {
     if (typing && !hasModifier(combo)) return
     if (overlay && !ALWAYS.has(id)) return
-    if (!ALWAYS.has(id) && s.view !== 'inbox') return
+    if (!ALWAYS.has(id) && id !== 'mail' && s.view !== 'inbox') return
+    const row = pointedRow()
+    if (id.startsWith('msg') && !row) return
+    // While writing, undo and (on a Mac) the start and end of the text keep their own meaning.
+    const written = textIn(event.target) !== ''
+    if (id === 'undo' && written) return
+    if (isMac && (id === 'replyUp' || id === 'replyDown') && written && !s.replyTo) return
     done()
-    hotkeyActions[id](s)
+    if (id === 'reply' && row) askRow({ action: 'reply' })
+    else hotkeyActions[id](s)
     return
   }
 
@@ -63,9 +87,12 @@ function onKeyDown(event: KeyboardEvent): void {
     return
   }
   if (event.altKey || hasMod(event) || overlay || typing) return
-  if (event.key === '?') {
+  if (/^[1-8]$/.test(event.key) && s.view === 'inbox' && pointedRow()) {
     done()
-    s.openSettings('shortcuts')
+    askRow({ action: 'like', emoji: Number(event.key) - 1 })
+  } else if (event.key === '?') {
+    done()
+    s.openDialog({ type: 'shortcuts' })
   } else if (event.key === '/') {
     done()
     s.setPaletteOpen(true)

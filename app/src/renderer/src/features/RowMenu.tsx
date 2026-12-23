@@ -88,7 +88,7 @@ function Item({ icon: Icon, label, hotkey, checked, danger, more, onClick }: Ite
       {more ? (
         <ChevronRight size={14} className="menu-more" aria-hidden="true" />
       ) : (
-        keys && <span className="hint">{keys}</span>
+        keys && <span className="hint keys">{keys}</span>
       )}
     </button>
   )

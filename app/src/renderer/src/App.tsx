@@ -10,6 +10,8 @@ import { useStore } from '@/store'
 import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
 import { Handsfree } from './features/Handsfree'
+import { MailBridge } from './features/mail/MailBridge'
+import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
 import { SyncBridge } from './features/sync'
 import { Shell, TitleBar } from './features/Shell'
@@ -39,9 +41,11 @@ export function App() {
       {!solo && <UpdateNotice />}
       {!solo && <AgentRequests />}
       {!solo && <Handsfree />}
+      {!solo && <MailDialogs />}
       <Overlays />
       <SyncBridge />
       <SystemHooks />
+      {!solo && <MailBridge />}
     </div>
   )
 }
@@ -93,7 +97,11 @@ function SystemHooks(): null {
   }, [theme])
 
   const zoom = useStore((s) => ZOOM[s.prefs.textSize])
-  useEffect(() => window.atrium?.setZoom(zoom), [zoom])
+  useEffect(() => {
+    if (window.atrium) window.atrium.setZoom(zoom)
+    // A page cannot zoom its own tab, so in the browser the text itself grows.
+    else document.documentElement.style.setProperty('--text-scale', String(zoom))
+  }, [zoom])
   useEffect(() => watchPrefs((prefs) => useStore.setState({ prefs })), [])
 
   // A held message goes out when the app closes, not into the void.
@@ -113,9 +121,11 @@ function SystemHooks(): null {
 
   useEffect(
     () =>
-      window.atrium?.onNotificationClick((chatId) => {
+      window.atrium?.onNotificationClick((id) => {
+        const s = useStore.getState()
+        if (/^mail(box)?:/.test(id)) s.openMailLink(id)
         // Work of an agent does not always belong to a chat.
-        if (chatId) useStore.getState().openChat(chatId)
+        else if (id) s.openChat(id)
       }),
     [],
   )

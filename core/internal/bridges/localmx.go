@@ -757,6 +757,7 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		}
 	case database.RoomTypeSpace:
 		meta.Kind = "space"
+		mx.resolveTeamChannels(ctx, portal)
 		if sharesPhoto[mx.network] {
 			mx.queueChildren(ctx, portal)
 		}
@@ -765,6 +766,9 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		// A server can have dozens of channels: they start out under low priority, and the
 		// user brings the interesting ones to the inbox.
 		meta.StartLow = hasSpaces(mx.network) && portal.ParentKey.ID != ""
+		if mx.network == "teams" && isTeamsChannel(portal.ID) {
+			meta.StartLow, meta.Title = true, teamsChannelTitle(portal)
+		}
 		if sharesPhoto[mx.network] && portal.AvatarMXC == "" {
 			if portal.Parent != nil && portal.Parent.AvatarMXC != "" {
 				meta.AvatarID = mx.portalPhoto(ctx, portal.Parent)

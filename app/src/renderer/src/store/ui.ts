@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
+import { isPhone } from '@/lib/screen'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { conversationByKey, visibleConversations } from './selectors'
 import type { Get, Set } from './slice'
@@ -27,10 +28,13 @@ type UiActions = Pick<
   | 'setDraft'
   | 'setLightbox'
   | 'setReplyTo'
+  | 'setSelection'
   | 'setEditing'
   | 'setCursor'
   | 'showToast'
   | 'dismissToast'
+  | 'undoLast'
+  | 'setInboxHidden'
   | 'moveCursor'
   | 'openCursor'
   | 'select'
@@ -44,14 +48,22 @@ type UiActions = Pick<
 
 let toastId = 0
 
+/** How long the Undo key still works after its message has gone. */
+const UNDO_MS = 60_000
+
 const NONE: readonly string[] = []
 
 export function createUiActions(set: Set, get: Get): UiActions {
+  let last: { run: () => void; until: number } | null = null
   return {
     setView: (view) => set({ view, signInTo: null }),
     signIn: (network) => set({ view: 'add-account', signInTo: network }),
     openSettings: (section) =>
-      set((s) => ({ view: 'settings', settingsSection: section ?? s.settingsSection })),
+      set((s) => ({
+        view: 'settings',
+        settingsSection: section ?? s.settingsSection,
+        settingsPage: !!section,
+      })),
     setTab(tab) {
       set({ tab, view: 'inbox', selected: NONE })
       if (tab !== 'archived') return
@@ -77,12 +89,36 @@ export function createUiActions(set: Set, get: Get): UiActions {
     closeDialog: () => set({ dialog: null }),
     setSide: (side) => set({ side }),
     setLightbox: (lightbox) => set({ lightbox }),
+    setSelection: (selection) => set({ selection }),
     setReplyTo: (replyTo) => set({ replyTo, editing: null }),
     setEditing: (editing) => set({ editing, replyTo: null }),
     setCursor: (cursorKey) => set({ cursorKey }),
-    showToast: (text, options) =>
-      set({ toast: { ...options, id: ++toastId, text, tone: options?.tone ?? 'info' } }),
+    showToast(text, options) {
+      const undo = options?.undo
+      const run =
+        undo &&
+        (() => {
+          last = null
+          undo()
+        })
+      if (run) last = { run, until: Date.now() + UNDO_MS }
+      set({
+        toast: { ...options, undo: run, id: ++toastId, text, tone: options?.tone ?? 'info' },
+      })
+    },
     dismissToast: () => set({ toast: null }),
+    undoLast() {
+      // A message that has not gone out yet is more urgent than anything else.
+      if (get().undoSend()) return
+      if (!last || last.until < Date.now()) {
+        last = null
+        get().showToast('Nothing to undo')
+        return
+      }
+      set({ toast: null })
+      last.run()
+    },
+    setInboxHidden: (inboxHidden) => set({ inboxHidden }),
 
     moveCursor(delta) {
       const state = get()
@@ -120,10 +156,10 @@ export function createUiActions(set: Set, get: Get): UiActions {
 
     clearSelection: () => set({ selected: NONE }),
 
-    dropFiles(key, files) {
-      if (files.length === 0) return
+    dropFiles(key, files, chatId) {
+      if (files.length === 0 && !chatId) return
       get().openConversation(key)
-      set({ dropped: { key, files } })
+      set({ dropped: { key, files, chatId } })
     },
 
     goBack() {
@@ -161,6 +197,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
       else if (s.view === 'inbox' && s.selected.length > 0) set({ selected: NONE })
       else if (s.replyTo || s.editing) set({ replyTo: null, editing: null })
       else if (s.side) set({ side: null })
+      else if (s.view === 'settings' && s.settingsPage && isPhone()) set({ settingsPage: false })
       else if (s.view !== 'inbox') set({ view: 'inbox' })
       else return false
       return true

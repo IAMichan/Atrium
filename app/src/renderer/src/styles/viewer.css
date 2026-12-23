@@ -26,12 +26,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .lightbox-who span {
   color: rgba(255, 255, 255, 0.65);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .lightbox-tools {
@@ -108,7 +108,7 @@
   padding: 0 6px;
   border-radius: var(--r-md);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -154,7 +154,7 @@
   margin: 0 auto;
   padding: 8px 24px 4px;
   overflow-y: auto;
-  font-size: 13px;
+  font-size: var(--fs-base);
   text-align: center;
   white-space: pre-wrap;
 }

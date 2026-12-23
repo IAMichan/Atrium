@@ -259,9 +259,7 @@ func recordAAD(account, rid string) []byte {
 // SealRecord pads to a multiple of 256 bytes, so lengths say little, and binds
 // the ciphertext to the account, the record id and the format version.
 func SealRecord(dataKey []byte, account, rid string, plain []byte) []byte {
-	padded := make([]byte, 4+len(plain))
-	binary.BigEndian.PutUint32(padded, uint32(len(plain)))
-	copy(padded[4:], plain)
+	padded := append(binary.BigEndian.AppendUint32(nil, uint32(len(plain))), plain...)
 	if rem := len(padded) % 256; rem != 0 {
 		padded = append(padded, make([]byte, 256-rem)...)
 	}

@@ -26,7 +26,7 @@
 
 .connect h1 {
   margin-top: 4px;
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -147,7 +147,7 @@
   padding: 14px 22px;
   border-radius: var(--r-lg);
   background: var(--field);
-  font-size: 26px;
+  font-size: var(--fs-2xl);
   font-weight: 600;
   letter-spacing: 0.08em;
   user-select: all;
@@ -610,7 +610,12 @@
 }
 
 .srow.account {
+  flex-wrap: wrap;
   align-items: center;
+}
+
+.srow.account > .srow-text {
+  flex-basis: 180px;
 }
 
 .srow.toggle {
@@ -718,6 +723,8 @@
 
 .keybtn {
   min-height: 30px;
+  /* The key itself lines up with the other controls, not the space around it. */
+  margin-right: -10px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
@@ -730,6 +737,7 @@
 }
 
 .keybtn.recording {
+  margin-right: 0;
   border-color: var(--link);
   color: var(--link);
 }

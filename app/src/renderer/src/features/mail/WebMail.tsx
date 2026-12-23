@@ -1,0 +1,147 @@
+import { ArrowLeft, ExternalLink, Home, RefreshCw } from 'lucide-react'
+import { useEffect, useRef, type RefObject } from 'react'
+import type { Mailbox } from '@/api/mail'
+import { useStore } from '@/store'
+import { BoxMark, boxStatus } from './BoxMark'
+
+/** The page lies above everything in the window, so it has to go while one of these is over it. */
+const ABOVE = '.scrim, .lightbox, .menu, .float, .toast, .update-notice, [role="dialog"]'
+
+const touches = (a: DOMRect, b: DOMRect): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+/** Keeps the page of a web mailbox exactly over an element, and away while something covers it. */
+function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean): void {
+  useEffect(() => {
+    const el = ref.current
+    const bridge = window.atrium
+    if (!on || !el || !bridge?.mailWebShow) return
+    let shown = ''
+    let frame = 0
+    const place = (): void => {
+      frame = 0
+      const box = el.getBoundingClientRect()
+      const covered = [...document.querySelectorAll(ABOVE)].some((other) =>
+        touches(box, other.getBoundingClientRect()),
+      )
+      const next =
+        covered || box.width < 1 || box.height < 1
+          ? 'hidden'
+          : [box.x, box.y, box.width, box.height, window.devicePixelRatio].join()
+      if (next === shown) return
+      shown = next
+      if (next === 'hidden') bridge.mailWebHide?.()
+      else bridge.mailWebShow(id, { x: box.x, y: box.y, width: box.width, height: box.height })
+    }
+    // Before the next frame, so a menu and the page never show at the same time.
+    const soon = (): void => {
+      frame ||= requestAnimationFrame(place)
+    }
+    const size = new ResizeObserver(soon)
+    size.observe(el)
+    // Menus and dialogs come and go anywhere; this only watches while the page is on screen.
+    const tree = new MutationObserver(soon)
+    tree.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener('resize', soon)
+    window.addEventListener('scroll', soon, true)
+    // Things that slide in reach their place after the frame in which they appear.
+    document.addEventListener('animationend', soon, true)
+    place()
+    return () => {
+      cancelAnimationFrame(frame)
+      size.disconnect()
+      tree.disconnect()
+      window.removeEventListener('resize', soon)
+      window.removeEventListener('scroll', soon, true)
+      document.removeEventListener('animationend', soon, true)
+      bridge.mailWebHide?.()
+    }
+  }, [ref, id, on])
+}
+
+export function WebMail({ box }: { box: Mailbox }) {
+  const page = useRef<HTMLDivElement>(null)
+  const state = useStore((s) => s.mail.web[box.id])
+  const bridge = window.atrium
+  const possible = !!bridge?.mailWebShow
+  useWebPage(page, box.id, state?.status !== 'failed')
+  const status =
+    state?.status === 'signed_out'
+      ? 'Sign in on the page below'
+      : possible && (!state || state.status === 'asleep')
+        ? 'Loading…'
+        : boxStatus(box, state)
+
+  return (
+    <section className="mail-web" aria-label={box.name}>
+      <header>
+        <button
+          className="icon-btn"
+          aria-label="Back"
+          title="Back"
+          disabled={!possible}
+          onClick={() => bridge?.mailWebAction?.(box.id, 'back')}
+        >
+          <ArrowLeft size={17} />
+        </button>
+        <button
+          className="icon-btn"
+          aria-label="Load again"
+          title="Load again"
+          disabled={!possible}
+          onClick={() => bridge?.mailWebAction?.(box.id, 'reload')}
+        >
+          <RefreshCw size={16} />
+        </button>
+        <button
+          className="icon-btn"
+          aria-label="To the inbox"
+          title="To the inbox"
+          disabled={!possible}
+          onClick={() => bridge?.mailWebAction?.(box.id, 'home')}
+        >
+          <Home size={16} />
+        </button>
+        <BoxMark box={box} />
+        <span className="mail-web-name">
+          <b className="truncate">
+            <bdi>{box.name}</bdi>
+          </b>
+          {box.email !== box.name && <span className="truncate">{box.email}</span>}
+        </span>
+        <span className="mail-web-state" role="status">
+          <span
+            className={`status-dot${
+              state?.status === 'signed_out' || state?.status === 'failed'
+                ? ' warn'
+                : state?.status === 'ready'
+                  ? ''
+                  : ' syncing'
+            }`}
+            aria-hidden="true"
+          />
+          {status}
+        </span>
+      </header>
+      <div className="mail-web-page" ref={page}>
+        {!possible ? (
+          <div className="empty">
+            <h2>This page only opens in the desktop app</h2>
+            <p>You can also open the mailbox in your browser.</p>
+            <a className="btn" href={box.url} target="_blank" rel="noreferrer">
+              <ExternalLink size={15} aria-hidden="true" /> Open in the browser
+            </a>
+          </div>
+        ) : state?.status === 'failed' ? (
+          <div className="empty">
+            <h2>The page did not open</h2>
+            <p>Check your internet connection and try again.</p>
+            <button className="btn" onClick={() => bridge.mailWebAction?.(box.id, 'reload')}>
+              Try again
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  )
+}

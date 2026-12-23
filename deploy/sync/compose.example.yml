@@ -3,7 +3,10 @@
 # forwards to port 8080 (the apps refuse plain http except for localhost).
 services:
   atrium-sync:
-    build: ../../core
+    # The server with Atrium in the browser. Without the page: build: ../../core
+    build:
+      context: ../..
+      dockerfile: deploy/sync/Dockerfile
     image: atrium-sync:latest
     # Exactly one instance: the data is one SQLite database.
     deploy:

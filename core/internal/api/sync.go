@@ -1,10 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/sync"
 )
 
@@ -46,6 +50,8 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/sync/settings", s.syncGetSettings)
 	route("PUT /v1/sync/settings", s.syncPutSettings)
 	route("PUT /v1/sync/options", s.syncOptions)
+	route("GET /v1/sync/sources", s.syncSources)
+	route("PUT /v1/sync/source", s.syncSetSource)
 }
 
 // syncErr turns what went wrong into something the app can show.
@@ -197,8 +203,31 @@ func (s *Server) syncSignOut(w http.ResponseWriter, r *http.Request) (any, error
 				return nil, err
 			}
 		}
+		if err = s.removeMailboxes(r.Context()); err != nil {
+			return nil, err
+		}
 	}
 	return s.Sync.Status(r.Context()), nil
+}
+
+// removeMailboxes takes every mailbox off this computer. The sync has ended by then, so the other
+// computers keep theirs.
+func (s *Server) removeMailboxes(ctx context.Context) error {
+	if s.Mail == nil {
+		return nil
+	}
+	list, err := s.Mail.Mailboxes(ctx)
+	if err != nil {
+		return err
+	}
+	// One that uses the sign-in of another goes first.
+	slices.SortStableFunc(list, func(a, b mail.Mailbox) int { return strings.Compare(b.SessionOf, a.SessionOf) })
+	for _, m := range list {
+		if err = s.Mail.Drop(ctx, m.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Server) syncRecover(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -367,6 +396,10 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 	var in struct {
 		DeviceSettings *bool `json:"device_settings"`
 		ConnectSkipped *bool `json:"connect_skipped"`
+		MailPasswords  *bool `json:"mail_passwords"`
+		// MailSignedIn is the id of a web mailbox whose page is signed in on this computer.
+		MailSignedIn string `json:"mail_signed_in"`
+		WebAccess    *bool  `json:"web_access"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -378,6 +411,24 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	if in.ConnectSkipped != nil {
 		s.Sync.SetConnectSkipped(*in.ConnectSkipped)
+	}
+	if in.MailPasswords != nil {
+		if err := s.Sync.SetMailPasswords(*in.MailPasswords); err != nil {
+			return nil, syncErr(err)
+		}
+	}
+	if in.MailSignedIn != "" {
+		if err := s.Sync.MailSignedIn(r.Context(), in.MailSignedIn); err != nil {
+			return nil, mailError(err)
+		}
+	}
+	if in.WebAccess != nil {
+		if s.Sync.WebLogin() == nil {
+			return nil, badRequest("Sign in to your Atrium account first")
+		}
+		if err := s.Sync.SetWebAccess(*in.WebAccess); err != nil {
+			return nil, err
+		}
 	}
 	return s.Sync.Status(r.Context()), nil
 }

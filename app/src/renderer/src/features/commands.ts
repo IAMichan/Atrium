@@ -3,15 +3,22 @@ import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
+import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { emptyRule, ruleFrom } from '@/lib/mailRules'
+import type { MailPageId } from '@/store/mail'
+import { isWebVersion } from '@/lib/web'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
-import { privateByDefault } from '@/lib/prefs'
+import { favourites, privateByDefault } from '@/lib/prefs'
 import { resolveTheme } from '@/lib/theme'
 import { snoozePresets } from '@/lib/time'
-import type { AppState } from '@/store'
-import { conversationByKey } from '@/store/selectors'
+import type { Message } from '@/api/types'
+import { useStore, type AppState } from '@/store'
+import { conversationByKey, mergeTimeline } from '@/store/selectors'
 import type { SettingsSection } from '@/store/types'
+import { mailActions, targetMails } from './mail/keys'
+import { askLeave } from './mail/leave'
 import {
   acceptRequest,
   can,
@@ -27,6 +34,7 @@ import {
   toggleRead,
   unmute,
 } from './chatActions'
+import { allows, askRow, copyText, isSettled } from './messageActions'
 
 export interface Command {
   id: string
@@ -44,8 +52,63 @@ function focusComposer(): void {
 }
 
 /** The composer listens for these; the shortcut layer does not know how it attaches files. */
-const composerEvent = (name: 'atrium:attach' | 'atrium:voice') => (): void => {
-  window.dispatchEvent(new CustomEvent(name))
+const composerEvent =
+  (name: 'atrium:attach' | 'atrium:voice' | 'atrium:emoji' | 'atrium:schedule') => (): void => {
+    window.dispatchEvent(new CustomEvent(name))
+  }
+
+const openMessages = (s: AppState): Message[] => {
+  const c = s.activeKey ? conversationByKey(s, s.activeKey, Date.now()) : null
+  return mergeTimeline((c?.chatIds ?? []).map((id) => s.messages[id]))
+}
+
+/** Answers the message above or below the one that is answered now; past the newest is none. */
+function stepReply(s: AppState, by: 1 | -1): void {
+  const list = openMessages(s).filter((m) => allows(m, 'reply', s.chats[m.chat_id]?.capabilities))
+  const at = s.replyTo ? list.findIndex((m) => m.id === s.replyTo?.id) : list.length
+  if (at < 0) return
+  const next = list[at + by]
+  if (!next) {
+    if (by === 1) s.setReplyTo(null)
+    return
+  }
+  s.setReplyTo(next)
+  const row = document.querySelector(`.timeline [data-message="${CSS.escape(next.id)}"]`)
+  if (row) row.scrollIntoView({ block: 'nearest' })
+  else useStore.setState({ highlightId: next.id })
+}
+
+const showTab =
+  (tab: Parameters<AppState['setTab']>[0]) =>
+  (s: AppState): void => {
+    s.setNetworkFilter(null)
+    s.setLabelFilter(null)
+    s.setInboxHidden(false)
+    s.setTab(tab)
+  }
+
+function openStep(s: AppState, by: 1 | -1): void {
+  // From the chat that is open, not from where the cursor was left.
+  if (s.activeKey) s.setCursor(s.activeKey)
+  const writing = document.activeElement?.matches('[data-composer]')
+  s.moveCursor(by)
+  s.openCursor()
+  // Whoever was writing goes on writing in the next chat.
+  if (writing) setTimeout(focusComposer, 0)
+}
+
+function confirmReadAll(s: AppState): void {
+  s.openDialog({
+    type: 'confirm',
+    title: 'Mark everything as read?',
+    text: 'Every chat in your inbox is marked as read. Senders may see that you read their messages.',
+    action: 'Mark as read',
+    run: () => {
+      for (const chat of Object.values(s.chats)) {
+        if (chat.unread_count > 0) s.markConversationRead(keyOf(chat))
+      }
+    },
+  })
 }
 
 /** What every shortcut does. The command bar runs the same functions. */
@@ -67,10 +130,39 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   next: (s) => s.moveCursor(1),
   previous: (s) => s.moveCursor(-1),
   nextUnread: (s) => s.openNextUnread(),
+  nextOpen: (s) => openStep(s, 1),
+  previousOpen: (s) => openStep(s, -1),
+  showAll: showTab('all'),
+  showUnread: showTab('unread'),
+  showLater: showTab('later'),
+  showPeople: showTab('people'),
+  messages: () => [...document.querySelectorAll<HTMLElement>('.timeline .msg')].at(-1)?.focus(),
+  latest: () => {
+    window.dispatchEvent(new CustomEvent('atrium:latest'))
+  },
+  files: (s) => {
+    if (s.activeKey) s.setSide(s.side?.type === 'files' ? null : { type: 'files' })
+  },
   back: (s) => s.goBack(),
   forward: (s) => s.goForward(),
+  mail: (s) => (isWebVersion ? undefined : s.view === 'mail' ? s.setView('inbox') : s.openMail()),
   newChat: (s) => s.openDialog({ type: 'new-chat' }),
   reply: focusComposer,
+  replyUp: (s) => stepReply(s, -1),
+  replyDown: (s) => stepReply(s, 1),
+  reactLast: (s) => {
+    const last = openMessages(s).findLast((m) => !m.sender.is_me && !m.deleted && isSettled(m))
+    const emoji = favourites(s.prefs.quickReactions)[0]
+    if (last && emoji && s.chats[last.chat_id]?.capabilities.react)
+      void s.toggleReaction(last, emoji)
+  },
+  copyLast: (s) => {
+    const last = openMessages(s).findLast((m) => allows(m, 'copy', undefined))
+    if (last) copyText(last.text)
+  },
+  emoji: composerEvent('atrium:emoji'),
+  sendLater: composerEvent('atrium:schedule'),
+  broadcast: (s) => s.openDialog({ type: 'broadcast' }),
   attach: composerEvent('atrium:attach'),
   voice: composerEvent('atrium:voice'),
   select: (s) => {
@@ -111,7 +203,31 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     const key = targetKey(s)
     if (key?.startsWith('c:')) s.openDialog({ type: 'merge' })
   },
-  handsfree: () => useHands.getState().talk(),
+  handsfree: () => (isWebVersion ? undefined : useHands.getState().talk()),
+  rename: (s) => {
+    const key = targetKey(s)
+    if (key) s.openDialog({ type: 'rename', key })
+  },
+  archiveRead: (s) => s.archiveRead(),
+  readAll: confirmReadAll,
+  undo: (s) => s.undoLast(),
+  msgReact: () => askRow({ action: 'react' }),
+  msgCopy: () => askRow({ action: 'copy' }),
+  msgForward: () => askRow({ action: 'forward' }),
+  msgBookmark: () => askRow({ action: 'bookmark' }),
+  msgRemind: () => askRow({ action: 'remind' }),
+  msgThread: () => askRow({ action: 'thread' }),
+  msgEdit: () => askRow({ action: 'edit' }),
+  msgSelect: () => askRow({ action: 'select' }),
+  msgDelete: () => askRow({ action: 'delete' }),
+  focus: (s) => {
+    if (s.activeKey) s.setInboxHidden(!s.inboxHidden)
+  },
+  window: (s) => {
+    const key = targetKey(s)
+    const c = key ? conversationByKey(s, key, Date.now()) : null
+    if (c && hasOwnWindow()) openOwnWindow(c)
+  },
   incognito: (s) => s.toggleIncognito(),
   panel: (s) => s.setPanelOpen(!(s.panelOpen && !s.side)),
   theme: (s) => s.toggleTheme(),
@@ -244,6 +360,7 @@ export function conversationCommands(
     {
       id: 'rename',
       label: 'Rename…',
+      shortcut: shortcutOf(s, 'rename'),
       run: () => s.openDialog({ type: 'rename', key }),
     },
     {
@@ -256,6 +373,7 @@ export function conversationCommands(
     {
       id: 'files',
       label: 'Photos, links and files',
+      shortcut: shortcutOf(s, 'files'),
       keywords: 'media shared gallery',
       run: () => s.setSide({ type: 'files' }),
     },
@@ -299,6 +417,7 @@ export function conversationCommands(
     commands.push({
       id: 'window',
       label: 'Open in own window',
+      shortcut: shortcutOf(s, 'window'),
       keywords: 'detach',
       run: () => openOwnWindow(c),
     })
@@ -328,12 +447,66 @@ export function conversationCommands(
   return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
+const MAIL_COMMANDS: [MailKey, string, string?][] = [
+  ['reply', 'Reply'],
+  ['replyAll', 'Reply to all'],
+  ['forward', 'Forward'],
+  ['archive', 'Archive'],
+  ['trash', 'Move to the trash', 'delete remove'],
+  ['junk', 'Move to junk', 'spam'],
+  ['unread', 'Mark as read or unread'],
+  ['star', 'Add or remove the star', 'flag'],
+  ['snooze', 'Snooze, or back to the inbox', 'snooze later remind'],
+  ['about', 'Show or hide who sent this', 'person sender contact files'],
+]
+
+/** Commands about the open mail, or the selected ones. */
+export function mailCommands(s: AppState): Command[] {
+  const ids = targetMails(s)
+  const one = ids.length === 1 ? s.mail.messages[ids[0] ?? ''] : undefined
+  if (s.view !== 'mail' || ids.length === 0) return []
+  const commands = MAIL_COMMANDS.map<Command>(([key, label, keywords]) => ({
+    id: `mail-${key}`,
+    label,
+    keywords: `mail email ${keywords ?? ''}`,
+    shortcut: showMailKey(key, s.prefs.hotkeys),
+    run: () => mailActions[key](s),
+  }))
+  if (one)
+    commands.push({
+      id: 'mail-make-rule',
+      label: 'Make a rule of this…',
+      keywords: 'mail email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: ruleFrom(one) }),
+    })
+  if (one?.list)
+    commands.push({
+      id: 'mail-unsubscribe',
+      label: 'Unsubscribe…',
+      keywords: 'mail email newsletter leave stop',
+      run: () => void askLeave(one.id),
+    })
+  return commands
+}
+
+const MAIL_PAGES: [MailPageId, string, string, MailKey?][] = [
+  ['today', 'Mail: Today', 'start overview', 'today'],
+  ['snoozed', 'Mail: Snoozed', 'snoozed later', 'snoozed'],
+  ['outbox', 'Mail: Outbox', 'planned scheduled send later', 'outbox'],
+  ['waiting', 'Mail: Waiting for an answer', 'follow up reminder', 'waiting'],
+  ['files', 'Mail: Files', 'attachments documents pictures', 'files'],
+  ['newsletters', 'Mail: Newsletters', 'unsubscribe lists', 'newsletters'],
+  ['rules', 'Mail: Rules', 'filters automatic', 'rules'],
+  ['texts', 'Mail: Signatures and templates', 'snippets'],
+]
+
 const SETTINGS: [SettingsSection, string][] = [
   ['accounts', 'Accounts'],
   ['appearance', 'Appearance'],
   ['privacy', 'Privacy'],
   ['notifications', 'Notifications'],
   ['writing', 'Writing'],
+  ['actions', 'Quick actions'],
   ['labels', 'Labels'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['extras', 'Extras'],
@@ -341,10 +514,10 @@ const SETTINGS: [SettingsSection, string][] = [
   ['about', 'About'],
 ]
 
-const SHOW: [string, string, Parameters<AppState['setTab']>[0]][] = [
-  ['unread', 'Show unread chats', 'unread'],
-  ['later', 'Show chats for later', 'later'],
-  ['people', 'Show people', 'people'],
+const SHOW: [string, string, Parameters<AppState['setTab']>[0], HotkeyId?][] = [
+  ['unread', 'Show unread chats', 'unread', 'showUnread'],
+  ['later', 'Show chats for later', 'later', 'showLater'],
+  ['people', 'Show people', 'people', 'showPeople'],
   ['groups', 'Show groups', 'groups'],
   ['drafts', 'Show drafts', 'drafts'],
   ['unanswered', 'Show unanswered chats', 'unanswered'],
@@ -368,9 +541,66 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     {
       id: 'broadcast',
       label: 'Send to several chats…',
+      shortcut: hk('broadcast'),
       keywords: 'broadcast many',
       run: () => s.openDialog({ type: 'broadcast' }),
     },
+    {
+      id: 'mail',
+      label: s.view === 'mail' ? 'Back to the chats' : 'Mail',
+      shortcut: hk('mail'),
+      keywords: 'email inbox outlook gmail',
+      run: () => hotkeyActions.mail(s),
+    },
+    {
+      id: 'mail-new',
+      label: 'New mail…',
+      shortcut: s.view === 'mail' ? showMailKey('compose', s.prefs.hotkeys) : undefined,
+      keywords: 'email write compose send',
+      run: () => void s.startMail({}),
+    },
+    {
+      id: 'mail-search',
+      label: 'Search mail…',
+      shortcut: s.view === 'mail' ? showMailKey('search', s.prefs.hotkeys) : undefined,
+      keywords: 'email find',
+      run: () => {
+        s.openMail({ mailbox: null, folder: null })
+        // The field is there once the screen is.
+        requestAnimationFrame(() => requestAnimationFrame(() => mailActions.search(s)))
+      },
+    },
+    ...(s.mail.boxes.length > 0 ? MAIL_PAGES : []).map<Command>(([page, label, keywords, key]) => ({
+      id: `mail-page-${page}`,
+      label,
+      shortcut: key && s.view === 'mail' ? showMailKey(key, s.prefs.hotkeys) : undefined,
+      keywords: `email ${keywords}`,
+      run: () => s.openMailPage(page),
+    })),
+    {
+      id: 'mail-new-rule',
+      label: 'New mail rule…',
+      keywords: 'email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: emptyRule() }),
+    },
+    {
+      id: 'mail-new-template',
+      label: 'New mail template…',
+      keywords: 'email snippet',
+      run: () => s.openDialog({ type: 'mail-template', start: {} }),
+    },
+    {
+      id: 'mail-add',
+      label: 'Add a mailbox…',
+      keywords: 'email outlook gmail imap account',
+      run: () => s.openDialog({ type: 'mail-add' }),
+    },
+    ...s.mail.boxes.map<Command>((b) => ({
+      id: `mailbox-${b.id}`,
+      label: `Open mailbox ${b.name}`,
+      keywords: `email ${b.email}`,
+      run: () => s.openMail({ mailbox: b.id, folder: null }),
+    })),
     {
       id: 'next-unread',
       label: 'Go to the next unread chat',
@@ -396,6 +626,7 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     {
       id: 'inbox',
       label: 'Show the whole inbox',
+      shortcut: hk('showAll'),
       keywords: 'all chats clear filter',
       run: () => {
         s.setView('inbox')
@@ -404,9 +635,10 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
         s.setLabelFilter(null)
       },
     },
-    ...SHOW.map<Command>(([id, label, tab]) => ({
+    ...SHOW.map<Command>(([id, label, tab, hotkey]) => ({
       id: `show-${id}`,
       label,
+      shortcut: hotkey && hk(hotkey),
       keywords: 'filter inbox',
       run: () => {
         s.setView('inbox')
@@ -416,24 +648,29 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     {
       id: 'archive-read',
       label: 'Archive all read chats',
+      shortcut: hk('archiveRead'),
       keywords: 'clean tidy',
       run: () => s.archiveRead(),
     },
     {
       id: 'read-all',
       label: 'Mark everything as read',
-      run: () =>
-        s.openDialog({
-          type: 'confirm',
-          title: 'Mark everything as read?',
-          text: 'Every chat in your inbox is marked as read. Senders may see that you read their messages.',
-          action: 'Mark as read',
-          run: () => {
-            for (const chat of Object.values(s.chats)) {
-              if (chat.unread_count > 0) s.markConversationRead(keyOf(chat))
-            }
-          },
-        }),
+      shortcut: hk('readAll'),
+      run: () => confirmReadAll(s),
+    },
+    {
+      id: 'undo',
+      label: 'Undo the last action',
+      shortcut: hk('undo'),
+      keywords: 'back revert archive send',
+      run: () => s.undoLast(),
+    },
+    {
+      id: 'focus',
+      label: s.inboxHidden ? 'Show the inbox' : 'Hide the inbox',
+      shortcut: hk('focus'),
+      keywords: 'focus wide full list sidebar',
+      run: () => hotkeyActions.focus(s),
     },
     {
       id: 'private-default',
@@ -534,7 +771,7 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       label: 'Keyboard shortcuts',
       shortcut: '?',
       keywords: 'keys help',
-      run: () => s.openSettings('shortcuts'),
+      run: () => s.openDialog({ type: 'shortcuts' }),
     },
   ]
   const connected = new Set(Object.values(s.accounts).map((a) => a.network))
@@ -566,7 +803,9 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     })
   }
   const own = new Set(commands.map((c) => c.id))
-  return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
+  // The browser version reaches the chats of a computer, not its mail.
+  const shown = isWebVersion ? commands.filter((c) => !c.id.startsWith('mail')) : commands
+  return [...shown, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
 function keyOf(chat: { kind: string; contact_id?: string; id: string }): string {

@@ -9,6 +9,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Hands-free: hear new messages and read, answer, send, edit, delete, forward and react by voice, in Dutch and English. At your computer with Ctrl or Cmd+Shift+Space, and on the way through Siri on AirPods, Apple Watch and iPhone or a page for Android. Say "send this to T3 Code" to give a message to a coding agent, answer its questions, hear when it is done and send its answer back. Off by default ([docs/hands-free.md](docs/hands-free.md)). Not yet tested on real phones and watches.
+- Quick actions on a message: point at it for your own reactions and buttons, double click beside it to reply, or swipe it sideways with two fingers on a trackpad. One key does it too: R replies, 1 to 8 react, C copies, F forwards, B bookmarks, and more.
+- Quick actions on a chat in the inbox: buttons when you point at it, and swipe it to archive it or mark it as read.
+- Settings, Quick actions: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
+- More shortcuts: Alt with the arrow keys opens the next or previous chat, Alt+1 to Alt+4 switch between the filters, Ctrl with the arrow keys picks the message you answer, Ctrl+Z takes back the last action, and Ctrl+\ hides the inbox. Press ? for all of them.
+- Buttons for bold, italic, strikethrough and code when you select text in the message field. In Settings, Writing you can also send with Ctrl+Enter, turn smileys into emoji and switch off the spelling check.
+- Messages with only emoji are large, and previews of links can be switched off, in Settings, Appearance.
+- Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
+- More with mail: a start page for today, send later with an outbox, snooze, a reminder when nobody answers, newsletters with unsubscribe, rules with a preview and undo, all files on one page, signatures and templates, sign-in codes to copy, blocked trackers and warnings, and a panel with everything from the sender, also their chats. With your own AI service also summaries, translations and help with writing ([docs/mail.md](docs/mail.md)).
+- Mail does more with what is in it: PDF, Word, Excel, csv and text files open in Atrium, an invitation shows as a card that you answer with yes, maybe or no and put in your calendar, and a mail, a selection or a file goes to a chat, or a chat message to a mail. Gmail and IMAP only ([docs/mail.md](docs/mail.md)).
+- New mail in web mailboxes is in All inboxes, Today, search and notifications too, with who wrote and what about. A click opens it in its own page, and you can archive, trash and mark it from the list.
+- AI agents and the new command `atriumd mail` can manage mailboxes, and read, sort and send mail as far as you allow: nothing, read, ask me before sending, or everything. It is off until you choose.
+- Atrium in the browser: sign in on the address of your sync server and use your chats there, through your own computer and encrypted all the way. Off until you turn it on in Settings, Account and sync ([docs/web.md](docs/web.md)).
+- An always-on Atrium for a server of your own: networks are connected there once, also from the browser, and every computer and browser shows the same accounts and chats ([docs/always-on.md](docs/always-on.md)).
+- Room for small screens, in the browser and in the desktop app alike: one thing at a time, networks in a bar along the bottom, a Back button that works, and buttons and menus made for fingers. The window of the desktop app can be made as narrow as a phone.
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
 - Hold Ctrl or Cmd to see which number opens which of the first nine chats.
@@ -16,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Long messages are folded, with Show more for the rest. A search hit opens them by itself.
 - Chats you have read are quieter in the inbox, and the message field has its text on top and its buttons below. Compact keeps it on one line.
 - Esc closes the open chat, also from the message field. What you typed stays as a draft.
+- Microsoft Teams: sign in on the Microsoft page or with a code in your browser, for work, school and personal accounts. Direct, group and meeting chats come in, and channels start under Low priority. No calls or meetings. Not yet tested with a real account.
 - Settings are easier to find: the menu is grouped and has icons, every page says what is on it, and the search (Ctrl+F) also finds shortcuts, puts the best match first and works with the arrow keys.
 - What's new: every beta and release lists what changed in it, on GitHub and in Settings, About. The app has the list with it, so it works offline.
 - Snapchat: sign in on the website, then read, send, answer and delete text messages, react, and see the photos, videos and voice messages in a chat. Atrium runs the official Snapchat for Web in the background for it. A Snap shows as a card and is never opened ([docs/faq.md](docs/faq.md#how-does-snapchat-work)). Not yet tested with a real account.
@@ -46,6 +61,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos and videos sent one after the other show as one album.
 - Click a reaction to see who reacted with what, with a tab per emoji.
 - A PDF opens in a window of its own, with zoom, search and print. Saving it is the button next to it.
+- Word (.docx), Excel (.xlsx), csv and text files open in such a window too, without Office. Atrium reads them itself; the window runs no scripts and loads nothing from the internet.
+- Select several messages, from the menu of one, to copy, forward, save or delete them together.
+- Phone numbers and IBANs in a message copy with a click, an email address opens your mail program, and "tomorrow at 15:00" goes to your calendar. A message with a sign-in code has a button that copies it.
+- Double-click beside a message to reply to it.
 - The lines beside a chat are whole talks now, with what each was about, the message that says most, and how many messages, photos and links are in it. Worked out on your own computer.
 - Older messages come in by themselves when you scroll up, without a button.
 - All of WhatsApp (Numbers page): adds the older messages that WhatsApp already gave this computer. For everything before that Atrium can ask your phone, chat by chat, after you say so: WhatsApp then shows a notification on your phone for every 50 messages. Both go on after a restart. Photos and files from more than a month ago come when you look at them.
@@ -72,6 +91,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.
+- The same photo sent twice no longer confuses the photos in the details of a chat.
+- AI agents and the commands work on Windows again: since Signal came with the installer, the program they start missed a file.
 - Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
 - When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.

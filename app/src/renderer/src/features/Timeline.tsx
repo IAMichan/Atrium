@@ -286,6 +286,12 @@ export function Timeline({ conversation, messages, merged }: Props) {
     maybeLoadOlder()
   }
 
+  useEffect(() => {
+    const go = (): void => toBottom(true)
+    window.addEventListener('atrium:latest', go)
+    return () => window.removeEventListener('atrium:latest', go)
+  }, [toBottom])
+
   // A first page that does not fill the window never scrolls, so check after each load too.
   const canLoadMore = ready && meta.hasMore && !meta.loadingMore
   useEffect(() => {

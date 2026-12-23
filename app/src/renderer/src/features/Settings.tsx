@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -7,10 +7,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { usePhone } from '@/hooks/useNarrow'
 import { HOTKEYS, comboOf, showCombo } from '@/lib/hotkeys'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
 import { AboutSettings } from './settings-parts/About'
+import { ActionSettings } from './settings-parts/Actions'
 import { AccountsSettings } from './settings-parts/Accounts'
 import { appearanceEntries } from './customize/AppearanceSettings'
 import { AppearanceSettings } from './settings-parts/Appearance'
@@ -38,6 +41,7 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   privacy: () => <PrivacySettings />,
   notifications: () => <NotificationSettings />,
   writing: () => <WritingSettings />,
+  actions: () => <ActionSettings />,
   labels: () => <LabelSettings />,
   shortcuts: () => <ShortcutSettings />,
   handsfree: () => <HandsfreeSettings />,
@@ -46,9 +50,15 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   about: () => <AboutSettings />,
 }
 
+/** Hands-free belongs to the computer with the core, and a browser cannot reach that part of it. */
+const isHere = (section: SettingsSection): boolean => !isWebVersion || section !== 'handsfree'
+
 const MENU: { title: string; sections: SettingsSection[] }[] = [
   { title: 'Connections', sections: ['accounts', 'sync'] },
-  { title: 'Chats', sections: ['notifications', 'handsfree', 'privacy', 'writing', 'labels'] },
+  {
+    title: 'Chats',
+    sections: ['notifications', 'handsfree', 'privacy', 'writing', 'actions', 'labels'],
+  },
   { title: 'App', sections: ['appearance', 'shortcuts', 'extras', 'system', 'about'] },
 ]
 
@@ -66,6 +76,36 @@ const INDEX: SettingEntry[] = [
     words: 'beeper import switch migrate transfer move texts',
   },
   {
+    id: 'add-mailbox',
+    section: 'accounts',
+    title: 'Mailboxes',
+    words: 'mail email outlook gmail imap add password',
+  },
+  {
+    id: 'mail-awake',
+    section: 'accounts',
+    title: 'Web mailboxes that stay awake',
+    words: 'mail outlook memory sleep',
+  },
+  {
+    id: 'mail-check',
+    section: 'accounts',
+    title: 'Look for new mail in the others',
+    words: 'mail outlook interval minutes unread check',
+  },
+  {
+    id: 'mail-links',
+    section: 'accounts',
+    title: 'Open mail links in Atrium',
+    words: 'mailto default app email address',
+  },
+  {
+    id: 'agents-mail',
+    section: 'accounts',
+    title: 'What agents may do with your mail',
+    words: 'mcp ai claude codex read send email permission',
+  },
+  {
     id: 'agents',
     section: 'accounts',
     title: 'Let AI agents use Atrium',
@@ -78,6 +118,12 @@ const INDEX: SettingEntry[] = [
     section: 'sync',
     title: 'Sign in to sync',
     words: 'account other computer settings labels recovery key backup',
+  },
+  {
+    id: 'web-access',
+    section: 'sync',
+    title: 'Open this computer in the browser',
+    words: 'web website online phone anywhere remote',
   },
   {
     id: 'mirror',
@@ -123,7 +169,98 @@ const INDEX: SettingEntry[] = [
     title: 'Pause notifications',
     words: 'pause quiet silence mute focus',
   },
+  {
+    id: 'enter-sends',
+    section: 'writing',
+    title: 'Send with Enter or Ctrl and Enter',
+    words: 'new line return key cmd',
+  },
+  {
+    id: 'format-bar',
+    section: 'writing',
+    title: 'Formatting buttons',
+    words: 'bold italic strikethrough code toolbar selection',
+  },
+  { id: 'spellcheck', section: 'writing', title: 'Check spelling', words: 'spell typo red line' },
+  {
+    id: 'smileys',
+    section: 'writing',
+    title: 'Turn smileys into emoji',
+    words: 'emoticon convert automatic',
+  },
   { id: 'undo-send', section: 'writing', title: 'Undo send', words: 'take back delay' },
+  {
+    id: 'quick-reactions',
+    section: 'actions',
+    title: 'Your reactions',
+    words: 'emoji favourite like heart thumb quick',
+  },
+  {
+    id: 'reaction-click',
+    section: 'actions',
+    title: 'Click on a reaction',
+    words: 'emoji who toggle',
+  },
+  {
+    id: 'hover-emoji',
+    section: 'actions',
+    title: 'Reactions when you point at a message',
+    words: 'hover emoji toolbar',
+  },
+  {
+    id: 'hover-buttons',
+    section: 'actions',
+    title: 'Buttons when you point at a message',
+    words: 'hover toolbar reply forward copy bookmark',
+  },
+  {
+    id: 'double-click',
+    section: 'actions',
+    title: 'Double click beside a message',
+    words: 'reply mouse gesture',
+  },
+  {
+    id: 'double-click-text',
+    section: 'actions',
+    title: 'Double click on the text of a message',
+    words: 'like mouse gesture word',
+  },
+  {
+    id: 'middle-click',
+    section: 'actions',
+    title: 'Middle mouse button on a message',
+    words: 'wheel click gesture',
+  },
+  {
+    id: 'swipe-reply',
+    section: 'actions',
+    title: 'Swipe to answer',
+    words: 'trackpad reply gesture two fingers',
+  },
+  {
+    id: 'row-actions',
+    section: 'actions',
+    title: 'Buttons when you point at a chat',
+    words: 'hover inbox archive read pin mute',
+  },
+  {
+    id: 'row-double-click',
+    section: 'actions',
+    title: 'Double click on a chat',
+    words: 'inbox mouse window gesture',
+  },
+  {
+    id: 'row-middle-click',
+    section: 'actions',
+    title: 'Middle mouse button on a chat',
+    words: 'inbox wheel gesture',
+  },
+  {
+    id: 'row-swipe-left',
+    section: 'actions',
+    title: 'Swipe a chat to the left or right',
+    words: 'inbox trackpad archive gesture',
+  },
   {
     id: 'snippets',
     section: 'writing',
@@ -223,6 +360,8 @@ const INDEX: SettingEntry[] = [
 
 export function Settings() {
   const section = useStore((s) => s.settingsSection)
+  const phone = usePhone()
+  const pageOpen = useStore((s) => s.settingsPage)
   const { openSettings, setView } = useStore.getState()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -231,7 +370,15 @@ export function Settings() {
   const search = useRef<HTMLInputElement>(null)
   const searching = query.trim() !== ''
 
-  const results = useMemo(() => searchSettings(INDEX, query, SECTION_TITLES), [query])
+  const results = useMemo(
+    () =>
+      searchSettings(
+        INDEX.filter((e) => isHere(e.section)),
+        query,
+        SECTION_TITLES,
+      ),
+    [query],
+  )
 
   const find = (value: string): void => {
     setQuery(value)
@@ -250,6 +397,10 @@ export function Settings() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [section, pageOpen])
 
   // Scrolls to the setting that a search result pointed at, once its page is shown.
   useEffect(() => {
@@ -292,7 +443,9 @@ export function Settings() {
 
   const page = PAGES[section] ?? PAGES.accounts
   return (
-    <main className="settings">
+    <main
+      className={`settings ${searching ? 'searching' : ''} ${pageOpen && !searching ? 'page-open' : ''}`}
+    >
       <nav aria-label="Settings">
         <header>
           <button
@@ -335,9 +488,11 @@ export function Settings() {
               <X size={14} aria-hidden="true" />
             </button>
           ) : (
-            <span className="kbd" aria-hidden="true">
-              {showCombo('mod+f')}
-            </span>
+            !phone && (
+              <span className="kbd" aria-hidden="true">
+                {showCombo('mod+f')}
+              </span>
+            )
           )}
         </div>
         {MENU.map((group) => (
@@ -345,14 +500,14 @@ export function Settings() {
             <span className="settings-group-title" aria-hidden="true">
               {group.title}
             </span>
-            {group.sections.map((id) => {
+            {group.sections.filter(isHere).map((id) => {
               const Icon = SECTION_ICONS[id]
               return (
                 <button
                   key={id}
                   type="button"
                   className="settings-tab"
-                  aria-current={!searching && section === id ? 'page' : undefined}
+                  aria-current={!phone && !searching && section === id ? 'page' : undefined}
                   onClick={() => {
                     find('')
                     openSettings(id)
@@ -360,6 +515,7 @@ export function Settings() {
                 >
                   <Icon size={16} aria-hidden="true" />
                   <span className="truncate">{SECTION_TITLES[id]}</span>
+                  {phone && <ChevronRight size={16} aria-hidden="true" />}
                 </button>
               )
             })}
@@ -407,6 +563,16 @@ export function Settings() {
           ) : (
             <>
               <header>
+                {phone && (
+                  <button
+                    className="icon-btn settings-back"
+                    type="button"
+                    aria-label="Back to all settings"
+                    onClick={() => useStore.setState({ settingsPage: false })}
+                  >
+                    <ArrowLeft size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <h2>{SECTION_TITLES[section]}</h2>
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>

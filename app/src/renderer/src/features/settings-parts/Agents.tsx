@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { AgentAccess, AgentLevel } from '@/api/types'
+import type { AgentAccess, AgentLevel, MailLevel } from '@/api/types'
 import { agentSetup, type AgentApp } from '@/lib/agents'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
@@ -11,6 +11,20 @@ const APPS: { value: AgentApp; label: string }[] = [
   { value: 'other', label: 'Other' },
   { value: 'cli', label: 'Command line' },
 ]
+
+const MAIL_LEVELS: { value: MailLevel; label: string }[] = [
+  { value: 'off', label: 'Nothing' },
+  { value: 'read', label: 'Read only' },
+  { value: 'ask', label: 'Ask me' },
+  { value: 'full', label: 'Everything' },
+]
+
+const MAIL_HINTS: Record<MailLevel, string> = {
+  off: 'Agents see which mailboxes you have, but no mail.',
+  read: 'Agents can list, search and read your mail. They change nothing.',
+  ask: 'Agents can also archive, delete and make drafts. Before a mail goes out, Atrium shows it to you and asks.',
+  full: 'Agents can do all of that and send mail in your name without asking, at most 30 an hour. A mail that was sent cannot be taken back.',
+}
 
 const LEVELS: { value: AgentLevel; label: string }[] = [
   { value: 'accounts', label: 'Accounts only' },
@@ -42,11 +56,15 @@ export function AgentSettings() {
       .catch(() => setError('Could not read this setting.'))
   }, [])
 
-  const change = async (enabled: boolean, level?: AgentLevel): Promise<void> => {
+  const change = async (next: {
+    enabled?: boolean
+    level?: AgentLevel
+    mail?: MailLevel
+  }): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      setAccess(await getClient().setAgentAccess(enabled, level))
+      setAccess(await getClient().setAgentAccess(next))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That did not work. Try again.')
     }
@@ -72,7 +90,7 @@ export function AgentSettings() {
         hint="An agent on this computer, such as Claude Code, can then work in Atrium. You choose how much. Signing in and removing an account always happen here, by you."
         checked={access?.enabled ?? false}
         disabled={!access || busy}
-        onChange={(v) => void change(v)}
+        onChange={(v) => void change({ enabled: v })}
       />
       {access?.enabled && access.level && (
         <Row
@@ -85,8 +103,35 @@ export function AgentSettings() {
             label="What agents may do"
             value={access.level}
             options={LEVELS}
-            onChange={(v) => {
-              if (!busy) void change(true, v)
+            onChange={(level) => {
+              if (!busy) void change({ enabled: true, level })
+            }}
+          />
+        </Row>
+      )}
+      {access?.enabled && access.mail && (
+        <Row
+          id="agents-mail"
+          title="What agents may do with your mail"
+          hint={
+            <>
+              {MAIL_HINTS[access.mail]}
+              {access.mail !== 'off' && (
+                <span className="agent-warning">
+                  What an agent reads goes to the company behind its model. A mail can also hold
+                  text that tries to mislead an agent, so only allow what you need.
+                </span>
+              )}
+            </>
+          }
+          stacked
+        >
+          <Segmented
+            label="What agents may do with your mail"
+            value={access.mail}
+            options={MAIL_LEVELS}
+            onChange={(mail) => {
+              if (!busy) void change({ mail })
             }}
           />
         </Row>

@@ -53,6 +53,8 @@ describe('comboOf (macOS)', () => {
     expect(mac.comboOf(press('k', { metaKey: true }))).toBe('mod+k')
     expect(mac.comboOf(press('k', { ctrlKey: true }))).toBe('ctrl+k')
     expect(mac.comboOf(press('d', { metaKey: true, shiftKey: true }))).toBe('mod+shift+d')
+    // Option types another character there; the key itself counts.
+    expect(mac.comboOf(press('¡', { altKey: true, code: 'Digit1' }))).toBe('alt+1')
     expect(mac.showCombo('mod+shift+d')).toBe('⌘⇧D')
     expect(mac.showCombo('alt+arrowleft')).toBe('⌥←')
   })
@@ -70,7 +72,10 @@ describe('keysOf and findHotkey', () => {
   })
 
   it('finds every default', () => {
-    for (const hotkey of HOTKEYS) expect(findHotkey(hotkey.keys, {})).toBe(hotkey.id)
+    // Some start without keys; you can give them some in the settings.
+    for (const hotkey of HOTKEYS) {
+      expect(findHotkey(hotkey.keys, {})).toBe(hotkey.keys ? hotkey.id : null)
+    }
   })
 
   it('returns null for an unknown combination', () => {
@@ -87,7 +92,7 @@ describe('keysOf and findHotkey', () => {
 describe('defaults', () => {
   it('has unique ids and unique key combinations', () => {
     const ids = HOTKEYS.map((h) => h.id)
-    const keys = HOTKEYS.map((h) => h.keys)
+    const keys = HOTKEYS.map((h) => h.keys).filter(Boolean)
     expect(new Set(ids).size).toBe(ids.length)
     expect(new Set(keys).size).toBe(keys.length)
   })

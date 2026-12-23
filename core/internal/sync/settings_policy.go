@@ -18,6 +18,7 @@ const (
 	kindBool
 	kindNumber
 	kindStringMap
+	kindStringList
 )
 
 // prefKinds are the general settings that sync. Addresses (aiUrl) are not in the
@@ -32,6 +33,12 @@ var prefKinds = map[string]int{
 	"hideReceipts": kindBool, "hideTyping": kindBool, "hideDeleted": kindBool, "mirror": kindBool,
 	"undoSend": kindNumber, "hotkeys": kindStringMap, "aiModel": kindString, "transcribeModel": kindString,
 	"language": kindString, "uiLanguage": kindString,
+	"quickReactions": kindStringList, "hoverEmoji": kindNumber, "hoverButtons": kindStringList,
+	"doubleClick": kindString, "doubleClickText": kindString, "middleClick": kindString,
+	"reactionClick": kindString, "swipeReply": kindBool, "rowActions": kindStringList,
+	"rowMiddleClick": kindString, "rowDoubleClick": kindString, "rowSwipeLeft": kindString, "rowSwipeRight": kindString,
+	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
+	"bigEmoji": kindBool, "linkPreviews": kindBool,
 }
 
 var (
@@ -146,6 +153,17 @@ func prefValueOK(name string, kind int, v json.RawMessage) bool {
 		}
 		for k, s := range m {
 			if len(k) > 80 || len(s) > 80 {
+				return false
+			}
+		}
+		return true
+	case kindStringList:
+		var l []*string
+		if json.Unmarshal(v, &l) != nil || len(l) > 20 {
+			return false
+		}
+		for _, s := range l {
+			if s == nil || len(*s) > 120 {
 				return false
 			}
 		}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bareCoreMediaUrl,
   githubRepo,
+  isCoreMailFileUrl,
   isCoreMediaUrl,
   isGiphyId,
   isGiphyMediaUrl,
@@ -97,6 +98,45 @@ describe('isCoreMediaUrl', () => {
     expect(bareCoreMediaUrl(`${CORE}/v1/media/${HASH}?token=abc#x`)).toBe(
       `${CORE}/v1/media/${HASH}`,
     )
+  })
+})
+
+describe('isCoreMailFileUrl', () => {
+  const file = `${CORE}/v1/mail/messages/e1f2-a/files/2`
+  it('accepts a file of a mail on the core origin', () => {
+    for (const url of [file, `${file}.1.3`, `${file}?token=abc`]) {
+      expect(isCoreMailFileUrl(url, CORE), url).toBe(true)
+    }
+    expect(bareCoreMediaUrl(`${file}?token=abc`)).toBe(file)
+  })
+  it('refuses other origins, routes and shapes', () => {
+    const bad = [
+      file.replace('51234', '9999'),
+      file.replace('127.0.0.1', 'localhost'),
+      file.replace('http:', 'https:'),
+      file.replace('127.0.0.1', 'evil.com@127.0.0.1'),
+      file.replace(CORE, 'https://evil.com'),
+      file.replace(CORE, `https://evil.com/?${CORE}`),
+      `${CORE}/v1/mail/messages/e1/frame`,
+      `${CORE}/v1/mail/messages/e1`,
+      `${CORE}/v1/mail/messages/e1/files/`,
+      `${CORE}/v1/mail/messages/e1/files/2/extra`,
+      `${CORE}/v1/mail/messages/e1/files/a`,
+      `${CORE}/v1/mail/messages/e1/files/2.`,
+      `${CORE}/v1/mail/messages/e1/files/../../../mailboxes`,
+      `${CORE}/v1/mail/messages/..%2f..%2fchats/files/2`,
+      `${CORE}/v1/mail/messages/e%31/files/2`,
+      `${CORE}/v1/mail/messages/${'e'.repeat(101)}/files/2`,
+      `${CORE}/v1/agent/mail/messages/e1/files/2`,
+      `${CORE}/v1/media/${HASH}`,
+      'file:///etc/passwd',
+      '',
+      null,
+      {},
+    ]
+    for (const url of bad) expect(isCoreMailFileUrl(url, CORE), String(url)).toBe(false)
+    // And a file of a mail is no media of a chat: saving and T3 Code only take that.
+    expect(isCoreMediaUrl(file, CORE)).toBe(false)
   })
 })
 
