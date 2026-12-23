@@ -196,9 +196,9 @@ func TestASleepingPhoneHoldsUpNothing(t *testing.T) {
 		}
 	}
 	nb.mx.later.kick("")
-	eventually(t, "all questions", func() (int32, bool) {
+	eventually(t, "a question", func() (int32, bool) {
 		n := p.questions.Load()
-		return n, n == laterAtOnce+2
+		return n, n == 1 // the others of this chat wait for its answer
 	})
 	client.file("cat", 1000, "A cat")
 	wait("A cat", "")
@@ -258,5 +258,80 @@ func TestAskable(t *testing.T) {
 	}
 	if _, _, ok := askable("m1", "Unknown message type, please view it on the WhatsApp app"); ok {
 		t.Error("that is not a file")
+	}
+}
+
+// historicPhone answers a question for history and nothing else.
+type historicPhone struct {
+	sleepingPhone
+	handle whatsmeow.EventHandler
+	pieces atomic.Int32
+	found  []*events.Message
+}
+
+func (p *historicPhone) AddEventHandler(h whatsmeow.EventHandler) uint32 { p.handle = h; return 1 }
+func (p *historicPhone) BuildHistorySyncRequest(*types.MessageInfo, int) *waE2E.Message {
+	return &waE2E.Message{Conversation: proto.String("history")}
+}
+func (p *historicPhone) number(context.Context, types.JID) types.JID { return types.EmptyJID }
+func (p *historicPhone) history(context.Context, *waE2E.HistorySyncNotification) ([]*events.Message, error) {
+	return p.found, nil
+}
+func (p *historicPhone) SendPeerMessage(ctx context.Context, m *waE2E.Message) (whatsmeow.SendResponse, error) {
+	if m.GetConversation() != "history" {
+		return p.sleepingPhone.SendPeerMessage(ctx, m)
+	}
+	p.pieces.Add(1)
+	for _, session := range []string{"someone else's", "mine"} {
+		p.handle(&events.Message{
+			Info: types.MessageInfo{MessageSource: types.MessageSource{IsFromMe: true}},
+			Message: &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{HistorySyncNotification: &waE2E.HistorySyncNotification{
+				SyncType: waE2E.HistorySyncType_ON_DEMAND.Enum(), PeerDataRequestSessionID: proto.String(session),
+			}}},
+		})
+	}
+	return whatsmeow.SendResponse{ID: "mine"}, nil
+}
+
+// One question for a piece of history helps every file in it.
+func TestOneQuestionHelpsTheWholeChat(t *testing.T) {
+	m, _, client, _ := startLater(t)
+	nb, _ := m.net("signal")
+	p := &historicPhone{}
+	nb.phone = p
+	ctx := context.Background()
+	var ids []string
+	for i := range 4 {
+		name := fmt.Sprintf("line %d", i)
+		client.notice(fmt.Sprintf("%s%02d", waID, i), name)
+		msg := onlyMessage(t, m.store, name, func(m *model.Message) bool { return m.Text == name })
+		ids = append(ids, msg.ID)
+		p.found = append(p.found, &events.Message{
+			Info: types.MessageInfo{ID: fmt.Sprintf("3EB0AABBCCDDEEFF0011%02d", i), Timestamp: time.UnixMilli(msg.Timestamp)},
+			Message: &waE2E.Message{ImageMessage: &waE2E.ImageMessage{
+				Mimetype: proto.String("image/jpeg"), MediaKey: []byte("key"), FileLength: proto.Uint64(1234),
+				FileSHA256: []byte("sum"), FileEncSHA256: []byte("enc"), DirectPath: proto.String("/here"),
+			}},
+		})
+	}
+	// The last message is only there to ask for what came before it.
+	for _, id := range ids[:3] {
+		a := model.Attachment{Kind: "image", State: model.MediaOnDemand, RetryRef: askPrefix + id}
+		if _, err := m.store.FillNotice(ctx, id, "media", "", "", []model.Attachment{a}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	msg, a := attachmentOf(t, m, ids[1])
+	if _, err := m.askLater(ctx, msg, a.RetryRef); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids[:3] {
+		eventually(t, "the file", func() (string, bool) {
+			_, a := attachmentOf(t, m, id)
+			return a.State, a.State == "" && a.ID != ""
+		})
+	}
+	if n, q := p.pieces.Load(), p.questions.Load(); n != 1 || q != 0 {
+		t.Errorf("%d questions for history, %d for a message", n, q)
 	}
 }

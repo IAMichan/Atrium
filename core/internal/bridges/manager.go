@@ -80,6 +80,7 @@ type netBridge struct {
 	mx      *localMX
 	db      *dbutil.Database
 	phone   phone              // only set by tests, see phoneOf
+	asked   sync.Map           // *askedChat by chat, see findKey
 	cancel  context.CancelFunc // ends what goes on next to the bridge
 }
 

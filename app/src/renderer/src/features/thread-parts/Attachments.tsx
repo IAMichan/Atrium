@@ -255,10 +255,14 @@ function NotDownloaded({ attachment: a, message }: { attachment: Attachment; mes
     const el = place.current
     if (!waits || !el) return
     let timer = 0
-    const watcher = new IntersectionObserver(([entry]) => {
-      window.clearTimeout(timer)
-      if (entry?.isIntersecting) timer = window.setTimeout(() => latest.current(), 500)
-    })
+    // Just out of view counts too, so it is often there before you scroll to it.
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer)
+        if (entry?.isIntersecting) timer = window.setTimeout(() => latest.current(), 150)
+      },
+      { root: el.closest('.timeline'), rootMargin: '600px 0px' },
+    )
     watcher.observe(el)
     return () => {
       window.clearTimeout(timer)

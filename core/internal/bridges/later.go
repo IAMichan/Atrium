@@ -256,7 +256,9 @@ func (m *Manager) fetchWaiting(ctx context.Context, nb *netBridge, msgID string)
 		var err error
 		if isAsk(a.RetryRef) {
 			var file *model.Attachment
-			if file, err = m.askMessage(ctx, nb, msgID); err == nil {
+			if file, err = m.findKey(ctx, nb, msgID, a.RetryRef); err == nil && file == nil {
+				continue // the next round fetches it
+			} else if err == nil {
 				next, found = *file, true
 				if next.State == model.MediaOnDemand && a.Size == 0 {
 					next.State = model.MediaQueued // it was asked for before its size was known

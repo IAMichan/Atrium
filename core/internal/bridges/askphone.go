@@ -31,9 +31,8 @@ import (
 
 const askPrefix = "ask-"
 
-// askWait is how long the phone gets to answer; one that was asleep needs a while. A variable for
-// the tests.
-var askWait = 30 * time.Second
+// askWait is how long the phone gets to answer. A variable for the tests.
+var askWait = 15 * time.Second
 
 var (
 	errPhoneSilent = errors.New("the phone did not answer")
@@ -199,6 +198,11 @@ func (m *Manager) askMessage(ctx context.Context, nb *netBridge, msgID string) (
 	if file == nil || len(file.GetMediaKey()) == 0 {
 		return nil, errNotAFile
 	}
+	return nb.keepKey(ctx, r, file, mc, kind)
+}
+
+// keepKey makes a file that the phone described ready to fetch.
+func (nb *netBridge) keepKey(ctx context.Context, r *waRow, file msgconv.MediaMessage, mc *event.MessageEventContent, kind string) (*model.Attachment, error) {
 	return nb.makeLater(ctx, r, &msgconv.FailedMediaKeys{
 		Key: file.GetMediaKey(), Length: file.GetFileLength(), Type: whatsmeow.GetMediaType(file),
 		SHA256: file.GetFileSHA256(), EncSHA256: file.GetFileEncSHA256(),
