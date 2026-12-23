@@ -106,7 +106,7 @@ func (w *world) trigger() Trigger { return w.s.List()[0] }
 
 func TestOnlyAgentsOfOthersStartWork(t *testing.T) {
 	w := newWorld(t)
-	w.n = -1000 // a second ago: the trigger can be made in the same millisecond
+	w.n = -1000 // a second ago
 	w.writes(model.MarkAgent("from before"), false)
 	w.set(Trigger{Thread: "mine", Task: "Look it up"})
 	w.n = 10
