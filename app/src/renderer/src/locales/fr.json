@@ -1557,6 +1557,7 @@
   "T3 Code is not installed on this computer.": "T3 Code n’est pas installé sur cet ordinateur.",
   "Tag": "Étiquette",
   "Take a message back, and insert text you use often.": "Rattraper un message et insérer des textes que vous utilisez souvent.",
+  "Take a photo": "Prendre une photo",
   "Take back": "Retirer",
   "Take back your vote in {0}?": "Retirer votre vote dans {0} ?",
   "Take back your {0} in {1}?": "Retirer votre {0} dans {1} ?",
@@ -3871,5 +3872,15 @@
   "Your computer has a key and does this for the browser. The key stays there.": "Votre ordinateur a une clé et s’en charge pour le navigateur. La clé reste là-bas.",
   "Your computer searches the GIFs. That needs Atrium open on it, and a free key from GIPHY in its settings, under Writing and labels.": "Votre ordinateur recherche les GIF. Pour cela, Atrium doit y être ouvert, avec une clé gratuite de GIPHY dans ses réglages, sous Écriture et étiquettes.",
   "Your mail is on your computer": "Vos e-mails sont sur votre ordinateur",
-  "Your mail is on your computer, and its Atrium cannot show it here yet.": "Vos e-mails sont sur votre ordinateur, et son Atrium ne peut pas encore les afficher ici."
+  "Your mail is on your computer, and its Atrium cannot show it here yet.": "Vos e-mails sont sur votre ordinateur, et son Atrium ne peut pas encore les afficher ici.",
+  "There is a new version of Atrium": "Une nouvelle version d’Atrium est disponible",
+  "This page could not be loaded": "Impossible de charger cette page",
+  "Update to open this page. What you were writing stays.": "Mettez à jour pour ouvrir cette page. Ce que vous étiez en train d’écrire est conservé.",
+  "Check your connection and try again. What you were writing stays.": "Vérifiez votre connexion et réessayez. Ce que vous étiez en train d’écrire est conservé.",
+  "Update now": "Mettre à jour",
+  "Atrium in the browser": "Atrium dans le navigateur",
+  "Version of {0}": "Version du {0}",
+  "The version of {0} is ready.": "La version du {0} est prête.",
+  "Could not look for a new version. Check your connection and try again.": "Impossible de rechercher une nouvelle version. Vérifiez votre connexion et réessayez.",
+  "Atrium looks for new versions by itself.": "Atrium recherche lui-même les nouvelles versions."
 }

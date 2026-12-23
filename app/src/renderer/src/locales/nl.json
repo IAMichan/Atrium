@@ -1560,6 +1560,7 @@
   "T3 Code is not installed on this computer.": "T3 Code staat niet op deze computer.",
   "Tag": "Label",
   "Take a message back, and insert text you use often.": "Berichten terugnemen en veelgebruikte tekst invoegen.",
+  "Take a photo": "Foto maken",
   "Take back": "Terughalen",
   "Take back your vote in {0}?": "Je stem in {0} intrekken?",
   "Take back your {0} in {1}?": "Je {0} in {1} intrekken?",
@@ -3871,5 +3872,15 @@
   "Your computer has a key and does this for the browser. The key stays there.": "Je computer heeft een sleutel en doet dit voor de browser. De sleutel blijft daar.",
   "Your computer searches the GIFs. That needs Atrium open on it, and a free key from GIPHY in its settings, under Writing and labels.": "Je computer zoekt de gifs. Daarvoor moet Atrium daar open zijn, met een gratis sleutel van GIPHY in de instellingen, onder Schrijven en labels.",
   "Your mail is on your computer": "Je mail staat op je computer",
-  "Your mail is on your computer, and its Atrium cannot show it here yet.": "Je mail staat op je computer, en de Atrium daar kan die hier nog niet tonen."
+  "Your mail is on your computer, and its Atrium cannot show it here yet.": "Je mail staat op je computer, en de Atrium daar kan die hier nog niet tonen.",
+  "There is a new version of Atrium": "Er is een nieuwe versie van Atrium",
+  "This page could not be loaded": "Deze pagina kon niet laden",
+  "Update to open this page. What you were writing stays.": "Werk bij om deze pagina te openen. Wat je aan het schrijven was, blijft staan.",
+  "Check your connection and try again. What you were writing stays.": "Controleer je verbinding en probeer het opnieuw. Wat je aan het schrijven was, blijft staan.",
+  "Update now": "Nu bijwerken",
+  "Atrium in the browser": "Atrium in de browser",
+  "Version of {0}": "Versie van {0}",
+  "The version of {0} is ready.": "De versie van {0} staat klaar.",
+  "Could not look for a new version. Check your connection and try again.": "Zoeken naar een nieuwe versie is niet gelukt. Controleer je verbinding en probeer het opnieuw.",
+  "Atrium looks for new versions by itself.": "Atrium zoekt zelf naar nieuwe versies."
 }
