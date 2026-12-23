@@ -27,7 +27,11 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>): 
   return function Later(props: P) {
     const [, setReady] = useState(ready !== null)
     useEffect(() => {
-      if (ready) return
+      // It can have come in between drawing nothing and this moment.
+      if (ready) {
+        setReady(true)
+        return
+      }
       let gone = false
       fetch()
         .then(() => !gone && setReady(true))
