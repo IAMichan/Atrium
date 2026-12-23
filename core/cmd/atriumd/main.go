@@ -31,12 +31,16 @@ import (
 	"github.com/IAMichan/atrium/core/internal/demo"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/handsfree"
+	"github.com/IAMichan/atrium/core/internal/kept"
 	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/move"
+	"github.com/IAMichan/atrium/core/internal/push"
 	"github.com/IAMichan/atrium/core/internal/schedule"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
+	"github.com/IAMichan/atrium/core/internal/triggers"
+	"github.com/IAMichan/atrium/core/internal/vault"
 	"github.com/IAMichan/atrium/core/internal/version"
 	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
@@ -48,7 +52,46 @@ type options struct {
 	allowOrigins string
 	demo         bool
 	withParent   bool
+	keyStdin     bool
 	alwaysOn     bool // atriumd serve
+}
+
+// credentialsKey is the variable with the key that seals the sign-ins of a server on disk. It belongs
+// in the secrets of the server, not next to the data.
+const credentialsKey = "ATRIUM_CREDENTIALS_KEY" // #nosec G101 -- the name of a variable
+
+// keyFromEnv takes the key of a server. A wrong one ends the program: going on without it would
+// write the sign-ins down unsealed.
+func keyFromEnv() error {
+	text := os.Getenv(credentialsKey)
+	if text == "" {
+		return nil
+	}
+	key, err := sync.ParseFileKey(text)
+	if err != nil {
+		return fmt.Errorf("%s: %w", credentialsKey, err)
+	}
+	return sync.SetFileKey(key)
+}
+
+// keyFromApp reads the key that the desktop app keeps in the keyring. An empty line means that there
+// is none now.
+func keyFromApp(in io.Reader) error {
+	line := make([]byte, 0, 64)
+	for b := make([]byte, 1); len(line) < 256; { // byte by byte: what follows is not ours
+		if _, err := io.ReadFull(in, b); err != nil || b[0] == '\n' {
+			break
+		}
+		line = append(line, b[0])
+	}
+	if len(line) == 0 {
+		return nil
+	}
+	key, err := sync.ParseFileKey(string(line))
+	if err != nil {
+		return err
+	}
+	return sync.SetFileKey(key)
 }
 
 func main() {
@@ -74,6 +117,7 @@ func main() {
 	flag.StringVar(&o.allowOrigins, "allow-origin", "", "extra browser origins for development, comma separated")
 	flag.BoolVar(&o.demo, "demo", false, "use fictional sample data and connect to nothing")
 	flag.BoolVar(&o.withParent, "with-parent", false, "exit when stdin closes (used by the desktop app)")
+	flag.BoolVar(&o.keyStdin, "key-stdin", false, "read the key that seals the Atrium sign-in on disk from the first line of stdin (used by the desktop app)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
@@ -115,6 +159,12 @@ func run(o options) error {
 		return err
 	}
 
+	if o.keyStdin {
+		if err = keyFromApp(os.Stdin); err != nil {
+			log.Error().Err(err).Msg("The key for the Atrium sign-in was not accepted")
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ctx, fail := context.WithCancelCause(ctx)
@@ -151,6 +201,13 @@ func run(o options) error {
 	// is downloaded by itself (default 2 GiB), both in megabytes.
 	md.SetLimits(megabytes("ATRIUM_MAX_FILE_MB"), uint64(megabytes("ATRIUM_MIN_FREE_MB")))
 
+	// The key for what is kept of deleted messages. The data of the demo is gone afterwards.
+	keys := vault.New(o.dataDir)
+	if o.demo {
+		keys = vault.InMemory()
+	}
+	kept.Start(ctx, log, st, md, keys)
+
 	// Mail is an extra: when its database cannot open, the chats still work. An Atrium on a server
 	// has none: mailboxes and their passwords stay on the computers of the person.
 	var mails, syncedMail *mail.Service
@@ -181,6 +238,19 @@ func run(o options) error {
 			return err
 		}
 	}
+
+	// Notifications for browsers that asked for them. It sends nothing until one did.
+	pusher := &push.Service{Log: log.With().Str("component", "push").Logger(), Store: st,
+		On: func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
+		Sessions: func(ctx context.Context) (ids []string, err error) {
+			list, err := syncer.Devices(ctx)
+			for _, d := range list {
+				ids = append(ids, d.ID)
+			}
+			return ids, err
+		}}
+	pusher.Start(ctx)
+	st.OnIncoming = pusher.Incoming
 
 	var backend api.Backend
 	var moveOut *move.Sender
@@ -222,7 +292,7 @@ func run(o options) error {
 		return err
 	}
 	if o.alwaysOn {
-		srv, err := api.New(api.Options{Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
+		srv, err := api.New(api.Options{Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Push: pusher, Token: token, Demo: o.demo, AlwaysOn: true, MoveIn: moveIn})
 		if err != nil {
 			return err
 		}
@@ -246,8 +316,17 @@ func run(o options) error {
 	if err != nil {
 		return fmt.Errorf("open the hands-free settings: %w", err)
 	}
+	started := triggers.Options{Log: log, Store: st, Media: md, Hub: hub, File: filepath.Join(o.dataDir, "agent", "triggers.json"),
+		Allowed: func() bool { return agents.Enabled() && agents.Level().Includes(agent.LevelRead) }}
+	if t3 := coder(o.demo); t3 != nil {
+		started.Coder = t3.(*handsfree.T3)
+	}
+	starts, err := triggers.New(started)
+	if err != nil {
+		return fmt.Errorf("open the triggers for agents: %w", err)
+	}
 	srv, err := api.New(api.Options{
-		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Mail: mails, Handsfree: voice, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		Log: log, Store: st, Media: md, Vault: keys, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Push: pusher, Mail: mails, Handsfree: voice, Triggers: starts, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		WebHost:        bridges.WebHost,
 		Source:         source,
 		Move:           moveOut,
@@ -261,6 +340,9 @@ func run(o options) error {
 		done := make(chan struct{})
 		go func() { defer close(done); moveOut.Run() }()
 		defer func() { stop(); <-done }() // before the networks and the database close
+	}
+	if !o.demo {
+		go srv.KeepSource(ctx, webaccess.NewLine(source))
 	}
 	// Optional: reading along in a browser. It connects to nothing until the person turns it on.
 	web := &webaccess.Host{Log: log, Engine: syncer, Hub: hub, API: srv.Remote()}
@@ -276,6 +358,7 @@ func run(o options) error {
 	}
 	handler := srv.Handler()
 	voice.Start(ctx)
+	starts.Start(ctx)
 	hs := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

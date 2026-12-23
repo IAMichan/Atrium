@@ -71,6 +71,7 @@ func aChat(c *mcpClient, can ...string) string {
 }
 
 func TestALevelDecidesWhatAnAgentCanDo(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	c := startMCP(t, dir)
 
@@ -114,6 +115,7 @@ func TestALevelDecidesWhatAnAgentCanDo(t *testing.T) {
 }
 
 func TestAnAgentWithFullAccessWritesMessages(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	allow(t, ts, "full")
 	c := startMCP(t, dir)
@@ -187,6 +189,7 @@ func TestAnAgentWithFullAccessWritesMessages(t *testing.T) {
 }
 
 func TestAnAgentReadsAndKeepsOrder(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	allow(t, ts, "ask")
 	c := startMCP(t, dir)
@@ -289,6 +292,7 @@ func answer(t *testing.T, ts *httptest.Server, status string) (asked agent.Reque
 }
 
 func TestTheUserApprovesWhatAnAgentSends(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	allow(t, ts, "ask")
 	c := startMCP(t, dir)
@@ -328,6 +332,7 @@ func TestTheUserApprovesWhatAnAgentSends(t *testing.T) {
 }
 
 func TestAnAgentReachesTheWindow(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	allow(t, ts, "full")
 	c := startMCP(t, dir)
@@ -361,6 +366,7 @@ func TestAnAgentReachesTheWindow(t *testing.T) {
 }
 
 func TestTheCommandLine(t *testing.T) {
+	t.Parallel()
 	ts, dir := serveAgent(t)
 	run := func(stdin string, words ...string) (string, string, int) {
 		var out, errOut bytes.Buffer
@@ -373,7 +379,7 @@ func TestTheCommandLine(t *testing.T) {
 	if out, _, code := run("", "help", "send-message"); code != 0 || !strings.Contains(out, "--chat-id ID") {
 		t.Errorf("help of a command: %d %q", code, out)
 	}
-	if _, why, code := run("", "list-chats"); code != 1 || !strings.Contains(why, "Settings, Accounts") {
+	if _, why, code := run("", "list-chats"); code != 1 || !strings.Contains(why, "Settings, AI and speech") {
 		t.Errorf("while access is off: %d %q", code, why)
 	}
 	allow(t, ts, "full")

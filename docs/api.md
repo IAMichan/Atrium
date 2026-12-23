@@ -118,6 +118,9 @@ How an agent uses this is in [ai-agents.md](ai-agents.md). The app uses these ro
 | `PUT /v1/agent-access` | `{enabled, level?}` | The same. Without a level it keeps the one it has, or starts with `accounts`. Another level makes a new key and declines the open actions. Off removes the key and declines all open requests. |
 | `GET /v1/agent-requests` | | The open requests, oldest first: `{id, action: "add" \| "remove" \| "move" \| "act", network, flow_id?, account_id?, source?, accounts?: [{network, label?}], act?, status, result?, error?, created_at}`. |
 | `POST /v1/agent-requests/{id}` | `{status: "accepted" \| "done" \| "declined", account_id?}` | The request. For an `act`, `accepted` makes the core do it, once, and the answer is `done` with a `result` or `failed` with an `error`. For the others the core only passes the answer on: the client does the sign-in or removal itself. `409 finished` when it was already finished. |
+| `GET /v1/triggers` | | `{triggers: [Trigger]}`: `{chat_id, chat, network, thread?, project?, started?, target, task?, paused?, problem?, created_at, last_at?, count?}`. What starts an agent in T3 Code when someone else's agent writes in a chat. |
+| `PUT /v1/chats/{id}/trigger` | `{thread? \| project?, task?}` | The `Trigger`. Exactly one of `thread` and `project`. Saving it again ends a pause. |
+| `DELETE /v1/chats/{id}/trigger` | | `204`. |
 | `POST /v1/agent-app/{id}` | `{result}` or `{error}` | `204`. The answer to an `agent.app` event. `404` when nobody waits for it any more. |
 
 An `act` says in the terms of the user what will happen: `{kind, network?, chat?, from?, text?, was?, file?, name?, people?, at?, seconds?, report?}`. `text` is what will be sent, `was` the message that it changes, removes or answers.
@@ -220,6 +223,7 @@ The `export` route writes headers first. If it fails halfway the connection is a
 ### Read-only chats, forwarded messages and contacts
 
 - `Chat.read_only` is `true` when the user may not write there (a channel, or an announcement group where only admins post). Sending answers `400`; the composer should show one line instead. `capabilities.react` is `false` when reactions are closed too.
+- `Message.agent` is `true` when an AI agent wrote it as itself. On the network the text starts with a line `🤖 Agent`; `text` leaves it out. Send with `agent: true` to add it.
 - `Message.forwarded` is `{from?}` for a forwarded message; `from` is the original sender or chat when the network tells it. `text` holds the forwarded text only.
 - `Message.contacts` is a list of shared contact cards `{name, org?, phones: [{number, label?, digits}], emails?}` and the message has `kind: "contact"`. To start a chat with a number use `POST /v1/accounts/{id}/people/find` with the number, then `POST /v1/accounts/{id}/chats`.
 - `kind: "view_once"` is a photo, video or voice message that opens once. Networks do not send its content to linked devices, and Atrium does not keep it: the message only says that it is there.
@@ -252,6 +256,8 @@ A message does not fail because the account happens to have no connection: it st
 | `PATCH /v1/messages/{id}` | `{text}` | The edited `Message`. Only your own, needs `capabilities.edit`. |
 | `DELETE /v1/messages/{id}` | | `204`. Only your own, needs `capabilities.delete`. Deleting twice is fine. |
 | `GET /v1/messages/{id}/edits` | | List of `{text, replaced_at}`, the earlier versions. |
+| `GET /v1/messages/{id}/deleted` | | The deleted or view-once `Message` with what it said, and `deleted_at`: when it was kept. `404` when nothing is kept. |
+| `DELETE /v1/messages/{id}/deleted` | | `204`. Removes what is kept of it, with its earlier versions. |
 | `GET /v1/messages/{id}/reads` | | List of `{person_id, name, avatar_url?, read_at?}`: who has read the message, latest first. `read_at` is left out when it is known that they read it but not when. |
 | `GET /v1/messages/{id}/deliveries` | | `{complete, people: [{person_id, name, avatar_url?, delivered_at}]}`: who in a group got your message, latest first. WhatsApp only. With `complete` whoever is missing did not get it yet; without it nothing is known about them, as with messages from before Atrium kept this. Someone can have read a message without being in this list. |
 | `GET /v1/messages/{id}/thread` | | The messages of the thread. |
@@ -264,7 +270,7 @@ A message does not fail because the account happens to have no connection: it st
 | `PUT /v1/messages/{id}/transcripts/{media}` | `{text}` | The `Message`, with this text as `transcript` of the attachment with id `media`. The app makes the text, the core keeps it and finds it in search. Empty when nobody speaks. `404` when the message has no such recording. |
 | `GET /v1/bookmarks` | | List of bookmarked `Message`. |
 
-A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions` (each with `people`: who reacted), `edited_at?`, `deleted?`, `status` (`pending`, `sent`, `delivered`, `read` or `failed`; in a group `read` means that everyone has read it), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
+A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?`, `reactions` (each with `people`: who reacted), `edited_at?`, `deleted?`, `kept?` (of a deleted or view-once message: `/deleted` has what it said), `status` (`pending`, `sent`, `delivered`, `read` or `failed`; in a group `read` means that everyone has read it), `error?`, `client_txn_id?`, `poll?`, `location?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
 
 An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker", mime, name, size?, width?, height?, duration_ms?, voice?, waveform?, transcript?, url, state?, retry_ref?}`. `transcript` is what is said in a recording, once it was turned into text. `state` is left out for a stored file. Otherwise `id` and `url` are empty: `"queued"` comes in soon, `"on_demand"` is over 25 MB and waits until it is asked for, `"failed"` could not be fetched, `"gone"` is not on the servers and not on the phone anymore, `"too_large"` and `"low_disk"` were refused. `retry_ref` goes to `POST /v1/messages/{id}/retry-media`. Only WhatsApp and Snapchat have the first four; other networks download everything at once.
 
@@ -298,6 +304,8 @@ A contact is one person, merged across networks: `{id, display_name, avatar_url?
 
 Search reads filters from `q`: `from:sanne`, `in:whatsapp`, `has:photo` (also `video`, `audio`, `file`, `link`), `before:2026-01-31` and `after:2026-01-31`. Put values with spaces in double quotes. Anything else is plain text. With `chat_ids` (at most 20) only messages of those chats are searched and `chats` and `contacts` are empty.
 
+`GET /v1/shared` lists what was shared in all chats, newest first: `kind` is `media`, `files` or `links`, with `q` (words in the name of the file, the text, the person or the chat), `network`, `account_id`, `limit` (default 60, at most 200) and `cursor`. The answer is `{messages, next_cursor}`; `next_cursor` is empty at the end. A file that is not here yet is in it, with its `state`.
+
 ### Labels, reminders and scheduled messages
 
 | Route | Body | Answer |
@@ -314,10 +322,40 @@ Search reads filters from `q`: `from:sanne`, `in:whatsapp`, `has:photo` (also `v
 | `DELETE /v1/scheduled/{id}` | | `204`. |
 | `POST /v1/scheduled/{id}/send` | | The sent `Message`. Sends it now. `409 busy` when it is being sent right now. |
 
+### Rules and words
+
+Both look at each new message of somebody else, also while no window is open. What they decide about the notification is in `alert` of the `message.upserted` event that brings the message: `{notify: "always" | "never", word?}`. A word goes above a rule.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/rules` | | List of `ChatRule` in the order in which they work: `{id, name, enabled, when, then, stop?}`. `when` is `{from?, chat?, text?, networks?, kinds?, has_files?}`: all that is filled in has to match, of a list one is enough. `kinds` are `dm`, `group` and `channel`. `then` is `{label?, archive?, mute?, low_priority?, read?, notify?}`, with the id of a label. `stop` leaves out the rules after it. |
+| `POST /v1/rules` | A `ChatRule`. | The `ChatRule`. Without `id` it is added at the end, at most 100. |
+| `DELETE /v1/rules/{id}` | | `204`. What the rule did stays. |
+| `POST /v1/rules/order` | `{ids}` | `204`. |
+| `POST /v1/rules/try` | A `ChatRule`. | `{checked, hits, chats, messages}`: which of the last 3,000 messages it would have hit. Changes nothing. |
+| `GET /v1/rules/log` | | The last 200 changes to chats: `{n, at, rule_id, rule_name, chat_id, chat_title, did, undone}`. |
+| `POST /v1/rules/log/{n}/undo` | | The `Chat`. That rule leaves the chat alone until the rule itself changes. |
+| `GET /v1/alert-words` | | `{words}`. |
+| `PUT /v1/alert-words` | `{words}` | `{words}` as they were kept, at most 100. They match as whole words. |
+
+### Notifications for browsers
+
+For [Atrium in the browser](web.md). A device is a push subscription of a browser; messages to it are sealed (RFC 8291) and signed (RFC 8292).
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/push` | | `{key}`: the `applicationServerKey` to subscribe with. |
+| `PUT /v1/push/devices` | `{endpoint, keys: {p256dh, auth}, session, preview}` | `204`. `session` is the id of the signed-in browser: when that is signed out, the notifications stop. Only addresses of the push services of Google, Apple, Mozilla and Microsoft are taken. |
+| `POST /v1/push/devices/find` | `{endpoint}` | `{on, preview}`. |
+| `POST /v1/push/devices/remove` | `{endpoint}` | `204`. |
+| `POST /v1/push/test` | `{endpoint}` | `204`, after one notification was sent. |
+
 ### Storage
 
 | Route | Answer |
 | --- | --- |
+| `GET /v1/keep` | `{vanishing}`: whether view-once and disappearing messages are kept, encrypted, after they are gone. `false` until somebody turns it on. |
+| `PUT /v1/keep` | `{vanishing: bool}`. The new value, for messages from now on. |
 | `GET /v1/storage` | `{media_bytes, unused_bytes}`. Unused files are not used by any message or person and are older than an hour. |
 | `POST /v1/storage/clean` | `{freed_bytes}`. Removes the unused files. |
 
@@ -372,12 +410,14 @@ The first frame is always `hello`:
 | `contact.removed` | `{id}` (after a merge) |
 | `suggestions.updated` | the full list of merge suggestions |
 | `label.updated` | the `Label` |
+| `rules.updated` | `{}`: the rules, their log or the words changed. |
 | `label.removed` | `{id}` |
 | `reminder.updated` | the `Reminder` |
 | `reminder.removed` | `{id}` |
 | `reminder.fired` | the `Reminder`. Time to remind the user. |
 | `scheduled.updated` | the `Scheduled` |
 | `scheduled.removed` | `{id}` |
+| `agent.trigger` | the `Trigger`, after every change |
 | `handsfree.say` | `{id, kind, say, chat_id?, job_id?, at, ask?}`: something to say out loud. `kind` is `message`, `agent` or `reminder`. `ask` is `text` when it is a question: what is said next, with this `id` as `heard`, is the answer. |
 | `handsfree.job` | the work of an agent that was started by voice, on every change |
 | `agent.request` | an agent request, on every change |

@@ -46,6 +46,7 @@ import { CodeButton, factsOf } from './thread-parts/Facts'
 import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { PollView } from './thread-parts/PollView'
 import { ReactionList } from './thread-parts/ReactionList'
+import { AgentLabel } from './thread-parts/Agents'
 import { SenderCard } from './thread-parts/SenderCard'
 import { FailedLine, MetaLine } from './thread-parts/Status'
 import { isViewOnce, ViewOnceCard } from './thread-parts/ViewOnce'
@@ -385,6 +386,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
         )}
         <div className="msg-line">
           <div className="msg-content">
+            <AgentLabel message={m} />
             <ForwardedLabel message={m} />
             {!m.deleted &&
               (album ? (
@@ -406,6 +408,18 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
                 {m.deleted ? (
                   <>
                     <Ban size={13} aria-hidden="true" /> Message deleted
+                    {m.kept && (
+                      <button
+                        type="button"
+                        className="show-deleted"
+                        aria-label="Show the deleted message"
+                        onClick={() =>
+                          useStore.getState().openDialog({ type: 'deleted', message: m })
+                        }
+                      >
+                        Show
+                      </button>
+                    )}
                   </>
                 ) : (
                   <Foldable id={m.id} text={m.text} open={highlighted}>

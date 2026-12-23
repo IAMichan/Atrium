@@ -2,10 +2,12 @@ import { join } from 'node:path'
 import { Notification, app, globalShortcut } from 'electron'
 import { IPC } from '../shared/ipc'
 import { CoreSupervisor } from './core'
+import { coreKey } from './coreKey'
 import { DesktopSettingsStore } from './desktop'
 import { registerIpc } from './ipcHandlers'
 import { mt, onLanguage } from './lang'
 import { addToMenu } from './linuxMenu'
+import { keepHelpersUntilQuit, onSessionStop } from './linuxSession'
 import { Mailto } from './mailto'
 import { MailWeb } from './mailWeb'
 import { installMenu } from './menu'
@@ -19,6 +21,7 @@ import { TrayIcon } from './tray'
 import { Speech } from './speech'
 import { Updates, installerBusyNow } from './update'
 import { passwordStore } from './util/linux'
+import { clearStaleLock } from './util/staleLock'
 import { Windows } from './windows'
 
 const devUrl = (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null
@@ -36,11 +39,21 @@ if (process.platform === 'win32')
 if (process.platform === 'linux') {
   const store = passwordStore(process.env, process.argv)
   if (store) app.commandLine.appendSwitch('password-store', store)
+  clearStaleLock(app.getPath('userData'), process.execPath)
 }
 
 let quitting = false
+/** The computer is shutting down or the person logs out: no time for anything but closing. */
+let sessionStops = false
 
-const core = new CoreSupervisor(app.getPath('userData'), devOrigin)
+const core: CoreSupervisor = new CoreSupervisor(
+  app.getPath('userData'),
+  devOrigin,
+  // The keyring was unlocked after the core started: start it again with the key.
+  coreKey(() => {
+    if (!quitting) void core.restart()
+  }),
+)
 const tray = new TrayIcon(() => windows.showMain())
 const desktop = new DesktopSettingsStore({
   setTray: (on) => {
@@ -124,6 +137,10 @@ if (installerBusyNow()) {
   })
   void app.whenReady().then(async () => {
     app.setAppUserModelId('chat.atrium.app')
+    onSessionStop(() => {
+      sessionStops = true
+      app.quit()
+    })
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     hardenDefaultSession(!!devOrigin, origins)
     serveApp(join(__dirname, '../renderer'), serveReader)
@@ -147,6 +164,7 @@ if (installerBusyNow()) {
     core.start()
     windows.showMain({ background: startedHidden && desktop.tray })
     void snapchat.run()
+    void keepHelpersUntilQuit()
     app.on('activate', () => windows.showMain())
     await desktop.apply()
     await addToMenu().catch((error: unknown) => console.warn('No menu entry:', error))
@@ -156,7 +174,8 @@ if (installerBusyNow()) {
   })
   app.on('before-quit', (event) => {
     quitting = true
-    if (updates.installsOnQuit()) {
+    // An update removes the old version first, so a shutdown halfway would leave none.
+    if (!sessionStops && updates.installsOnQuit()) {
       // A downloaded update goes in now; it stops the core first and then quits again.
       event.preventDefault()
       void updates.installOnQuit()

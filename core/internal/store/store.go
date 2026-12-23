@@ -16,11 +16,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	_ "modernc.org/sqlite" // pure-Go SQLite driver, registered as "sqlite"
-
 	"github.com/IAMichan/atrium/core/internal/backup"
+	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/sqlitedb" // also registers the plain driver, "sqlite"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -37,12 +37,22 @@ type Store struct {
 	tsIndex atomic.Bool
 	cancel  context.CancelFunc
 	bg      sync.WaitGroup
+	unwatch func() // see dbidle
 	// known chats, so a message does not cost a write just to make sure its
 	// chat exists. Emptied whenever a chat can disappear.
 	chats sync.Map
 	// last time an account was touched, to write that at most once a second.
 	touched sync.Map
 	stats   yearCache
+	keep    Keep // see deleted.go
+
+	// judge holds the rules and words for new messages, nil when they have to be read again.
+	judge   atomic.Pointer[judging]
+	judgeMu sync.Mutex
+
+	// OnIncoming, when set, hears of every new message of somebody else, with the chat as it is
+	// after it. It is set before the networks start and must not block.
+	OnIncoming func(m *model.Message, c *model.Chat)
 }
 
 // dsn builds the connection string. Pragmas, and why:
@@ -53,9 +63,12 @@ type Store struct {
 //   - wal_autocheckpoint: checkpoint (an fsync) every 8,000 pages instead of
 //     every 1,000, so a burst or backfill does not stall on it all the time;
 //     journal_size_limit gives the space back afterwards.
-//   - cache_size: pages stay in memory between queries (the default is 2 MB).
+//   - cache_size: pages stay in memory between queries (the default is 2 MB), until the
+//     connection has been quiet for a while (see dbidle).
 //   - mmap_size: readers map the file, which the OS shares between all of them.
 //   - temp_store=MEMORY: sorts and temp tables never touch the disk.
+//   - secure_delete: what is removed is overwritten, so a deleted message is not left in clear in
+//     an unused part of the file.
 func dsn(path string, readOnly bool) string {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
@@ -63,6 +76,7 @@ func dsn(path string, readOnly bool) string {
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "temp_store(MEMORY)")
+	q.Add("_pragma", "secure_delete(1)")
 	if readOnly {
 		q.Add("_pragma", "query_only(1)")
 		q.Add("_pragma", "cache_size(-16384)")
@@ -108,6 +122,7 @@ func Open(ctx context.Context, path string, hub *events.Hub) (*Store, error) {
 	_, _ = w.ExecContext(ctx, `UPDATE scheduled SET error = ? WHERE error = ?`, ScheduledInterrupted, ScheduledSending)
 	s.startBackground()
 	s.warmReaders(readers)
+	s.unwatch = dbidle.Watch(w, r)
 	return s, nil
 }
 
@@ -143,6 +158,9 @@ func CheckFile(ctx context.Context, path string) error {
 }
 
 func (s *Store) Close() error {
+	if s.unwatch != nil {
+		s.unwatch()
+	}
 	if s.cancel != nil {
 		s.cancel()
 	}
@@ -159,7 +177,11 @@ func (s *Store) Close() error {
 //
 // history_ends lists the chats whose very first message is here. core_state holds what the core
 // itself has to remember, such as an import that goes on after a restart. transcripts is what is
-// said in voice messages, with a search index like that of the messages.
+// said in voice messages, with a search index like that of the messages. deleted_messages is what
+// messages said that are gone, encrypted (see deleted.go); media lists the IDs of their files.
+//
+// chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
+// the chats where a person took that back. push_devices are the browsers that get notifications.
 const extraTables = `
 CREATE TABLE IF NOT EXISTS read_times (
 	chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
@@ -182,6 +204,37 @@ CREATE TABLE IF NOT EXISTS core_state (
 	name  TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS chat_rules (
+	id       TEXT PRIMARY KEY,
+	position INTEGER NOT NULL,
+	enabled  INTEGER NOT NULL,
+	rule     TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS chat_rule_log (
+	n         INTEGER PRIMARY KEY AUTOINCREMENT,
+	at        INTEGER NOT NULL,
+	rule_id   TEXT NOT NULL,
+	rule_name TEXT NOT NULL,
+	chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	did       TEXT NOT NULL,
+	undone    INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS chat_rule_kept (
+	rule_id TEXT NOT NULL,
+	chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+	PRIMARY KEY (rule_id, chat_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS push_devices (
+	endpoint   TEXT PRIMARY KEY,
+	device     TEXT NOT NULL,
+	created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS deleted_messages (
+	message_id  TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+	sealed      BLOB NOT NULL,
+	media       TEXT NOT NULL,
+	deleted_at  INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS transcripts (
 	id         INTEGER PRIMARY KEY,
 	message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -212,6 +265,8 @@ var slowIndexes = []struct{ name, ddl string }{
 	{"messages_queued", `CREATE INDEX IF NOT EXISTS messages_queued ON messages(ts) WHERE ` + isQueued},
 	{"messages_failed", `CREATE INDEX IF NOT EXISTS messages_failed ON messages(ts) WHERE ` + isFailed},
 	{"messages_pending", `CREATE INDEX IF NOT EXISTS messages_pending ON messages(ts) WHERE ` + isPending},
+	{"messages_files", `CREATE INDEX IF NOT EXISTS messages_files ON messages(ts) WHERE ` + hasFiles},
+	{"messages_links", `CREATE INDEX IF NOT EXISTS messages_links ON messages(ts) WHERE ` + hasLink},
 }
 
 // viewOnceRepair turns view-once messages that an earlier version stored as a long notice into the
@@ -232,6 +287,10 @@ func (s *Store) startBackground() {
 	s.bg.Add(1)
 	go func() {
 		defer s.bg.Done()
+		// Without this the search index holds on to the words of a removed message for a while.
+		for _, index := range []string{"messages_fts", "transcripts_fts"} {
+			_, _ = s.w.ExecContext(ctx, `INSERT INTO `+index+`(`+index+`, rank) VALUES ('secure-delete', 1)`)
+		}
 		_, _ = s.w.ExecContext(ctx, viewOnceRepair)
 		for _, ix := range slowIndexes {
 			if ctx.Err() != nil {
@@ -601,4 +660,4 @@ func (s *Store) LoadRoomStates(ctx context.Context, fn func(roomID string, state
 
 // driverName is the database/sql driver the store opens its connections with.
 // Tests swap it for one that records the queries (plans_test.go).
-var driverName = "sqlite"
+var driverName = sqlitedb.Name

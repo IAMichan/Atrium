@@ -1,4 +1,5 @@
 import { useStore } from '@/store'
+import { AgentsDialog } from './dialogs/AgentsDialog'
 import {
   AddMemberDialog,
   BroadcastDialog,
@@ -8,7 +9,9 @@ import {
   RenameDialog,
 } from './dialogs/ChatDialogs'
 import { ConfirmDialog, LocationDialog, PollDialog, SummaryDialog } from './dialogs/ContentDialogs'
+import { DeletedDialog } from './dialogs/DeletedDialog'
 import { LabelDialog, LabelsDialog } from './dialogs/LabelDialogs'
+import { ChatRuleDialog } from './dialogs/ChatRuleDialog'
 import { BookmarksDialog, EditsDialog, RemindersDialog } from './dialogs/ListDialogs'
 import { MessageInfoDialog } from './dialogs/MessageInfo'
 import { ShortcutsDialog } from './dialogs/ShortcutsDialog'
@@ -43,6 +46,8 @@ export function Dialogs() {
       return <BroadcastDialog />
     case 't3':
       return <T3Dialog chatKey={dialog.key} message={dialog.message} />
+    case 'agents':
+      return <AgentsDialog chatKey={dialog.key} />
     case 'forward':
       return <ForwardDialog message={dialog.message} more={dialog.more} />
     case 'poll':
@@ -62,8 +67,12 @@ export function Dialogs() {
       return <RescheduleDialog id={dialog.id} />
     case 'edits':
       return <EditsDialog message={dialog.message} />
+    case 'deleted':
+      return <DeletedDialog message={dialog.message} />
     case 'message-info':
       return <MessageInfoDialog message={dialog.message} />
+    case 'chat-rule':
+      return <ChatRuleDialog rule={dialog.rule} />
     case 'labels':
       return <LabelsDialog chatKey={dialog.key} />
     case 'label':

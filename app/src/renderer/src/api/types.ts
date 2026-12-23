@@ -328,6 +328,11 @@ export interface Mention {
   name: string
 }
 
+export interface Keeping {
+  /** View-once and disappearing messages. */
+  vanishing: boolean
+}
+
 export interface Storage {
   media_bytes: number
   unused_bytes: number
@@ -372,6 +377,10 @@ export interface Message {
   reactions: Reaction[]
   edited_at?: number
   deleted?: boolean
+  /** Of a deleted or view-once message: what it said can still be read. */
+  kept?: boolean
+  /** Only in the answer with what such a message said: when it was kept. */
+  deleted_at?: number
   status: MessageStatus
   error?: string
   client_txn_id?: string
@@ -379,11 +388,15 @@ export interface Message {
   location?: GeoLocation
   previews?: LinkPreview[]
   forwarded?: { from?: string }
+  /** An AI agent wrote it as itself. The line that says so on other apps is not in the text. */
+  agent?: boolean
   contacts?: ContactCard[]
   thread_root?: string
   thread_count?: number
   bookmarked_at?: number
   chat_title?: string
+  /** What a rule or a word says about the notification; only on a message that just came in. */
+  alert?: MessageAlert
 }
 
 export type LoginStepType = 'user_input' | 'cookies' | 'display_and_wait' | 'webauthn' | 'complete'
@@ -539,6 +552,27 @@ export interface AgentAct {
   at?: number
   seconds?: number
   report?: boolean
+  /** It goes out with the mark of an agent. */
+  as_agent?: boolean
+}
+
+/** What happens when someone else's AI agent writes in a chat (`agent.trigger`). */
+export interface AgentTrigger {
+  chat_id: string
+  chat: string
+  network: NetworkID
+  /** The thread of T3 Code that gets the messages, or the project where one is started. */
+  thread?: string
+  project?: string
+  /** The name of that thread or project. */
+  target: string
+  /** Empty is the careful task of the core. */
+  task?: string
+  paused?: boolean
+  problem?: string
+  created_at: number
+  last_at?: number
+  count?: number
 }
 
 export type VoiceLanguage = 'nl' | 'en'
@@ -697,6 +731,8 @@ export interface SyncNetwork {
 
 export interface SyncStatus {
   signed_in: boolean
+  /** Signed in, but the keyring does not give the key of the sign-in now. */
+  locked?: boolean
   server?: string
   /** The account name, or the address for an account of Infaris Auth. */
   user?: string
@@ -916,4 +952,71 @@ export interface YearStats {
   groups: TalkStats[]
   people_count: number
   group_count: number
+}
+
+export interface MessageAlert {
+  notify: 'always' | 'never'
+  /** The word it was about, when a word made it. */
+  word?: string
+}
+
+export interface ChatRuleWhen {
+  /** In the name of who wrote it; one of the words is enough. */
+  from?: string[]
+  chat?: string[]
+  text?: string[]
+  networks?: NetworkID[]
+  kinds?: ('dm' | 'group' | 'channel')[]
+  has_files?: boolean
+}
+
+export interface ChatRuleThen {
+  /** The id of a label. */
+  label?: string
+  archive?: boolean
+  mute?: boolean
+  low_priority?: boolean
+  read?: boolean
+  notify?: 'always' | 'never' | ''
+}
+
+/** Does something with a chat when a new message comes in. */
+export interface ChatRule {
+  id: string
+  name: string
+  enabled: boolean
+  when: ChatRuleWhen
+  then: ChatRuleThen
+  /** Leaves out the rules after this one. */
+  stop?: boolean
+}
+
+export type NewChatRule = Omit<ChatRule, 'id'>
+
+export interface ChatRuleLog {
+  n: number
+  at: number
+  rule_id: string
+  rule_name: string
+  chat_id: string
+  chat_title: string
+  did: ChatRuleThen
+  undone: boolean
+}
+
+export interface ChatRuleTrial {
+  checked: number
+  hits: number
+  chats: number
+  messages: Message[]
+}
+
+export type SharedKind = 'media' | 'files' | 'links'
+
+export interface SharedQuery {
+  kind: SharedKind
+  q?: string
+  network?: NetworkID
+  cursor?: string
+  limit?: number
 }

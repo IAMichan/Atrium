@@ -240,7 +240,8 @@ const (
 	MediaQueued = "queued"
 	// MediaOnDemand is a large file that is fetched when the person asks for it.
 	MediaOnDemand = "on_demand"
-	// MediaFailed is a file that could not be fetched.
+	// MediaFailed is a file that could not be fetched now, such as without internet or while the
+	// phone did not answer. Atrium tries again by itself.
 	MediaFailed = "failed"
 	// MediaGone is a file that is not on the servers and not on the phone anymore.
 	MediaGone = "gone"
@@ -458,15 +459,22 @@ type Message struct {
 	Reactions   []Reaction   `json:"reactions"`
 	EditedAt    int64        `json:"edited_at,omitempty"`
 	Deleted     bool         `json:"deleted,omitempty"`
-	Status      string       `json:"status"`
-	Error       string       `json:"error,omitempty"`
-	ClientTxnID string       `json:"client_txn_id,omitempty"`
+	// Kept is set on a deleted message when this computer still has what it said.
+	Kept bool `json:"kept,omitempty"`
+	// DeletedAt is only filled in where the content of a deleted message is asked for.
+	DeletedAt   int64  `json:"deleted_at,omitempty"`
+	Status      string `json:"status"`
+	Error       string `json:"error,omitempty"`
+	ClientTxnID string `json:"client_txn_id,omitempty"`
 
 	Poll     *Poll         `json:"poll,omitempty"`
 	Location *Location     `json:"location,omitempty"`
 	Previews []LinkPreview `json:"previews,omitempty"`
 	// Forwarded is set when the network says the message was forwarded.
 	Forwarded *Forwarded `json:"forwarded,omitempty"`
+	// Agent is set when an AI agent wrote the message as itself, see AgentMark. Text and HTML are
+	// without the mark then.
+	Agent bool `json:"agent,omitempty"`
 	// Contacts are the cards of a shared contact message.
 	Contacts []ContactCard `json:"contacts,omitempty"`
 	// ThreadRoot is the first message of the thread this one belongs to.
@@ -478,6 +486,8 @@ type Message struct {
 	ChatTitle string `json:"chat_title,omitempty"`
 	// ReplyToID is the internal reference used when writing.
 	ReplyToID string `json:"-"`
+	// Alert is what a rule or a word says about the notification, see Alert.
+	Alert *Alert `json:"alert,omitempty"`
 }
 
 // Forwarded marks a message the sender passed on from somewhere else.

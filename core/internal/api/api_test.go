@@ -16,10 +16,12 @@ import (
 	"github.com/IAMichan/atrium/core/internal/api"
 	"github.com/IAMichan/atrium/core/internal/demo"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/kept"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/schedule"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 const token = "test-token-0123456789"
@@ -51,6 +53,7 @@ func serveOptions(t *testing.T, tune func(*media.Store), agents *agent.Access) *
 	if err != nil {
 		t.Fatal(err)
 	}
+	kept.Start(ctx, zerolog.Nop(), st, md, vault.InMemory())
 	if tune != nil {
 		tune(md)
 	}
@@ -90,12 +93,14 @@ func call(t *testing.T, ts *httptest.Server, method, path string, body any, out 
 }
 
 func TestShortTokenIsRefused(t *testing.T) {
+	t.Parallel()
 	if _, err := api.New(api.Options{Token: "short"}); err == nil {
 		t.Error("a server without a real token must not start")
 	}
 }
 
 func TestAccessRules(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	for name, tc := range map[string]struct {
 		path   string
@@ -143,6 +148,7 @@ func firstChat(t *testing.T, ts *httptest.Server) model.Chat {
 }
 
 func TestScheduleAndUndo(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := firstChat(t, ts)
 	body := map[string]any{"text": "hi", "send_at": time.Now().Add(time.Hour).UnixMilli(), "client_txn_id": "t1"}
@@ -162,6 +168,7 @@ func TestScheduleAndUndo(t *testing.T) {
 }
 
 func TestPatchChatFields(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := firstChat(t, ts)
 	var got model.Chat
@@ -180,6 +187,7 @@ func TestPatchChatFields(t *testing.T) {
 }
 
 func TestStartChatInDemo(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	var person model.Person
 	if code := call(t, ts, "POST", "/v1/accounts/a-demo-whatsapp/people/find", map[string]string{"identifier": "+31655500188"}, &person); code != 200 {
