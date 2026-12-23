@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Search the whole archive of Outlook on the web at once. While nothing else is going on, Atrium reads the lists of all folders, also those inside others, and keeps the sender, subject, first words and folder on your computer. A search then takes milliseconds instead of seconds, also finds mail by the name of its folder, and says which folder it is in. AI agents search the same way. Switch it off in Settings, Accounts, Search all mail on this computer.
 - Signatures with a logo or photo, one for each mailbox, in Mail, Signatures and templates. Drafts and mail that an AI agent writes get it too, also in Outlook on the web, where many mailboxes have no signature of their own.
 - Folders inside folders in Outlook on the web: an arrow shows what is in a folder, a field finds one by its name, and AI agents and `atriumd mail list --folder` can open each of them.
 - Messages of AI agents are marked. When an agent writes as itself, the message starts with "🤖 Agent" on every network, so people see it on their phone too, and Atrium shows a small label. One button folds the agent messages of a chat into a line, without notifications, so you can read what people said. Not yet tested with a real account.
