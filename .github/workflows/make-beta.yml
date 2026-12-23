@@ -80,9 +80,9 @@ jobs:
           CLOSE: ${{ vars.AUTO_RELEASE != 'false' && '--close' || '' }}
         run: |
           git for-each-ref --format='%(refname:short) %(creatordate:unix)' refs/tags > tags.txt
-          auto=""
+          auto=()
           if [ -z "$WANT" ]; then
-            auto="--auto $CLOSE"
+            auto=(--auto ${CLOSE:+"$CLOSE"})
             last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
             if [ -n "$(git tag --contains HEAD --list 'v*')" ] ||
               { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'; }; then
@@ -91,11 +91,11 @@ jobs:
               exit 0
             fi
             # A new feature since the version before raises the middle number, a fix the last one.
-            since="$(node scripts/next-version.mjs since $CLOSE < tags.txt)"
+            since="$(node scripts/next-version.mjs since ${CLOSE:+"$CLOSE"} < tags.txt)"
             git log --format=%s "${since:+$since..}HEAD" > titles.txt
             if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT="minor"; else WANT="patch"; fi
           fi
-          node scripts/next-version.mjs "$WANT" $auto < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          node scripts/next-version.mjs "$WANT" "${auto[@]}" < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
           echo "go=true" >> "$GITHUB_OUTPUT"
 
   build:
