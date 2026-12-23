@@ -2,6 +2,7 @@ import { Camera, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat } from '@/api/types'
+import { Popover } from '@/components/Popover'
 import { bridgeError } from '@/lib/ai'
 import { useStore } from '@/store'
 
@@ -15,7 +16,7 @@ export function photoProblem(file: File): string | null {
   return null
 }
 
-/** Change or remove the photo of a group, in the details panel. */
+/** Change or remove the photo of a group: a small button on the photo in the details panel. */
 export function GroupPhoto({ chat, hasPhoto }: { chat: Chat; hasPhoto: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -54,17 +55,57 @@ export function GroupPhoto({ chat, hasPhoto }: { chat: Chat; hasPhoto: boolean }
           e.target.value = ''
         }}
       />
-      <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
-        <Camera size={14} aria-hidden="true" /> {hasPhoto ? 'Change photo' : 'Add photo'}
-      </button>
-      {hasPhoto && (
+      {hasPhoto ? (
+        <Popover
+          label="Group photo"
+          trigger={(p) => (
+            <button
+              type="button"
+              className="photo-edit"
+              aria-label="Change photo"
+              title="Change photo"
+              disabled={busy}
+              {...p}
+            >
+              <Camera size={14} aria-hidden="true" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  close()
+                  input.current?.click()
+                }}
+              >
+                <Camera size={15} aria-hidden="true" /> Change photo
+              </button>
+              <button
+                type="button"
+                className="menu-item danger"
+                onClick={() => {
+                  close()
+                  void apply(getClient().removeChatAvatar(chat.id), 'Group photo removed')
+                }}
+              >
+                <Trash2 size={15} aria-hidden="true" /> Remove photo
+              </button>
+            </>
+          )}
+        </Popover>
+      ) : (
         <button
           type="button"
-          className="btn"
+          className="photo-edit"
+          aria-label="Add photo"
+          title="Add photo"
           disabled={busy}
-          onClick={() => void apply(getClient().removeChatAvatar(chat.id), 'Group photo removed')}
+          onClick={() => input.current?.click()}
         >
-          <Trash2 size={14} aria-hidden="true" /> Remove
+          <Camera size={14} aria-hidden="true" />
         </button>
       )}
     </div>

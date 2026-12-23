@@ -5,19 +5,22 @@ import {
   BellOff,
   ChevronRight,
   Eye,
-  EyeOff,
   FolderOpen,
   LogOut,
   MoreHorizontal,
   Pencil,
   Pin,
+  PinOff,
   Play,
   Search,
   ShieldAlert,
+  Tag,
+  Timer,
   Trash2,
   UserMinus,
   UserPlus,
   UserX,
+  Volume2,
   X,
 } from 'lucide-react'
 import { displayName } from '@/lib/files'
@@ -67,15 +70,17 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
   return (
     <aside className="panel scroll" aria-label="Details">
       <div className="panel-person">
-        <Avatar
-          name={title}
-          seed={conversation.contactId ?? conversation.key}
-          url={conversation.avatarUrl}
-          size={72}
-        />
-        {group && primary?.capabilities.set_avatar && conversation.chats.length === 1 && (
-          <GroupPhoto chat={primary} hasPhoto={!!conversation.avatarUrl} />
-        )}
+        <div className="panel-photo">
+          <Avatar
+            name={title}
+            seed={conversation.contactId ?? conversation.key}
+            url={conversation.avatarUrl}
+            size={88}
+          />
+          {group && primary?.capabilities.set_avatar && conversation.chats.length === 1 && (
+            <GroupPhoto chat={primary} hasPhoto={!!conversation.avatarUrl} />
+          )}
+        </div>
         <h2>
           <span>{title}</span>
           <button
@@ -94,27 +99,29 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
         />
       </div>
       <div className="panel-actions">
-        <button className="btn" onClick={() => togglePin(conversation.key)}>
-          <Pin size={15} />
-          {conversation.pinned ? 'Unpin' : 'Pin'}
+        <button className="panel-action" onClick={() => togglePin(conversation.key)}>
+          {conversation.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+          <span>{conversation.pinned ? 'Unpin' : 'Pin'}</span>
         </button>
-        <button className="btn" onClick={() => toggleMute(conversation.key)}>
-          {conversation.muted ? <Bell size={15} /> : <BellOff size={15} />}
-          {conversation.muted ? 'Unmute' : 'Mute'}
+        <button className="panel-action" onClick={() => toggleMute(conversation.key)}>
+          {conversation.muted ? <Bell size={17} /> : <BellOff size={17} />}
+          <span>{conversation.muted ? 'Unmute' : 'Mute'}</span>
         </button>
         <button
-          className="btn"
-          aria-label="Search in chat"
+          className="panel-action"
+          title="Search in chat"
           onClick={() => setSide({ type: 'find' })}
         >
-          <Search size={15} />
+          <Search size={17} />
+          <span>Search</span>
         </button>
         <Popover
           label="More actions"
           align="end"
           trigger={(p) => (
-            <button className="btn" aria-label="More actions" {...p}>
-              <MoreHorizontal size={15} />
+            <button className="panel-action" title="More actions" {...p}>
+              <MoreHorizontal size={17} />
+              <span>More</span>
             </button>
           )}
         >
@@ -129,7 +136,6 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
           </button>
         </section>
       )}
-      <LabelsSection conversation={conversation} />
       <Preferences conversation={conversation} />
       {dm && contact && (
         <section>
@@ -198,28 +204,32 @@ function PersonLine({
   )
 }
 
-function LabelsSection({ conversation }: { conversation: Conversation }) {
+function LabelsRow({ conversation }: { conversation: Conversation }) {
   const labelsById = useStore((s) => s.labels)
   const labels = useMemo(
     () => labelsOf(conversation.labels, labelsById),
     [conversation.labels, labelsById],
   )
-  const open = (): void => useStore.getState().openDialog({ type: 'labels', key: conversation.key })
   return (
-    <section>
-      <h3 className="section-label">Labels</h3>
-      <div className="chip-row">
-        {labels.map((l) => (
-          <span key={l.id} className="label-chip big">
-            <LabelIcon label={l} size={12} />
-            <span className="truncate">{l.name}</span>
-          </span>
-        ))}
-        <button className="chip-add" onClick={open}>
-          {labels.length === 0 ? 'Add a label' : 'Edit'}
-        </button>
-      </div>
-    </section>
+    <button
+      type="button"
+      className="field-row panel-labels"
+      onClick={() => useStore.getState().openDialog({ type: 'labels', key: conversation.key })}
+    >
+      <Tag size={15} aria-hidden="true" />
+      <span>Labels</span>
+      <span className="panel-value">
+        {labels.length === 0
+          ? 'Add'
+          : labels.map((l) => (
+              <span key={l.id} className="label-chip">
+                <LabelIcon label={l} size={11} />
+                <span className="truncate">{l.name}</span>
+              </span>
+            ))}
+      </span>
+      <ChevronRight size={14} aria-hidden="true" />
+    </button>
   )
 }
 
@@ -241,7 +251,9 @@ function Preferences({ conversation: c }: { conversation: Conversation }) {
     <section>
       <h3 className="section-label">This chat</h3>
       <div className="panel-card">
+        <LabelsRow conversation={c} />
         <div className="switch-row">
+          <Eye size={15} aria-hidden="true" />
           <span className="switch-text">
             <span>Read privately</span>
             <span>Others do not see that you read or type.</span>
@@ -252,15 +264,10 @@ function Preferences({ conversation: c }: { conversation: Conversation }) {
             aria-label="Read privately"
             className="switch"
             onClick={() => toggleIncognito(c.key)}
-          >
-            {incognito ? (
-              <EyeOff size={11} aria-hidden="true" />
-            ) : (
-              <Eye size={11} aria-hidden="true" />
-            )}
-          </button>
+          />
         </div>
         <label className="field-row">
+          <Volume2 size={15} aria-hidden="true" />
           <span>Notification sound</span>
           <select
             className="select"
@@ -313,6 +320,7 @@ function DisappearingRow(props: {
   const values = options.includes(chat.disappearing) ? options : [...options, chat.disappearing]
   return (
     <label className="field-row">
+      <Timer size={15} aria-hidden="true" />
       <span>{props.named ? `Disappearing messages on ${name}` : 'Disappearing messages'}</span>
       <select
         className="select"
@@ -521,15 +529,15 @@ function Members({ chat, conversation }: { chat: Chat; conversation: Conversatio
       <ul className="members">
         {visible.map((p) => (
           <li key={p.id}>
-            <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={28} />
+            <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={32} />
             <span className="member-text">
               <span className="truncate">
                 <bdi>{displayName(p.name)}</bdi>
               </span>
               {p.handle && p.handle !== p.name && <span className="truncate">{p.handle}</span>}
             </span>
-            {p.is_me && <span className="tag">You</span>}
-            {p.admin && <span className="tag accent">Admin</span>}
+            {p.is_me && <span className="member-role">You</span>}
+            {p.admin && <span className="member-role">Admin</span>}
             {mayRemove && !p.is_me && (
               <button
                 className="icon-btn small member-remove"

@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - In Settings, About the update buttons are next to the text instead of under it, and the download progress is a thin line at the bottom of the row.
+- The details of a chat are calmer and shorter: change the photo with a button on it, four buttons with their name, and labels, sound and disappearing messages together in one list.
 - Photos in a chat are sharper and a little larger. Atrium keeps larger, better thumbnails and asks for one with room to spare, so text and faces in a photo stay clear. The full size in the viewer is unchanged.
 - On Windows, closing the window now keeps Atrium running in the tray, so messages keep arriving. Quit from the icon in the tray, or switch it off in Settings, This computer. A choice you saved earlier stays as it is.
 - The line under the inbox only shows when something needs attention, such as an account that is not connected or no internet. It no longer counts the accounts that work.

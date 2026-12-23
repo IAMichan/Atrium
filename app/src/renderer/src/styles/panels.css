@@ -36,15 +36,54 @@
   font-size: var(--fs-sm);
 }
 
-.panel-actions {
+.panel-photo {
+  position: relative;
   display: flex;
-  gap: 8px;
 }
 
-.panel-actions .btn {
-  flex: 1;
-  border-color: var(--border);
+/* The word under the icon, and room by the length of the word: it fits in every language. */
+.panel-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.panel-actions > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
   background: var(--bg);
+  color: var(--soft);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.panel-action > svg {
+  flex-shrink: 0;
+}
+
+.panel-action > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-action:hover,
+.panel-action[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .identities {
@@ -255,6 +294,8 @@ mark {
   align-items: center;
   justify-content: center;
   gap: 2px;
+  /* As wide as the pencil, so the name itself is in the middle. */
+  padding-left: 26px;
 }
 
 .panel-person h2 .icon-btn {
@@ -263,19 +304,12 @@ mark {
   color: var(--muted);
 }
 
-.panel-actions .btn {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0 8px;
-}
-
-.panel-actions .btn[aria-label] {
-  flex: 0 0 38px;
-  padding: 0;
-}
-
 .panel-actions .popover {
   display: flex;
+}
+
+.panel-actions .popover > .panel-action {
+  flex: 1;
 }
 
 .panel-actions .popover .menu {
@@ -295,25 +329,6 @@ mark {
 .panel-hint {
   color: var(--muted);
   font-size: var(--fs-sm);
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip-add {
-  padding: 3px 9px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-md);
-  color: var(--soft);
-  font-size: var(--fs-sm);
-}
-
-.chip-add:hover {
-  background: var(--hover);
-  color: var(--text);
 }
 
 .panel-card {
@@ -337,6 +352,72 @@ mark {
 .switch-row + .field-row,
 .field-row + .field-row {
   border-top: 1px solid var(--border);
+}
+
+/* In the details: an icon, what it is, and the choice at the end without a box of its own */
+.panel-card > * {
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 12px;
+}
+
+.panel-card > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.panel-card > * > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.panel-card > * > svg + span {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-card .select {
+  width: auto;
+  max-width: 130px;
+  margin-right: -3px;
+  padding: 0 2px;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--soft);
+  field-sizing: content;
+}
+
+.panel-card .select:hover {
+  background-color: var(--hover);
+  color: var(--text);
+}
+
+/* The list that opens takes its colours from the options. */
+.panel-card .select option {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.panel-labels {
+  width: 100%;
+  text-align: left;
+}
+
+.panel-labels:hover {
+  background: var(--hover);
+}
+
+.panel-labels > svg + span {
+  flex: 0 0 auto;
+}
+
+.panel-value {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  color: var(--soft);
 }
 
 .switch-text {
@@ -431,9 +512,25 @@ mark {
   font-size: var(--fs-sm);
 }
 
+/* Quiet until you point at it: the accent is for what needs you. */
+.panel .section-head .link-btn {
+  color: var(--soft);
+}
+
+.panel .section-head .link-btn:hover {
+  color: var(--text);
+}
+
 .members {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.member-role {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
 }
 
 .members li {
@@ -943,30 +1040,6 @@ mark {
   .sheet-scrim {
     animation: none;
   }
-}
-
-/* Icons keep their size when the buttons are tight (Pin, Unpin and Mute line up). */
-.panel-actions .btn {
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.panel-actions .btn svg {
-  flex-shrink: 0;
-}
-
-/* Dutch words are longer: the words stay, their icons go. */
-html[lang='nl'] .panel-actions {
-  gap: 6px;
-}
-
-html[lang='nl'] .panel-actions .btn:not([aria-label]) {
-  flex: 1 1 auto;
-  padding: 0 6px;
-}
-
-html[lang='nl'] .panel-actions .btn:not([aria-label]) svg {
-  display: none;
 }
 
 /* Which of your accounts on that network this person writes with. */
