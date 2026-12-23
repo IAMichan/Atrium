@@ -22,6 +22,7 @@ import {
   type Computer,
 } from './account'
 import { Home } from './home'
+import { Arcade } from './Arcade'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
 import { followNotifications } from './push'
@@ -43,6 +44,8 @@ import { followKeyboard } from './viewport'
 export function WebApp() {
   const [session, setSession] = useState(loadSession)
   const [ready, setReady] = useState(false)
+  // Only for who has to sign in; it stays until the app is there, so that nothing jumps.
+  const [arcade] = useState(!session)
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
   useEffect(() => (ready ? followBackButton() : undefined), [ready])
@@ -50,12 +53,19 @@ export function WebApp() {
   if (ready) return <App />
   return (
     <div className="app">
-      <main className="web-gate scroll">
-        {session ? (
-          <Computers session={session} onReady={() => setReady(true)} />
-        ) : (
-          <Gate onSession={setSession} />
-        )}
+      <main className={arcade ? 'web-gate split' : 'web-gate'}>
+        <div className="web-pane scroll">
+          <div className="web-brand">
+            <Logo size={32} />
+            Atrium
+          </div>
+          {session ? (
+            <Computers session={session} onReady={() => setReady(true)} />
+          ) : (
+            <Gate onSession={setSession} />
+          )}
+        </div>
+        {arcade && <Arcade />}
       </main>
     </div>
   )
@@ -105,6 +115,15 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
       </AuthCard>
     )
   if (!info) return <span className="spinner" role="status" aria-label="Loading" />
+  const staying = (
+    <label className="web-stay">
+      <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
+      <span>
+        <b>Stay signed in</b>
+        <small>Only on a computer or phone that is yours.</small>
+      </span>
+    </label>
+  )
   const byEmail = info.method === 'infaris' && !password
   return (
     <>
@@ -113,26 +132,29 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
         <EmailFlow
           server={location.origin}
           browser
+          stay={staying}
           onPassword={info.passwords ? () => setPassword(true) : undefined}
         />
       ) : (
         <PasswordForm
           signIn={signIn}
+          stay={staying}
           onBack={info.method === 'infaris' ? () => setPassword(false) : undefined}
         />
       )}
-      <label className="web-stay">
-        <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
-        <span>
-          <b>Stay signed in</b>
-          <small>Only on a computer or phone that is yours.</small>
-        </span>
-      </label>
     </>
   )
 }
 
-function PasswordForm({ signIn, onBack }: { signIn: SignIn; onBack?: () => void }) {
+function PasswordForm({
+  signIn,
+  stay,
+  onBack,
+}: {
+  signIn: SignIn
+  stay: React.ReactNode
+  onBack?: () => void
+}) {
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
   const { busy, error, run } = useSubmit()
@@ -170,6 +192,7 @@ function PasswordForm({ signIn, onBack }: { signIn: SignIn; onBack?: () => void 
           />
         </Field>
         {error && <Problem text={error} />}
+        {stay}
         <button className="btn primary" type="submit" disabled={busy || !user.trim() || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
