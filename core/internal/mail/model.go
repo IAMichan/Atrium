@@ -1,0 +1,335 @@
+// Package mail is the mail part of Atrium: mailboxes next to the chats.
+//
+// There are two kinds. An "imap" mailbox (Gmail with an app password, or any IMAP server) is read
+// by this package: it keeps a copy of the newest mail in mail.db, waits for new mail with IDLE and
+// sends over SMTP. A "web" mailbox (Outlook on the web, or Gmail on the web) is the web mail of the
+// provider in a window of its own in the app, for organisations where no app can be registered. The
+// core only knows its name and address, and hands the app small jobs for it (see jobs.go).
+package mail
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	netmail "net/mail"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// The kinds of mailbox.
+const (
+	KindIMAP = "imap"
+	KindWeb  = "web"
+)
+
+// The providers. They decide the servers and the web address.
+const (
+	ProviderGmail       = "gmail"        // IMAP with an app password
+	ProviderIMAP        = "imap"         // any other IMAP server
+	ProviderOutlook     = "outlook"      // Microsoft 365 for work or school, on the web
+	ProviderOutlookLive = "outlook-live" // outlook.com and hotmail, on the web
+	ProviderGmailWeb    = "gmail-web"    // Gmail on the web
+	ProviderOWA         = "owa"          // Outlook on the web of an own Exchange server
+)
+
+// The states of a mailbox.
+const (
+	StateConnecting    = "connecting"
+	StateConnected     = "connected"
+	StateNeedsPassword = "needs_password"
+	StateOffline       = "offline"
+	StateWeb           = "web" // the app shows it, the core does not connect
+)
+
+// The roles of a folder.
+const (
+	RoleInbox   = "inbox"
+	RoleSent    = "sent"
+	RoleDrafts  = "drafts"
+	RoleArchive = "archive"
+	RoleJunk    = "junk"
+	RoleTrash   = "trash"
+)
+
+// The ways to encrypt a connection.
+const (
+	SecurityTLS      = "tls"
+	SecuritySTARTTLS = "starttls"
+	SecurityNone     = "none" // only for a server on this computer, such as Proton Mail Bridge
+)
+
+var (
+	ErrNotFound  = errors.New("not found")
+	ErrWeb       = errors.New("this mailbox runs in its own web page; open it in Atrium")
+	ErrOffline   = errors.New("this mailbox is not connected right now; try again in a moment")
+	ErrPassword  = errors.New("the mail server refused the username or password")
+	ErrDuplicate = errors.New("that mailbox is already in Atrium")
+)
+
+// Invalid is a mistake in what was asked, in words for a person.
+type Invalid struct{ Message string }
+
+func (e *Invalid) Error() string { return e.Message }
+
+func invalid(format string, args ...any) error { return &Invalid{fmt.Sprintf(format, args...)} }
+
+// Server is where to connect, and how.
+type Server struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Security string `json:"security"`
+}
+
+func (s Server) addr() string { return net.JoinHostPort(s.Host, fmt.Sprint(s.Port)) }
+
+// Mailbox is one mailbox. A password is never part of it.
+type Mailbox struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	Provider string `json:"provider"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Color    string `json:"color,omitempty"`
+	Position int    `json:"position"`
+
+	Username string  `json:"username,omitempty"`
+	IMAP     *Server `json:"imap,omitempty"`
+	SMTP     *Server `json:"smtp,omitempty"`
+
+	// URL is the page of a web mailbox.
+	URL string `json:"url,omitempty"`
+	// SessionOf is the web mailbox whose sign-in this one uses: a shared mailbox.
+	SessionOf string `json:"session_of,omitempty"`
+
+	// Notify says whether new mail makes a notification.
+	Notify bool `json:"notify"`
+
+	State  string `json:"state"`
+	Error  string `json:"error,omitempty"`
+	Unread int    `json:"unread"`
+	// SecretIn says where the password is: "keychain" or "file".
+	SecretIn string `json:"secret_in,omitempty"`
+}
+
+// New is a mailbox to add.
+type New struct {
+	Provider  string  `json:"provider"`
+	Name      string  `json:"name"`
+	Email     string  `json:"email"`
+	Username  string  `json:"username"`
+	Password  string  `json:"password"`
+	IMAP      *Server `json:"imap"`
+	SMTP      *Server `json:"smtp"`
+	URL       string  `json:"url"`
+	SessionOf string  `json:"session_of"`
+}
+
+// Patch changes a mailbox. Nil fields stay as they are.
+type Patch struct {
+	Name     *string `json:"name"`
+	Color    *string `json:"color"`
+	Position *int    `json:"position"`
+	Notify   *bool   `json:"notify"`
+	Password *string `json:"password"`
+}
+
+// Folder is a folder of an IMAP mailbox.
+type Folder struct {
+	ID        string `json:"id"`
+	MailboxID string `json:"mailbox_id"`
+	Name      string `json:"name"`
+	Role      string `json:"role,omitempty"`
+	Unread    int    `json:"unread"`
+	Total     int    `json:"total"`
+
+	path        string
+	uidValidity uint32
+}
+
+// Address is a sender or recipient.
+type Address struct {
+	Name  string `json:"name,omitempty"`
+	Email string `json:"email"`
+}
+
+// Attachment is a file in a message. Part is its place in the message.
+type Attachment struct {
+	Part   string `json:"part"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Size   int64  `json:"size"`
+	Inline bool   `json:"inline,omitempty"`
+	CID    string `json:"cid,omitempty"`
+
+	encoding string
+}
+
+// Message is one mail. The list leaves Text empty.
+type Message struct {
+	ID        string    `json:"id"`
+	MailboxID string    `json:"mailbox_id"`
+	FolderID  string    `json:"folder_id"`
+	Subject   string    `json:"subject"`
+	From      Address   `json:"from"`
+	To        []Address `json:"to,omitempty"`
+	Cc        []Address `json:"cc,omitempty"`
+	Bcc       []Address `json:"bcc,omitempty"` // only known of a draft or an own mail
+	ReplyTo   []Address `json:"reply_to,omitempty"`
+	Date      int64     `json:"date"`
+	Snippet   string    `json:"snippet"`
+	Unread    bool      `json:"unread"`
+	Starred   bool      `json:"starred"`
+	Answered  bool      `json:"answered,omitempty"`
+	HasFiles  bool      `json:"has_files"`
+	// List says that it is from a mailing list or a newsletter.
+	List bool `json:"list,omitempty"`
+	// SnoozedUntil is when it comes back to the inbox, ReturnedAt when it did.
+	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
+	ReturnedAt   int64 `json:"returned_at,omitempty"`
+
+	Text        string       `json:"text,omitempty"`
+	HasHTML     bool         `json:"has_html,omitempty"`
+	Attachments []Attachment `json:"attachments,omitempty"`
+
+	uid        uint32
+	messageID  string
+	references []string
+	hasBody    bool
+	size       int64
+	html       string
+
+	seen      bool // read on the server; Unread can also be true because a snoozed mail came back
+	sort      int64
+	headed    bool
+	inReplyTo string
+	auto      bool
+	list      *listInfo
+	auth      []authResult
+}
+
+// Outgoing is a mail to send or to keep as a draft.
+type Outgoing struct {
+	MailboxID string       `json:"mailbox_id"`
+	To        []Address    `json:"to"`
+	Cc        []Address    `json:"cc"`
+	Bcc       []Address    `json:"bcc"`
+	Subject   string       `json:"subject"`
+	Text      string       `json:"text"`
+	ReplyTo   string       `json:"reply_to_id"` // the message this answers
+	Forward   string       `json:"forward_id"`  // the message whose files go along
+	Files     []OutputFile `json:"files"`
+	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
+	RemindDays int `json:"remind_days,omitempty"`
+
+	thread *thread // what it answers, for a mail from the outbox
+}
+
+// OutputFile is a file to send, base64 in JSON.
+type OutputFile struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	Data []byte `json:"data"`
+}
+
+// Query is what to list.
+type Query struct {
+	MailboxID string
+	FolderID  string
+	Role      string // with neither folder nor role: the inbox
+	Text      string
+	Unread    bool
+	Starred   bool
+	Before    int64  // date of the last message of the page before
+	BeforeID  string // and its id; its place in the list counts then
+	Limit     int
+}
+
+// Page is a list of messages, newest first.
+type Page struct {
+	Messages []Message `json:"messages"`
+	More     bool      `json:"more"`
+}
+
+const maxName = 60
+
+func cleanName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > maxName || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", invalid("Use a name of at most %d characters on one line", maxName)
+	}
+	return name, nil
+}
+
+var color = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// cleanAddress checks an email address and gives it without a name.
+func cleanAddress(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	a, err := netmail.ParseAddress(raw)
+	if err != nil || len(a.Address) > 254 || strings.ContainsFunc(a.Address, unicode.IsControl) {
+		return "", invalid("“%s” is not an email address", clip(raw, 80))
+	}
+	return a.Address, nil
+}
+
+func (s *Server) check(what string) error {
+	s.Host = strings.ToLower(strings.TrimSpace(s.Host))
+	if s.Host == "" || strings.ContainsAny(s.Host, " /:@\\") && net.ParseIP(s.Host) == nil {
+		return invalid("Fill in the %s server, such as mail.example.com", what)
+	}
+	if s.Port < 1 || s.Port > 65535 {
+		return invalid("The port of the %s server is a number from 1 to 65535", what)
+	}
+	switch s.Security {
+	case SecurityTLS, SecuritySTARTTLS:
+	case SecurityNone:
+		if ip := net.ParseIP(s.Host); s.Host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return invalid("Without encryption your password would be readable on the way. Choose TLS or STARTTLS")
+		}
+	default:
+		return invalid("The security of the %s server is tls or starttls", what)
+	}
+	return nil
+}
+
+// webHome is the page of each web provider.
+var webHome = map[string]string{
+	ProviderOutlook:     "https://outlook.office.com/mail/",
+	ProviderOutlookLive: "https://outlook.live.com/mail/",
+	ProviderGmailWeb:    "https://mail.google.com/mail/",
+}
+
+// webProviders are the ones that run in their own page.
+var webProviders = []string{ProviderOutlook, ProviderOutlookLive, ProviderGmailWeb, ProviderOWA}
+
+// IsWeb says whether a provider runs in its own page.
+func IsWeb(provider string) bool { return slices.Contains(webProviders, provider) }
+
+// webURL is where a web mailbox opens. A shared mailbox of Microsoft 365 has its address in the path.
+func webURL(n New) (string, error) {
+	if n.Provider == ProviderOWA {
+		u, err := url.Parse(strings.TrimSpace(n.URL))
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return "", invalid("Fill in the address of the web mail, starting with https://")
+		}
+		u.Fragment = ""
+		return u.String(), nil
+	}
+	home := webHome[n.Provider]
+	if n.SessionOf != "" && n.Provider == ProviderOutlook {
+		return home + url.PathEscape(n.Email) + "/", nil
+	}
+	return home, nil
+}
+
+func clip(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max-1]) + "…"
+}

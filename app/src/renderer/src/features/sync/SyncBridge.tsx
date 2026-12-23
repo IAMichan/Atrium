@@ -3,6 +3,7 @@ import { getClient } from '@/api/session'
 import type { Chat, StreamEvent } from '@/api/types'
 import { buildConversations } from '@/lib/merge'
 import { savePrefs, saveDrafts } from '@/lib/prefs'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import {
   applyChanges,
@@ -13,7 +14,8 @@ import {
   type Doc,
   type Names,
 } from './mirror'
-import { refreshSyncStatus, setSyncStatus, syncStatus } from './syncState'
+import { signedInMeanwhile } from './mailSignIns'
+import { refreshSyncStatus, setSyncStatus, syncStatus, useSyncStatus } from './syncState'
 
 const KNOWN = 'atrium.sync.known'
 const PUSH_DELAY = 1200
@@ -224,9 +226,22 @@ export function SyncBridge() {
     }
   }, [loaded, epoch])
 
+  // Only the app sees whether the page of a web mailbox is signed in; the core keeps the list.
+  const todo = useSyncStatus()?.mail_sign_in
+  const boxes = useStore((s) => s.mail.boxes)
+  const web = useStore((s) => s.mail.web)
+  const signedIn = todo ? signedInMeanwhile(todo, boxes, web) : null
+  useEffect(() => {
+    if (!signedIn) return
+    void getClient()
+      .syncOptions({ mail_signed_in: signedIn })
+      .then(() => refreshSyncStatus())
+      .catch(() => undefined)
+  }, [signedIn])
+
   // A new computer asking to be approved: tell the person once.
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || isWebVersion) return // a computer approves, a browser cannot
     const told = new Set<string>()
     const timer = setInterval(() => {
       const st = syncStatus()

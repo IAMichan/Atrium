@@ -68,6 +68,7 @@ import {
   type ChatGesture,
 } from '@/lib/quick'
 import { formatRelative, formatWake } from '@/lib/time'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { chatActionLook, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
@@ -851,6 +852,7 @@ function Health() {
   const accounts = useStore((s) => s.accounts)
   const networks = useStore((s) => s.networks)
   const streamOpen = useStore((s) => s.streamOpen)
+  const hosted = useStore((s) => s.health?.always_on)
   const loaded = useStore((s) => s.loaded)
   const online = useOnline()
   const now = useNow()
@@ -867,7 +869,12 @@ function Health() {
       )}
       {online && !streamOpen && (
         <span>
-          <span className="status-dot syncing" /> Reconnecting…
+          <span className="status-dot syncing" />{' '}
+          {hosted
+            ? 'Your always-on Atrium cannot be reached. Trying again…'
+            : isWebVersion
+              ? 'Your computer cannot be reached. Trying again…'
+              : 'Reconnecting…'}
         </span>
       )}
       {lines.map((line) => {

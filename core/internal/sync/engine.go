@@ -20,6 +20,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/mail"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/merge"
@@ -41,6 +42,7 @@ const (
 type Options struct {
 	Log        zerolog.Logger
 	Store      *store.Store
+	Mail       *mail.Service // nil: mailboxes do not sync
 	Hub        *events.Hub
 	Dir        string // where credentials and sync state live
 	DeviceName string // suggested name for this computer
@@ -82,6 +84,10 @@ type Engine struct {
 	pairMu   gosync.Mutex
 	idMu     gosync.Mutex
 	id       *identity // a person who is signing in with a code by email
+
+	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
+	webState atomic.Pointer[webState]
+	follow   atomic.Pointer[Follow]
 
 	skew       atomic.Int64 // server time minus this computer's clock, in ns
 	unreadable int
@@ -132,6 +138,7 @@ func New(o Options) (*Engine, error) {
 	}
 	e.cursorRev, _ = strconv.ParseInt(st.meta("cursor_rev"), 10, 64)
 	e.cursorTag = st.meta("cursor_tag")
+	e.loadFollow()
 	return e, nil
 }
 
@@ -148,6 +155,7 @@ func (e *Engine) attach(c *Credentials) {
 	e.srv.skew, e.srv.now = &e.skew, e.Now
 	e.clock = merge.NewClock(c.DeviceID, e.loadStamp())
 	e.clock.SetNow(e.corrected)
+	e.shareLogin()
 	// Spread a short device tag over the stamp so ties are stable.
 }
 
@@ -284,14 +292,22 @@ type domain interface {
 // deleted: it finished (a reminder that fired).
 type goneHook interface{ gone(r *rec) bool }
 
+// lateDomain is one that an Atrium that already syncs can get with an update. It keeps its own
+// mark of the first scan, because what is here then was not just edited.
+type lateDomain interface{ firstMeta() string }
+
 func same(a, b json.RawMessage) bool {
 	return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
 }
 
 func (e *Engine) scan(ctx context.Context) error {
-	first := e.st.meta("initial_scanned") != "1"
+	joining := e.st.meta("initial_scanned") != "1"
 	var touched []*rec
 	for _, d := range e.domains {
+		first := joining
+		if l, ok := d.(lateDomain); ok {
+			first = e.st.meta(l.firstMeta()) != "1"
+		}
 		if err := d.begin(ctx); err != nil {
 			return err
 		}
@@ -349,6 +365,13 @@ func (e *Engine) scan(ctx context.Context) error {
 	}
 	if err := e.st.saveRecs(touched); err != nil {
 		return err
+	}
+	for _, d := range e.domains {
+		if l, ok := d.(lateDomain); ok {
+			if err := e.st.setMeta(l.firstMeta(), "1"); err != nil {
+				return err
+			}
+		}
 	}
 	return e.st.setMeta("initial_scanned", "1")
 }
@@ -703,8 +726,21 @@ type Status struct {
 	Networks       []NetworkEntry `json:"networks"`
 	// NetworksKnown is false until the first round after signing in has finished:
 	// an empty list then means "not loaded yet", not "no networks".
-	NetworksKnown bool     `json:"networks_known"`
-	Warning       *Warning `json:"warning,omitempty"`
+	NetworksKnown bool `json:"networks_known"`
+	// MailPasswords: this computer puts the passwords of its mailboxes in the account.
+	// MailPasswordsAccount: the account has passwords, from this computer or another one.
+	MailPasswords        bool         `json:"mail_passwords"`
+	MailPasswordsAccount bool         `json:"mail_passwords_account"`
+	MailSignIn           []MailSignIn `json:"mail_sign_in"` // mailboxes to sign in to here
+
+	// WebAccess is the switch for reading this computer in a browser. WebState says how it goes
+	// (see the Web constants) and WebClients how many browsers are connected.
+	WebAccess  bool   `json:"web_access"`
+	WebState   string `json:"web_state,omitempty"`
+	WebClients int    `json:"web_clients,omitempty"`
+	// Follow is the always-on Atrium that the app here shows; nil for the chats of this computer.
+	Follow  *Follow  `json:"follow,omitempty"`
+	Warning *Warning `json:"warning,omitempty"`
 }
 
 // NetworkEntry is a network account of this sync account and where it is connected.
@@ -748,8 +784,9 @@ func (e *Engine) publishStatus() {
 }
 
 // Status describes the sync of this device. It does not talk to the server.
-func (e *Engine) Status(_ context.Context) Status {
+func (e *Engine) Status(ctx context.Context) Status {
 	s := e.snapshot()
+	s.MailSignIn = []MailSignIn{}
 	if s.ConnectHere == nil {
 		s.ConnectHere = []NetworkEntry{}
 	}
@@ -775,6 +812,16 @@ func (e *Engine) Status(_ context.Context) Status {
 	s.Warning = e.warning()
 	s.RekeyAdvised = e.st.meta("rekey_due") == "1"
 	s.NetworksKnown = e.st.meta("initial_done") == "1"
+	s.Follow = e.Following()
+	s.MailPasswords = e.st.meta(metaSendPass) == "1"
+	s.MailPasswordsAccount = e.st.meta(metaAccountPass) == "1"
+	s.MailSignIn = e.mailSignIns(ctx)
+	if s.WebAccess = e.WebAccess(); s.WebAccess {
+		s.WebState = WebConnecting
+		if w := e.webState.Load(); w != nil {
+			s.WebState, s.WebClients = w.state, w.clients
+		}
+	}
 	return s
 }
 
@@ -897,6 +944,9 @@ func (e *Engine) poller(ctx context.Context) {
 		switch {
 		case isCode(err, "rate_limited") || isCode(err, "busy"):
 			sleep(ctx, jitter(10*time.Second)) // slow down quietly; not a failure of the connection
+		case isCode(err, "session_revoked") || isCode(err, "unauthorized"):
+			e.Kick() // the round tells the person now, not at the next minute
+			sleep(ctx, jitter(2*time.Second))
 		case err != nil:
 			fails++
 			if fails >= 3 && time.Since(started) > 20*time.Second {
@@ -933,8 +983,12 @@ func (e *Engine) watch(ctx context.Context) {
 	if e.Hub == nil {
 		return
 	}
-	relevant := func(t string) bool {
-		return strings.HasPrefix(t, "label.") || strings.HasPrefix(t, "reminder.") || strings.HasPrefix(t, "scheduled.") ||
+	boxes := &mailWatch{e: e}
+	relevant := func(t string, data any) bool {
+		if t == "mail.mailbox" {
+			return boxes.changed(data)
+		}
+		return t == "mail.removed" || strings.HasPrefix(t, "label.") || strings.HasPrefix(t, "reminder.") || strings.HasPrefix(t, "scheduled.") ||
 			strings.HasPrefix(t, "contact.") || strings.HasPrefix(t, "account.") || t == "chat.updated" || t == "message.upserted" || t == "chat.removed"
 	}
 	for ctx.Err() == nil {
@@ -955,7 +1009,7 @@ func (e *Engine) watch(ctx context.Context) {
 				if !ok {
 					break loop // we were too slow: look again from now on
 				}
-				if !relevant(ev.Type) {
+				if !relevant(ev.Type, ev.Data) {
 					continue
 				}
 				if timer == nil {

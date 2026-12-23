@@ -1,8 +1,15 @@
-import { Check, CircleAlert, Laptop, Plus, RefreshCw } from 'lucide-react'
+import { Check, CircleAlert, Laptop, Plus, RefreshCw, Server } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { ApiError } from '@/api/client'
-import type { SyncApproval, SyncDevice, SyncNetwork, SyncStatus, SyncWarning } from '@/api/types'
+import type {
+  SyncApproval,
+  SyncDevice,
+  SyncNetwork,
+  SyncSource,
+  SyncStatus,
+  SyncWarning,
+} from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
 import { networkInfo } from '@/lib/networks'
@@ -17,6 +24,8 @@ import {
 } from './AccountDialogs'
 import { EmailFlow } from './EmailFlow'
 import { syncError } from './forms'
+import { MailPasswords, MailSignInRow } from './MailSync'
+import { serverName } from './server'
 import { refreshSyncStatus, syncStatus } from './syncState'
 
 const MINUTE = 60_000
@@ -169,12 +178,17 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
       <Group title="What syncs">
         <Row
           title="Synced"
-          hint="Settings, labels, merged contacts, your own chat names, pins, mutes, snoozes, archive, low priority, reminders, scheduled messages, snippets, bookmarks, drafts (text only) and the list of networks you use."
+          hint="Settings, labels, merged contacts, your own chat names, pins, mutes, snoozes, archive, low priority, reminders, scheduled messages, snippets, bookmarks, drafts (text only), your mailboxes with their names, colours and order, and the list of networks you use."
         />
         <Row
           title="Not synced"
-          hint="Network sign-ins and their keys, message history, and attachments. Each computer connects its networks itself, and history comes from the networks, so it can differ per computer."
+          hint="Network sign-ins and their keys, message history, mail and attachments. Each computer connects its networks itself, and history comes from the networks, so it can differ per computer."
         />
+        <Row
+          title="Mailboxes in their own web page"
+          hint="Outlook and other web mailboxes show up on every computer, but you sign in on each one yourself: the organisation behind the mailbox decides that per computer."
+        />
+        <MailPasswords status={status} />
         <Switch
           title="Sync computer-specific settings"
           hint="Text size, compact view, panel layout, hotkeys and quiet hours. Off by default, because screens and keyboards differ."
@@ -187,7 +201,9 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         />
       </Group>
 
-      <Networks status={status} />
+      <WhereFrom status={status} />
+      <InTheBrowser status={status} />
+      {!status.follow && <Networks status={status} />}
       <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
 
       <Group title="Security">
@@ -253,6 +269,135 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
         <DeleteAccountDialog user={status.user ?? ''} onClose={() => setDialog(null)} />
       )}
     </>
+  )
+}
+
+/**
+ * Chooses between the chats of this computer and those of an always-on Atrium. With the last one
+ * every computer and browser shows the same accounts. Not shown to who has none.
+ */
+function WhereFrom({ status }: { status: SyncStatus }) {
+  const [found, setFound] = useState<SyncSource[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const follow = status.follow
+  useEffect(() => {
+    let alive = true
+    const load = (): void => {
+      getClient()
+        .syncSources()
+        .then((list) => alive && setFound(list))
+        .catch(() => undefined)
+    }
+    load()
+    const t = setInterval(load, 10_000)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [])
+  const list = follow && !found.some((s) => s.id === follow.id) ? [follow, ...found] : found
+  if (list.length === 0) return null
+  const use = (id: string): void => {
+    setBusy(true)
+    setError(null)
+    useStore.getState().flushHeld() // a message that waits for Undo belongs to the chats of now
+    getClient()
+      .syncSetSource(id)
+      .catch((e: unknown) => {
+        setError(syncError(e))
+        setBusy(false)
+      })
+  }
+  const choice = (id: string): React.ReactNode =>
+    (follow?.id ?? '') === id ? (
+      <span className="srow-actions sync-in-use">
+        <Check size={14} aria-hidden="true" /> In use
+      </span>
+    ) : (
+      <div className="srow-actions">
+        <button className="btn" type="button" disabled={busy} onClick={() => use(id)}>
+          Show these chats
+        </button>
+      </div>
+    )
+  return (
+    <Group title="Which chats this app shows">
+      <div className="srow account">
+        <Laptop size={20} aria-hidden="true" />
+        <div className="srow-text">
+          <b>This computer</b>
+          <span>The networks that are connected here. Messages stay on this computer.</span>
+        </div>
+        {choice('')}
+      </div>
+      {list.map((s) => (
+        <div className="srow account" key={s.id}>
+          <Server size={20} aria-hidden="true" />
+          <div className="srow-text">
+            <b>{s.name}</b>
+            <span>
+              {found.some((f) => f.id === s.id)
+                ? 'The same accounts and chats on all your computers and in the browser. Networks are connected and messages are kept on that server; whoever manages it can read them.'
+                : 'It cannot be reached right now.'}
+            </span>
+          </div>
+          {choice(s.id)}
+        </div>
+      ))}
+      {error && (
+        <p className="sproblem" role="alert">
+          <CircleAlert size={14} aria-hidden="true" /> {error}
+        </p>
+      )}
+    </Group>
+  )
+}
+
+/** Lets browsers that are signed in to the account use this computer. Off until asked for. */
+function InTheBrowser({ status }: { status: SyncStatus }) {
+  const [error, setError] = useState<string | null>(null)
+  const clients = status.web_clients ?? 0
+  const state =
+    status.web_state === 'unsupported'
+      ? 'This sync server does not have Atrium in the browser yet.'
+      : status.web_state !== 'online'
+        ? 'Connecting…'
+        : clients === 0
+          ? 'Ready. No browser is connected right now.'
+          : clients === 1
+            ? '1 browser is connected right now.'
+            : `${clients} browsers are connected right now.`
+  return (
+    <Group title="In the browser">
+      <Switch
+        id="web-access"
+        title="Open this computer in the browser"
+        hint="Read and answer your chats in any browser, after signing in to this account. This computer has to be on, with Atrium running. The sync server passes everything on encrypted."
+        checked={status.web_access ?? false}
+        onChange={(v) => {
+          setError(null)
+          getClient()
+            .syncOptions({ web_access: v })
+            .then(() => refreshSyncStatus())
+            .catch((e: unknown) => setError(syncError(e)))
+        }}
+      />
+      {status.web_access && (
+        <Row title={state}>
+          {status.web_state === 'online' && (
+            <a className="btn" href={status.server} target="_blank" rel="noreferrer">
+              Open {serverName(status.server ?? '')}
+            </a>
+          )}
+        </Row>
+      )}
+      {error && (
+        <p className="sproblem" role="alert">
+          <CircleAlert size={14} aria-hidden="true" /> {error}
+        </p>
+      )}
+    </Group>
   )
 }
 
@@ -436,6 +581,8 @@ function connect(n: SyncNetwork): void {
 function Networks({ status }: { status: SyncStatus }) {
   const networks = useStore((s) => s.networks)
   const todo = status.connect_here
+  const boxes = status.mail_sign_in ?? []
+  const left = todo.length + boxes.length
   const skipped = status.connect_skipped
   const setSkipped = (v: boolean): void => {
     void getClient()
@@ -444,7 +591,7 @@ function Networks({ status }: { status: SyncStatus }) {
   }
   return (
     <>
-      {todo.length > 0 && !skipped && (
+      {left > 0 && !skipped && (
         <Group title="Connect these on this computer too">
           {todo.map((n) => (
             <NetworkRow
@@ -458,6 +605,9 @@ function Networks({ status }: { status: SyncStatus }) {
               networks={networks}
             />
           ))}
+          {boxes.map((b) => (
+            <MailSignInRow key={b.id} box={b} />
+          ))}
           <Row
             title="Why this step?"
             hint="Network sign-ins never leave a computer, so each one links its networks itself. Message history comes from the networks, per computer, and what you get differs per network: some send history to a new computer, some only send new messages."
@@ -468,10 +618,14 @@ function Networks({ status }: { status: SyncStatus }) {
           </Row>
         </Group>
       )}
-      {todo.length > 0 && skipped && (
+      {left > 0 && skipped && (
         <Group title="Connect these on this computer too">
           <Row
-            title={`${todo.length} ${todo.length === 1 ? 'network is' : 'networks are'} not connected here`}
+            title={
+              left === 1
+                ? '1 network or mailbox is not connected here'
+                : `${left} networks and mailboxes are not connected here`
+            }
             hint="You skipped this. You can come back to it whenever you like."
           >
             <button className="btn" type="button" onClick={() => setSkipped(false)}>

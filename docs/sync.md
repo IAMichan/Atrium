@@ -3,11 +3,15 @@
 An Atrium account is optional. Without one, Atrium works fully on one computer.
 With one, a second computer you sign in on looks the same: settings, labels,
 merged contacts, your own chat names, pins, mutes, snoozes, archive, low
-priority, reminders, scheduled messages, snippets, bookmarks, drafts and the list
-of networks you use.
+priority, reminders, scheduled messages, snippets, bookmarks, drafts, your
+mailboxes and the list of networks you use.
 
 Everything is encrypted on your computer before it is sent. The sync server
 stores sealed blobs and cannot read a name, a setting or a message.
+
+With an account you can also open your chats in a browser, through your own computer: see
+[web.md](web.md). To have the same accounts and chats on every device, run an
+[always-on Atrium](always-on.md).
 
 ## Which server
 
@@ -27,7 +31,8 @@ which way of signing in it uses; nothing else is sent until you sign in.
 
 They are unrelated. Signing out of, losing or deleting your Atrium account never
 changes, disconnects or deletes a network account, and no network password,
-session or message is ever sent to the sync server.
+session or message is ever sent to the sync server. Passwords of mailboxes only go
+there, encrypted, when you turn that on (see [Mailboxes](#mailboxes)).
 
 ## What syncs and what does not
 
@@ -42,16 +47,70 @@ Synced, per item, so two computers can change different things at once:
 | Scheduled messages | sent exactly once, by the computer that made them (see below) |
 | Settings and snippets | one key at a time, from a fixed list of known settings (look, notifications, privacy choices, snippets, per-chat choices). Settings that belong to one screen or computer (text size, compact mode, hotkeys, quiet hours) stay local unless you switch "Sync computer-specific settings" on. The address of an AI service is never synced, and neither is anything that looks like a key, token or password. A key that is not on the list, or a value of the wrong kind, is refused when you save it and ignored when it arrives |
 | Drafts | text only, not attachments. A draft you are typing in is never overwritten |
+| Mailboxes | provider, name, address, colour, order, notifications, username, servers or web address, and whose sign-in a shared mailbox uses. Not the mail, and not the password unless you turn that on (see [Mailboxes](#mailboxes)) |
 | Networks you use | name, kind and on which of your computers each is connected |
 
 Not synced, on purpose:
 
 - **Network sign-ins and their keys.** Each computer links its networks itself.
-  After you sign in, Atrium shows "Connect these on this computer too" with one
-  click per network. You can skip it and come back to it.
+  WhatsApp, Signal, Telegram and the others see every computer as a device of its
+  own, with keys that belong to that device and move on with every message. The same
+  session on two computers makes them undo each other's keys: messages can no longer
+  be read, the network ends the session, and some networks block an account for it.
+  So a copy would break what it is meant to save. After you sign in, Atrium shows
+  "Connect these on this computer too" with one click per network, and the mailboxes
+  that still need a password or a sign-in here. You can skip it and come back to it.
+- **The sign-in of a web mailbox**, such as Outlook on the web (see [Mailboxes](#mailboxes)).
+- **Mail.** Every computer gets it from the mail server.
 - **Message history.** It comes from the networks, per computer, and what is
   available differs per network (some send history to a new device, some do not).
 - **Attachments and media.**
+
+## Mailboxes
+
+Sign in to your Atrium account on a new computer and your mailboxes are there, in the
+same order. What is left to do differs per kind.
+
+**Gmail and IMAP.** The mailbox asks for its password once on each computer, unless you
+turn on **Also sync mail passwords** (Settings, Account and sync; off by default). Then:
+
+- The passwords of the mailboxes on that computer go into the account, encrypted like
+  everything else. The other computers put them in their keychain. A computer with a
+  password of its own that works keeps that one.
+- The switch is per computer. Turning it on somewhere never makes another computer send
+  its passwords; that one only uses what is there. Turning it off, on any computer, takes
+  all mail passwords out of the account and turns it off everywhere. The computers keep
+  the passwords they have.
+- Whoever gets into the account can then read your mail too: a stolen computer that is
+  signed in, or someone with your recovery key. Without the switch they cannot.
+- Turning it off empties the records on the server, but not a copy of the server that
+  somebody made before. If that matters, also change the passwords at your mail provider.
+- A mailbox at a server on the computer itself, such as Proton Mail Bridge, always asks
+  for its password: on another computer that is another program with another password.
+
+**Web mailboxes** (Outlook for work or school, outlook.com, Gmail on the web, an own
+Exchange server). The mailbox appears, but you sign in on each computer, in the page of the
+provider. The cookies of that sign-in never leave the computer where you signed in, because
+the organisation behind the mailbox decides which computers may use it.
+
+**Removing.** A mailbox that you remove goes away on your other computers too: the entry, its
+password and the copy of the mail that Atrium kept. On the mail server nothing changes.
+Joining an account never takes a mailbox away that was on that computer already, also when
+the account once had it and it was removed there. Computers that each had the same mailbox
+end up with one. "The same" is the same address of the same kind, and for a web mailbox the
+same page.
+
+**When the server changes.** A password belongs to one place: provider, servers and username
+together. When one of those changes through sync, the other computers make the mailbox again
+without a password, and ask for it. They name the server it goes to and say that another
+computer changed it. The old password is never tried there. Only a password that came through
+sync and was sealed for exactly that new place is used without asking. That way somebody who
+can write in your account cannot have your computers send your mail password to a server of
+their own.
+
+What arrives is checked like what you type: the same rules for addresses, names, servers and
+encryption, and it must be exactly what Atrium would have written. Anything else is left
+alone, and the mailbox stays as it was.
 
 ## Signing in with a code by email
 
@@ -183,8 +242,8 @@ in the meantime stays on it, and is sent after that.
 
 ## Sign out, delete
 
-- **Sign out** asks whether to keep networks and messages on this computer (the
-  default) or remove them. Atrium never disconnects networks by surprise. Scheduled
+- **Sign out** asks whether to keep networks, mailboxes and messages on this computer (the
+  default) or remove them. Removing them here leaves your other computers as they are. Atrium never disconnects networks by surprise. Scheduled
   messages made on another computer are taken off this computer's list, because it
   could not send them.
 - **Delete account** removes the encrypted data and the account from the server.
@@ -279,6 +338,7 @@ Environment:
 | `ATRIUM_SYNC_TRUSTED_PROXY` | none | Addresses or ranges (CIDR) of your proxy, comma separated; only from these is `X-Forwarded-For` believed. See "Behind a reverse proxy" |
 | `ATRIUM_SYNC_RESET_DAYS` | `30` | Waiting time of "Start over" without proof (with the password or recovery key it is 1 hour) |
 | `ATRIUM_SYNC_SNAPSHOT_HOURS` | `6` | Consistent backup copy interval, `0` is off |
+| `ATRIUM_SYNC_WEB` | | Folder with [Atrium in the browser](web.md), served on `/`. Empty: no page |
 
 Limits that always apply: wrong passwords and wrong recovery keys are delayed
 per account name and per address (an address that the account used before gets a
@@ -294,7 +354,8 @@ proxy (never of a client).
 
 ### Read-only container
 
-`core/Dockerfile` builds the image (`docker build -t atrium-sync core`); `deploy/sync/`
+`core/Dockerfile` builds the image (`docker build -t atrium-sync core`), and
+`deploy/sync/Dockerfile` the one that also has [Atrium in the browser](web.md); `deploy/sync/`
 has compose examples and an `.env.example`. The container runs as a non-root user with a read-only
 root filesystem. Only `/tmp` (tmpfs) and the one data folder are writable. SQLite
 uses write-ahead logging with temp files in memory, so it needs nothing else.
@@ -314,7 +375,8 @@ uses write-ahead logging with temp files in memory, so it needs nothing else.
   setup with automatic certificates; see "Behind a reverse proxy"). Long
   polls last at most 25 seconds and then answer, so they stay under typical proxy
   idle timeouts. If long polls keep failing the app falls back to normal polling
-  (about every 20 seconds).
+  (about every 20 seconds). [Atrium in the browser](web.md) needs WebSockets through
+  the proxy; syncing does not.
 - **Health**: `GET /healthz` (or `GET /`, for uptime monitors that check the bare address), or `atrium-sync -healthcheck` for container checks.
 
 ### Behind a reverse proxy
@@ -381,7 +443,8 @@ it holds, the sign-in times and the generic platform label of each device (for
 example "Windows computer"), and your IP address while a request is handled (kept
 in memory for rate limiting, and as a one-way hash for "known address" checks,
 not logged). Device names, networks, chat names and everything else are inside
-sealed records.
+sealed records. With [Atrium in the browser](web.md) turned on it also sees which devices
+are connected to each other and how much passes between them, not what.
 
 ## Threat model
 
@@ -468,8 +531,9 @@ wrapping, record sealing, proofs, pairing), `core/internal/syncserver`
 (authentication, throttling, the start-over time lock, pairing, the re-key swap
 and the reset/restore logic), `core/internal/sync` (merge rules, the settings
 allowlist, rollback detection, `credentials.json` handling) and the HTTP surface
-in `core/internal/api/sync.go`. Run the tests in `core/internal/sync`
-(`e2e_security_test.go`) and `core/internal/syncserver` (`internal_test.go`): they are
+in `core/internal/api/sync.go`. For mail passwords: `maildomain.go` there and
+`core/internal/mail/syncapi.go`. Run the tests in `core/internal/sync`
+(`e2e_security_test.go`, `e2e_mail_test.go`) and `core/internal/syncserver` (`internal_test.go`): they are
 the attacks of an earlier review, kept as tests.
 
 ### What was measured
@@ -486,8 +550,16 @@ been built or run.
 
 A record is JSON inside the sealed blob: `{"t": type, "k": key, "f": {field:
 {"v": value, "h": stamp}}, "x": tombstone stamp}`, format byte `1`. Types are
-`label`, `chat`, `ident`, `mark`, `rem`, `sch`, `net`, `dev` and `set`. A new
-type is just a new `t`; old clients store but ignore types they do not know.
+`label`, `chat`, `ident`, `mark`, `rem`, `sch`, `net`, `dev`, `set`, `mbox`, `mopt` and
+`mpass`. A new type is just a new `t`; old clients store but ignore types they do not know.
+
+`mbox` is a mailbox, named by its kind, address and web page. Provider, servers and username
+are one field (`at`), so merging can never make a server out of two halves. `mopt` says
+whether passwords are in the account. `mpass` is the password of one mailbox together with
+the `at` it is for, sealed once more inside the record with the same data key: clients keep
+the values they saw in `sync.db`, and a password must not be readable there. Taking a
+password out empties the field, because a tombstone alone would leave the value in the
+record.
 
 ## Optional: syncing message history (not built)
 

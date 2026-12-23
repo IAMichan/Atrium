@@ -1,0 +1,453 @@
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  BellRing,
+  CalendarCheck,
+  ChevronRight,
+  Clock,
+  File as FileIcon,
+  Files,
+  Filter,
+  Folder,
+  Inbox,
+  LogOut,
+  Mails,
+  Newspaper,
+  Pencil,
+  PenLine,
+  Plus,
+  RefreshCw,
+  Send,
+  SendHorizontal,
+  ShieldAlert,
+  Signature,
+  Trash2,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react'
+import { useMemo, useState, type DragEvent } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { getClient } from '@/api/session'
+import type { Mailbox, MailFolder, MailRole } from '@/api/mail'
+import { ALL_INBOXES, folderName } from '@/lib/mail'
+import type { MailPageId } from '@/store/mail'
+import { showMailKey } from '@/lib/mailKeys'
+import { useStore } from '@/store'
+import { ContextMenu } from '../RowMenu'
+import { errorMessage } from '../dialogs/kit'
+import { BoxMark, boxProblem, boxStatus } from './BoxMark'
+import { takeBack } from './compose'
+
+const ICONS: Record<MailRole, LucideIcon> = {
+  inbox: Inbox,
+  drafts: FileIcon,
+  sent: Send,
+  archive: Archive,
+  junk: ShieldAlert,
+  trash: Trash2,
+}
+
+const countText = (n: number): string => (n > 999 ? '999+' : String(n))
+
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null
+  return (
+    <span className="mail-count">
+      <span aria-hidden="true">{countText(n)}</span>
+      <span className="sr-only">{n} unread</span>
+    </span>
+  )
+}
+
+export function Mailboxes() {
+  const boxes = useStore((s) => s.mail.boxes)
+  const place = useStore(
+    useShallow((s) =>
+      s.mail.page
+        ? ([null, null, s.mail.page] as const)
+        : ([s.mail.view.mailbox, s.mail.view.folder, null] as const),
+    ),
+  )
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const { openMail, openDialog, startMail, patchMailbox, showToast } = useStore.getState()
+  const [drag, setDrag] = useState<{ id: string; at: number } | null>(null)
+  const [menu, setMenu] = useState<{ box: Mailbox; x: number; y: number } | null>(null)
+  const imap = boxes.filter((b) => b.kind === 'imap')
+  const total = imap.reduce((n, b) => n + b.unread, 0)
+
+  const move = (id: string, at: number): void => {
+    const from = boxes.findIndex((b) => b.id === id)
+    if (from < 0 || at < 0 || at >= boxes.length || at === from) return
+    patchMailbox(id, { position: at }).catch((e: unknown) =>
+      showToast(errorMessage(e), { tone: 'error' }),
+    )
+  }
+  const over = (event: DragEvent<HTMLElement>, index: number): void => {
+    if (!drag) return
+    event.preventDefault()
+    const box = event.currentTarget.getBoundingClientRect()
+    const at = event.clientY > box.top + box.height / 2 ? index + 1 : index
+    if (at !== drag.at) setDrag({ ...drag, at })
+  }
+  const drop = (): void => {
+    if (!drag) return
+    const from = boxes.findIndex((b) => b.id === drag.id)
+    move(drag.id, drag.at > from ? drag.at - 1 : drag.at)
+    setDrag(null)
+  }
+
+  return (
+    <nav className="mail-boxes" aria-label="Mailboxes">
+      <header>
+        <h1>Mail</h1>
+        <button
+          className="icon-btn small"
+          aria-label="New mail"
+          title={`New mail (${showMailKey('compose', hotkeys)})`}
+          onClick={() => startMail({})}
+        >
+          <PenLine size={16} />
+        </button>
+      </header>
+      <div className="mail-boxes-list scroll">
+        <PlaceRow page="today" icon={CalendarCheck} label="Today" />
+        {imap.length > 0 && (
+          <button
+            className="box-row"
+            aria-current={(!place[0] && !place[2]) || undefined}
+            onClick={() => openMail(ALL_INBOXES)}
+          >
+            <span className="box-icon">
+              <Mails size={16} aria-hidden="true" />
+            </span>
+            <span className="truncate">All inboxes</span>
+            <Count n={total} />
+          </button>
+        )}
+        <div onDrop={drop} onDragEnd={() => setDrag(null)}>
+          {boxes.map((box, i) => (
+            <div
+              key={box.id}
+              className={`box-item${drag?.id === box.id ? ' dragging' : ''}${
+                drag?.at === i ? ' drop-before' : ''
+              }${drag?.at === boxes.length && i === boxes.length - 1 ? ' drop-after' : ''}`}
+              onDragOver={(e) => over(e, i)}
+            >
+              <BoxRow
+                box={box}
+                open={place[0] === box.id}
+                current={place[0] === box.id && !place[1]}
+                onDrag={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/x-atrium-mailbox', box.id)
+                  setDrag({ id: box.id, at: i })
+                }}
+                onMenu={(x, y) => setMenu({ box, x, y })}
+              />
+              {place[0] === box.id && box.kind === 'imap' && (
+                <Folders mailbox={box.id} current={place[1]} />
+              )}
+            </div>
+          ))}
+        </div>
+        <Places full={imap.length > 0} />
+        <Unfinished />
+      </div>
+      <button className="box-add" onClick={() => openDialog({ type: 'mail-add' })}>
+        <Plus size={16} aria-hidden="true" /> Add mailbox
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={`Actions for ${menu.box.name}`}
+          onClose={() => setMenu(null)}
+        >
+          <BoxMenu
+            box={menu.box}
+            at={boxes.findIndex((b) => b.id === menu.box.id)}
+            count={boxes.length}
+            onMove={move}
+            close={() => setMenu(null)}
+          />
+        </ContextMenu>
+      )}
+    </nav>
+  )
+}
+
+function PlaceRow({
+  page,
+  icon: Icon,
+  label,
+  count = 0,
+  what = '',
+  warn,
+}: {
+  page: MailPageId
+  icon: LucideIcon
+  label: string
+  count?: number
+  /** What the number counts, for a screen reader. */
+  what?: string
+  warn?: boolean
+}) {
+  const current = useStore((s) => s.mail.page === page)
+  return (
+    <button
+      className={`box-row${page === 'today' ? '' : ' mail-place'}`}
+      aria-current={current || undefined}
+      onClick={() => useStore.getState().openMailPage(page)}
+    >
+      <span className="box-icon">
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <span className="truncate">{label}</span>
+      {warn && <span className="status-dot warn" role="img" aria-label="Needs you" />}
+      {count > 0 && (
+        <span className="mail-count">
+          <span aria-hidden="true">{countText(count)}</span>
+          <span className="sr-only">{`${count} ${what}`}</span>
+        </span>
+      )}
+    </button>
+  )
+}
+
+/** The places over all mailboxes. The ones with something in them say how much. */
+function Places({ full }: { full: boolean }) {
+  const [snoozed, planned, stuck, due] = useStore(
+    useShallow((s) => {
+      const o = s.mail.overview
+      return [
+        o?.snoozed.total ?? 0,
+        o?.planned.length ?? 0,
+        o?.planned.some((p) => p.state === 'failed' || p.state === 'unsure') ?? false,
+        o?.waiting.due.length ?? 0,
+      ] as const
+    }),
+  )
+  if (!full && planned === 0) return null
+  return (
+    <div className="box-places">
+      {full && (
+        <PlaceRow page="snoozed" icon={Clock} label="Snoozed" count={snoozed} what="mails" />
+      )}
+      <PlaceRow
+        page="outbox"
+        icon={SendHorizontal}
+        label="Outbox"
+        count={planned}
+        what="mails"
+        warn={stuck}
+      />
+      {full && (
+        <>
+          <PlaceRow
+            page="waiting"
+            icon={BellRing}
+            label="No answer yet"
+            count={due}
+            what="without an answer"
+          />
+          <PlaceRow page="files" icon={Files} label="Files" />
+          <PlaceRow page="newsletters" icon={Newspaper} label="Newsletters" />
+          <PlaceRow page="rules" icon={Filter} label="Rules" />
+          <PlaceRow page="texts" icon={Signature} label="Templates" />
+        </>
+      )}
+    </div>
+  )
+}
+
+function BoxRow({
+  box,
+  open,
+  current,
+  onDrag,
+  onMenu,
+}: {
+  box: Mailbox
+  open: boolean
+  current: boolean
+  onDrag: (event: DragEvent) => void
+  onMenu: (x: number, y: number) => void
+}) {
+  const web = useStore((s) => s.mail.web[box.id])
+  const problem = boxProblem(box, web)
+  const busy = box.state === 'connecting' || web?.status === 'loading'
+  return (
+    <button
+      className="box-row"
+      draggable
+      aria-current={current || undefined}
+      aria-expanded={box.kind === 'imap' ? open : undefined}
+      title={`${box.email} · ${boxStatus(box, web)}`}
+      onDragStart={onDrag}
+      onClick={() => useStore.getState().openMail({ mailbox: box.id, folder: null })}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onMenu(e.clientX, e.clientY)
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
+        e.preventDefault()
+        const at = e.currentTarget.getBoundingClientRect()
+        onMenu(at.left + 40, at.bottom)
+      }}
+    >
+      <BoxMark box={box} />
+      <span className="box-name">
+        <bdi className="truncate">{box.name}</bdi>
+        {problem && <span className="box-problem truncate">{problem}</span>}
+      </span>
+      {busy && <span className="status-dot syncing" aria-hidden="true" />}
+      {problem && <span className="status-dot warn" aria-hidden="true" />}
+      {box.kind === 'imap' && (
+        <ChevronRight
+          className={`box-chevron${open ? ' open' : ''}`}
+          size={13}
+          aria-hidden="true"
+        />
+      )}
+      <Count n={box.unread} />
+    </button>
+  )
+}
+
+function Folders({ mailbox, current }: { mailbox: string; current: string | null }) {
+  const folders = useStore((s) => s.mail.folders[mailbox])
+  const { openMail } = useStore.getState()
+  // The inbox is the row of the mailbox itself.
+  const list = folders?.filter((f) => f.role !== 'inbox') ?? []
+  return (
+    <ul className="box-folders">
+      {list.map((f: MailFolder) => {
+        const Icon = f.role ? ICONS[f.role] : Folder
+        // The total of drafts says more than which are unread.
+        const n =
+          f.role === 'drafts' ? f.total : f.role === 'sent' || f.role === 'trash' ? 0 : f.unread
+        return (
+          <li key={f.id}>
+            <button
+              className="box-row folder"
+              aria-current={current === f.id || undefined}
+              onClick={() => openMail({ mailbox, folder: f.id })}
+            >
+              <Icon size={14} aria-hidden="true" />
+              <span className="truncate">{folderName(f)}</span>
+              {n > 0 && <span className="mail-count">{countText(n)}</span>}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Mail that was started here and is not sent, and mail that can still be taken back. */
+function Unfinished() {
+  // As one text, so typing in the composer does not render this for every letter.
+  const raw = useStore((s) =>
+    JSON.stringify(
+      s.mail.drafts
+        .filter((d) => d.id !== s.mail.composing)
+        .map((d) => [
+          d.id,
+          d.state,
+          d.subject || d.to[0]?.name || d.to[0]?.email || '',
+          !!d.problem,
+        ]),
+    ),
+  )
+  const list = useMemo(() => JSON.parse(raw) as [string, string, string, boolean][], [raw])
+  if (list.length === 0) return null
+  return (
+    <div className="box-unfinished">
+      <span className="section-label">Not sent yet</span>
+      {list.map(([id, state, title, problem]) => (
+        <button
+          key={id}
+          className="box-row folder"
+          disabled={state === 'sending'}
+          title={state === 'held' ? 'Take back' : undefined}
+          onClick={() => (state === 'held' ? takeBack(id) : useStore.getState().resumeMail(id))}
+        >
+          {state === 'held' ? (
+            <Undo2 size={14} aria-hidden="true" />
+          ) : (
+            <PenLine size={14} aria-hidden="true" />
+          )}
+          <span className="truncate">{title || 'No subject'}</span>
+          {state !== 'writing' && <span className="box-hint">Sending…</span>}
+          {problem && <span className="status-dot warn" aria-label="Not sent" />}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BoxMenu({
+  box,
+  at,
+  count,
+  onMove,
+  close,
+}: {
+  box: Mailbox
+  at: number
+  count: number
+  onMove: (id: string, at: number) => void
+  close: () => void
+}) {
+  const { openDialog, showToast } = useStore.getState()
+  const item = (Icon: LucideIcon, label: string, run: () => void, disabled = false) => (
+    <button
+      type="button"
+      className="menu-item"
+      disabled={disabled}
+      onClick={() => {
+        close()
+        run()
+      }}
+    >
+      <Icon size={15} aria-hidden="true" /> <span>{label}</span>
+    </button>
+  )
+  return (
+    <>
+      {item(Pencil, 'Edit mailbox…', () => openDialog({ type: 'mail-edit', id: box.id }))}
+      {box.kind === 'imap'
+        ? item(RefreshCw, 'Connect again', () => {
+            getClient()
+              .mail.reconnect(box.id)
+              .catch((e: unknown) => showToast(errorMessage(e), { tone: 'error' }))
+          })
+        : window.atrium?.mailWebSignOut && item(LogOut, 'Sign out…', () => confirmWebSignOut(box))}
+      {box.kind === 'imap' &&
+        item(Signature, 'Signature…', () => useStore.getState().openMailPage('texts'))}
+      <div className="menu-sep" role="separator" />
+      {item(ArrowUp, 'Move up', () => onMove(box.id, at - 1), at <= 0)}
+      {item(ArrowDown, 'Move down', () => onMove(box.id, at + 1), at >= count - 1)}
+    </>
+  )
+}
+
+export function confirmWebSignOut(box: Mailbox): void {
+  const shared = useStore
+    .getState()
+    .mail.boxes.filter(
+      (b) => b.id !== box.id && (b.session_of || b.id) === (box.session_of || box.id),
+    )
+  useStore.getState().openDialog({
+    type: 'confirm',
+    title: `Sign out of ${box.name}?`,
+    text:
+      shared.length > 0
+        ? `Atrium forgets this sign-in on this computer. ${shared.map((b) => b.name).join(', ')} uses the same one. The mailbox stays in the list.`
+        : 'Atrium forgets this sign-in on this computer. The mailbox stays in the list.',
+    action: 'Sign out',
+    run: () => window.atrium?.mailWebSignOut?.(box.session_of || box.id),
+  })
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<!-- Imitates Gmail on the web: addresses after the #, a table of threads, buttons without names. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Gmail</title>
+    <style>
+      body {
+        margin: 0;
+        font: 13px sans-serif;
+      }
+      [contenteditable] {
+        min-height: 200px;
+        width: 500px;
+        border: 1px solid #ccc;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      /*SETTINGS*/
+      const nl = settings.lang === 'nl'
+      const el = (tag, attrs = {}, ...kids) => {
+        const e = document.createElement(tag)
+        for (const [k, v] of Object.entries(attrs))
+          k.startsWith('on') ? (e[k] = v) : e.setAttribute(k, v)
+        e.append(...kids)
+        return e
+      }
+      const act = (body) => fetch('/fixture/act', { method: 'POST', body: JSON.stringify(body) })
+      const q = new URLSearchParams(location.search)
+      let state
+      const load = async () => (state = await (await fetch('/fixture/state')).json())
+      async function draw() {
+        const unread = state.inbox.filter((m) => m.unread).length
+        const [view, arg] = decodeURIComponent(location.hash.slice(1) || 'inbox').split(/\/(.*)/)
+        document.title = `${nl ? 'Postvak IN' : 'Inbox'}${unread ? ` (${unread})` : ''} - Gmail`
+        const side = el(
+          'div',
+          {},
+          el(
+            'span',
+            {},
+            el(
+              'a',
+              {
+                href: '#inbox',
+                'aria-label': `${nl ? 'Postvak IN' : 'Inbox'}${unread ? ` ${unread} ${nl ? 'ongelezen' : 'unread'}` : ''}`,
+              },
+              nl ? 'Postvak IN' : 'Inbox',
+            ),
+          ),
+          el('div', {}, unread ? String(unread) : ''),
+        )
+        const main = el('div', { role: 'main' })
+        const m = view === 'all' && [...state.inbox, ...state.archive].find((x) => x.key === arg)
+        if (m) {
+          if (m.unread) {
+            m.unread = false
+            act({ op: 'seen', key: m.key })
+          }
+          const button = (code, op) =>
+            el(
+              'div',
+              {
+                role: 'button',
+                act: code,
+                onclick: async () => {
+                  await act({ op, key: m.key })
+                  await load()
+                  location.hash = '#inbox'
+                },
+              },
+              '',
+            )
+          main.append(
+            button('7', 'archive'),
+            button('10', 'trash'),
+            button('2', 'unread'),
+            el('h2', { 'data-legacy-thread-id': m.key }, m.subject),
+            el(
+              'div',
+              { 'data-message-id': '#msg' },
+              el('span', { email: m.email, name: m.from }, m.from),
+              el('span', { title: '22 dec 2026, 10:33' }, '10:33'),
+              el(
+                'div',
+                { class: 'a3s' },
+                ...m.body.split('\n').map((t) => el('div', {}, t || el('br'))),
+              ),
+            ),
+          )
+        } else {
+          const from = view === 'sent' ? state.sent : view === 'drafts' ? state.drafts : state.inbox
+          main.append(
+            el(
+              'table',
+              {},
+              ...from
+                .filter((x) => view !== 'search' || x.subject.includes(arg))
+                .map((x) =>
+                  el(
+                    'tr',
+                    { role: 'row', class: `zA ${x.unread ? 'zE' : 'yO'}` },
+                    el('td', {}, el('span', { email: x.email, name: x.from }, x.from)),
+                    el(
+                      'td',
+                      {},
+                      el(
+                        'span',
+                        { class: 'bog', 'data-legacy-thread-id': x.key, 'data-thread-id': '#t' },
+                        x.subject,
+                      ),
+                      el('span', { class: 'y2' }, ' - ' + x.snippet),
+                    ),
+                    el('td', {}, el('span', { title: '22 dec 2026, 10:33' }, '10:33')),
+                  ),
+                ),
+            ),
+          )
+        }
+        document.body.replaceChildren(side, main)
+      }
+      function compose() {
+        const people = (k) => (q.get(k) ?? '').split(',').filter(Boolean)
+        const well = (k, label) =>
+          el(
+            'div',
+            { role: 'region' },
+            ...people(k).map((a) => el('div', { 'data-hovercard-id': a }, a.split('@')[0])),
+            el('input', { role: 'combobox', 'aria-label': label }),
+          )
+        const subject = el('input', {
+          name: 'subjectbox',
+          placeholder: nl ? 'Onderwerp' : 'Subject',
+        })
+        subject.value = q.get('su') ?? ''
+        const body = el('div', {
+          contenteditable: 'true',
+          role: 'textbox',
+          'aria-label': nl ? 'Berichttekst' : 'Message Body',
+        })
+        body.append(...(q.get('body') ?? '').split('\n').map((t) => el('div', {}, t || el('br'))))
+        const alert = el('div', { role: 'alert' })
+        const mail = () => ({
+          to: people('to'),
+          cc: people('cc'),
+          bcc: people('bcc'),
+          subject: subject.value,
+          body: body.innerText,
+        })
+        subject.oninput = body.oninput = async () => {
+          await act({ op: 'draft', mail: mail() })
+          alert.textContent = nl ? 'Concept opgeslagen' : 'Draft saved'
+        }
+        const form = el(
+          'div',
+          {},
+          well('to', nl ? 'Aan-ontvangers' : 'To recipients'),
+          ...(people('cc').length ? [well('cc', nl ? 'Cc-ontvangers' : 'Cc recipients')] : []),
+          ...(people('bcc').length ? [well('bcc', 'Bcc recipients')] : []),
+          subject,
+          body,
+          el(
+            'div',
+            {
+              role: 'button',
+              'data-tooltip': (nl ? 'Verzenden' : 'Send') + ' \u202A(Ctrl-Enter)\u202C',
+              onclick: async () => {
+                await act({ op: 'send', mail: mail() })
+                form.remove()
+                alert.textContent = nl ? 'Bericht verzonden' : 'Message sent'
+              },
+            },
+            nl ? 'Verzenden' : 'Send',
+          ),
+        )
+        document.body.append(form, alert)
+      }
+      if (q.get('view') === 'cm') compose()
+      else {
+        load().then(draw)
+        addEventListener('hashchange', draw)
+        setInterval(() => load().then(draw), 900)
+      }
+    </script>
+  </body>
+</html>

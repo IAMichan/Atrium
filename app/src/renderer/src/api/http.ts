@@ -1,6 +1,7 @@
 import type { CoreConnection } from '@shared/ipc'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
-import { openReconnectingStream } from './stream'
+import { mailClient } from './mail'
+import { openReconnectingStream, type StreamSocket } from './stream'
 import type {
   Account,
   AgentAccess,
@@ -18,6 +19,7 @@ import type {
   ImportedAccount,
   Label,
   LoginStep,
+  MailLevel,
   MergeSuggestion,
   Message,
   MessageRead,
@@ -38,6 +40,7 @@ import type {
   SyncDevice,
   SyncMethod,
   SyncPairStatus,
+  SyncSource,
   SyncStatus,
   YearStats,
 } from './types'
@@ -66,8 +69,25 @@ function withQuery(path: string, query?: Query): string {
 /** Everything the UI needs from the core. */
 export type AtriumClient = ReturnType<typeof createHttpClient>
 
+/** Another way to the core than HTTP on this computer (src/web/tunnel.ts). */
+export interface Transport {
+  fetch: (
+    path: string,
+    init: {
+      method: string
+      headers: Record<string, string>
+      body?: BodyInit
+      signal?: AbortSignal
+    },
+  ) => Promise<Response>
+  listen: (since: number | undefined) => Promise<StreamSocket>
+}
+
 /** Typed client for the core's HTTP + WebSocket API. */
-export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection) {
+export function createHttpClient(
+  { baseUrl, token, mediaToken }: CoreConnection,
+  transport?: Transport,
+) {
   async function raw(method: string, path: string, options: RequestOptions = {}) {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
     let body: BodyInit | undefined = options.form ?? options.bytes
@@ -75,14 +95,17 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
       headers['Content-Type'] = 'application/json'
       body = JSON.stringify(options.body)
     }
-    const response = await fetch(`${baseUrl}${withQuery(path, options.query)}`, {
-      method,
-      headers,
-      body,
-      // Lets a message that was held back still leave while the window closes.
-      keepalive: typeof body === 'string' && body.length < 60_000,
-      signal: options.signal,
-    })
+    const target = withQuery(path, options.query)
+    const response = transport
+      ? await transport.fetch(target, { method, headers, body, signal: options.signal })
+      : await fetch(`${baseUrl}${target}`, {
+          method,
+          headers,
+          body,
+          // Lets a message that was held back still leave while the window closes.
+          keepalive: typeof body === 'string' && body.length < 60_000,
+          signal: options.signal,
+        })
     if (response.ok) return response
     let code = 'http_error'
     let message = `${method} ${path} failed (${response.status})`
@@ -114,7 +137,21 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
   const account = (id: string, rest = ''): string => `/v1/accounts/${enc(id)}${rest}`
   const login = (id: string, rest = ''): string => `/v1/logins/${enc(id)}${rest}`
 
+  const mediaPath = (path: string, query?: Query): string =>
+    `${baseUrl}${withQuery(path, { token: mediaToken ?? token, ...query })}`
+
   return {
+    mail: mailClient({
+      get,
+      post,
+      put,
+      patch,
+      del,
+      postQuery: (path, query) => request('POST', path, { query }),
+      blob: async (path) => (await raw('GET', path)).blob(),
+      mediaUrl: mediaPath,
+    }),
+
     health: () => get<Health>('/v1/health'),
     networks: () => get<Network[]>('/v1/networks'),
     storage: () => get<Storage>('/v1/storage'),
@@ -163,8 +200,8 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     cancelBeeperImport: (id: string) => del(`/v1/import/beeper/${enc(id)}`),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
-    setAgentAccess: (enabled: boolean, level?: AgentLevel) =>
-      put<AgentAccess>('/v1/agent-access', { enabled, level }),
+    setAgentAccess: (change: { enabled?: boolean; level?: AgentLevel; mail?: MailLevel }) =>
+      put<AgentAccess>('/v1/agent-access', change),
     agentRequests: () => get<AgentRequest[]>('/v1/agent-requests'),
     answerAgent: (
       id: string,
@@ -341,6 +378,10 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     syncAcceptWarning: () => post<SyncStatus>('/v1/sync/warning/accept'),
     syncConfirmRecoveryKey: () => post<void>('/v1/sync/recovery-key/confirm'),
     syncDeleteAccount: () => del('/v1/sync/account'),
+    /** The always-on Atriums that can be reached now. */
+    syncSources: () => get<SyncSource[]>('/v1/sync/sources'),
+    /** Where the chats come from; an empty id is this computer. Every window starts again. */
+    syncSetSource: (id: string) => put<SyncStatus>('/v1/sync/source', { id }),
     syncDevices: () => get<SyncDevice[]>('/v1/sync/devices'),
     syncRevokeDevice: (id: string) => del(`/v1/sync/devices/${enc(id)}`),
     /** Signs a computer out and replaces the key (needs the password). */
@@ -357,8 +398,14 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     syncPutSettings: (changes: Record<string, unknown>) =>
       put<void>('/v1/sync/settings', { changes }),
     syncChatKeys: () => get<Record<string, string>>('/v1/sync/chat-keys'),
-    syncOptions: (options: { device_settings?: boolean; connect_skipped?: boolean }) =>
-      put<void>('/v1/sync/options', options),
+    syncOptions: (options: {
+      device_settings?: boolean
+      connect_skipped?: boolean
+      mail_passwords?: boolean
+      /** The id of a web mailbox whose page is signed in on this computer. */
+      mail_signed_in?: string
+      web_access?: boolean
+    }) => put<void>('/v1/sync/options', options),
 
     /**
      * Turns a relative media URL into one a browser element can load. With a width in CSS pixels
@@ -368,14 +415,15 @@ export function createHttpClient({ baseUrl, token, mediaToken }: CoreConnection)
     mediaUrl: (url: string, width?: number): string =>
       /^(data|blob|https?):/.test(url)
         ? url
-        : `${baseUrl}${withQuery(url, {
-            token: mediaToken ?? token,
-            ...(width ? { w: String(Math.ceil(width * (window.devicePixelRatio || 1))) } : {}),
-          })}`,
+        : mediaPath(
+            url,
+            width ? { w: String(Math.ceil(width * (window.devicePixelRatio || 1))) } : undefined,
+          ),
     openStream: (handlers: StreamHandlers): StreamHandle =>
       openReconnectingStream(
         // The API token never goes into a URL: each connection gets a ticket that works once.
         async (lastSeq) => {
+          if (transport) return transport.listen(lastSeq)
           const { ticket } = await post<{ ticket: string }>('/v1/stream/ticket')
           return `${baseUrl.replace(/^http/, 'ws')}/v1/stream?ticket=${enc(ticket)}${
             lastSeq ? `&since=${lastSeq}` : ''

@@ -1,0 +1,31 @@
+# Example only. Copy it, then sign in once and start it (docs/always-on.md):
+#   docker compose run --rm atrium login -server https://sync.example.org
+#   docker compose up -d
+#
+# There are no ports on purpose: nothing can connect to this container.
+services:
+  atrium:
+    build:
+      context: ../..
+      dockerfile: deploy/always-on/Dockerfile
+    image: atrium-always-on:latest
+    # Exactly one instance: the data is one SQLite database and one set of network sessions.
+    deploy:
+      replicas: 1
+    # Once your account signed it out it connects to no network any more; it then only says so
+    # in the log each time it is started.
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      # Your messages and network sign-ins, not encrypted: put it on an encrypted disk.
+      - atrium-data:/data
+    stop_grace_period: 20s
+
+volumes:
+  atrium-data:

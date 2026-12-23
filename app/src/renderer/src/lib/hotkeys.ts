@@ -38,6 +38,7 @@ export const HOTKEYS = [
   { id: 'files', label: 'Photos, links and files', keys: 'mod+shift+f', group: 'Move around' },
   { id: 'back', label: 'Back', keys: 'alt+arrowleft', group: 'Move around' },
   { id: 'forward', label: 'Go forward', keys: 'alt+arrowright', group: 'Move around' },
+  { id: 'mail', label: 'Mail', keys: 'mod+shift+m', group: 'Move around' },
   { id: 'newChat', label: 'New chat', keys: 'mod+n', group: 'Write' },
   { id: 'reply', label: 'Write a message', keys: 'r', group: 'Write' },
   { id: 'replyUp', label: 'Answer an older message', keys: 'mod+arrowup', group: 'Write' },

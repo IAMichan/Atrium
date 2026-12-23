@@ -1,4 +1,5 @@
 /** Types of the Atrium core API (see docs/api.md). Times are Unix milliseconds. */
+import type { MailLeaving, MailRule, NewMailbox, OutgoingMail } from './mail'
 
 export type NetworkID =
   | 'whatsapp'
@@ -8,6 +9,7 @@ export type NetworkID =
   | 'messenger'
   | 'linkedin'
   | 'slack'
+  | 'teams'
   | 'discord'
   | 'gmessages'
   | 'twitter'
@@ -447,13 +449,19 @@ export interface AgentAccess {
   level: AgentLevel | ''
   command: string
   args: string[]
+  /** What an agent may do with mail. An older core does not say. */
+  mail?: MailLevel
 }
+
+/** off: nothing. read: read. ask: also change, and send after a question. full: send by itself. */
+export type MailLevel = 'off' | 'read' | 'ask' | 'full'
 
 /** Something an AI agent asks for and the person answers. */
 export interface AgentRequest {
   id: string
-  action: 'add' | 'remove' | 'move' | 'act'
-  /** Empty for a move, which can have many networks. */
+  action:
+    'add' | 'remove' | 'move' | 'act' | 'mail_add' | 'mail_remove' | 'mail_send' | `mail_${string}`
+  /** Empty for a move, which can have many networks, and for mail. */
   network: NetworkID
   flow_id?: string
   account_id?: string
@@ -462,8 +470,22 @@ export interface AgentRequest {
   accounts?: { network: NetworkID; label?: string }[]
   /** For an `act`: what will happen when the person says yes. */
   act?: AgentAct
+  /** For mail_send: the whole mail, and the mailbox it goes out from. */
+  mail?: OutgoingMail
+  /** When that goes out; empty is right after the yes. */
+  send_at?: number
+  /** The planned mail that gets that time, or goes out now. */
+  outbox_id?: string
+  /** For mail_rule and mail_rule_remove, and how much mail in the inbox it would hit now. */
+  rule?: MailRule
+  rule_hits?: number
+  /** For mail_unsubscribe. */
+  unsubscribe?: MailLeaving
+  mailbox_id?: string
+  /** For mail_add. */
+  mailboxes?: NewMailbox[]
   status: 'waiting' | 'accepted' | 'done' | 'declined' | 'expired' | 'failed'
-  /** Why it failed. */
+  /** Why it did not work after a yes. */
   error?: string
   created_at: number
 }
@@ -499,6 +521,8 @@ export interface Health {
   version: string
   uptime_ms: number
   demo: boolean
+  /** The chats and network sign-ins are on a server of the person, not on this computer. */
+  always_on?: boolean
   accounts: { total: number; healthy: number }
 }
 
@@ -588,9 +612,42 @@ export interface SyncStatus {
   used_bytes?: number
   quota_bytes?: number
   device_settings: boolean
+  /** Browsers that are signed in to the account may use this computer. */
+  web_access?: boolean
+  web_state?: 'connecting' | 'online' | 'unsupported'
+  /** How many browsers are connected right now. */
+  web_clients?: number
+  /** The always-on Atrium whose chats are shown, instead of those of this computer. */
+  follow?: SyncSource
   connect_skipped: boolean
   connect_here: SyncNetwork[]
   networks: SyncNetwork[]
+  /** This computer puts the passwords of its mailboxes in the account. An older core has no mail. */
+  mail_passwords?: boolean
+  /** The account has mail passwords, from this computer or another one. */
+  mail_passwords_account?: boolean
+  mail_sign_in?: SyncMailSignIn[]
+}
+
+/** A mailbox that a person still has to sign in to on this computer. */
+export interface SyncMailSignIn {
+  id: string
+  /** imap: fill in the password. web: open it and sign in there. */
+  kind: 'imap' | 'web'
+  provider: string
+  name: string
+  email: string
+  /** Where the password goes. */
+  server?: string
+  username?: string
+  /** Another computer changed the server or the username. */
+  moved?: boolean
+}
+
+/** An always-on Atrium of the account. */
+export interface SyncSource {
+  id: string
+  name: string
 }
 
 /** Something about the server the person must know about until they accept it. */

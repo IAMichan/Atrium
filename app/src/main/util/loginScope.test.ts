@@ -8,6 +8,7 @@ import {
   hostWithin,
   loginTitle,
   pageAllowed,
+  redirectValue,
 } from './loginScope'
 
 describe('login scope', () => {
@@ -23,6 +24,16 @@ describe('login scope', () => {
   it('defaults the cookie scope to the target host', () => {
     expect(cookieScope(undefined, 'login.example.com')).toBe('login.example.com')
     expect(cookieScope('.example.com', 'login.example.com')).toBe('example.com')
+  })
+  it('takes the address a sign-in ended on, and no other', () => {
+    const end = /^https:\/\/login\.example\.com\/done\?/
+    const allowed = ['login.example.com']
+    const url = 'https://login.example.com/done?code=abc&state=x'
+    expect(redirectValue(url, '', end, allowed)).toBe(url)
+    expect(redirectValue(url, 'code', end, allowed)).toBe('abc')
+    expect(redirectValue('https://login.example.com/start?next=done', '', end, allowed)).toBeNull()
+    expect(redirectValue(url, '', end, ['example.org'])).toBeNull()
+    expect(redirectValue(url, '', null, allowed)).toBeNull()
   })
   it('reads pages only on allowed https origins', () => {
     const allowed = allowedHosts('login.example.com', ['.example.com', undefined])

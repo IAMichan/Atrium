@@ -2,6 +2,7 @@ import {
   ChartNoAxesColumn,
   CircleDashed,
   Inbox,
+  Mail,
   Moon,
   Plus,
   Settings,
@@ -20,6 +21,7 @@ import { keysOf, showCombo } from '@/lib/hotkeys'
 import { networkInfo } from '@/lib/networks'
 import { isStatusChat } from '@/lib/status'
 import { resolveTheme } from '@/lib/theme'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
 import { useStatusGroups } from './Status'
@@ -101,6 +103,25 @@ function StatusButton(props: Pick<ButtonProps, 'pressed' | 'onClick' | 'onTip'>)
   return (
     <RailButton {...props} label="Status" unread={fresh}>
       <CircleDashed size={18} />
+    </RailButton>
+  )
+}
+
+/** On its own, so new mail renders this button and not the whole rail. */
+function MailButton(props: Pick<ButtonProps, 'pressed' | 'onTip'>) {
+  const unread = useStore((s) => s.mail.boxes.reduce((n, b) => n + b.unread, 0))
+  const warn = useStore((s) => s.mail.boxes.some((b) => b.state === 'needs_password'))
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  return (
+    <RailButton
+      {...props}
+      label="Mail"
+      tip={`Mail  ${showCombo(keysOf('mail', hotkeys))}`}
+      unread={unread}
+      warn={warn}
+      onClick={() => useStore.getState().openMail()}
+    >
+      <Mail size={18} />
     </RailButton>
   )
 }
@@ -232,6 +253,7 @@ export function Rail() {
         >
           <Inbox size={18} />
         </RailButton>
+        {!isWebVersion && <MailButton pressed={view === 'mail'} onTip={setTip} />}
         {hasStatus && (
           <StatusButton
             pressed={view === 'status'}

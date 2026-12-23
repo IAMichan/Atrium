@@ -11,6 +11,7 @@ This roadmap shows the direction, not promises. Dates are not fixed.
 
 ## Next
 
+- Microsoft Teams is in, on a connector from a community project. Test it with real work and personal accounts, and follow it closely.
 - Discord is in, on a connector its authors still call work in progress. Follow it closely.
 - Optional end-to-end encrypted sync between your own devices, through a server run by Infaris or your own ([docs/sync.md](docs/sync.md)): harden it and document self-hosting.
 - Encrypted database at rest, with the key in the OS keychain.

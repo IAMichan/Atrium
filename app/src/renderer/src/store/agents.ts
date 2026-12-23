@@ -36,9 +36,10 @@ export function createAgentActions(set: Set, get: Get): AgentActions {
       })
     },
 
-    /** The person says yes to adding an account: the sign-in page opens on that network. */
+    /** The person says yes to adding an account: the page or form to sign in opens. */
     async acceptAgentLogin(request) {
       await get().answerAgent(request, 'accepted')
+      if (request.action === 'mail_add') return get().openDialog({ type: 'mail-add', ask: request })
       set({ agentLogin: request })
       get().setView(request.action === 'move' ? 'move-accounts' : 'add-account')
     },
@@ -46,9 +47,11 @@ export function createAgentActions(set: Set, get: Get): AgentActions {
     async answerAgent(request, status, accountId) {
       const now = await getClient().answerAgent(request.id, { status, account_id: accountId })
       get().agentRequestChanged(now)
-      // A yes to an action does it at once; the question is gone, so a problem is told here.
-      if (now.status === 'failed')
+      // A yes to an action does it at once; the question is gone, so a problem is told here. The
+      // question about a mail tells it itself.
+      if (now.status === 'failed' && now.act)
         get().showToast(now.error || 'That did not work', { tone: 'error' })
+      return now
     },
 
     /** The sign-in page closed. Without a new account that is a "no". */

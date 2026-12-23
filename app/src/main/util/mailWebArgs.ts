@@ -1,0 +1,120 @@
+/** Checks what the window asks for a web mailbox. Pure, no electron imports. */
+import type { MailWebBounds, MailWebBox, MailWebJob, MailWebSettings } from '../../shared/ipc'
+import { onProvider } from './mailWebUrls'
+
+const MAX_BOXES = 100
+const MAX_RECIPIENTS = 100
+const MAX_TEXT = 1_000_000
+const PROVIDERS: readonly string[] = ['outlook', 'outlook-live', 'gmail-web', 'owa']
+const ACTIONS: readonly string[] = [
+  'list',
+  'search',
+  'read',
+  'send',
+  'draft',
+  'archive',
+  'trash',
+  'unread',
+  'seen',
+]
+
+type Fields = Record<string, unknown>
+type Address = { name?: string; email: string }
+
+const isObject = (value: unknown): value is Fields =>
+  !!value && typeof value === 'object' && !Array.isArray(value)
+
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length <= max
+
+/** The id ends up in the name of a folder on disk, so nothing else than this. */
+export const isMailId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value)
+
+function parseBox(value: unknown): MailWebBox | null {
+  if (!isObject(value) || !isMailId(value.id) || !isMailId(value.session)) return null
+  if (!isText(value.name, 200) || !isText(value.url, 2048)) return null
+  if (!PROVIDERS.includes(value.provider as string)) return null
+  const provider = value.provider as MailWebBox['provider']
+  const box = { id: value.id, name: value.name, provider, url: value.url, session: value.session }
+  return onProvider(box, box.url) ? box : null
+}
+
+export function parseBoxes(value: unknown): MailWebBox[] | null {
+  if (!Array.isArray(value) || value.length > MAX_BOXES) return null
+  const boxes = value.map(parseBox)
+  if (boxes.some((box) => !box)) return null
+  const list = boxes as MailWebBox[]
+  return new Set(list.map((box) => box.id)).size === list.length ? list : null
+}
+
+export function parseMailSettings(value: unknown): MailWebSettings | null {
+  if (!isObject(value)) return null
+  const { awake, checkMinutes } = value
+  if (!Number.isInteger(awake) || (awake as number) < 1 || (awake as number) > 10) return null
+  if (typeof checkMinutes !== 'number' || !(checkMinutes >= 0 && checkMinutes <= 1440)) return null
+  return { awake: awake as number, checkMinutes }
+}
+
+export function parseMailBounds(value: unknown): MailWebBounds | null {
+  if (!isObject(value)) return null
+  const { x, y, width, height } = value
+  const numbers = [x, y, width, height]
+  if (!numbers.every((n) => typeof n === 'number' && Math.abs(n) <= 100_000)) return null
+  if ((width as number) < 0 || (height as number) < 0) return null
+  return { x, y, width, height } as MailWebBounds
+}
+
+function parseAddresses(value: unknown): Address[] | null {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > MAX_RECIPIENTS) return null
+  const out: Address[] = []
+  for (const item of value as unknown[]) {
+    if (!isObject(item) || !isText(item.email, 254)) return null
+    // Goes into an address and a recipient field: one plain address, never a list.
+    if (!/^[^\s@<>,;"'()]+@[^\s@<>,;"'()]+$/.test(item.email)) return null
+    if (item.name !== undefined && !isText(item.name, 500)) return null
+    out.push({ email: item.email, ...(item.name ? { name: item.name } : {}) })
+  }
+  return out
+}
+
+function parseMail(value: unknown): MailWebJob['mail'] | null {
+  if (!isObject(value)) return null
+  const to = parseAddresses(value.to)
+  const cc = parseAddresses(value.cc)
+  const bcc = parseAddresses(value.bcc)
+  if (!to || !cc || !bcc) return null
+  if (!isText(value.subject, 1000) || /[\r\n]/.test(value.subject)) return null
+  if (!isText(value.text, MAX_TEXT)) return null
+  // The page cannot take these from here, and leaving them out in silence would be worse.
+  if (Array.isArray(value.files) && value.files.length > 0) return null
+  if (value.reply_to_id || value.forward_id) return null
+  return { to, cc, bcc, subject: value.subject, text: value.text }
+}
+
+export function parseJob(value: unknown): MailWebJob | null {
+  if (!isObject(value) || !isText(value.id, 100) || !value.id || !isMailId(value.mailbox_id)) {
+    return null
+  }
+  if (!ACTIONS.includes(value.action as string)) return null
+  const action = value.action as MailWebJob['action']
+  const job: MailWebJob = { id: value.id, mailbox_id: value.mailbox_id, action }
+  if (action === 'send' || action === 'draft') {
+    const mail = parseMail(value.mail)
+    if (!mail) return null
+    const people = mail.to.length + mail.cc.length + mail.bcc.length
+    if (people > MAX_RECIPIENTS || (action === 'send' && people === 0)) return null
+    return { ...job, mail }
+  }
+  if (action === 'list' || action === 'search') {
+    const limit = value.limit ?? 25
+    if (!Number.isInteger(limit) || (limit as number) < 1) return null
+    job.limit = Math.min(limit as number, 100)
+    if (action === 'list') return job
+    if (!isText(value.text, 500) || !value.text.trim()) return null
+    return { ...job, text: value.text.trim() }
+  }
+  if (!isText(value.key, 2048) || !value.key) return null
+  return { ...job, key: value.key }
+}

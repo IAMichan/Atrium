@@ -19,6 +19,12 @@ Core (Go)
     permissions to specific third parties. Those exceptions do not apply to
     Atrium; Atrium uses these connectors under the plain AGPL-3.0.
 
+  Microsoft Teams connector (community project, see core/go.mod)
+    github.com/YourSandwich/mautrix-teams      AGPL-3.0-or-later
+    It also has a LICENSE.exceptions file, which does not apply to Atrium.
+    livekit/protocol, livekit/server-sdk-go    Apache-2.0
+    pion/webrtc and other pion modules         MIT
+
   Only in a build with Signal (docs/signal.md)
     go.mau.fi/mautrix-signal                   AGPL-3.0-or-later
     signalapp/libsignal (signal_ffi)           AGPL-3.0-only
@@ -29,6 +35,11 @@ Core (Go)
   github.com/rs/zerolog                        MIT
   golang.org/x/text and other golang.org/x     BSD-3-Clause
   gopkg.in/yaml.v3                             MIT and Apache-2.0
+  github.com/emersion/go-imap, go-smtp, go-message, go-sasl
+                                               MIT
+  github.com/zalando/go-keyring                MIT
+  github.com/godbus/dbus                       BSD-2-Clause
+  github.com/danieljoos/wincred                MIT
   modernc.org/sqlite (pure-Go SQLite)          BSD-3-Clause
   imroc/req (patched fork, see core/go.mod)    MIT
   bwmarrin/discordgo (patched fork, see core/go.mod)
@@ -64,6 +75,6 @@ shipped in the application. Check their package.json files for licences.
 Trademarks
 
 WhatsApp, Telegram, Signal, Instagram, Messenger, LinkedIn, Slack, Discord,
-Google Messages, X, Bluesky, Snapchat and other names and logos are trademarks of
-their respective owners. Atrium uses them only to show which network a chat belongs
-to. Atrium is not affiliated with, sponsored by or endorsed by any of them.
+Microsoft Teams, Google Messages, X, Bluesky, Snapchat and other names and logos are
+trademarks of their respective owners. Atrium uses them only to show which network a
+chat belongs to. Atrium is not affiliated with, sponsored by or endorsed by any of them.

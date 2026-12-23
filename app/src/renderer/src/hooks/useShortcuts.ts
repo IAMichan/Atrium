@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { hotkeyActions } from '@/features/commands'
+import { mailBack, onMailKey } from '@/features/mail/keys'
 import { askRow, pointedRow } from '@/features/messageActions'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
@@ -23,8 +24,12 @@ function onKeyDown(event: KeyboardEvent): void {
   const done = (): void => event.preventDefault()
 
   if (event.key === 'Escape') {
-    const overMessages = !s.lightbox && !s.paletteOpen && !s.dialog
-    if (overMessages && document.activeElement?.matches('.timeline .msg:focus-visible')) {
+    const open = s.lightbox || s.paletteOpen || s.dialog
+    if (s.view === 'mail' && !open) {
+      // Mail is a place of its own: Esc goes back in it, never out of it.
+      if (!event.repeat) mailBack()
+      done()
+    } else if (!open && document.activeElement?.matches('.timeline .msg:focus-visible')) {
       // Back from walking through the messages to where you write.
       hotkeyActions.reply(s)
       done()
@@ -46,11 +51,14 @@ function onKeyDown(event: KeyboardEvent): void {
   const overlay = s.paletteOpen || !!s.dialog || !!s.lightbox
   const typing = isTypingTarget(event.target)
 
+  if (s.view === 'mail' && !overlay && (!typing || hasModifier(combo))) {
+    if (onMailKey(combo, event.target)) return done()
+  }
   const id = findHotkey(combo, s.prefs.hotkeys)
   if (id) {
     if (typing && !hasModifier(combo)) return
     if (overlay && !ALWAYS.has(id)) return
-    if (!ALWAYS.has(id) && s.view !== 'inbox') return
+    if (!ALWAYS.has(id) && id !== 'mail' && s.view !== 'inbox') return
     const row = pointedRow()
     if (id.startsWith('msg') && !row) return
     // While writing, undo and (on a Mac) the start and end of the text keep their own meaning.

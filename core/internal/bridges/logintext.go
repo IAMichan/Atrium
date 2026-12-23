@@ -8,6 +8,7 @@ import (
 	messenger "go.mau.fi/mautrix-meta/pkg/connector"
 	instagram "go.mau.fi/mautrix-meta/pkg/igconnector"
 	slack "go.mau.fi/mautrix-slack/pkg/connector"
+	teams "go.mau.fi/mautrix-teams/pkg/connector"
 	twitter "go.mau.fi/mautrix-twitter/pkg/connector"
 	"maunium.net/go/mautrix/bridgev2"
 
@@ -39,6 +40,11 @@ var (
 		"signal/qr":                                     {"Scan a QR code", "Links this computer to the Signal app on your phone, like Signal Desktop."},
 		"slack/" + slack.LoginFlowIDEmail:               {"Use your email address", "Slack sends you a code, often after a captcha. You then pick a workspace."},
 		"slack/" + slack.LoginFlowIDAuthToken:           {"Sign in on the website", "Opens the normal Slack sign-in page, also for workspaces with their own, such as Okta."},
+		"teams/" + teams.LoginFlowIDAuthCode:            {"Work or school account", "Opens the normal Microsoft sign-in page. Your organisation can see this sign-in and may not allow unofficial apps."},
+		"teams/" + teams.LoginFlowIDDeviceCode:          {"Work or school account, with a code", "You type a code in your own browser. Use this for a passkey or security key. Some organisations block it."},
+		"teams/" + teams.LoginFlowIDDeviceCodeTenant:    {"Another organisation", "For an organisation where you are a guest, or that is not your default one."},
+		"teams/" + teams.LoginFlowIDAuthCodePersonal:    {"Personal account", "For the free Teams, with an Outlook.com, Hotmail or Live address."},
+		"teams/" + teams.LoginFlowIDDeviceCodePersonal:  {"Personal account, with a code", "You type a code in your own browser. Use this for a passkey or security key."},
 		"twitter/" + twitter.LoginFlowIDCookies:         inBrowser,
 		"twitter/" + twitter.LoginFlowIDPassword:        inAtrium,
 		"discord/" + discord.LoginFlowIDRemoteAuth:      {"Scan a QR code", "The quickest way: scan it with the Discord app on your phone."},
@@ -81,6 +87,10 @@ func describeStep(network string, s *bridgev2.LoginStep) string {
 		case "gmessages":
 			return "On your phone, open Google Messages, tap your photo, then Device pairing, and tap QR code scanner."
 		}
+	case network == "teams" && s.DisplayAndWaitParams != nil:
+		return "Open the Microsoft page in your browser, type this code there and sign in. Atrium continues by itself."
+	case network == "teams" && s.UserInputParams != nil:
+		return "Type the domain of the organisation you want to connect."
 	case network == "whatsapp" && s.UserInputParams != nil && s.Instructions.Text == "":
 		return "Type the phone number of your WhatsApp account, with the country code."
 	}

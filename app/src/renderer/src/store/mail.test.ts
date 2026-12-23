@@ -1,0 +1,381 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AtriumClient } from '@/api/http'
+import type { Mailbox, MailFolder, MailMessage, MailQuery } from '@/api/mail'
+import { setClient } from '@/api/session'
+
+vi.mock('@/lib/sound', () => ({ playSound: () => undefined, SOUNDS: [] }))
+const notify = vi.fn()
+const mailWebRun = vi.fn(async (): Promise<unknown> => ({ messages: [] }))
+vi.stubGlobal('location', { search: '' })
+vi.stubGlobal('window', Object.assign(globalThis, { atrium: { notify, mailWebRun } }))
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+let focused = false
+vi.stubGlobal('document', { hasFocus: () => focused })
+const { useStore } = await import('./index')
+
+const box = (id: string, patch: Partial<Mailbox> = {}): Mailbox => ({
+  id,
+  kind: 'imap',
+  provider: 'imap',
+  name: id,
+  email: `${id}@example.com`,
+  position: 1,
+  notify: true,
+  state: 'connected',
+  unread: 0,
+  ...patch,
+})
+const folders: MailFolder[] = (['inbox', 'archive', 'trash'] as const).map((role) => ({
+  id: `f-${role}`,
+  mailbox_id: 'b1',
+  name: role,
+  role,
+  unread: 0,
+  total: 0,
+}))
+
+/** A small core: moved mail gets a new id, as on a real server. */
+let server: MailMessage[]
+let moves = 0
+const mail = (n: number, patch: Partial<MailMessage> = {}): MailMessage => ({
+  id: `m${n}`,
+  mailbox_id: 'b1',
+  folder_id: 'f-inbox',
+  subject: `Mail ${n}`,
+  from: { name: 'Noor', email: 'noor@example.com' },
+  date: 10_000 - n,
+  snippet: '',
+  unread: true,
+  starred: false,
+  has_files: false,
+  ...patch,
+})
+const list = async (q: MailQuery) => {
+  const all = server
+    .filter((m) => m.folder_id === (q.folder ?? 'f-inbox') && (!q.unread || m.unread))
+    .filter((m) => !q.q || m.subject.includes(q.q))
+    .filter((m) => q.before === undefined || m.date < q.before)
+    .sort((a, b) => b.date - a.date)
+  const limit = q.limit ?? 50
+  return { messages: all.slice(0, limit).map((m) => ({ ...m })), more: all.length > limit }
+}
+const api = {
+  mailboxes: vi.fn(async () => [box('b1')]),
+  folders: vi.fn(async () => folders),
+  list: vi.fn(list),
+  refresh: vi.fn(async () => undefined),
+  older: vi.fn(async () => ({ added: 0 })),
+  get: vi.fn(async (id: string) => ({
+    ...(server.find((m) => m.id === id) as MailMessage),
+    text: 'Hi',
+    remote_images: false,
+  })),
+  peek: vi.fn(async (id: string) => ({
+    ...(server.find((m) => m.id === id) as MailMessage),
+    text: 'Hi',
+    remote_images: false,
+  })),
+  overview: vi.fn(async () => {
+    throw new Error('older core')
+  }),
+  signature: vi.fn(async () => ({ text: '' })),
+  insight: vi.fn(async () => ({ code: { text: '482913' } })),
+  snooze: vi.fn(async (ids: string[], until: number) => {
+    server = server.map((m) =>
+      ids.includes(m.id)
+        ? { ...m, snoozed_until: until || undefined, folder_id: until ? 'f-later' : 'f-inbox' }
+        : m,
+    )
+  }),
+  mark: vi.fn(async (ids: string[], change: Partial<MailMessage>) => {
+    server = server.map((m) => (ids.includes(m.id) ? { ...m, ...change } : m))
+  }),
+  move: vi.fn(async (ids: string[], to: { role?: string; folder_id?: string }) => {
+    moves += 1
+    server = server.map((m) =>
+      ids.includes(m.id)
+        ? { ...m, id: `${m.id}x${moves}`, folder_id: to.folder_id ?? `f-${to.role}` }
+        : m,
+    )
+  }),
+  setUnread: vi.fn(async () => undefined),
+  finishJob: vi.fn(async () => undefined),
+}
+
+const initial = useStore.getState()
+const get = () => useStore.getState()
+const shown = () => get().mail.lists[get().mail.showing]?.ids ?? []
+const event = (type: string, data: unknown, late = false) =>
+  get().mailEvent({ seq: 1, type, data }, late)
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  focused = false
+  server = [mail(1), mail(2), mail(3)]
+  setClient({ mail: api } as unknown as AtriumClient)
+  useStore.setState(initial, true)
+  useStore.setState((s) => ({ mail: { ...s.mail, page: null } }))
+  await get().loadMail()
+  await vi.waitFor(() => expect(shown()).toHaveLength(3))
+  await get().loadMailFolders('b1')
+})
+
+describe('mail list', () => {
+  it('shows what is known at once when switching, without a request first', async () => {
+    get().openMail({ mailbox: 'b1', folder: null })
+    await vi.waitFor(() => expect(shown()).toHaveLength(3))
+    get().openMail({ mailbox: null, folder: null })
+    expect(shown()).toEqual(['m1', 'm2', 'm3'])
+  })
+
+  it('keeps the same rows and messages when nothing changed', async () => {
+    const before = get().mail
+    await get().loadMailList()
+    expect(get().mail.messages).toBe(before.messages)
+    expect(shown()).toBe(before.lists[before.showing]?.ids)
+  })
+
+  it('keeps the old list on screen until a search has an answer', async () => {
+    get().setMailSearch('Mail 2')
+    expect(shown()).toHaveLength(3)
+    await vi.waitFor(() => expect(shown()).toEqual(['m2']))
+  })
+
+  it('goes on to the next page and then to the server', async () => {
+    server = Array.from({ length: 70 }, (_, i) => mail(i))
+    await get().loadMailList()
+    await get().loadMoreMail()
+    expect(shown()).toHaveLength(70)
+    expect(api.older).not.toHaveBeenCalled()
+    await get().loadMoreMail()
+    expect(api.older).toHaveBeenCalledOnce()
+    expect(get().mail.lists[get().mail.showing]?.complete).toBe(true)
+  })
+
+  it('leaves an opened mail in the unread list', async () => {
+    get().setMailFilter('unread')
+    await vi.waitFor(() => expect(shown()).toHaveLength(3))
+    get().openMessageMail('m2')
+    await vi.waitFor(() => expect(server.find((m) => m.id === 'm2')?.unread).toBe(false))
+    await get().loadMailList()
+    expect(shown()).toEqual(['m1', 'm2', 'm3'])
+  })
+})
+
+describe('changing mail', () => {
+  it('marks at once and goes back when the core refuses', async () => {
+    api.mark.mockRejectedValueOnce(new Error('This mailbox is not connected right now'))
+    const done = get().markMail(['m1'], { starred: true })
+    expect(get().mail.messages.m1?.starred).toBe(true)
+    await done
+    expect(get().mail.messages.m1?.starred).toBe(false)
+    expect(get().toast?.tone).toBe('error')
+  })
+
+  it('is not undone by a list that was read before the core knew', async () => {
+    let finish = (): void => undefined
+    api.mark.mockImplementationOnce(() => new Promise((r) => (finish = () => r(undefined))))
+    const done = get().markMail(['m1'], { unread: false })
+    await get().loadMailList()
+    expect(get().mail.messages.m1?.unread).toBe(false)
+    finish()
+    await done
+  })
+
+  it('archives, opens the next one and puts it back, also with a new id', async () => {
+    get().openMessageMail('m2')
+    const done = get().moveMail(['m2'], { role: 'archive' })
+    expect(shown()).toEqual(['m1', 'm3'])
+    expect(get().mail.openId).toBe('m3')
+    await done
+    get().toast?.undo?.()
+    await vi.waitFor(() => expect(server.filter((m) => m.folder_id === 'f-inbox')).toHaveLength(3))
+    await vi.waitFor(() => expect(shown()).toHaveLength(3))
+    expect(get().toast?.text).toBe('Put back')
+  })
+
+  it('brings mail back in the list when a move fails', async () => {
+    api.move.mockRejectedValueOnce(new Error('No'))
+    await get().moveMail(['m1', 'm2'], { role: 'trash' })
+    expect(shown()).toEqual(['m1', 'm2', 'm3'])
+    expect(get().toast).toMatchObject({ tone: 'error', text: 'No' })
+  })
+
+  it('does not move what is there already', async () => {
+    await get().moveMail(['m1'], { role: 'inbox' })
+    expect(api.move).not.toHaveBeenCalled()
+  })
+})
+
+describe('putting mail off', () => {
+  const tomorrow = Date.now() + 86_400_000
+
+  it('takes it out of the inbox at once, opens the next one and puts it back', async () => {
+    get().openMessageMail('m1')
+    const done = get().snoozeMail(['m1'], tomorrow)
+    expect(shown()).toEqual(['m2', 'm3'])
+    expect(get().mail.openId).toBe('m2')
+    await done
+    expect(get().toast?.text).toMatch(/^Comes back tomorrow at/)
+    get().toast?.undo?.()
+    await vi.waitFor(() => expect(shown()).toEqual(['m1', 'm2', 'm3']))
+    expect(api.snooze).toHaveBeenLastCalledWith(['m1'], 0)
+  })
+
+  it('stays where it is when the core refuses', async () => {
+    api.snooze.mockRejectedValueOnce(new Error('Only mail in the inbox can be snoozed'))
+    await get().snoozeMail(['m1'], tomorrow)
+    expect(shown()).toEqual(['m1', 'm2', 'm3'])
+    expect(get().mail.leaving).toEqual([])
+    expect(get().toast?.tone).toBe('error')
+  })
+})
+
+describe('loading ahead', () => {
+  it('does not count as opening, until somebody looks', async () => {
+    await get().loadMailBody('m2')
+    expect(api.peek).toHaveBeenCalledWith('m2')
+    expect(api.get).not.toHaveBeenCalled()
+    get().openMessageMail('m2')
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('m2'))
+    get().openMessageMail('m2')
+    expect(api.get).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the pages of mail', () => {
+  it('starts on Today, and a mailbox or a mail of it goes somewhere else', () => {
+    expect(initial.mail.page).toBe('today')
+    get().openMail({ mailbox: null, folder: null })
+    expect(get().mail.page).toBeNull()
+    get().openMailLink('mail:page:outbox')
+    expect(get().mail.page).toBe('outbox')
+    get().openMailLink('mail:m3')
+    expect(get().mail).toMatchObject({ page: null, openId: 'm3' })
+  })
+
+  it('closes a mail that is archived from a page instead of opening the next', async () => {
+    get().openMailPage('today')
+    get().adoptMail([mail(1)])
+    get().openMessageMail('m1')
+    await get().moveMail(['m1'], { role: 'archive' })
+    expect(get().mail).toMatchObject({ page: 'today', openId: null })
+    expect(get().mail.leaving).toContain('m1')
+  })
+
+  it('says when a planned mail needs somebody, but not again after a reconnect', () => {
+    const planned = { id: 'o1', mailbox_id: 'b1', state: 'unsure', mail: { subject: 'Offer' } }
+    event('mail.outbox', { ...planned, state: 'waiting' })
+    event('mail.outbox', planned, true)
+    expect(notify).not.toHaveBeenCalled()
+    event('mail.outbox', planned)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'Offer', chatId: 'mail:page:outbox' }),
+    )
+  })
+})
+
+describe('mail events', () => {
+  it('puts a sign-in code in the notification', async () => {
+    const code = mail(9, { subject: 'Your sign-in code' })
+    event('mail.new', { mailbox_id: 'b1', notify: true, messages: [code] })
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Noor: 482913', chatId: 'mail:code:482913:m9' }),
+      ),
+    )
+  })
+
+  it('notifies in the background, for mailboxes that may', () => {
+    event('mail.new', { mailbox_id: 'b1', notify: true, messages: [mail(9)] })
+    expect(notify).toHaveBeenCalledWith({ title: 'Noor', body: 'Mail 9', chatId: 'mail:m9' })
+    event('mail.new', { mailbox_id: 'b1', notify: false, messages: [mail(9)] })
+    focused = true
+    event('mail.new', { mailbox_id: 'b1', notify: true, messages: [mail(9)] })
+    expect(notify).toHaveBeenCalledOnce()
+  })
+
+  it('does a job once and gives the answer', async () => {
+    const job = { id: 'j1', mailbox_id: 'w1', action: 'send' }
+    event('mail.job', job)
+    event('mail.job', job)
+    await vi.waitFor(() => expect(api.finishJob).toHaveBeenCalled())
+    expect(mailWebRun).toHaveBeenCalledOnce()
+    expect(api.finishJob).toHaveBeenCalledWith('j1', { data: { messages: [] } })
+  })
+
+  it('passes on why a job failed, and does no old jobs', async () => {
+    mailWebRun.mockRejectedValueOnce(
+      new Error("Error invoking remote method 'atrium:mail-web-run': Error: Sign in first"),
+    )
+    event('mail.job', { id: 'j2', mailbox_id: 'w1', action: 'list' })
+    await vi.waitFor(() =>
+      expect(api.finishJob).toHaveBeenCalledWith('j2', { error: 'Sign in first' }),
+    )
+    event('mail.job', { id: 'j3', mailbox_id: 'w1', action: 'send' }, true)
+    expect(mailWebRun).toHaveBeenCalledOnce()
+    expect(api.finishJob).toHaveBeenLastCalledWith('j3', { error: expect.any(String) })
+  })
+
+  it('goes back to all inboxes when the open mailbox is removed', () => {
+    get().openMail({ mailbox: 'b1', folder: null })
+    event('mail.removed', { id: 'b1' })
+    expect(get().mail).toMatchObject({ boxes: [], view: { mailbox: null }, messages: {} })
+  })
+})
+
+describe('web mailboxes', () => {
+  const state = (unread: number | null) => get().mailWebState({ id: 'w1', status: 'ready', unread })
+
+  it('passes the count on, and only calls a rise news', () => {
+    event('mail.mailbox', box('w1', { kind: 'web', state: 'web', name: 'Work' }))
+    state(null)
+    expect(api.setUnread).not.toHaveBeenCalled()
+    state(57) // everything that was there when signing in
+    expect(notify).not.toHaveBeenCalled()
+    state(58)
+    expect(notify).toHaveBeenCalledWith({
+      title: 'Work',
+      body: '1 new mail',
+      chatId: 'mailbox:w1',
+    })
+    state(12)
+    expect(notify).toHaveBeenCalledOnce()
+    expect(api.setUnread.mock.calls).toEqual([
+      ['w1', 57],
+      ['w1', 58],
+      ['w1', 12],
+    ])
+  })
+})
+
+describe('writing', () => {
+  it('drops a draft in which nothing was written and keeps the others', () => {
+    const id = get().startMail({ subject: 'Re: Hi' })
+    get().closeComposer()
+    expect(get().mail.drafts).toEqual([])
+    const kept = get().startMail({})
+    get().patchDraft(kept ?? '', { text: 'Dear' })
+    get().closeComposer()
+    expect(get().mail).toMatchObject({ composing: null, drafts: [{ id: kept, text: 'Dear' }] })
+    expect(id).not.toBe(kept)
+  })
+
+  it('puts the signature above the old mail, and that alone is nothing written', async () => {
+    api.signature.mockResolvedValueOnce({ text: 'Alex' })
+    const quote = '\n\nOn Monday, Noor wrote:\n> Hi\n'
+    const id = get().startMail({ text: quote })
+    await vi.waitFor(() => expect(get().mail.drafts[0]?.text).toBe(`\n\nAlex${quote}`))
+    get().closeComposer()
+    expect(get().mail.drafts).toEqual([])
+    get().startMail({ text: 'old', replaces: 'm1' })
+    expect(get().mail.drafts[0]?.text).toBe('old')
+    expect(id).not.toBeNull()
+  })
+
+  it('says why there is nothing to write from', () => {
+    event('mail.removed', { id: 'b1' })
+    expect(get().startMail({})).toBeNull()
+    expect(get().toast?.action?.label).toBe('Add mailbox')
+  })
+})

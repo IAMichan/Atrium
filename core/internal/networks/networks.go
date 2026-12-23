@@ -44,6 +44,10 @@ var Catalogue = []Info{
 	{ID: "slack", Name: "Slack", Letter: "K", Color: "#7C3AED", Caps: with(full, func(c *model.ChatCapabilities) {
 		c.Threads, c.Voice, c.Stickers, c.Location, c.Polls, c.PollMaxOptions, c.Block, c.DeleteChat, c.Disappearing = true, false, false, false, false, 0, false, false, nil
 	})},
+	{ID: "teams", Name: "Microsoft Teams", Letter: "E", Color: "#6264A7", Caps: with(withMax(full, 28*1024), func(c *model.ChatCapabilities) {
+		c.Stickers, c.Location, c.Polls, c.PollMaxOptions = false, false, false, 0
+		c.SetAvatar, c.Leave, c.Block, c.DeleteChat, c.Disappearing = false, false, false, false, nil
+	})},
 	{ID: "discord", Name: "Discord", Letter: "D", Color: "#5865F2", Caps: withMax(full, 2000)},
 	{ID: "snapchat", Name: "Snapchat", Letter: "C", Color: "#FFFC00", Caps: model.ChatCapabilities{Reply: true, Delete: true, Typing: true, ReadReceipts: true, MaxTextLength: 31000}},
 	{ID: "gmessages", Name: "Google Messages", Letter: "G", Color: "#1A73E8", Caps: model.ChatCapabilities{Reply: true, React: true, ReadReceipts: true, Attachments: true}},

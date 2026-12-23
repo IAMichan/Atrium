@@ -40,6 +40,8 @@ export async function launch({
     '--lang=en-US',
     ...(packaged ? ['--atrium-dev'] : []),
     ...args,
+    // For a computer without a screen, see fixtures/display.mjs.
+    ...(process.env.ATRIUM_FLAGS?.split(' ') ?? []),
   ]
   const child = spawn(packaged ?? findElectron(), packaged ? flags : [entry, ...flags], {
     env: {

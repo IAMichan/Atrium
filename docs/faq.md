@@ -22,11 +22,19 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord, Signal and Snapchat are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord, Signal and Snapchat are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can my account be banned?
 
 It can. Atrium is not an official app of any network. Networks may limit, lock or ban accounts that use unofficial clients, and some do. Start with an account you can afford to lose, do not send in bulk, and keep the official app on your phone. Atrium cannot remove this risk.
+
+## What works with Microsoft Teams?
+
+Direct, group and meeting chats, and the channels of your teams, with files, reactions, edits, mentions and older messages. Channels start under Low priority, so they do not fill your inbox. Calls and meetings do not work. A sticker goes as a picture, a poll as a numbered list and a location as a map link. Atrium cannot see whether others read your message.
+
+Work, school and personal accounts can sign in. Personal accounts are the least tested. Atrium signs in as the Teams app itself, so nobody has to register an app at Microsoft, but your organisation can see the sign-in in its logs and can block it. For an account of your employer or a customer, ask first whether an unofficial client is allowed: the messages are kept in a plain database on your computer (see [privacy.md](privacy.md)).
+
+The connector is a community project, [YourSandwich/mautrix-teams](https://github.com/YourSandwich/mautrix-teams), not one of the mautrix team. Atrium pins the exact version it uses.
 
 ## How does Snapchat work?
 
@@ -78,6 +86,10 @@ Yes, over MCP or from the command line, once you turn on **Let AI agents use Atr
 ## Is there a phone app?
 
 No. See the [roadmap](../ROADMAP.md).
+
+## Can I use it in a browser?
+
+Yes, with an Atrium account and your computer on. See [web.md](web.md). With an [always-on Atrium](always-on.md) on a server of your own the computer can be off, and all your devices show the same accounts and chats.
 
 ## How do I run the core without the app?
 

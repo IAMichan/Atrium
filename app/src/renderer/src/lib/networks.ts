@@ -14,6 +14,7 @@ const FALLBACKS: Record<string, NetworkInfo> = {
   instagram: { id: 'instagram', name: 'Instagram', letter: 'I', color: '#D6336C' },
   linkedin: { id: 'linkedin', name: 'LinkedIn', letter: 'L', color: '#0A66C2' },
   slack: { id: 'slack', name: 'Slack', letter: 'K', color: '#7C3AED' },
+  teams: { id: 'teams', name: 'Microsoft Teams', letter: 'E', color: '#6264A7' },
   discord: { id: 'discord', name: 'Discord', letter: 'D', color: '#5865F2' },
   messenger: { id: 'messenger', name: 'Messenger', letter: 'M', color: '#0084FF' },
   gmessages: { id: 'gmessages', name: 'Google Messages', letter: 'G', color: '#1A73E8' },
