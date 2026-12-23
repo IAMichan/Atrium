@@ -158,6 +158,9 @@ func (s *Server) mailReading(prefix string, route func(string, handlerFunc)) {
 		return s.Mail.Insight(r.Context(), r.PathValue("id"))
 	})
 	route("GET "+prefix+"/messages/{id}/conversation", s.mailConversation)
+	route("GET "+prefix+"/messages/{id}/invite", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Invite(r.Context(), r.PathValue("id"))
+	})
 	route("GET "+prefix+"/people", s.mailPeople)
 	route("GET "+prefix+"/people/{email}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Mail.Person(r.Context(), r.PathValue("email"))
@@ -246,6 +249,19 @@ func (s *Server) mailExtraRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/mail/messages/{id}/unsubscribe", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Mail.Leave(r.Context(), r.PathValue("id"), "")
 	})
+	route("POST /v1/mail/messages/{id}/invite", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in inviteAnswer
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.Mail.AnswerInvite(r.Context(), r.PathValue("id"), in.Answer, in.Lang, in.Again)
+	})
+}
+
+type inviteAnswer struct {
+	Answer string `json:"answer"`
+	Lang   string `json:"lang"`
+	Again  bool   `json:"again"` // the person saw that it may have been sent already
 }
 
 // decodeLarge is for a body with files.
@@ -265,7 +281,7 @@ func decodeLarge(w http.ResponseWriter, r *http.Request, v any) error {
 // ownMail refuses ids of web mailboxes with words that help.
 func ownMail(fn handlerFunc) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) (any, error) {
-		if _, _, web := splitWebID(r.PathValue("id")); web {
+		if _, _, web := mail.SplitWebID(r.PathValue("id")); web {
 			return nil, badRequest("This works for Gmail and IMAP mailboxes only, not for a web mailbox")
 		}
 		return fn(w, r)
@@ -300,6 +316,37 @@ func (s *Server) agentMailExtra(route func(string, handlerFunc), needs func(stri
 		}
 		return s.askPerson(agent.Request{Action: agent.ActionMailLeave, MailboxID: plan.MailboxID, Leave: plan})
 	})))
+	route("POST /v1/agent/mail/messages/{id}/invite", needs(changing, ownMail(s.agentAnswerInvite)))
+}
+
+// agentAnswerInvite answers an invitation. That is sending a mail, so it asks like sending does. One
+// that may have gone out already is for the person.
+func (s *Server) agentAnswerInvite(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in inviteAnswer
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	inv, err := s.Mail.Invite(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	if err = inv.CheckAnswer(in.Answer); err != nil {
+		return nil, err
+	}
+	if a := inv.Answer; a != nil && !a.Older && a.Said == in.Answer {
+		if a.State != "sent" {
+			return nil, badRequest("This answer may have been sent already. Ask the user to look at it in Atrium")
+		}
+		return map[string]any{"status": "sent", "invite": inv}, nil // it does not go out twice
+	}
+	if s.Agent.MailLevel() != agent.MailFull {
+		return s.askPerson(agent.Request{Action: agent.ActionMailInvite, MailboxID: inv.MailboxID, Invite: inv, Answer: in.Answer, Lang: in.Lang})
+	}
+	if !s.mailSent.take(time.Now()) {
+		return nil, tooMuchMail()
+	}
+	inv, err = s.Mail.AnswerInvite(r.Context(), inv.MessageID, in.Answer, in.Lang, false)
+	return map[string]any{"status": "sent", "invite": inv}, err
 }
 
 func (s *Server) askPerson(ask agent.Request) (any, error) {
@@ -420,6 +467,8 @@ func (s *Server) acceptMailExtra(ctx context.Context, ask agent.Request) error {
 		err = s.Mail.RemoveRule(ctx, ask.Rule.ID)
 	case agent.ActionMailLeave:
 		_, err = s.Mail.Leave(ctx, ask.Leave.MessageID, ask.Leave.Way)
+	case agent.ActionMailInvite:
+		_, err = s.Mail.AnswerInvite(ctx, ask.Invite.MessageID, ask.Answer, ask.Lang, false)
 	default:
 		err = errors.New("Atrium does not know this request")
 	}

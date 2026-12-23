@@ -10,6 +10,7 @@ import {
   Forward,
   Inbox,
   Mail,
+  MessageCircle,
   MoreHorizontal,
   Newspaper,
   PanelRight,
@@ -37,12 +38,14 @@ import { AiItems, AiNote, useAiHelp, type AiHelp } from './AiNote'
 import { answerMail, continueDraft, mailWhen } from './compose'
 import { Conversation, useConversation } from './Conversation'
 import { InsightLines, useInsight } from './Insight'
+import { InviteCard, useInvite } from './InviteCard'
 import { toggleStar, toggleUnread } from './keys'
 import { askSnooze } from './later'
 import { askLeave } from './leave'
-import { MAX_PREVIEW, openMailFile, PREVIEW, saveMailFile } from './openFile'
+import { canShow, MAX_PREVIEW, openMailFile, PREVIEW, saveMailFile } from './openFile'
 import { RemindMenu } from './RemindMenu'
 import { Sender } from './Sender'
+import { shareMail, shareMailFile } from './share'
 import { attempt } from './pages/kit'
 
 export function Reader({ id }: { id: string }) {
@@ -56,6 +59,7 @@ export function Reader({ id }: { id: string }) {
   const insight = useInsight(id, !!body)
   const parts = useConversation(id, !!body)
   const help = useAiHelp(body, parts)
+  const invite = useInvite(body)
   const setAbout = (on: boolean): void =>
     useStore.setState((s) => ({ mail: { ...s.mail, about: on } }))
 
@@ -75,7 +79,10 @@ export function Reader({ id }: { id: string }) {
       </section>
     )
   }
-  const files = (body?.attachments ?? []).filter((a) => !a.inline)
+  const files = (body?.attachments ?? []).filter(
+    // The card has its own button for this one.
+    (a) => !a.inline && a.part !== invite.invite?.part,
+  )
   const mine = m.from.email.toLowerCase() === box?.email.toLowerCase()
   // About your own mail the other side is who it went to.
   const who = mine ? (m.to?.[0] ?? m.from) : m.from
@@ -117,6 +124,7 @@ export function Reader({ id }: { id: string }) {
           {files.length > 0 && <Files id={id} files={files} />}
         </header>
         <InsightLines m={m} insight={insight} images={images} />
+        <InviteCard state={invite} />
         <AiNote help={help} />
         <Conversation key={id} id={id} parts={parts} />
         {body?.remote_images && !images && (
@@ -342,6 +350,14 @@ function Toolbar({
                 toggleUnread(ids)
               }}
             />
+            <MenuButton
+              icon={MessageCircle}
+              label="Send to a chat…"
+              onClick={() => {
+                close()
+                void shareMail(m.id)
+              }}
+            />
             {role !== 'junk' && (
               <MenuButton
                 icon={ShieldAlert}
@@ -498,11 +514,19 @@ function Files({ id, files }: { id: string; files: MailAttachment[] }) {
           <li key={a.part}>
             <button
               className="mail-file"
-              title={picture ? 'Show' : 'Download'}
+              title={canShow(a) ? 'Show' : 'Download'}
               disabled={busy === a.part}
               onClick={() => void run(a.part, openMailFile(id, a))}
             >
               {text}
+            </button>
+            <button
+              className="icon-btn small"
+              aria-label={`Send ${a.name || 'file'} to a chat`}
+              title="Send to a chat"
+              onClick={() => shareMailFile(id, a)}
+            >
+              <MessageCircle size={15} />
             </button>
             <button
               className="icon-btn small"

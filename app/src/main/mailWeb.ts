@@ -3,6 +3,7 @@ import type {
   MailWebBounds,
   MailWebBox,
   MailWebDoubt,
+  MailWebRecent,
   MailWebSettings,
   MailWebState,
 } from '../shared/ipc'
@@ -25,8 +26,16 @@ import {
   parseMailSettings,
 } from './util/mailWebArgs'
 import { pagesToEnd } from './util/mailWebPool'
-import { readFacts } from './util/mailWebRead'
-import { isAdvertisement, signInUrl, viewBounds } from './util/mailWebUrls'
+import {
+  inboxTabs,
+  parseRow,
+  readFacts,
+  showsInbox,
+  tabsOf,
+  type PageFacts,
+  type RawRow,
+} from './util/mailWebRead'
+import { isAdvertisement, messageUrl, signInUrl, viewBounds } from './util/mailWebUrls'
 
 /** How often to look at a page: while it opens, on the screen, and awake but out of sight. */
 const LOOK_MS = { loading: 600, visible: 4000, hidden: 20_000 }
@@ -36,6 +45,9 @@ const AWAY_MS = 4000
 const OPEN_MS = 45_000
 const FIRST_CHECK_MS = 10_000
 const CHECK_PAGE_MS = 40_000
+/** How much of the inbox is read, and how long that may take on top of the check. */
+const RECENT = 30
+const RECENT_MS = 25_000
 /** The core waits 60 s for a job. Later than that nobody hears the answer, so nothing may start. */
 const JOB_MS = 55_000
 /** One job often follows another, so the page of a job stays for a moment. */
@@ -56,6 +68,11 @@ interface Awake {
   sentToSignIn: boolean
   composing: boolean
   timer: NodeJS.Timeout | null
+  /** What the list was at the last look, and what was told of it. */
+  list: string
+  told: string
+  /** Which tabs were selected when the page first had these. */
+  tabs: Map<string, string>
 }
 
 interface Helper extends JobPage {
@@ -73,6 +90,7 @@ const samePage = (a: MailWebBox | undefined, b: MailWebBox): boolean =>
 export interface MailWebOptions {
   mainWindow: () => BrowserWindow | null
   changed: (state: MailWebState) => void
+  recent: (list: MailWebRecent) => void
 }
 
 /**
@@ -92,8 +110,11 @@ export class MailWeb {
   private helperQueue: Promise<unknown> = Promise.resolve()
   private jobsWaiting = 0
   private readonly jobs = new Map<string, Promise<unknown>>()
+  /** The message with which the page of a mailbox opens. */
+  private readonly startAt = new Map<string, string>()
   private checkTimer: NodeJS.Timeout | null = null
   private started = false
+  private checking = false
   private readonly watched = new WeakSet<BrowserWindow>()
 
   constructor(private readonly options: MailWebOptions) {}
@@ -177,6 +198,35 @@ export class MailWeb {
       contents.navigationHistory.goBack()
     } else return
     this.look(page, LOOK_MS.loading)
+  }
+
+  /** Opens a message in the page that the person sees next. */
+  open(id: unknown, key: unknown): void {
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    if (!box || typeof key !== 'string' || !key || key.length > 2048) return
+    const page = this.awake.get(box.id)
+    const url = messageUrl(box, key, page?.page.url)
+    if (!page) {
+      if (url) this.startAt.set(box.id, url)
+      return
+    }
+    // Never away from a mail that somebody is writing.
+    if (page.composing) return
+    void (async () => {
+      const pressed =
+        page.page.kind !== 'gmail' && (await page.page.call<boolean>('open', page.page.kind, key))
+      if (!pressed && url && this.awake.get(box.id) === page && !page.composing) page.page.go(url)
+    })()
+  }
+
+  /** Looks in all mailboxes now, for a person who asks. */
+  checkNow(): void {
+    if (this.checking) return
+    this.planCheck(0, true)
+    for (const page of this.awake.values()) {
+      page.told = ''
+      this.look(page, 300)
+    }
   }
 
   async signOut(id: unknown): Promise<void> {
@@ -294,6 +344,9 @@ export class MailWeb {
       sentToSignIn: false,
       composing: false,
       timer: null,
+      list: '',
+      told: '',
+      tabs: new Map(),
     }
     this.awake.set(box.id, page)
     guardUserPage(contents, box, page.windows, () => this.visible?.id === box.id)
@@ -314,7 +367,8 @@ export class MailWeb {
     contents.on('did-fail-load', soon)
     contents.on('render-process-gone', soon)
     this.set(box.id, { status: 'loading' })
-    page.page.go(box.url)
+    page.page.go(this.startAt.get(box.id) ?? box.url)
+    this.startAt.delete(box.id)
     this.place(page)
     this.look(page, LOOK_MS.loading)
   }
@@ -414,11 +468,42 @@ export class MailWeb {
       if (status === 'loading' && Date.now() - page.openedAt > OPEN_MS) status = 'ready'
       // No number in a page that is still opening says nothing about the one of before.
       this.set(box.id, status === 'loading' ? { status } : { status, unread })
-      if (status === 'ready') this.signedIn(box)
+      if (status === 'ready') {
+        this.signedIn(box)
+        await this.readList(page, facts)
+        if (!here() || page.timer) return
+      }
     }
     const loading = this.state(box.id).status === 'loading'
     const visible = this.visible?.id === box.id
     this.look(page, loading ? LOOK_MS.loading : visible ? LOOK_MS.visible : LOOK_MS.hidden)
+  }
+
+  /** Passes on the start of the inbox while that is on the screen. */
+  private async readList(page: Awake, facts: PageFacts): Promise<void> {
+    if (facts.composing || !showsInbox(page.box, facts)) return
+    const parts = inboxTabs(facts)
+    if (!parts) {
+      // Perhaps parts of the inbox in a language that Atrium does not know: then only the first one,
+      // or mail would seem to come and go with every click.
+      const { all, selected } = tabsOf(facts)
+      if (!page.tabs.has(all)) page.tabs.set(all, selected)
+      if (page.tabs.get(all) !== selected) return
+    }
+    const [top, raw] = await Promise.all([
+      page.page.call<boolean>('atTop', page.page.kind),
+      page.page.call<RawRow[]>('rows', page.page.kind),
+    ])
+    if (!top || !raw || raw.length === 0) return
+    const messages = raw.map((row) => parseRow(row, facts.lang))
+    const tab = parts?.selected ?? ''
+    const list = JSON.stringify([tab, messages])
+    // The rows change a moment after the tab does, so a list counts when it is still the same.
+    const settled = page.list === list
+    page.list = list
+    if (!settled || page.told === list) return
+    page.told = list
+    this.options.recent({ id: page.box.id, tab, complete: false, messages })
   }
 
   /** Shared mailboxes use the same sign-in, so new mail can be looked for there again. */
@@ -489,12 +574,14 @@ export class MailWeb {
 
   // Looking for new mail in mailboxes without a page.
 
-  private planCheck(ms: number): void {
+  private planCheck(ms: number, asked = false): void {
     if (this.checkTimer) clearTimeout(this.checkTimer)
     this.checkTimer = null
-    if (this.settings.checkMinutes <= 0) return
+    if (this.settings.checkMinutes <= 0 && !asked) return
     this.checkTimer = setTimeout(() => {
+      this.checking = true
       void this.checkAll().finally(() => {
+        this.checking = false
         // Stopped, or planned anew, while it was busy.
         if (this.checkTimer) this.planCheck(this.settings.checkMinutes * 60_000)
       })
@@ -519,7 +606,8 @@ export class MailWeb {
     if (!box || this.awake.has(id) || this.state(id).status === 'signed_out') return true
     if (this.helper && this.helper.restUntil > Date.now()) await wait(AFTER_SEND_MS)
     this.endHelper()
-    const { page } = await this.openHelper(box)
+    const helper = await this.openHelper(box)
+    const { page } = helper
     page.go(box.url)
     const until = Date.now() + CHECK_PAGE_MS
     let away = 0
@@ -544,6 +632,22 @@ export class MailWeb {
       if (found === 'interrupted') return false
       // Someone may have opened it meanwhile; then its own page knows better.
       if (found && !this.awake.has(id)) this.set(id, found)
+      if (found?.status === 'asleep') {
+        helper.at = 'inbox'
+        let reading = true
+        const jobComes = async (): Promise<null> => {
+          while (reading && this.jobsWaiting === 0) await wait(200)
+          return null
+        }
+        const parts = await Promise.race([
+          new MailJob(box, helper, Date.now() + RECENT_MS).recent(RECENT).catch(() => []),
+          jobComes(),
+        ])
+        reading = false
+        if (!parts) return false
+        if (!this.boxes.has(id)) return true
+        for (const part of parts) this.options.recent({ id, ...part })
+      }
       return true
     } finally {
       this.endHelper()

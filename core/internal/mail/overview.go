@@ -92,6 +92,13 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	for i := range out.Unread.Messages {
 		out.Unread.Messages[i].Attachments = nil
 	}
+	web, err := s.db.webList(ctx, Query{Unread: true, Limit: 15})
+	if err != nil {
+		return nil, err
+	}
+	first := Page{Messages: out.Unread.Messages}
+	withWeb(&first, web, 15)
+	out.Unread.Messages = first.Messages
 	if err = s.db.r.QueryRowContext(ctx, `SELECT COUNT(*)`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key != ''`).Scan(&out.Unread.Lists); err != nil {
 		return nil, err
 	}
@@ -105,6 +112,11 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		FROM messages x INDEXED BY messages_sort JOIN folders f ON f.id = x.folder_id JOIN mailboxes b ON b.id = x.mailbox_id WHERE x.sort >= ? AND x.date >= ?`, midnight.UnixMilli(), midnight.UnixMilli()).Scan(&out.Today.Received, &out.Today.Sent); err != nil {
 		return nil, err
 	}
+	var webToday int
+	if err = s.db.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM web_messages WHERE tab != ? AND date >= ?`, tabFound, midnight.UnixMilli()).Scan(&webToday); err != nil {
+		return nil, err
+	}
+	out.Today.Received += webToday
 	follow, err := s.FollowUps(ctx)
 	if err != nil {
 		return nil, err

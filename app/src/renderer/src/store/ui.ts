@@ -156,10 +156,10 @@ export function createUiActions(set: Set, get: Get): UiActions {
 
     clearSelection: () => set({ selected: NONE }),
 
-    dropFiles(key, files) {
-      if (files.length === 0) return
+    dropFiles(key, files, chatId) {
+      if (files.length === 0 && !chatId) return
       get().openConversation(key)
-      set({ dropped: { key, files } })
+      set({ dropped: { key, files, chatId } })
     },
 
     goBack() {

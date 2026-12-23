@@ -18,8 +18,6 @@ import (
 const (
 	sendWindow = time.Hour
 	sendMax    = 30 // mails an agent can send in that time without a question
-	// webPrefix marks the id of a message in a web mailbox: "web:<mailbox>:<key>".
-	webPrefix = "web:"
 )
 
 // sendLimit stops an agent that keeps on sending.
@@ -96,7 +94,11 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 	if err != nil {
 		return nil, err
 	}
-	var skipped []map[string]string
+	seen, err := s.Mail.WebSeen(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	var included, skipped []map[string]any
 	for _, m := range list {
 		if m.Kind != mail.KindWeb {
 			continue
@@ -112,7 +114,13 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 			}
 			return withWebIDs(out, m.ID, q.Unread), nil
 		}
-		skipped = append(skipped, map[string]string{"mailbox_id": m.ID, "name": m.Name})
+		entry := map[string]any{"mailbox_id": m.ID, "name": m.Name}
+		if at, ok := seen[m.ID]; ok {
+			entry["checked_at"] = at
+			included = append(included, entry)
+		} else {
+			skipped = append(skipped, entry)
+		}
 	}
 	if q.MailboxID != "" {
 		if _, err = s.Mail.Mailbox(r.Context(), q.MailboxID); err != nil {
@@ -135,8 +143,13 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	out := map[string]any{"messages": page.Messages, "more": page.More}
-	if q.MailboxID == "" && len(skipped) > 0 {
-		out["not_included"] = skipped // web mailboxes are asked one at a time
+	if q.MailboxID == "" && (q.Role == "" || q.Role == mail.RoleInbox) && q.FolderID == "" {
+		if len(included) > 0 {
+			out["web_mailboxes"] = included // as they were at that time
+		}
+		if len(skipped) > 0 {
+			out["not_included"] = skipped // nobody opened these yet, so only their page knows
+		}
 	}
 	return out, nil
 }
@@ -155,24 +168,16 @@ func withWebIDs(out map[string]any, mailboxID string, unreadOnly bool) map[strin
 		}
 		key, _ := m["key"].(string)
 		delete(m, "key")
-		m["id"], m["mailbox_id"] = webPrefix+mailboxID+":"+key, mailboxID
+		m["id"], m["mailbox_id"] = mail.WebID(mailboxID, key), mailboxID
 		kept = append(kept, m)
 	}
 	out["messages"] = kept
 	return out
 }
 
-func splitWebID(id string) (mailboxID, key string, ok bool) {
-	rest, ok := strings.CutPrefix(id, webPrefix)
-	if !ok {
-		return "", "", false
-	}
-	return strings.Cut(rest, ":")
-}
-
 func (s *Server) agentReadMail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
-	if box, key, ok := splitWebID(id); ok {
+	if box, key, ok := mail.SplitWebID(id); ok {
 		return s.webJob(r.Context(), mail.Job{MailboxID: box, Action: mail.JobRead, Key: key})
 	}
 	m, err := s.Mail.Get(r.Context(), id)
@@ -195,24 +200,17 @@ func (s *Server) agentChangeMail(w http.ResponseWriter, r *http.Request) (any, e
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	var own []string
-	done := 0
-	for _, id := range in.IDs {
-		box, key, ok := splitWebID(id)
-		if !ok {
-			own = append(own, id)
-			continue
-		}
+	web, own := splitWeb(in.IDs)
+	if len(web) > 0 {
 		action := map[string]string{"archive": mail.JobArchive, "trash": mail.JobTrash, "read": mail.JobSeen, "unread": mail.JobUnread}[in.Change]
 		if action == "" {
 			return nil, badRequest("In a web mailbox you can only archive, trash, or mark as read or unread")
 		}
-		if _, err := s.webJob(r.Context(), mail.Job{MailboxID: box, Action: action, Key: key}); err != nil {
+		if err := s.changeWeb(r.Context(), web, action); err != nil {
 			return nil, err
 		}
-		done++
 	}
-	if len(own) > 0 || done == 0 {
+	if len(own) > 0 || len(web) == 0 {
 		yes, no := true, false
 		var err error
 		switch in.Change {
@@ -271,7 +269,7 @@ func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bo
 	if out.Forward != "" {
 		return out, mail.Mailbox{}, badRequest("An agent cannot forward the files of a mail. Make a draft with the text, or ask the user to forward it")
 	}
-	if box, _, ok := splitWebID(out.ReplyTo); ok {
+	if box, _, ok := mail.SplitWebID(out.ReplyTo); ok {
 		return out, mail.Mailbox{}, badRequest("A reply in the web mailbox " + box + " is not possible from here. Send a new mail to the sender, or ask the user to answer it")
 	}
 	out, err := s.Mail.Validate(ctx, out, draft)

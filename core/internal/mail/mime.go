@@ -285,6 +285,22 @@ func build(from Address, out Outgoing, inReplyTo string, refs []string, files []
 			return nil, err
 		}
 	}
+	if out.calendar != nil {
+		// Next to the text and not as a file: calendars only look there (RFC 6047).
+		var ih gomail.InlineHeader
+		ih.SetContentType("text/calendar", map[string]string{"charset": "utf-8", "method": "REPLY"})
+		ih.Set("Content-Transfer-Encoding", "quoted-printable")
+		pw, err := alt.CreatePart(ih)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = pw.Write(out.calendar); err != nil {
+			return nil, err
+		}
+		if err = pw.Close(); err != nil {
+			return nil, err
+		}
+	}
 	if err = alt.Close(); err != nil {
 		return nil, err
 	}

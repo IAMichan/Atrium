@@ -7,16 +7,21 @@ import { locale } from './lang'
 import { documentPage, kindOf } from './office/page'
 import { checkFiles, saveInto } from './saveMedia'
 import { openExternalSafely } from './security'
+import { isCoreMailFileUrl, isCoreMediaUrl } from './util/urls'
 
 const MAX_OFFICE = 60 * 1024 * 1024
 
 /**
- * Shows a document in a window of its own. A PDF gets the reader that is in Chromium; Word, Excel,
+ * Shows a document of a chat or a mail in a window of its own. A PDF gets the reader that is in Chromium; Word, Excel,
  * csv and text become a page without scripts. The window runs in a sandbox and has no access to
  * Atrium or the internet. The file is a copy that goes when the window closes.
  */
 export async function openFile(file: unknown, core: CoreConnection | null): Promise<void> {
-  const list = checkFiles([file], core)
+  const list = checkFiles(
+    [file],
+    core,
+    (url, base) => isCoreMediaUrl(url, base) || isCoreMailFileUrl(url, base),
+  )
   if (!core) return
   const root = join(app.getPath('temp'), 'atrium-reader')
   await mkdir(root, { recursive: true, mode: 0o700 })

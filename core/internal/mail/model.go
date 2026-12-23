@@ -185,6 +185,8 @@ type Message struct {
 	Starred   bool      `json:"starred"`
 	Answered  bool      `json:"answered,omitempty"`
 	HasFiles  bool      `json:"has_files"`
+	// Web says that it is in a web mailbox: only its line in the list is known here.
+	Web bool `json:"web,omitempty"`
 	// List says that it is from a mailing list or a newsletter.
 	List bool `json:"list,omitempty"`
 	// SnoozedUntil is when it comes back to the inbox, ReturnedAt when it did.
@@ -225,7 +227,8 @@ type Outgoing struct {
 	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
 	RemindDays int `json:"remind_days,omitempty"`
 
-	thread *thread // what it answers, for a mail from the outbox
+	thread   *thread // what it answers, for a mail from the outbox
+	calendar []byte  // the answer to an invitation, see invite.go
 }
 
 // OutputFile is a file to send, base64 in JSON.

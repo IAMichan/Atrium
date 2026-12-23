@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Info,
   Languages,
+  Mail,
   MessagesSquare,
   Pencil,
   Plus,
@@ -28,6 +29,7 @@ import { favourites } from '@/lib/prefs'
 import { allows, copyText, isSettled, runAction } from '../messageActions'
 import { Floating, type Anchor } from './Floating'
 import { useSecret } from './hooks'
+import { mailMessage } from '../mail/share'
 import { copyPicture, isPicture, saveAttachments } from './save'
 import { isViewOnce } from './ViewOnce'
 
@@ -71,6 +73,8 @@ export function MessageMenu({
   const chatKey = useStore((s) => s.activeKey)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const quick = useStore((s) => s.prefs.quickReactions)
+  // A window with one chat has no place to write a mail.
+  const canMail = useStore((s) => !s.soloKey && s.mail.boxes.some((b) => b.kind === 'imap'))
   const { toggleReaction, openDialog } = useStore.getState()
 
   if (state.mode === 'react') {
@@ -163,6 +167,9 @@ export function MessageMenu({
     add('forward', <Forward size={15} />, 'Forward', () => runAction(message, 'forward'), {
       hotkey: 'msgForward',
     })
+  }
+  if (canMail && can('forward')) {
+    add('mail', <Mail size={15} />, 'Send as mail…', () => void mailMessage(message))
   }
   if (can('t3') && chatKey) {
     add('t3', <SquareTerminal size={15} />, 'Send to T3 Code…', () =>

@@ -156,6 +156,20 @@ try {
     )
   })
 
+  await step('an invitation asks before it answers', async () => {
+    await page.click('.mail-row', 'Planning of the launch')
+    await page.waitFor(`document.querySelector('.mail-invite')?.innerText.includes('Every week')`)
+    await page.click('.mail-invite button', 'Yes')
+    await page.waitFor(
+      `document.querySelector('[role="dialog"]')?.innerText.includes('jonas@example.com')`,
+    )
+    await page.click('[role="dialog"] button', 'Send')
+    await page.waitFor(
+      `document.querySelector('.mail-invite')?.innerText.includes('You answered “Yes”')`,
+    )
+    await page.waitFor(`!document.querySelector('[role="dialog"]')`)
+  })
+
   await step('mail can wait: snoozed and back, planned and taken back', async () => {
     const row = `[...document.querySelectorAll('.mail-row')].find((e) => e.innerText.includes('Offer for the new'))`
     await page.click('.mail-row', 'Offer for the new')
@@ -413,11 +427,13 @@ try {
 
   await step('the same tools work as commands', async () => {
     const { command } = agent.setup
-    const out = execFileSync(command, ['cli', 'list-chats', '--limit', '3', '--compact'], {
-      encoding: 'utf8',
-      timeout: 30_000,
-    })
+    const run = (...args) => execFileSync(command, args, { encoding: 'utf8', timeout: 30_000 })
+    const out = run('cli', 'list-chats', '--limit', '3', '--compact')
     assert(JSON.parse(out).chats.length === 3, out.slice(0, 200))
+    const found = run('mail', 'search', '--folder', 'inbox', 'Invitation: Planning')
+    const id = /^[* ] (\S+)/m.exec(found)?.[1] ?? ''
+    const invite = run('mail', 'invite', id)
+    assert(/When +20\d\d-/.test(invite) && /Jonas/.test(invite), `${found}\n${invite}`)
   })
   agent?.stop()
 

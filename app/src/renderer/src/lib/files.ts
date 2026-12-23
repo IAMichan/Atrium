@@ -36,3 +36,14 @@ export function imageSize(file: File): Promise<{ width: number; height: number }
 export function displayName(name: string): string {
   return stripBidi(name)
 }
+
+/** The same list as in main/office/page.ts. */
+const READABLE =
+  /\.(docx|docm|dotx|xlsx|xlsm|csv|tsv|txt|md|log|json|xml|ya?ml|ini|sql|js|ts|tsx|css|py|go|sh|ps1|srt|vtt)$/i
+
+/** The name to open a file with in the reader window of Atrium, or null when it cannot show it. */
+export function readerName(shown: string, name: string, type: string): string | null {
+  if (/\.pdf$/i.test(name)) return name
+  if (type === 'application/pdf') return `${shown}.pdf`
+  return READABLE.test(name) ? name : null
+}

@@ -73,8 +73,7 @@ export function Mailboxes() {
   const { openMail, openDialog, startMail, patchMailbox, showToast } = useStore.getState()
   const [drag, setDrag] = useState<{ id: string; at: number } | null>(null)
   const [menu, setMenu] = useState<{ box: Mailbox; x: number; y: number } | null>(null)
-  const imap = boxes.filter((b) => b.kind === 'imap')
-  const total = imap.reduce((n, b) => n + b.unread, 0)
+  const total = boxes.reduce((n, b) => n + b.unread, 0)
 
   const move = (id: string, at: number): void => {
     const from = boxes.findIndex((b) => b.id === id)
@@ -112,7 +111,7 @@ export function Mailboxes() {
       </header>
       <div className="mail-boxes-list scroll">
         <PlaceRow page="today" icon={CalendarCheck} label="Today" />
-        {imap.length > 0 && (
+        {boxes.length > 0 && (
           <button
             className="box-row"
             aria-current={(!place[0] && !place[2]) || undefined}
@@ -151,7 +150,7 @@ export function Mailboxes() {
             </div>
           ))}
         </div>
-        <Places full={imap.length > 0} />
+        <Places full={boxes.some((b) => b.kind === 'imap')} />
         <Unfinished />
       </div>
       <button className="box-add" onClick={() => openDialog({ type: 'mail-add' })}>
@@ -448,6 +447,11 @@ export function confirmWebSignOut(box: Mailbox): void {
         ? `Atrium forgets this sign-in on this computer. ${shared.map((b) => b.name).join(', ')} uses the same one. The mailbox stays in the list.`
         : 'Atrium forgets this sign-in on this computer. The mailbox stays in the list.',
     action: 'Sign out',
-    run: () => window.atrium?.mailWebSignOut?.(box.session_of || box.id),
+    run: async () => {
+      await window.atrium?.mailWebSignOut?.(box.session_of || box.id)
+      // Without the sign-in nobody can see here what is in it either.
+      const { mail } = getClient()
+      await Promise.all([box, ...shared].map((b) => mail.forgetRecent(b.id).catch(() => undefined)))
+    },
   })
 }

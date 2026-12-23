@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,lists,gmail,send,silent,refuse,lost,memory to run a part
+//   ATRIUM_ONLY=pages,lists,gmail,inbox,send,silent,refuse,lost,memory to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -54,7 +54,9 @@ writeFileSync(
   join(built, 'renderer/test.js'),
   `window.states = {}
 window.mailtos = []
+window.recent = []
 window.atrium.onMailWebState((s) => { window.states[s.id] = s })
+window.atrium.onMailWebRecent((r) => window.recent.push(r))
 window.atrium.onMailto((url) => window.mailtos.push(url))`,
 )
 process.env.ATRIUM_OUT = relative(appDir, built)
@@ -499,7 +501,11 @@ const team = (session) =>
 const testLists = jobPart(
   'lists',
   9352,
-  { en: { lang: 'en' }, nl: { lang: 'nl', menuOnly: true }, de: { lang: 'de', hover: true } },
+  {
+    en: { lang: 'en' },
+    nl: { lang: 'nl', menuOnly: true, tabs: true },
+    de: { lang: 'de', hover: true },
+  },
   [box('nobody')],
   async ({ page, server, step }) => {
     for (const who of ['en', 'nl', 'de']) {
@@ -520,7 +526,8 @@ const testLists = jobPart(
             from: 'Sender 0 <sender0@example.com>',
             subject: `Subject 0 of ${who}`,
             snippet: 'First words of mail 0',
-            date_text: 'Tue 12/22/2026 10:33',
+            date_text: 'Tue 12/22/2026 23:59',
+            date: new Date(2026, 11, 22, 23, 59).getTime(),
             unread: true,
           },
           'message',
@@ -536,7 +543,7 @@ const testLists = jobPart(
           {
             subject: `Subject 20 of ${who}`,
             from: 'Sender 20 <sender20@example.com>',
-            date_text: 'Tue 12/22/2026 10:33',
+            date_text: 'Tue 12/22/2026 23:39',
             text: `Hello,\n\nThis is the text of mail 20 for ${who}.`,
           },
           'mail',
@@ -597,7 +604,8 @@ const testGmail = jobPart(
         {
           ...{ key: inbox[1].key, from: 'Sender 1 <sender1@example.com>' },
           ...{ subject: 'Subject 1 of gmail', snippet: 'First words of mail 1' },
-          ...{ date_text: '22 dec 2026, 10:33', unread: true },
+          ...{ date_text: '22 dec 2026, 10:33' },
+          ...{ date: new Date(2026, 11, 22, 10, 33).getTime(), unread: true },
         },
         'message',
       )
@@ -635,6 +643,82 @@ const testGmail = jobPart(
         'no draft',
       )
       same(server.sends.length, sent, 'sent')
+    })
+  },
+)
+
+// What the one inbox of Atrium gets from the pages, and how it opens a message in them.
+const testInbox = jobPart(
+  'inbox',
+  9359,
+  { tabs: { lang: 'nl', tabs: true, count: 12 }, gmail: { lang: 'nl', count: 12 }, last: {} },
+  [],
+  async ({ page, server, step }) => {
+    const told = (id, tab, words) =>
+      page.evaluate(
+        `window.recent.some((r) => r.id === ${JSON.stringify(id)} && r.tab === ${JSON.stringify(tab)} && r.messages.some((m) => m.subject === ${JSON.stringify(words)} && m.date))`,
+      )
+    const clear = () => page.evaluate('window.recent.length = 0')
+    const keys = (id, tab) =>
+      page.evaluate(
+        `window.recent.findLast((r) => r.id === ${JSON.stringify(id)} && r.tab === ${JSON.stringify(tab)})`,
+      )
+    await step('sleeping mailboxes tell both parts of the inbox', async () => {
+      await clear()
+      await page.evaluate('window.atrium.mailWebCheck()')
+      await page.poll(() => told('tabs', 'other', 'Subject 11 of tabs'), 'the other part', 40_000)
+      await page.poll(() => told('gmail', '', 'Subject 11 of gmail'), 'Gmail', 40_000)
+      const want = (other) =>
+        server
+          .user('tabs')
+          .inbox.filter((m) => m.other === other)
+          .map((m) => m.key)
+      for (const [tab, other] of [
+        ['focused', false],
+        ['other', true],
+      ]) {
+        const part = await keys('tabs', tab)
+        same([part.complete, part.messages.map((m) => m.key)], [true, want(other)], tab)
+      }
+    })
+    await step('a message opens in a page that slept', async () => {
+      const { key } = server.user('tabs').inbox[7]
+      await page.evaluate(`window.atrium.mailWebOpen('tabs', ${JSON.stringify(key)})`)
+      await page.show('tabs')
+      await page.poll(async () => {
+        const target = (await targets(9359)).find((t) => t.url.includes(encodeURIComponent(key)))
+        return target
+          ? inTarget(target, `document.body.innerText.includes('text of mail 7 for tabs')`)
+          : 'no page with it'
+      }, 'the mail')
+    })
+    await step('and in the page that is open, without loading it again', async () => {
+      const [, , , , next] = server.user('tabs').inbox
+      const target = (await targets(9359)).find((t) => t.url.includes('/mail/inbox/id/'))
+      await inTarget(target, `window.same = true`)
+      await page.evaluate(`window.atrium.mailWebOpen('tabs', ${JSON.stringify(next.key)})`)
+      await page.poll(
+        () =>
+          inTarget(
+            target,
+            `window.same === true && document.body.innerText.includes('text of mail 4 for tabs')`,
+          ),
+        'the mail',
+      )
+    })
+    await step('the open page tells what came in, but not what a search shows', async () => {
+      const { inbox } = server.user('tabs')
+      const target = (await targets(9359)).find((t) => t.url.includes('/mail/inbox/id/'))
+      await clear()
+      inbox.unshift({ ...inbox[0], key: 'AAQkADfresh00000000000', subject: 'Fresh', unread: true })
+      await page.poll(() => told('tabs', 'focused', 'Fresh'), 'the new mail', 20_000)
+      await clear()
+      await inTarget(
+        target,
+        `(() => { const f = document.querySelector('#topSearchInput'); f.value = 'mail 3'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })) })()`,
+      )
+      await sleep(9500) // two looks and a bit
+      same(await page.evaluate('window.recent.length'), 0, 'lists while searching')
     })
   },
 )
@@ -814,6 +898,10 @@ async function testMemory(display) {
         60_000,
       )
       await page.poll(async () => (await targets(9353)).length === 2, 'the extra page to go')
+      const read = await page.evaluate(
+        `window.recent.filter((r) => r.messages.length === 30).map((r) => r.id)`,
+      )
+      same([...new Set(read)].sort(), ids.slice(0, 8).sort(), 'inboxes that were read')
       same(most, 3, 'most pages at once')
       return text(await measure())
     })
@@ -857,7 +945,7 @@ console.log(`on ${display.name}`)
 const only = process.env.ATRIUM_ONLY?.split(',')
 const parts = Object.entries({
   ...{ memory: testMemory, silent: testSilent, send: testSend },
-  ...{ pages: testPages, lists: testLists, gmail: testGmail },
+  ...{ pages: testPages, lists: testLists, gmail: testGmail, inbox: testInbox },
   ...{ refuse: testUnseen('refuse', 9357, 'refuse', 0), lost: testUnseen('lost', 9358, 'lost', 1) },
 }).filter(([name]) => !only || only.includes(name))
 /** At the same time: most of the work is waiting for a page. */

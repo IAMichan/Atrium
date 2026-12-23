@@ -21,10 +21,15 @@ import (
 // serveMail is the API with the mail of the demo and access for agents, still off.
 func serveMail(t *testing.T) (ts *httptest.Server, dir string, hub *events.Hub) {
 	t.Helper()
+	return serveDemoMail(t, false)
+}
+
+func serveDemoMail(t *testing.T, rich bool) (ts *httptest.Server, dir string, hub *events.Hub) {
+	t.Helper()
 	dir = t.TempDir()
 	hub = events.NewHub()
 	ctx, cancel := context.WithCancel(context.Background())
-	m, err := mail.Open(ctx, mail.Options{Log: zerolog.Nop(), Hub: hub, Dir: t.TempDir(), Demo: true})
+	m, err := mail.Open(ctx, mail.Options{Log: zerolog.Nop(), Hub: hub, Dir: t.TempDir(), Demo: true, Rich: rich})
 	if err != nil {
 		t.Fatal(err)
 	}

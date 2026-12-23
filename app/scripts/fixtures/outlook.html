@@ -69,6 +69,7 @@
           done: 'Your message has been sent.',
           saved: 'Draft saved at 10:33',
           search: 'Search',
+          tabs: ['Focused', 'Other'],
         },
         nl: {
           inbox: 'Postvak IN',
@@ -88,6 +89,7 @@
           done: 'Uw bericht is verzonden.',
           saved: 'Concept opgeslagen om 10:33',
           search: 'Zoeken',
+          tabs: ['Prioriteit', 'Overige'],
         },
         de: {
           inbox: 'Posteingang',
@@ -107,6 +109,7 @@
           done: 'Ihre Nachricht wurde gesendet.',
           saved: 'Entwurf gespeichert um 10:33',
           search: 'Suchen',
+          tabs: ['Relevant', 'Sonstige'],
         },
       }
       const w = WORDS[settings.lang]
@@ -259,6 +262,7 @@
         let state,
           selected,
           query = '',
+          part = 0,
           reading = decodeURIComponent(/\/id\/(.+)$/.exec(location.pathname)?.[1] ?? '')
         const tree = el('div', { role: 'tree' })
         const list = el('div', { class: 'q1', role: 'listbox', 'aria-label': 'Message list' })
@@ -283,6 +287,26 @@
               draw()
             }, 500)
         }
+        // The two parts of the inbox. The rows of the other one come a moment later.
+        const tabs = w.tabs.map((name, i) =>
+          el(
+            'button',
+            {
+              role: 'tab',
+              'aria-selected': String(i === 0),
+              onclick: () => {
+                tabs.forEach((t, n) => t.setAttribute('aria-selected', String(n === i)))
+                setTimeout(() => {
+                  part = i
+                  list.scrollTop = 0
+                  draw()
+                }, 400)
+              },
+            },
+            el('span', {}, name),
+          ),
+        )
+        const split = settings.tabs && open === 'inbox'
         document.body.append(
           tree,
           el(
@@ -296,6 +320,7 @@
               tool(w.archive, 'archive'),
               ...(settings.menuOnly ? [] : [tool(w.un, 'unread'), tool(w.seen, 'seen')]),
             ),
+            ...(split ? [el('div', { role: 'tablist' }, ...tabs)] : []),
             list,
           ),
           pane,
@@ -309,7 +334,9 @@
         }
         const visible = () =>
           state[STORE[open]].filter(
-            (m) => !query || (m.subject + m.body).toLowerCase().includes(query.toLowerCase()),
+            (m) =>
+              (query && (m.subject + m.body).toLowerCase().includes(query.toLowerCase())) ||
+              (!query && (!split || !!m.other === (part === 1))),
           )
         function row(m) {
           const label = `${m.unread ? w.unread + ' ' : ''}Collapsed ${m.from} ${m.subject} Tue 10:33 ${m.snippet}`
@@ -355,7 +382,7 @@
               'div',
               { class: 'q2' },
               el('span', { title: m.email }, m.from),
-              el('span', { title: 'Tue 12/22/2026 10:33' }, '10:33'),
+              el('span', { title: m.at ?? 'Tue 12/22/2026 10:33' }, (m.at ?? '10:33').slice(-5)),
             ),
             el('div', { style: `font-weight:${m.unread ? 600 : 400}` }, el('span', {}, m.subject)),
             el(

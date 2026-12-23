@@ -73,6 +73,10 @@ const mailWeb = new MailWeb({
     const contents = windows.mainWindow?.webContents
     if (contents && !contents.isCrashed()) contents.send(IPC.mailWebState, state)
   },
+  recent: (list) => {
+    const contents = windows.mainWindow?.webContents
+    if (contents && !contents.isCrashed()) contents.send(IPC.mailWebRecent, list)
+  },
 })
 const mailto = new Mailto(() => windows.showMain())
 const snapchat = new SnapchatHost(core, () => windows.mainWindow)

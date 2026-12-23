@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -71,6 +72,10 @@ func Open(ctx context.Context, o Options) (*Service, error) {
 	d, err := openDB(ctx, filepath.Join(o.Dir, "mail.db"))
 	if err != nil {
 		return nil, err
+	}
+	if _, err = d.w.ExecContext(ctx, inviteSchema); err != nil {
+		_ = d.close()
+		return nil, fmt.Errorf("mail tables: %w", err)
 	}
 	s := &Service{
 		log: o.Log.With().Str("part", "mail").Logger(), hub: o.Hub, db: d, demo: o.Demo, rich: o.Rich,
@@ -619,9 +624,20 @@ func (s *Service) Folders(ctx context.Context, id string) ([]Folder, error) {
 
 // List gives a page of messages from this computer. It never waits for a server.
 func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
+	if q.Limit <= 0 || q.Limit > 200 {
+		q.Limit = 50
+	}
 	page, err := s.db.list(ctx, q)
-	if err != nil || q.Text == "" {
-		return page, err
+	if err != nil {
+		return nil, err
+	}
+	web, err := s.db.webList(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	withWeb(page, web, q.Limit)
+	if q.Text == "" {
+		return page, nil
 	}
 	// In Gmail one message is in several folders. A search shows it once.
 	seen := map[string]bool{}
