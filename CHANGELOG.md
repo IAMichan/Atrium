@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sign in to a web mailbox with 1Password: a key button in the bar of the mailbox types the right login on the Microsoft or Google page, step by step (address, password, code). It asks the 1Password app for permission each time, checks that the login belongs to the page, and keeps no password. Needs the command line tool of 1Password with “Integrate with the 1Password CLI” turned on.
 - Quick actions on a message: point at it for your own reactions and buttons, double click beside it to reply, or swipe it sideways with two fingers on a trackpad. One key does it too: R replies, 1 to 8 react, C copies, F forwards, B bookmarks, and more.
 - Quick actions on a chat in the inbox: buttons when you point at it, and swipe it to archive it or mark it as read.
 - Settings, Quick actions: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
@@ -41,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium stickers: a pack of sixteen of our own, in the sticker tab next to the ones people sent you.
 - Polls, locations, stickers and voice messages work on every network. Where a network lacks one, a poll goes as a numbered list, a location as a map link, and a sticker or voice message as an ordinary picture or audio file.
 - A Zinc look in Settings, Appearance, in the manner of T3 Code: black or near-white, neutral greys, one blue, a two-line message field and your own messages in grey.
+- With several accounts on one network, the side bar shows your profile photo on each of them. A letter stays where there is no photo, or everywhere when you turn it off in Settings, Appearance, Photos of your accounts.
 - Network logos can be quiet: one colour, without a coloured tile. They are in their own colours unless you pick Quiet in Settings, Appearance, Logo colours.
 - Desktop app (Electron, React) and local core `atriumd` (Go, SQLite) with built-in connectors for WhatsApp, Telegram, Instagram, Messenger, Slack, LinkedIn, Google Messages, X and Bluesky. Not yet tested with real accounts on every network.
 - Unified inbox, merged contacts, search, labels, snooze, reminders, scheduled send, polls, location and chat export.
@@ -80,6 +82,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - In Settings, About the update buttons are next to the text instead of under it, and the download progress is a thin line at the bottom of the row.
+- Photos in a chat are sharper and a little larger. Atrium keeps larger, better thumbnails and asks for one with room to spare, so text and faces in a photo stay clear. The full size in the viewer is unchanged.
+- On Windows, closing the window now keeps Atrium running in the tray, so messages keep arriving. Quit from the icon in the tray, or switch it off in Settings, This computer. A choice you saved earlier stays as it is.
 - The line under the inbox only shows when something needs attention, such as an account that is not connected or no internet. It no longer counts the accounts that work.
 - "Sign in again" opens the sign-in of that network, and an account that has a problem says what is wrong in words instead of a code.
 - A new, calmer screen for making a sync account and signing in, one step at a time.
@@ -88,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A new WhatsApp account shows its chats sooner: Atrium starts 5 seconds instead of a minute after the last block of history.
 - Two accounts on one network stay apart. One person who writes to both is two conversations, not one merged chat. Each account has its own button in the side bar to show only its chats. Each account has a colour of its own, and the inbox, the conversation, the timeline, the composer, the contact panel, notifications and the palette show which account a chat is on.
 - Faster under load: no more hiccup when a notification sound plays, one message no longer renders the whole inbox, chats open and typing responds quicker, and the stored chats show without waiting for the networks to start ([docs/performance.md](docs/performance.md)).
+- Atrium starts faster and search answers sooner on a big account: about a fifth less time until your chats show, and less than a third of the time for an ordinary search ([docs/performance.md](docs/performance.md)).
 
 ### Fixed
 

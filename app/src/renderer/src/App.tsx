@@ -12,7 +12,7 @@ import { Conversation } from './features/Conversation'
 import { MailBridge } from './features/mail/MailBridge'
 import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
-import { SyncBridge } from './features/sync'
+import { SyncBridge } from './features/sync/SyncBridge'
 import { Shell, TitleBar } from './features/Shell'
 import { UpdateNotice } from './features/UpdateNotice'
 

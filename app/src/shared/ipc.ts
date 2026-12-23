@@ -137,6 +137,19 @@ export interface MailWebBox {
   session: string
 }
 
+/** A login in 1Password that fits the page of a mailbox. */
+export interface SignInOption {
+  ref: string
+  title: string
+  username: string
+}
+
+export interface SignInChoices {
+  options: SignInOption[]
+  /** The one that is the mailbox itself, when there is exactly one: no need to ask. */
+  auto: string | null
+}
+
 /** Where the page goes in the window, in CSS pixels of the renderer. */
 export interface MailWebBounds {
   x: number
@@ -268,6 +281,10 @@ export interface AtriumBridge {
   /** Takes the page out of the window; it stays in memory. */
   mailWebHide(): void
   mailWebAction(id: string, action: 'reload' | 'home' | 'back'): void
+  /** The logins in 1Password that fit the page of a mailbox. Rejects with a readable reason. */
+  mailWebLogins(id: string, address: string): Promise<SignInChoices>
+  /** Signs in on the page with one of them, through the 1Password app. */
+  mailWebSignIn(id: string, ref: string): Promise<'done' | 'partly' | 'stuck'>
   /** Opens one message in the page of a mailbox, as soon as that is shown. */
   mailWebOpen(id: string, key: string): void
   /** Looks for new mail in all web mailboxes now. */
@@ -325,6 +342,8 @@ export const IPC = {
   mailWebShow: 'atrium:mail-web-show',
   mailWebHide: 'atrium:mail-web-hide',
   mailWebAction: 'atrium:mail-web-action',
+  mailWebLogins: 'atrium:mail-web-logins',
+  mailWebSignIn: 'atrium:mail-web-sign-in',
   mailWebSignOut: 'atrium:mail-web-sign-out',
   mailWebRun: 'atrium:mail-web-run',
   mailWebState: 'atrium:mail-web-state',

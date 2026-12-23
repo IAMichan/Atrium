@@ -525,22 +525,43 @@
   height: 11px;
 }
 
-/* The first letter of one of several accounts of a network. */
+/* The photo or first letter of one of several accounts of a network. */
 .rail-account {
   position: absolute;
+  right: 3px;
   bottom: 3px;
-  left: 3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
   border: 2px solid var(--rail);
   border-radius: 8px;
   background: var(--text);
   color: #fff;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
-  line-height: 11px;
-  text-align: center;
+  line-height: 1;
+}
+
+.rail-account.photo {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rail);
+}
+
+.rail-account img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The account has the corner on the right, so the warning takes the other one. */
+.rail-account ~ .rail-warn {
+  right: auto;
+  left: 6px;
 }
 
 .rail-tip {

@@ -1,18 +1,20 @@
-import { StatsPage } from './stats/StatsPage'
 import { useEffect } from 'react'
 import { useActiveConversation } from '@/hooks/useConversations'
+import { later } from '@/lib/later'
 import { usePhone } from '@/hooks/useNarrow'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { AddAccount } from './AddAccount'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
-import { MailPage } from './mail/MailPage'
-import { MoveAccounts } from './MoveAccounts'
 import { OnComputerOnly } from './OnComputerOnly'
 import { Rail } from './Rail'
-import { Settings } from './Settings'
-import { StatusPage } from './Status'
+
+const Settings = later(() => import('./Settings').then((m) => m.Settings))
+const AddAccount = later(() => import('./AddAccount').then((m) => m.AddAccount))
+const MoveAccounts = later(() => import('./MoveAccounts').then((m) => m.MoveAccounts))
+const StatusPage = later(() => import('./Status').then((m) => m.StatusPage))
+const StatsPage = later(() => import('./stats/StatsPage').then((m) => m.StatsPage))
+const MailPage = later(() => import('./mail/MailPage').then((m) => m.MailPage))
 
 /** The drag area at the top of the window. A window that shows one chat names it here. */
 export function TitleBar() {

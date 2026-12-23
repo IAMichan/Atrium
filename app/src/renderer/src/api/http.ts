@@ -66,6 +66,9 @@ function withQuery(path: string, query?: Query): string {
   return qs ? `${path}?${qs}` : path
 }
 
+/** How much larger than its place a photo is asked for. */
+const SHARPER = 1.4
+
 /** Everything the UI needs from the core. */
 export type AtriumClient = ReturnType<typeof createHttpClient>
 
@@ -409,7 +412,8 @@ export function createHttpClient(
 
     /**
      * Turns a relative media URL into one a browser element can load. With a width in CSS pixels
-     * the core sends a cached thumbnail of a photo (never larger than the original); leave it out
+     * the core sends a cached thumbnail of a photo (never larger than the original), somewhat larger
+     * than the place it goes in: that keeps text and faces in a photo sharp. Leave it out
      * for the full size, which the viewer and downloads need.
      */
     mediaUrl: (url: string, width?: number): string =>
@@ -417,7 +421,9 @@ export function createHttpClient(
         ? url
         : mediaPath(
             url,
-            width ? { w: String(Math.ceil(width * (window.devicePixelRatio || 1))) } : undefined,
+            width
+              ? { w: String(Math.ceil(width * SHARPER * (window.devicePixelRatio || 1))) }
+              : undefined,
           ),
     openStream: (handlers: StreamHandlers): StreamHandle =>
       openReconnectingStream(

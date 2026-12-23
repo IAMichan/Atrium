@@ -16,6 +16,7 @@ import type {
 } from '@/api/types'
 import { shouldNotify } from '@/lib/chats'
 import { isQuiet } from '@/lib/prefs'
+import { loadLater } from '@/lib/later'
 import { playSound } from '@/lib/sound'
 import { applyEvent, applyEvents, indexById } from './reducers'
 import { conversationKeyOfChat } from './selectors'
@@ -48,6 +49,8 @@ let repeatsUntil = 0
 const REPEAT_MS = 2000
 
 const CHAT_PAGE = 200
+/** The older chats, that nobody is waiting for: fewer and larger requests, each still under a frame. */
+const OLDER_PAGE = 500
 /** What the first screen needs; the rest of the first load fills in around it. */
 const FIRST_SCREEN = 100
 /** Enough to fill the inbox at once; the rest follows without holding up the window. */
@@ -80,7 +83,7 @@ async function fetchOtherChats(client: AtriumClient, rest: ChatSnapshot['rest'])
   for (const { filter, cursor } of rest) {
     let next = cursor
     do {
-      const result = await client.chats({ filter, cursor: next, limit: CHAT_PAGE })
+      const result = await client.chats({ filter, cursor: next, limit: OLDER_PAGE })
       chats.push(...result.chats)
       next = result.next_cursor === next ? undefined : result.next_cursor
     } while (next)
@@ -147,6 +150,11 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       loadError: null,
     }))
     set((s) => applyEvents(s, duringLoad))
+    // The first picture with chats in it; scripts/startup.mjs measures up to here.
+    requestAnimationFrame(() => {
+      performance.mark('atrium:list')
+      loadLater()
+    })
     const openWanted = (): void => {
       const { activeKey, soloKey, timelines } = get()
       const key = activeKey ?? soloKey
@@ -237,7 +245,9 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       bridge.onCoreStatus(onCoreStatus)
       try {
-        await adopt(await bridge.getConnection())
+        const connection = await bridge.getConnection()
+        // The status above can have said it first: a second session would load everything again.
+        if (connection.token !== sessionToken) await adopt(connection)
       } catch (error) {
         set({
           coreStatus: 'failed',

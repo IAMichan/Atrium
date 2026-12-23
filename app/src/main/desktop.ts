@@ -94,8 +94,8 @@ export class DesktopSettingsStore {
     return this.settings.proxy
   }
 
-  /** Reads the file and applies it. A setting that cannot be applied is skipped, not fatal. */
-  async start(): Promise<void> {
+  /** Reads the file, and sets the proxy that the core and the network stack start with. */
+  async load(): Promise<void> {
     const raw = await readJson(this.file)
     const { proxyEnc, ...stored } = parseSettings(raw, isBeta(app.getVersion()))
     // Remembered now: after an update to a stable version the version no longer tells.
@@ -116,7 +116,12 @@ export class DesktopSettingsStore {
 
     this.hooks.setCoreEnv(proxyEnv(proxy))
     await setActiveProxy(proxy).catch(() => undefined)
-    this.hooks.setTray(this.settings.tray)
+  }
+
+  /** Applies the rest after `load`. A setting that cannot be applied is skipped, not fatal. */
+  async apply(): Promise<void> {
+    // Off is how it starts, and turning it off would show a window that is still loading.
+    if (this.settings.tray) this.hooks.setTray(true)
     this.hooks.setBetaUpdates(this.settings.betaUpdates)
     this.hooks.setAutoUpdate(this.settings.autoUpdate)
     try {

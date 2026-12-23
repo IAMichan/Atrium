@@ -147,7 +147,8 @@ func TestQueryPlans(t *testing.T) {
 	}
 
 	// A full scan of one of these tables is the regression. Scans of tiny helper tables, json_each
-	// and the full-text table are fine.
+	// and the full-text table are fine, and so is "named": part of a name can only be found by
+	// reading every identity, which those searches do once.
 	bad := regexp.MustCompile(`(?m)\bSCAN (messages|m|chats|c|contacts|identities|i|o)( AS \w+)?\s*$`)
 	badIdx := regexp.MustCompile(`(?m)\bSCAN (messages|m|chats|c)( AS \w+)? USING (COVERING )?INDEX (\w+)`)
 	// Walking the newest rows along an index is how big searches stay fast; they stop at the limit.

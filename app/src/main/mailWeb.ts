@@ -6,9 +6,13 @@ import type {
   MailWebRecent,
   MailWebSettings,
   MailWebState,
+  SignInChoices,
 } from '../shared/ipc'
 import { MailJob, type JobPage } from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
+import { signIn, type SignInResult } from './mailWebSignIn'
+import { OnePassword } from './onePassword'
+import { choicesFor, isRef, sameSite } from './util/passwordFill'
 import {
   clearMailSession,
   guardHelper,
@@ -35,7 +39,14 @@ import {
   type PageFacts,
   type RawRow,
 } from './util/mailWebRead'
-import { isAdvertisement, messageUrl, signInUrl, viewBounds } from './util/mailWebUrls'
+import {
+  isAdvertisement,
+  isHttps,
+  messageUrl,
+  onProvider,
+  signInUrl,
+  viewBounds,
+} from './util/mailWebUrls'
 
 /** How often to look at a page: while it opens, on the screen, and awake but out of sight. */
 const LOOK_MS = { loading: 600, visible: 4000, hidden: 20_000 }
@@ -179,6 +190,44 @@ export class MailWeb {
       this.takeOut(page)
     }
     this.makeRoom()
+  }
+
+  private readonly passwords = new OnePassword()
+  private signingIn = false
+
+  /** The logins in 1Password that fit the page that is open now. */
+  async logins(id: unknown, address: unknown): Promise<SignInChoices> {
+    const page = this.openPage(id)
+    return choicesFor(
+      await this.passwords.logins(),
+      page.page.url,
+      typeof address === 'string' ? address.slice(0, 320) : '',
+    )
+  }
+
+  /** Signs in with one of them. Only on the page in front of the person, and one at a time. */
+  async signInWith(id: unknown, ref: unknown): Promise<SignInResult> {
+    const page = this.openPage(id)
+    if (!isRef(ref)) throw new Error('That is not a login of 1Password.')
+    if (this.signingIn) throw new Error('Atrium is already signing in.')
+    this.signingIn = true
+    try {
+      const secrets = await this.passwords.secrets(ref)
+      if (!secrets.urls.some((u) => sameSite(page.page.url, u)))
+        throw new Error('This login in 1Password is not for this page.')
+      return await signIn(page.page.contents, secrets, () => onProvider(page.box, page.page.url))
+    } finally {
+      this.signingIn = false
+    }
+  }
+
+  private openPage(id: unknown): Awake {
+    const box = isMailId(id) ? this.boxes.get(id) : undefined
+    const page = box && this.awake.get(box.id)
+    if (!page || !page.page.alive || this.visible?.id !== page.box.id)
+      throw new Error('Open the mailbox first.')
+    if (!isHttps(page.page.url)) throw new Error('This page is not secure, so nothing is typed.')
+    return page
   }
 
   action(id: unknown, action: unknown): void {
