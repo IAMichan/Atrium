@@ -39,6 +39,15 @@ extraResources:
     to: resources
     filter:
       - '*.png'
+  # Makes speech recognition fast (src/main/speech). Not there for Macs with Intel, which use
+  # WebAssembly. Without the files for graphics cards and a second copy of the Mac library.
+  - from: node_modules/onnxruntime-node/bin/napi-v6/${platform}/${arch}
+    to: onnxruntime
+    filter:
+      - '**/*'
+      - '!dxcompiler.dll'
+      - '!dxil.dll'
+      - '!libonnxruntime.*.*.*.dylib'
 
 # Atrium can open mailto: links: the menu entry on Linux and the Info.plist on macOS say so. It does
 # not make itself the default; a person chooses that in Settings.
