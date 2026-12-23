@@ -18,12 +18,15 @@ import type {
   Reminder,
   StreamEvent,
 } from '@/api/types'
+import type { MailRule, MailTemplate, NewMailRule } from '@/api/mail'
 import type { InboxTab } from '@/lib/merge'
 import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
+import type { MailActions, MailState } from './mail'
 import type { DataState } from './reducers'
 
 export type CoreUiStatus = 'connecting' | 'ready' | 'restarting' | 'failed'
-export type View = 'inbox' | 'status' | 'stats' | 'add-account' | 'move-accounts' | 'settings'
+export type View =
+  'inbox' | 'mail' | 'status' | 'stats' | 'add-account' | 'move-accounts' | 'settings'
 export type SettingsSection =
   | 'accounts'
   | 'sync'
@@ -92,6 +95,20 @@ export type DialogState =
   | { type: 'reminders' }
   | { type: 'spaces'; accountId: string }
   | { type: 'summary'; key: string }
+  /** With `ask` it is an AI agent that wants this mailbox. */
+  | { type: 'mail-add'; ask?: AgentRequest }
+  | { type: 'mail-edit'; id: string }
+  | {
+      type: 'mail-when'
+      title: string
+      sub?: string
+      action: string
+      at?: number
+      run: (at: number) => Promise<void> | void
+    }
+  | { type: 'mail-rule'; rule: MailRule | NewMailRule }
+  | { type: 'mail-template'; start: Partial<MailTemplate> }
+  | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {
       type: 'confirm'
       title: string
@@ -165,6 +182,7 @@ export interface UiState {
   agentRequests: AgentRequest[]
   /** The request whose sign-in page is open. */
   agentLogin: AgentRequest | null
+  mail: MailState
   prefs: Prefs
 }
 
@@ -309,8 +327,8 @@ export interface Actions {
     request: AgentRequest,
     status: 'accepted' | 'done' | 'declined',
     accountId?: string,
-  ): Promise<void>
+  ): Promise<AgentRequest>
   endAgentLogin(request: AgentRequest): void
 }
 
-export type AppState = DataState & UiState & Actions
+export type AppState = DataState & UiState & Actions & MailActions

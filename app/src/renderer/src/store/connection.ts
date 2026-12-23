@@ -43,6 +43,10 @@ let queue: StreamEvent[] = []
 let queuedIds = new Set<string>()
 let flushScheduled = false
 
+/** Until when events can be old ones, repeated after the connection was lost. */
+let repeatsUntil = 0
+const REPEAT_MS = 2000
+
 const CHAT_PAGE = 200
 /** What the first screen needs; the rest of the first load fills in around it. */
 const FIRST_SCREEN = 100
@@ -183,6 +187,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         get().handleEvent(event)
       },
       onStatus: (status) => {
+        if (status === 'open' && initialLoadStarted) repeatsUntil = Date.now() + REPEAT_MS
         set({ streamOpen: status === 'open' })
         if (status === 'connecting' || initialLoadStarted) return
         initialLoadStarted = true
@@ -249,7 +254,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     async loadAll() {
       const client = getClient()
       loadsInFlight += 1
-      if (!get().soloKey) void get().loadAgentRequests()
+      if (!get().soloKey) {
+        void get().loadAgentRequests()
+        void get().loadMail()
+      }
       try {
         if (!get().loaded) {
           await firstLoad(client)
@@ -317,6 +325,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       if (event.type === 'source.changed') {
         // Everything on screen came from somewhere else. Unsent text goes out or is kept first.
         location.reload()
+        return
+      }
+      if (event.type.startsWith('mail.')) {
+        state.mailEvent(event, Date.now() < repeatsUntil)
         return
       }
       if (event.type === 'agent.request') {

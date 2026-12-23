@@ -1,0 +1,889 @@
+// Tests the web mailboxes in the real app against pages that imitate Outlook on the web and Gmail
+// (scripts/fixtures). Every host name is mapped to a server on this computer, so nothing reaches a
+// provider and the app needs no switch to test it. Needs a build (npm run build), the core
+// (make core) and openssl. Exit code 1 on any failure.
+//   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
+//   ATRIUM_ONLY=pages,lists,gmail,send,silent,refuse,lost,memory to run a part
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { openDisplay } from './fixtures/display.mjs'
+import { startMailServer } from './fixtures/mail-server.mjs'
+
+const started = Date.now()
+const results = []
+const running = new Set()
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message)
+}
+const same = (got, want, what) =>
+  assert(
+    JSON.stringify(got) === JSON.stringify(want),
+    `${what}: ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`,
+  )
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..')
+const temp = mkdtempSync(join(tmpdir(), 'atrium-mail-'))
+
+// The built app with an empty page of its own: only the bridge, so the screens of Atrium do not
+// give the web mailboxes other orders in the middle of a test.
+const built = join(temp, 'out')
+for (const part of ['main', 'preload']) {
+  cpSync(join(appDir, process.env.ATRIUM_OUT ?? 'out', part), join(built, part), {
+    recursive: true,
+  })
+}
+mkdirSync(join(built, 'renderer'))
+writeFileSync(
+  join(built, 'renderer/index.html'),
+  '<!doctype html><title>Test</title><div id="root"><p>test</p></div><script src="test.js"></script>',
+)
+writeFileSync(
+  join(built, 'renderer/test.js'),
+  `window.states = {}
+window.mailtos = []
+window.atrium.onMailWebState((s) => { window.states[s.id] = s })
+window.atrium.onMailto((url) => window.mailtos.push(url))`,
+)
+process.env.ATRIUM_OUT = relative(appDir, built)
+const { launch } = await import('./drive.mjs')
+
+const HOME = {
+  outlook: 'https://outlook.office.com/mail/',
+  'outlook-live': 'https://outlook.live.com/mail/',
+  'gmail-web': 'https://mail.google.com/mail/',
+}
+const box = (id, provider = 'outlook', more = {}) => ({
+  ...{ id, name: `Box ${id}`, provider, url: HOME[provider], session: id },
+  ...more,
+})
+const BOUNDS = { x: 100, y: 50, width: 900, height: 600 }
+
+/** Chromium keeps its sandbox when the system lets it; a plain checkout on Ubuntu may not. */
+function sandboxArgs() {
+  if (process.platform !== 'linux') return []
+  const read = (file) => {
+    try {
+      return readFileSync(file, 'utf8').trim()
+    } catch {
+      return ''
+    }
+  }
+  return read('/proc/sys/kernel/apparmor_restrict_unprivileged_userns') === '1'
+    ? ['--no-sandbox']
+    : []
+}
+
+/** Starts Atrium with an empty page: only its bridge, so its own screens do not interfere. */
+async function start(name, port, display, options) {
+  const server = await startMailServer(options)
+  const steps = []
+  const step = async (what, fn) => {
+    const from = Date.now()
+    let line
+    try {
+      const note = await fn()
+      line = `ok    ${name}: ${what}${note ? ` (${note})` : ''}`
+      results.push(true)
+    } catch (error) {
+      line = `FAIL  ${name}: ${what}: ${error instanceof Error ? error.message : error}`
+      results.push(false)
+    }
+    console.log(`${line} [${((Date.now() - from) / 1000).toFixed(1)} s]`)
+    steps.push(line)
+  }
+  // Links for the browser land in a file instead.
+  const bin = join(temp, `${name}-bin`)
+  const opened = join(temp, `${name}-opened`)
+  mkdirSync(bin)
+  writeFileSync(opened, '')
+  writeFileSync(join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> '${opened}'\n`)
+  chmodSync(join(bin, 'xdg-open'), 0o755)
+
+  const profile = join(temp, `${name}-profile`)
+  const env = { ...display.env, PATH: `${bin}:${process.env.PATH}` }
+  const args = [
+    ...display.args,
+    ...sandboxArgs(),
+    `--host-resolver-rules=MAP * 127.0.0.1:${server.port}, EXCLUDE 127.0.0.1`,
+    '--ignore-certificate-errors',
+  ]
+  const open = async (more = []) => {
+    const page = await launch({ port, profile, env, args: [...args, ...more], timeout: 40_000 })
+    running.add(page.pid)
+    void page.exited.then(() => running.delete(page.pid))
+    await page.waitFor('window.states', 20_000)
+    page.problems.length = 0
+    return Object.assign(page, helpers(page, port))
+  }
+  return { server, step, open, profile, opened: () => readFileSync(opened, 'utf8'), args, env }
+}
+
+/** All web pages of the app, also the hidden ones. */
+async function targets(port) {
+  const list = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json())
+  return list.filter((t) => /^https?:/.test(t.url) && !['iframe', 'worker'].includes(t.type))
+}
+
+async function inTarget(target, expression) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve
+    socket.onerror = reject
+  })
+  const answer = new Promise((resolve, reject) => {
+    socket.onmessage = ({ data }) => resolve(JSON.parse(data))
+    socket.onclose = () => reject(new Error('the page closed'))
+  })
+  socket.send(
+    JSON.stringify({
+      ...{ id: 1, method: 'Runtime.evaluate' },
+      params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+    }),
+  )
+  const { result } = await answer
+  socket.close()
+  if (result?.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description)
+  return result?.result?.value
+}
+
+function helpers(page, port) {
+  const call = (code) => page.evaluate(`window.atrium.${code}`)
+  const poll = async (ask, what, ms = 15_000) => {
+    const end = Date.now() + ms
+    let last
+    while (Date.now() < end) {
+      last = await ask().catch((error) => error.message)
+      if (last === true) return
+      await sleep(100)
+    }
+    throw new Error(`waited too long for ${what} (${JSON.stringify(last)})`)
+  }
+  const state = (id) => page.evaluate(`window.states[${JSON.stringify(id)}]`)
+  return {
+    poll,
+    state,
+    sync: (boxes, settings) =>
+      call(`mailWebSync(${JSON.stringify(boxes)}, ${JSON.stringify(settings)})`),
+    show: (id, bounds = BOUNDS) =>
+      call(`mailWebShow(${JSON.stringify(id)}, ${JSON.stringify(bounds)})`),
+    run: (mailbox_id, action, more = {}) =>
+      call(
+        `mailWebRun(${JSON.stringify({ id: `j${Math.random()}`, mailbox_id, action, ...more })})`,
+      ),
+    refused: async (promise, pattern) => {
+      const message = await promise.then(
+        (value) => `it gave ${JSON.stringify(value)}`,
+        (error) => String(error.message),
+      )
+      assert(pattern.test(message), `odd answer: ${message}`)
+    },
+    until: (id, status, unread) =>
+      poll(
+        async () => {
+          const now = await state(id)
+          return (now?.status === status && (unread === undefined || now.unread === unread)) || now
+        },
+        `${id} to be ${status} ${unread ?? ''}`,
+      ),
+    /** Signs in like a person: in the page that shows. */
+    signIn: async (who) => {
+      await poll(async () => {
+        const login = (await targets(port)).find((t) => /login\.|accounts\./.test(t.url))
+        if (!login) return 'no sign-in page'
+        await inTarget(
+          login,
+          `document.querySelector('[name=loginfmt]').value='${who}@example.com';document.querySelector('form').requestSubmit()`,
+        )
+        return true
+      }, 'the sign-in page')
+    },
+  }
+}
+
+// How the pages behave for a person: signing in, unread, windows, safety, zoom, signing out.
+async function testPages(display) {
+  const port = 9351
+  const app = await start('pages', port, display, {
+    anna: { lang: 'nl' },
+    bert: { lang: 'de', bare: true },
+    gina: { lang: 'nl', count: 12 },
+  })
+  const { server, step } = app
+  let page = await app.open(['mailto:first@example.com?subject=Hi'])
+  const boxes = [
+    box('anna'),
+    box('bert', 'outlook-live'),
+    box('gina', 'gmail-web'),
+    box('info', 'outlook', { url: `${HOME.outlook}info@example.com/`, session: 'anna' }),
+  ]
+  const settings = { awake: 2, checkMinutes: 0 }
+  /** The page on the screen, once it shows mail. */
+  const visibleTarget = async () => {
+    let found
+    await page.poll(async () => {
+      found = (await targets(port)).find((t) => /outlook\.office/.test(t.url))
+      return found ? inTarget(found, `!!document.querySelector('[role=treeitem]')`) : 'no page'
+    }, 'the page of Outlook')
+    return found
+  }
+  try {
+    await step('a mailto: link from the first start arrives', async () => {
+      await page.waitFor('window.mailtos.length === 1')
+      same(await page.evaluate('window.mailtos'), ['mailto:first@example.com?subject=Hi'], 'links')
+    })
+    await step('a mailto: link from a second start arrives', async () => {
+      const electron = createRequire(import.meta.url)('electron')
+      spawnSync(
+        electron,
+        [
+          join(built, 'main/index.js'),
+          `--user-data-dir=${app.profile}`,
+          ...app.args,
+          'mailto:second@example.com',
+        ],
+        { env: { ...process.env, ...app.env, ELECTRON_RENDERER_URL: '' }, timeout: 15_000 },
+      )
+      await page.waitFor(`window.mailtos[1] === 'mailto:second@example.com'`)
+    })
+    await step('wrong arguments are refused', async () => {
+      const bad = [
+        [[box('../x')], settings],
+        [[box('a', 'outlook', { url: 'https://evil.example.com/' })], settings],
+        [[box('a', 'owa', { url: 'http://mail.example.com/' })], settings],
+        [[box('a'), box('a')], settings],
+        [[box('a')], { awake: 0, checkMinutes: 5 }],
+        ['x', settings],
+      ]
+      for (const [list, s] of bad) await page.refused(page.sync(list, s), /Invalid mailboxes/)
+    })
+    await step('nothing is made before it is needed', async () => {
+      await page.sync(boxes, settings)
+      await sleep(500)
+      same((await targets(port)).length, 0, 'pages')
+      same(await page.state('anna'), { id: 'anna', status: 'asleep', unread: null }, 'state')
+    })
+    await step('a new mailbox shows the sign-in page, then its unread mail (Dutch)', async () => {
+      await page.show('anna')
+      await page.until('anna', 'signed_out')
+      await page.signIn('anna')
+      await page.until('anna', 'ready', 3)
+    })
+    await step('unread follows the page', async () => {
+      server.user('anna').inbox[5].unread = true
+      await page.until('anna', 'ready', 4)
+    })
+    await step('outlook.com without folder names works (German)', async () => {
+      await page.show('bert')
+      await page.signIn('bert')
+      await page.until('bert', 'ready', 3)
+    })
+    await step('Gmail works, and the least recently used page went', async () => {
+      await page.show('gina')
+      await page.signIn('gina')
+      await page.until('gina', 'ready', 3)
+      same((await page.state('anna')).status, 'asleep', 'anna')
+      same((await targets(port)).length, 2, 'pages')
+    })
+    await step('a shared mailbox uses the sign-in of the other', async () => {
+      await page.show('info')
+      await page.until('info', 'ready', 4)
+    })
+    await step('the page has no bridge, no Node and no rights', async () => {
+      const found = await inTarget(
+        await visibleTarget(),
+        `(async () => ({
+          atrium: typeof window.atrium, require: typeof require, process: typeof process,
+          script: typeof globalThis.atriumMail,
+          agent: /electron|atrium/i.test(navigator.userAgent),
+          notify: await Notification.requestPermission(),
+          place: (await navigator.permissions.query({ name: 'geolocation' })).state,
+          paste: await navigator.clipboard.readText().then(() => 'read', () => 'refused'),
+          camera: await (navigator.mediaDevices?.getUserMedia({ audio: true }) ?? Promise.reject()).then(() => 'open', () => 'refused'),
+        }))()`,
+      )
+      same(
+        found,
+        {
+          ...{ atrium: 'undefined', require: 'undefined', process: 'undefined' },
+          ...{ script: 'undefined', agent: false, notify: 'denied', place: 'denied' },
+          ...{ paste: 'refused', camera: 'refused' },
+        },
+        'the page has',
+      )
+    })
+    await step('a page cannot leave https', async () => {
+      const before = (await visibleTarget()).url
+      await inTarget(await visibleTarget(), `void (location.href = 'http://plain.example.com/')`)
+      await sleep(500)
+      same((await visibleTarget()).url, before, 'address')
+      await inTarget(await visibleTarget(), `void (location.href = '/fixture/to-http')`)
+      await sleep(500)
+      assert(!(await targets(port)).some((t) => t.url.startsWith('http:')), 'it went to http')
+      await page.evaluate(`window.atrium.mailWebAction('info', 'home')`)
+      await page.until('info', 'ready')
+    })
+    await step('links go to the browser, windows of the provider share the sign-in', async () => {
+      await inTarget(
+        await visibleTarget(),
+        `window.open('https://news.example.com/a?b=c'); window.open('file:///etc/passwd'); window.open('/mail/sentitems', '_blank', 'width=500,height=400'); 0`,
+      )
+      const child = async () => (await targets(port)).find((t) => t.url.endsWith('/mail/sentitems'))
+      await page.poll(async () => !!(await child()), 'the window')
+      await page.poll(async () => /news/.test(app.opened()), 'the browser')
+      same(app.opened().trim(), 'https://news.example.com/a?b=c', 'opened')
+      same(
+        await inTarget(
+          await child(),
+          `document.cookie.includes('who=anna') + typeof window.atrium`,
+        ),
+        'trueundefined',
+        'the window',
+      )
+      await inTarget(await child(), 'window.close()').catch(() => undefined)
+      await page.poll(async () => !(await child()), 'the window to close')
+    })
+    await step('the place follows the zoom of the window', async () => {
+      const size = async () => inTarget(await visibleTarget(), '[innerWidth, innerHeight]')
+      same(await size(), [900, 600], 'size')
+      await page.evaluate('window.atrium.setZoom(0.8)')
+      await page.show('info')
+      await page.poll(async () => String(await size()) === '720,480', 'the new size')
+      await page.evaluate('window.atrium.setZoom(1)')
+    })
+    await step('a job does not touch the page on the screen', async () => {
+      await page.show('anna')
+      await page.until('anna', 'ready')
+      await inTarget(await visibleTarget(), 'void (window.mine = 1)')
+      const { messages } = await page.run('anna', 'list', { limit: 2 })
+      same(messages.length, 2, 'messages')
+      const pages = (await targets(port)).filter((t) => /outlook\.office/.test(t.url))
+      const mine = await Promise.all(pages.map((t) => inTarget(t, 'window.mine ?? 0')))
+      same(mine.sort(), [0, 0, 1].slice(-pages.length), 'pages of anna')
+    })
+    await step('the window loads again: the page goes and the states come back', async () => {
+      await page.send('Page.reload')
+      await page.waitFor('window.states && !window.states.anna')
+      await page.sync(boxes, settings)
+      await page.until('anna', 'ready')
+    })
+    await step('people stay signed in after a restart', async () => {
+      await sleep(500)
+      await page.close()
+      page = await app.open()
+      await page.sync(boxes, settings)
+      await page.show('anna')
+      await page.until('anna', 'ready')
+    })
+    await step('signing out forgets the sign-in, also of the shared mailbox', async () => {
+      await page.evaluate(`window.atrium.mailWebSignOut('anna')`)
+      await page.until('anna', 'signed_out')
+      await page.until('info', 'signed_out')
+      await page.refused(page.run('info', 'list'), /signed out of Box info/)
+      await page.signIn('anna')
+      await page.until('anna', 'ready')
+      await page.until('info', 'asleep')
+    })
+    await step('a removed mailbox loses its sign-in, unless another one uses it', async () => {
+      await page.evaluate('window.atrium.mailWebHide()')
+      await page.sync(
+        boxes.filter((b) => b.id !== 'anna'),
+        settings,
+      )
+      await page.show('info')
+      await page.until('info', 'ready')
+      await page.sync(
+        boxes.filter((b) => !['anna', 'info'].includes(b.id)),
+        settings,
+      )
+      await page.sync(boxes, settings)
+      await page.show('info')
+      await page.until('info', 'signed_out')
+      await page.show('gina')
+      await page.until('gina', 'ready')
+    })
+    await step('a sync while a page opens does not stop it', async () => {
+      await page.evaluate(
+        `(() => {
+          const [boxes, settings] = ${JSON.stringify([boxes.map((b) => ({ ...b, name: 'New name' })), settings])}
+          window.atrium.mailWebHide()
+          void window.atrium.mailWebSync(boxes, settings)
+          window.atrium.mailWebShow('bert', ${JSON.stringify(BOUNDS)})
+          return window.atrium.mailWebSync(boxes, settings)
+        })()`,
+      )
+      await page.until('bert', 'ready')
+      await page.poll(async () => (await targets(port)).some((t) => /live/.test(t.url)), 'bert')
+    })
+    await step('a mailbox that was removed while Atrium was closed leaves nothing', async () => {
+      const folder = join(app.profile, 'Partitions')
+      assert(readdirSync(folder).includes('mail-gina'), 'no folder of gina')
+      await page.close()
+      page = await app.open()
+      await page.sync([], settings)
+      assert(readdirSync(folder).includes('mail-gina'), 'an empty list removed a sign-in')
+      await page.sync(
+        boxes.filter((b) => b.id !== 'gina'),
+        settings,
+      )
+      assert(!readdirSync(folder).includes('mail-gina'), 'the folder is still there')
+    })
+    await step(
+      'without a connection the page makes place for a message, and comes back',
+      async () => {
+        await page.show('bert')
+        await page.until('bert', 'ready')
+        server.block(true)
+        await page.evaluate(`window.atrium.mailWebAction('bert', 'home')`)
+        await page.until('bert', 'failed')
+        same((await targets(port)).length, 0, 'pages')
+        await page.refused(page.run('bert', 'list'), /could not be opened. Check your internet/)
+        server.block(false)
+        await page.evaluate(`window.atrium.mailWebAction('bert', 'reload')`)
+        await page.until('bert', 'ready')
+      },
+    )
+  } finally {
+    await page.close()
+    server.stop()
+  }
+}
+
+const mail = (n, more = {}) => ({
+  mail: {
+    ...{ to: [{ email: 'jan@example.com' }], cc: [], bcc: [], subject: `Plan & <b> ${n}` },
+    ...{ text: 'Hello Jan,\n\nIs 5 < 6?\n  Yes & no.\n', files: null, ...more },
+  },
+})
+const asWritten = (body) =>
+  assert(
+    /^Hello Jan,\n+Is 5 < 6\?\n+\s*Yes & no\.\n+Kind regards, Me$/.test(body.trim()),
+    `odd text: ${JSON.stringify(body)}`,
+  )
+
+/** A part that does jobs: signs in as each user, then looks at none of them. */
+const jobPart = (name, port, users, more, test) => async (display) => {
+  const app = await start(name, port, display, users)
+  const page = await app.open()
+  try {
+    const boxes = Object.keys(users).map((id) => box(id, id === 'gmail' ? 'gmail-web' : 'outlook'))
+    await page.sync([...boxes, ...more], { awake: 1, checkMinutes: 0 })
+    for (const { id } of boxes) {
+      await page.show(id)
+      await page.signIn(id)
+      await page.until(id, 'ready')
+    }
+    await page.evaluate('window.atrium.mailWebHide()')
+    await test({ ...app, page, last: () => app.server.sends.at(-1) })
+  } finally {
+    await page.close()
+    app.server.stop()
+  }
+}
+
+const team = (session) =>
+  box('team', 'outlook', { url: `${HOME.outlook}team@example.com/`, session })
+
+const testLists = jobPart(
+  'lists',
+  9352,
+  { en: { lang: 'en' }, nl: { lang: 'nl', menuOnly: true }, de: { lang: 'de', hover: true } },
+  [box('nobody')],
+  async ({ page, server, step }) => {
+    for (const who of ['en', 'nl', 'de']) {
+      await step(`${who}: list, also below what the page draws`, async () => {
+        const { messages } = await page.run(who, 'list', { limit: 30 })
+        same(
+          messages.map((m) => m.key),
+          server
+            .user(who)
+            .inbox.slice(0, 30)
+            .map((m) => m.key),
+          'keys',
+        )
+        same(
+          messages[0],
+          {
+            key: server.user(who).inbox[0].key,
+            from: 'Sender 0 <sender0@example.com>',
+            subject: `Subject 0 of ${who}`,
+            snippet: 'First words of mail 0',
+            date_text: 'Tue 12/22/2026 10:33',
+            unread: true,
+          },
+          'message',
+        )
+        same(messages.filter((m) => m.unread).length, 3, 'unread')
+      })
+      await step(`${who}: read, mark, archive and trash the right mail`, async () => {
+        const inbox = server.user(who).inbox
+        const [first, , , , , , , , , , , , , , , , , , , , far] = inbox.map((m) => m.key)
+        const read = await page.run(who, 'read', { key: far })
+        same(
+          read,
+          {
+            subject: `Subject 20 of ${who}`,
+            from: 'Sender 20 <sender20@example.com>',
+            date_text: 'Tue 12/22/2026 10:33',
+            text: `Hello,\n\nThis is the text of mail 20 for ${who}.`,
+          },
+          'mail',
+        )
+        await page.run(who, 'seen', { key: first })
+        assert(!inbox[0].unread, 'still unread')
+        await page.run(who, 'unread', { key: far })
+        same(
+          inbox.filter((m) => m.unread).map((m) => m.subject.split(' ')[1]),
+          ['1', '2', '20'],
+          'unread',
+        )
+        await page.run(who, 'archive', { key: inbox[4].key })
+        await page.run(who, 'trash', { key: far })
+        same(inbox.length, 38, 'left')
+        same(
+          server.user(who).archive.map((m) => m.subject),
+          [`Subject 4 of ${who}`],
+          'archive',
+        )
+        same(
+          server.user(who).trash.map((m) => m.subject),
+          [`Subject 20 of ${who}`],
+          'trash',
+        )
+        await page.refused(page.run(who, 'trash', { key: far }), /not in Box .* any more/)
+      })
+    }
+    await step('search gives only new results', async () => {
+      const { messages } = await page.run('en', 'search', { text: 'mail 3', limit: 50 })
+      same(messages.length, 11, 'results')
+      same((await page.run('en', 'search', { text: 'no such words' })).messages, [], 'nothing')
+      await page.run('en', 'read', { key: messages[4].key })
+    })
+    await step('wrong jobs and a mailbox without a sign-in are refused', async () => {
+      await page.refused(page.run('nobody', 'list'), /signed out of Box nobody/)
+      await page.refused(page.run('en', 'explode'), /cannot do this/)
+      await page.refused(page.run('gone', 'list'), /not in Atrium any more/)
+      const two = mail(12, { to: [{ email: 'a@example.com,b@example.com' }] })
+      await page.refused(page.run('en', 'send', two), /cannot do this/)
+      const file = mail(13, { files: [{ name: 'a' }] })
+      await page.refused(page.run('en', 'send', file), /cannot do this/)
+    })
+  },
+)
+
+const testGmail = jobPart(
+  'gmail',
+  9354,
+  { gmail: { lang: 'nl', count: 12 } },
+  [],
+  async ({ page, server, step, last }) => {
+    await step('Gmail: list, search, read, mark, archive, trash, send and draft', async () => {
+      const { inbox, archive, trash, drafts } = server.user('gmail')
+      const { messages } = await page.run('gmail', 'list', { limit: 10 })
+      same(
+        messages[1],
+        {
+          ...{ key: inbox[1].key, from: 'Sender 1 <sender1@example.com>' },
+          ...{ subject: 'Subject 1 of gmail', snippet: 'First words of mail 1' },
+          ...{ date_text: '22 dec 2026, 10:33', unread: true },
+        },
+        'message',
+      )
+      same(messages.length, 10, 'messages')
+      const found = await page.run('gmail', 'search', { text: 'Subject 11' })
+      same(
+        found.messages.map((m) => m.subject),
+        ['Subject 11 of gmail'],
+        'results',
+      )
+      const read = await page.run('gmail', 'read', { key: inbox[6].key })
+      same(
+        [read.subject, read.from, read.text.split('\n').at(-1)],
+        [
+          'Subject 6 of gmail',
+          'Sender 6 <sender6@example.com>',
+          'This is the text of mail 6 for gmail.',
+        ],
+        'mail',
+      )
+      await page.run('gmail', 'seen', { key: inbox[0].key })
+      assert(!inbox[0].unread, 'still unread')
+      await page.run('gmail', 'unread', { key: inbox[7].key })
+      assert(inbox[7].unread, 'still read')
+      await page.run('gmail', 'archive', { key: inbox[3].key })
+      await page.run('gmail', 'trash', { key: inbox[3].key })
+      same([archive.length, trash.length, inbox.length], [1, 1, 10], 'moved')
+      const people = { cc: [{ email: 'c@example.com' }] }
+      await page.run('gmail', 'send', mail(10, people))
+      same([last().subject, last().cc], ['Plan & <b> 10', ['c@example.com']], 'sent')
+      const sent = server.sends.length
+      await page.run('gmail', 'draft', mail(11))
+      assert(
+        drafts.some((d) => d.subject === 'Plan & <b> 11'),
+        'no draft',
+      )
+      same(server.sends.length, sent, 'sent')
+    })
+  },
+)
+
+const testSend = jobPart(
+  'send',
+  9355,
+  { en: {}, nocc: { cc: 'never' }, from: { from: 'me' } },
+  [team('en'), { ...team('from'), id: 'wrong' }],
+  async ({ page, server, step, last }) => {
+    await step('send, with Cc and Bcc, exactly once', async () => {
+      const more = mail(1, { cc: [{ email: 'c@example.com' }], bcc: [{ email: 'b@example.com' }] })
+      const job = JSON.stringify({ id: 'same', mailbox_id: 'en', action: 'send', ...more })
+      const answers = await page.evaluate(
+        `Promise.all([window.atrium.mailWebRun(${job}), window.atrium.mailWebRun(${job})])`,
+      )
+      same(answers, [{ done: true }, { done: true }], 'answers')
+      same(server.sends.length, 1, 'sent')
+      const { to, cc, bcc, subject, body } = last()
+      same(
+        { to, cc, bcc },
+        { to: ['jan@example.com'], cc: ['c@example.com'], bcc: ['b@example.com'] },
+        'people',
+      )
+      same(subject, 'Plan & <b> 1', 'subject')
+      asWritten(body)
+    })
+    await step('nothing goes out with a recipient missing or from the wrong address', async () => {
+      const before = server.sends.length
+      const cc = mail(6, { cc: [{ email: 'c@example.com' }] })
+      await page.refused(page.run('nocc', 'send', cc), /did not take Cc as asked. Nothing was sent/)
+      await page.refused(
+        page.run('wrong', 'send', mail(6)),
+        /does not show that this mail goes out from/,
+      )
+      same(server.sends.length, before, 'sent')
+      await page.run('team', 'send', mail(7))
+      same(server.sends.length, before + 1, 'sent from team')
+    })
+    await step('a long text is typed into the page', async () => {
+      const text = Array.from({ length: 200 }, (_, i) => `Line ${i} of a long mail`).join('\n')
+      await page.run('en', 'send', mail(8, { text }))
+      assert(last().body.replace(/\n+/g, '\n').startsWith(text), 'the text is not the same')
+    })
+  },
+)
+
+const testSilent = jobPart(
+  'silent',
+  9356,
+  {
+    nl: { lang: 'nl', cc: 'typed', oneLine: true },
+    de: { lang: 'de', names: true, sent: 'silent' },
+  },
+  [],
+  async ({ page, server, step, last }) => {
+    await step('draft', async () => {
+      const before = server.sends.length
+      await page.run('nl', 'draft', mail(9))
+      assert(
+        server.user('nl').drafts.some((d) => d.subject === 'Plan & <b> 9'),
+        'no draft',
+      )
+      same(server.sends.length, before, 'sent')
+    })
+    await step('send where Cc must be typed and lines get lost (Dutch)', async () => {
+      await page.run(
+        'nl',
+        'send',
+        mail(2, { cc: [{ email: 'c@example.com' }, { email: 'd@example.com' }] }),
+      )
+      same(last().cc, ['c@example.com', 'd@example.com'], 'cc')
+      asWritten(last().body)
+    })
+    await step('a page that says nothing: the mail is looked up in Sent (German)', async () => {
+      await page.run('de', 'send', mail(3))
+      same(server.user('de').sent.length, 2, 'sent')
+    })
+  },
+)
+
+/** A page that does not send, and one that does but never shows it: neither may count as sent. */
+const testUnseen = (name, port, sent, tries) =>
+  jobPart(name, port, { [name]: { sent } }, [], async ({ page, server, step }) => {
+    await step('no "sent" when it was not seen, and no second try', async () => {
+      const answer = await page.run(name, 'send', mail(4))
+      same(answer?.maybeSent, true, 'maybeSent')
+      if (!/did not show that the mail was sent. Look in your sent mail/.test(answer.error))
+        throw new Error(`the answer was ${answer.error}`)
+      await sleep(1000)
+      same(server.sends.length, tries, 'tries')
+    })
+  })
+
+/** Memory of the app: what its processes do not share, plus their part of what they do. */
+function memory(pid) {
+  const rows = execFileSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/).map(Number))
+  const own = new Set([pid])
+  for (let size = 0; size !== own.size;) {
+    size = own.size
+    for (const [id, parent] of rows) if (own.has(parent)) own.add(id)
+  }
+  let total = 0
+  let renderers = 0
+  for (const id of own) {
+    try {
+      const pss = Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${id}/smaps_rollup`, 'utf8'))[1])
+      total += pss
+      if (readFileSync(`/proc/${id}/cmdline`, 'utf8').includes('--type=renderer')) renderers += 1
+    } catch {
+      // It ended in the meantime.
+    }
+  }
+  return { mb: Math.round(total / 1024), renderers }
+}
+
+// Ten mailboxes, of which two keep their page.
+async function testMemory(display) {
+  const ids = Array.from({ length: 10 }, (_, i) => `m${i}`)
+  const app = await start('memory', 9353, display, {
+    ...Object.fromEntries(ids.map((id) => [id, { megabytes: 80, count: 40 }])),
+  })
+  const { server, step } = app
+  const page = await app.open()
+  const boxes = ids.map((id) => box(id))
+  let most = 0
+  let watching = true
+  const watch = (async () => {
+    while (watching) {
+      most = Math.max(most, (await targets(9353).catch(() => [])).length)
+      await sleep(50)
+    }
+  })()
+  const measure = async () => {
+    await sleep(1500)
+    return process.platform === 'linux' ? memory(page.pid) : { mb: 0, renderers: 0 }
+  }
+  const text = ({ mb, renderers }) => `${mb} MB in all, ${renderers} page processes`
+  try {
+    const empty = await measure()
+    await step('ten mailboxes, two awake: never more than two pages', async () => {
+      await page.sync(boxes, { awake: 2, checkMinutes: 0 })
+      for (const id of ids) {
+        await page.show(id)
+        await page.signIn(id)
+        await page.until(id, 'ready', 3)
+      }
+      same(most, 2, 'most pages at once')
+      const now = await measure()
+      return `80 MB per page; without mailboxes ${text(empty)}; with ten ${text(now)}`
+    })
+    await step('going round again does not grow', async () => {
+      const before = await measure()
+      for (const id of ids) {
+        await page.show(id)
+        await page.until(id, 'ready', 3)
+      }
+      const after = await measure()
+      assert(after.mb < before.mb + 80, `${text(before)}, then ${text(after)}`)
+      same(most, 2, 'most pages at once')
+      return `${before.mb} MB, then ${after.mb} MB`
+    })
+    await step('sleeping mailboxes are checked one at a time in one extra page', async () => {
+      for (const id of ids) server.user(id).inbox[9].unread = true
+      await page.sync(boxes, { awake: 2, checkMinutes: 30 })
+      await page.poll(
+        async () => {
+          const left = await page.evaluate(
+            'Object.values(window.states).filter((s) => s.unread !== 4).map((s) => s.id)',
+          )
+          return left.length === 0 || left
+        },
+        'all to have 4 unread',
+        60_000,
+      )
+      await page.poll(async () => (await targets(9353)).length === 2, 'the extra page to go')
+      same(most, 3, 'most pages at once')
+      return text(await measure())
+    })
+    await step('for comparison: all ten awake', async () => {
+      await page.sync(boxes, { awake: 10, checkMinutes: 0 })
+      for (const id of ids) {
+        await page.show(id)
+        await page.until(id, 'ready', 4)
+      }
+      same((await targets(9353)).length, 10, 'pages')
+      const all = text(await measure())
+      await page.sync(boxes, { awake: 1, checkMinutes: 0 })
+      await page.poll(async () => (await targets(9353)).length === 1, 'nine pages to go')
+      return `${all}; back to one: ${text(await measure())}`
+    })
+  } finally {
+    watching = false
+    await watch
+    await page.close()
+    server.stop()
+  }
+}
+
+const display = await openDisplay()
+/** Leaves nothing running when the test is cut short. */
+const abort = async (why) => {
+  console.error(`FAIL  ${why}`)
+  for (const pid of running) {
+    try {
+      process.kill(pid)
+    } catch {
+      // It ended by itself.
+    }
+  }
+  await display.stop()
+  process.exit(1)
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => void abort('stopped'))
+const watchdog = setTimeout(() => void abort('the test took longer than six minutes'), 360_000)
+console.log(`on ${display.name}`)
+const only = process.env.ATRIUM_ONLY?.split(',')
+const parts = Object.entries({
+  ...{ memory: testMemory, silent: testSilent, send: testSend },
+  ...{ pages: testPages, lists: testLists, gmail: testGmail },
+  ...{ refuse: testUnseen('refuse', 9357, 'refuse', 0), lost: testUnseen('lost', 9358, 'lost', 1) },
+}).filter(([name]) => !only || only.includes(name))
+/** At the same time: most of the work is waiting for a page. */
+const LANES = 5
+try {
+  // Each part has an app, a profile and a server of its own.
+  const lane = async () => {
+    for (let next = parts.shift(); next; next = parts.shift()) {
+      const [name, run] = next
+      await run(display).catch((error) => {
+        results.push(false)
+        console.log(`FAIL  ${name}: ${error.stack}`)
+      })
+    }
+  }
+  await Promise.all(Array.from({ length: LANES }, lane))
+} finally {
+  clearTimeout(watchdog)
+  await display.stop()
+  rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+}
+const failed = results.filter((ok) => !ok).length
+const seconds = ((Date.now() - started) / 1000).toFixed(0)
+console.log(
+  failed
+    ? `${failed} of ${results.length} checks failed`
+    : `all ${results.length} checks passed in ${seconds} s`,
+)
+process.exit(failed ? 1 : 0)

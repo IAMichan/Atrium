@@ -1,0 +1,58 @@
+import type { CSSProperties } from 'react'
+import type { Mailbox } from '@/api/mail'
+import type { MailWebState } from '@shared/ipc'
+import { initials } from '@/lib/colors'
+import { boxColor } from '@/lib/mail'
+
+/** The letters of a mailbox on a tint of its colour, readable in light and dark. */
+export function BoxMark({ box, size = 24 }: { box: Mailbox; size?: number }) {
+  return (
+    <span
+      className="box-mark"
+      style={
+        {
+          '--account': boxColor(box),
+          width: size,
+          height: size,
+          fontSize: Math.round(size * 0.42),
+        } as CSSProperties
+      }
+      aria-hidden="true"
+    >
+      {initials(box.name) ?? '@'}
+    </span>
+  )
+}
+
+/** The name of a mailbox beside a mail, where mail of several mailboxes is together. */
+export function BoxTag({ box }: { box: Mailbox }) {
+  return (
+    <span
+      className="account-tag"
+      style={{ '--account': boxColor(box) } as CSSProperties}
+      title={box.email}
+    >
+      <bdi className="truncate">{box.name}</bdi>
+    </span>
+  )
+}
+
+/** What is wrong with a mailbox, or null when all is well. */
+export function boxProblem(box: Mailbox, web?: MailWebState): string | null {
+  if (box.state === 'needs_password') return 'Needs a new password'
+  if (box.state === 'offline') return 'Offline'
+  if (web?.status === 'signed_out') return 'Sign in again'
+  if (web?.status === 'failed') return 'The page did not open'
+  return null
+}
+
+export function boxStatus(box: Mailbox, web?: MailWebState): string {
+  const problem = boxProblem(box, web)
+  if (problem) return problem
+  if (box.kind === 'web') {
+    if (web?.status === 'loading') return 'Loading…'
+    if (web?.status === 'ready') return 'Signed in'
+    return 'In its own page'
+  }
+  return box.state === 'connecting' ? 'Connecting…' : 'Connected'
+}

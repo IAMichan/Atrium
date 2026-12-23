@@ -4,6 +4,7 @@ import {
   type AtriumBridge,
   type CoreStatus,
   type LoginWindowParams,
+  type MailWebState,
   type NotifyPayload,
   type ThemeMode,
   type UpdateState,
@@ -51,6 +52,20 @@ const bridge: AtriumBridge = {
   checkForUpdate: () => ipcRenderer.invoke(IPC.checkForUpdate),
   installUpdate: () => ipcRenderer.invoke(IPC.installUpdate),
   openUpdateDownload: () => ipcRenderer.invoke(IPC.openUpdateDownload),
+  mailWebSync: (boxes, settings) => ipcRenderer.invoke(IPC.mailWebSync, boxes, settings),
+  mailWebShow: (id, bounds) => ipcRenderer.send(IPC.mailWebShow, id, bounds),
+  mailWebHide: () => ipcRenderer.send(IPC.mailWebHide),
+  mailWebAction: (id, action) => ipcRenderer.send(IPC.mailWebAction, id, action),
+  mailWebSignOut: (id) => ipcRenderer.invoke(IPC.mailWebSignOut, id),
+  mailWebRun: (job) => ipcRenderer.invoke(IPC.mailWebRun, job),
+  onMailWebState: (listener) => subscribe<MailWebState>(IPC.mailWebState, listener),
+  onMailto: (listener) => {
+    const stop = subscribe<string>(IPC.mailto, listener)
+    // An address can be waiting from before the window was there.
+    ipcRenderer.send(IPC.mailto)
+    return stop
+  },
+  mailtoDefault: (choose) => ipcRenderer.invoke(IPC.mailtoDefault, choose),
 }
 
 contextBridge.exposeInMainWorld('atrium', bridge)

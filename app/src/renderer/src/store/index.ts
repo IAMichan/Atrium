@@ -4,6 +4,7 @@ import { createAgentActions } from './agents'
 import { createConnectionActions } from './connection'
 import { createConversationActions } from './conversations'
 import { createLoginActions } from './login'
+import { createMailActions, initialMail } from './mail'
 import { createPeopleActions } from './people'
 import { createSendingActions } from './sending'
 import { createStatusActions, loadStatusSeen } from './status'
@@ -58,6 +59,7 @@ export const useStore = create<AppState>()((set, get) => {
     login: { step: null, network: null, busy: false, error: null },
     agentRequests: [],
     agentLogin: null,
+    mail: initialMail(),
     prefs,
     ...createConnectionActions(set, get),
     ...createUiActions(set, get),
@@ -67,6 +69,7 @@ export const useStore = create<AppState>()((set, get) => {
     ...createLoginActions(set, get),
     ...createStatusActions(set, get),
     ...createAgentActions(set, get),
+    ...createMailActions(set, get),
   }
 })
 

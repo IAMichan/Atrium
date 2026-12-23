@@ -185,7 +185,7 @@ func login(ctx context.Context, o options, c console) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub)
+	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub, nil)
 	if err != nil {
 		return err
 	}
@@ -378,7 +378,7 @@ func signOutEverywhere(ctx context.Context, dir string, c console) error {
 			c.say("Could not sign out of %s (%s). Remove this device in the app of the network itself.", a.Network, err)
 		}
 	}
-	e, err := openSync(dir, "", log, st, hub)
+	e, err := openSync(dir, "", log, st, hub, nil)
 	if err != nil {
 		return err
 	}

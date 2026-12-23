@@ -1,0 +1,473 @@
+<!doctype html>
+<!-- Imitates Outlook on the web: a tree of folders, a list that only draws the rows in view, a
+     reading pane, and a page to write a mail in. Class names say nothing, as in the real one. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Mail - Outlook</title>
+    <style>
+      body {
+        margin: 0;
+        font: 13px sans-serif;
+        display: flex;
+        height: 100vh;
+      }
+      [role='tree'] {
+        width: 180px;
+      }
+      .q1 {
+        width: 380px;
+        overflow-y: auto;
+        height: 80vh;
+        position: relative;
+      }
+      [role='option'] {
+        position: absolute;
+        height: 70px;
+        width: 340px;
+      }
+      .q2 {
+        display: flex;
+        justify-content: space-between;
+      }
+      .q3 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      [contenteditable] {
+        min-height: 20px;
+        min-width: 200px;
+        border: 1px solid #ccc;
+      }
+      .big {
+        min-height: 200px;
+        min-width: 500px;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      /*SETTINGS*/
+      const WORDS = {
+        en: {
+          inbox: 'Inbox',
+          unread: 'Unread',
+          items: 'items',
+          n: 'unread',
+          sent: 'Sent Items',
+          drafts: 'Drafts',
+          archive: 'Archive',
+          del: 'Delete',
+          seen: 'Mark as read',
+          un: 'Mark as unread',
+          to: 'To',
+          subject: 'Add a subject',
+          body: 'Message body, press Alt+F10 to exit',
+          send: 'Send',
+          done: 'Your message has been sent.',
+          saved: 'Draft saved at 10:33',
+          search: 'Search',
+        },
+        nl: {
+          inbox: 'Postvak IN',
+          unread: 'Ongelezen',
+          items: 'items',
+          n: 'ongelezen',
+          sent: 'Verzonden items',
+          drafts: 'Concepten',
+          archive: 'Archiveren',
+          del: 'Verwijderen',
+          seen: 'Markeren als gelezen',
+          un: 'Markeren als ongelezen',
+          to: 'Aan',
+          subject: 'Een onderwerp toevoegen',
+          body: 'Berichttekst, druk op Alt+F10 om af te sluiten',
+          send: 'Verzenden',
+          done: 'Uw bericht is verzonden.',
+          saved: 'Concept opgeslagen om 10:33',
+          search: 'Zoeken',
+        },
+        de: {
+          inbox: 'Posteingang',
+          unread: 'Ungelesen',
+          items: 'Elemente',
+          n: 'ungelesen',
+          sent: 'Gesendete Elemente',
+          drafts: 'Entwürfe',
+          archive: 'Archivieren',
+          del: 'Löschen',
+          seen: 'Als gelesen markieren',
+          un: 'Als ungelesen markieren',
+          to: 'An',
+          subject: 'Betreff hinzufügen',
+          body: 'Nachrichtentext, drücken Sie Alt+F10',
+          send: 'Senden',
+          done: 'Ihre Nachricht wurde gesendet.',
+          saved: 'Entwurf gespeichert um 10:33',
+          search: 'Suchen',
+        },
+      }
+      const w = WORDS[settings.lang]
+      document.documentElement.lang = settings.lang
+      const el = (tag, attrs = {}, ...kids) => {
+        const e = document.createElement(tag)
+        for (const [k, v] of Object.entries(attrs))
+          k.startsWith('on') ? (e[k] = v) : e.setAttribute(k, v)
+        e.append(...kids)
+        return e
+      }
+      // Takes about as much memory as asked, to see what a page costs and that it goes.
+      window.ballast = new Uint8Array((settings.megabytes ?? 0) * 1048576).fill(7)
+      const act = (body) => fetch('/fixture/act', { method: 'POST', body: JSON.stringify(body) })
+      const shared = /\/mail\/([^/]+@[^/]+)\//.exec(decodeURIComponent(location.pathname))?.[1]
+
+      function compose() {
+        const q = new URLSearchParams(location.search)
+        const pill = (email) => {
+          const p = el(
+            'div',
+            { contenteditable: 'false', class: '_EType_RECIPIENT_ENTITY' },
+            email.split('@')[0],
+          )
+          if (!settings.names) p.title = email
+          return p
+        }
+        const well = (kind, label) => {
+          const e = el('div', { contenteditable: 'true', role: 'textbox', 'aria-label': label })
+          e.dataset.kind = kind
+          e.onkeydown = (event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            const typed = [...e.childNodes]
+              .filter((n) => n.nodeType === 3)
+              .map((n) => n.data)
+              .join('')
+            ;[...e.childNodes].forEach((n) => n.nodeType === 3 && n.remove())
+            typed
+              .split(';')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .forEach((s) => settings.cc !== 'never' && e.append(pill(s)))
+          }
+          return e
+        }
+        const to = well('to', w.to)
+        const extra = el('div')
+        const reveal = (kind) => {
+          if (extra.querySelector(`[data-kind=${kind}]`)) return
+          extra.append(well(kind, kind === 'cc' ? 'Cc' : 'Bcc'))
+        }
+        const subject = el('input', {
+          'aria-label': w.subject,
+          placeholder: w.subject,
+          maxlength: '255',
+        })
+        const body = el('div', {
+          contenteditable: 'true',
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': w.body,
+          class: 'big',
+        })
+        const status = el('div', { role: 'status' })
+        const people = (kind) =>
+          [...document.querySelectorAll(`[data-kind=${kind}] [contenteditable=false]`)].map(
+            (p) => p.title || p.textContent,
+          )
+        const mail = () => ({
+          to: people('to'),
+          cc: people('cc'),
+          bcc: people('bcc'),
+          subject: subject.value,
+          body: body.innerText,
+          lost: settings.sent === 'lost',
+        })
+        const form = el(
+          'div',
+          { role: 'main' },
+          el(
+            'div',
+            { role: 'toolbar' },
+            el(
+              'button',
+              {
+                title: `${w.send} (Ctrl+Enter)`,
+                'aria-label': w.send,
+                onclick: async () => {
+                  if (settings.sent === 'refuse')
+                    return document.body.append(
+                      el(
+                        'div',
+                        { role: 'alertdialog' },
+                        'You may have forgotten to attach a file.',
+                        el('button', {}, w.send + ' anyway'),
+                      ),
+                    )
+                  await act({ op: 'send', mail: mail() })
+                  form.remove()
+                  if (!settings.sent) document.body.append(el('div', { role: 'status' }, w.done))
+                },
+              },
+              w.send,
+            ),
+            el('button', { onclick: () => reveal('cc') }, 'Cc'),
+            el('button', { onclick: () => reveal('bcc') }, 'Bcc'),
+          ),
+          ...(shared && settings.from !== 'me' ? [el('div', {}, `From: ${shared}`)] : []),
+          to,
+          extra,
+          subject,
+          body,
+          status,
+        )
+        document.body.append(form)
+        body.innerHTML = '<div><br></div><div>Kind regards, Me</div>'
+        let timer
+        const changed = () => {
+          clearTimeout(timer)
+          timer = setTimeout(async () => {
+            await act({ op: 'draft', mail: mail() })
+            status.textContent = w.saved
+          }, 400)
+        }
+        subject.oninput = body.oninput = changed
+        setTimeout(() => {
+          ;(q.get('to') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .forEach((a) => to.append(pill(a)))
+          for (const kind of ['cc', 'bcc']) {
+            if (!q.get(kind) || settings.cc) continue
+            reveal(kind)
+            q.get(kind)
+              .split(',')
+              .forEach((a) => extra.querySelector(`[data-kind=${kind}]`).append(pill(a)))
+          }
+          subject.value = q.get('subject') ?? ''
+          const text = q.get('body') ?? ''
+          if (settings.oneLine) body.firstChild.textContent = text.replace(/\n+/g, ' ')
+          else body.prepend(...text.split('\n').map((line) => el('div', {}, line || el('br'))))
+        }, 300)
+      }
+
+      function mail() {
+        const NAMES = { inbox: w.inbox, sentitems: w.sent, drafts: w.drafts }
+        const STORE = { inbox: 'inbox', sentitems: 'sent', drafts: 'drafts' }
+        const open = /\/(sentitems|drafts)/.exec(location.pathname)?.[1] ?? 'inbox'
+        let state,
+          selected,
+          query = '',
+          reading = decodeURIComponent(/\/id\/(.+)$/.exec(location.pathname)?.[1] ?? '')
+        const tree = el('div', { role: 'tree' })
+        const list = el('div', { class: 'q1', role: 'listbox', 'aria-label': 'Message list' })
+        const pane = el('div', { role: 'main', style: 'width:600px' })
+        const tool = (label, op) =>
+          el(
+            'button',
+            { 'aria-label': label, onclick: () => selected && change(op, selected) },
+            label,
+          )
+        const search = el('input', {
+          id: 'topSearchInput',
+          role: 'combobox',
+          'aria-label': w.search,
+        })
+        search.onkeydown = (e) => {
+          if (e.key === 'Enter')
+            setTimeout(() => {
+              query = search.value
+              list.replaceChildren()
+              rows.clear()
+              draw()
+            }, 500)
+        }
+        document.body.append(
+          tree,
+          el(
+            'div',
+            {},
+            el('div', { role: 'search' }, search),
+            el(
+              'div',
+              { role: 'toolbar' },
+              tool(w.del, 'trash'),
+              tool(w.archive, 'archive'),
+              ...(settings.menuOnly ? [] : [tool(w.un, 'unread'), tool(w.seen, 'seen')]),
+            ),
+            list,
+          ),
+          pane,
+        )
+        const rows = new Map()
+        async function change(op, key) {
+          await act({ op, key })
+          await load()
+          if (op === 'archive' || op === 'trash') selected = visible()[0]?.key
+          draw()
+        }
+        const visible = () =>
+          state[STORE[open]].filter(
+            (m) => !query || (m.subject + m.body).toLowerCase().includes(query.toLowerCase()),
+          )
+        function row(m) {
+          const label = `${m.unread ? w.unread + ' ' : ''}Collapsed ${m.from} ${m.subject} Tue 10:33 ${m.snippet}`
+          return el(
+            'div',
+            {
+              role: 'option',
+              'data-convid': m.key,
+              id: 'id' + m.key,
+              'aria-label': label,
+              'aria-selected': String(selected === m.key),
+              onclick: () => {
+                selected = reading = m.key
+                if (m.unread && settings.readOnOpen) act({ op: 'seen', key: m.key })
+                draw()
+              },
+              oncontextmenu: () =>
+                document.body.append(
+                  el(
+                    'div',
+                    { role: 'menu' },
+                    ...[
+                      [w.un, 'unread'],
+                      [w.seen, 'seen'],
+                    ].map(([t, op]) =>
+                      el(
+                        'div',
+                        {
+                          role: 'menuitem',
+                          onclick: (e) => {
+                            change(op, m.key)
+                            e.target.parentElement.remove()
+                          },
+                        },
+                        t,
+                      ),
+                    ),
+                  ),
+                ),
+            },
+            el('div', { role: 'img', 'aria-label': m.from }, 'S'),
+            el(
+              'div',
+              { class: 'q2' },
+              el('span', { title: m.email }, m.from),
+              el('span', { title: 'Tue 12/22/2026 10:33' }, '10:33'),
+            ),
+            el('div', { style: `font-weight:${m.unread ? 600 : 400}` }, el('span', {}, m.subject)),
+            el(
+              'div',
+              {},
+              el('span', {}, m.snippet.split(' ')[0] + ' '),
+              el('b', {}, m.snippet.split(' ').slice(1).join(' ')),
+            ),
+            ...(settings.hover
+              ? [
+                  el(
+                    'button',
+                    {
+                      title: w.del,
+                      onclick: (e) => {
+                        e.stopPropagation()
+                        change('trash', m.key)
+                      },
+                    },
+                    '\uE74D',
+                  ),
+                ]
+              : []),
+          )
+        }
+        // Like the real list: only the rows in view exist, and only once the list has a size.
+        function drawRows() {
+          const all = visible()
+          const from = Math.max(0, Math.floor(list.scrollTop / 70) - 2)
+          const to = Math.min(all.length, from + Math.ceil(list.clientHeight / 70) + 4)
+          const want = new Map(all.slice(from, to).map((m, i) => [m.key, [m, from + i]]))
+          for (const [key, e] of rows)
+            if (!want.has(key)) {
+              e.remove()
+              rows.delete(key)
+            }
+          for (const [key, [m, i]] of want) {
+            const sign = JSON.stringify([m, selected === key])
+            let e = rows.get(key)
+            if (!e || e.sign !== sign) {
+              const next = row(m)
+              next.sign = sign
+              e ? e.replaceWith(next) : list.append(next)
+              rows.set(key, (e = next))
+            }
+            e.style.top = i * 70 + 'px'
+          }
+          let end =
+            list.querySelector('.end') ??
+            list.appendChild(
+              el('div', { class: 'end', style: 'position:absolute;width:1px;height:1px' }),
+            )
+          end.style.top = all.length * 70 + 'px'
+        }
+        function draw() {
+          const count = (m) => m.filter((x) => x.unread).length
+          tree.replaceChildren(
+            ...Object.keys(NAMES).map((f) => {
+              const n = count(state[STORE[f]])
+              const all = state[STORE[f]].length
+              return el(
+                'div',
+                {
+                  role: 'treeitem',
+                  'aria-level': '2',
+                  'aria-selected': String(f === open),
+                  ...(settings.bare
+                    ? {}
+                    : {
+                        'data-folder-name': NAMES[f].toLowerCase(),
+                        title: `${NAMES[f]} - ${all} ${w.items}${n ? ` (${n} ${w.n})` : ''}`,
+                      }),
+                },
+                el('span', {}, NAMES[f]),
+                ...(n ? [el('span', {}, String(n)), el('span', { class: 'q3' }, w.n)] : []),
+              )
+            }),
+          )
+          drawRows()
+          const m = [...state.inbox, ...state.archive, ...state.sent].find((x) => x.key === reading)
+          if (m && pane.dataset.key !== m.key) {
+            pane.dataset.key = m.key
+            pane.replaceChildren()
+            setTimeout(
+              () =>
+                pane.replaceChildren(
+                  el('div', { role: 'heading', 'aria-level': '2' }, m.subject),
+                  el(
+                    'div',
+                    { id: 'UniqueMessageBody_1', role: 'document' },
+                    ...m.body.split('\n').map((t) => el('div', {}, t || el('br'))),
+                  ),
+                ),
+              300,
+            )
+          }
+        }
+        async function load() {
+          state = await (await fetch('/fixture/state')).json()
+        }
+        list.onscroll = drawRows
+        setTimeout(() => load().then(draw), 400)
+        new ResizeObserver(() => state && drawRows()).observe(list)
+        setInterval(async () => {
+          if (state) {
+            await load()
+            draw()
+          }
+        }, 700)
+      }
+      if (location.pathname.includes('/deeplink/compose')) compose()
+      else mail()
+    </script>
+  </body>
+</html>

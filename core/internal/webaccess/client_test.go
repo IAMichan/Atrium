@@ -117,7 +117,7 @@ func TestFollowing(t *testing.T) {
 		_ = res.Body.Close()
 	}
 	if n := sent.Load(); n >= int64(len(big)) {
-		t.Skipf("the test connection took all %d bytes", n) // large socket buffers
+		t.Logf("the test connection took all %d bytes, so a pause shows nothing here", n) // large socket buffers
 	}
 	if out, _ = io.ReadAll(film.Body); !bytes.Equal(out, big) {
 		t.Errorf("%d bytes of the film", len(out))

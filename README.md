@@ -96,6 +96,17 @@ You also get snooze, reminders, labels, scheduled send, undo send, voice notes, 
 
 All of these are in the installers. A core you build yourself needs [an extra step](docs/signal.md) for Signal. Not every network has been tested with real accounts yet. Something not working? [Report a network problem](https://github.com/IAMichan/atrium/issues/new?template=network_problem.yml).
 
+## Mail
+
+| Mailbox | How it works |
+| --- | --- |
+| **Gmail** | With an app password, in one inbox with your other mail. Or Gmail on the web. |
+| **IMAP** | Any provider that lets mail programs in: iCloud, Fastmail, your own domain. |
+| **Outlook** for work or school | Outlook on the web in a page of its own per mailbox. You sign in at Microsoft as in a browser, so your organisation does not have to register an app. |
+| **outlook.com**, **own Exchange** | The web mail, in the same way. |
+
+Ten mailboxes with ten different sign-ins are fine: only the pages you use stay in memory. More in [docs/mail.md](docs/mail.md).
+
 ## Install
 
 Open the [releases page](https://github.com/IAMichan/atrium/releases) and take the file for your system from the newest beta, at the top.

@@ -1,0 +1,360 @@
+package mail
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"mime"
+	"mime/quotedprintable"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/emersion/go-message"
+	"github.com/emersion/go-message/charset"
+	gomail "github.com/emersion/go-message/mail"
+)
+
+const (
+	maxText  = 2 << 20 // of the text or the HTML of one message
+	maxParts = 500
+	maxDepth = 20
+)
+
+var words = &mime.WordDecoder{CharsetReader: charset.Reader}
+
+// parsed is what a downloaded message holds.
+type parsed struct {
+	text, html string
+	files      []Attachment
+	refs       []string
+}
+
+// parse reads a whole message. Mail is full of mistakes, so it takes what it can and never fails.
+func parse(raw []byte) parsed {
+	var out parsed
+	e, err := message.Read(bytes.NewReader(raw))
+	if e == nil || err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
+		out.text = clean(string(raw[:min(len(raw), maxText)]))
+		return out
+	}
+	h := gomail.Header{Header: e.Header}
+	out.refs, _ = h.MsgIDList("References")
+	left := maxParts
+	out.walk(e, nil, 0, &left)
+	return out
+}
+
+func (p *parsed) walk(e *message.Entity, at []int, depth int, left *int) {
+	*left--
+	if *left < 0 || depth > maxDepth {
+		return
+	}
+	if mr := e.MultipartReader(); mr != nil {
+		for i := 1; ; i++ {
+			child, err := mr.NextPart()
+			if child == nil || err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
+				return
+			}
+			p.walk(child, append(at[:len(at):len(at)], i), depth+1, left)
+			if *left < 0 {
+				return
+			}
+		}
+	}
+	if len(at) == 0 {
+		at = []int{1}
+	}
+	kind, params, _ := e.Header.ContentType()
+	disposition, dparams, _ := e.Header.ContentDisposition()
+	name := decodeName(dparams["filename"], params["name"])
+	if p.isText(kind, disposition, name) {
+		b, _ := io.ReadAll(io.LimitReader(e.Body, maxText))
+		p.addText(kind, string(b))
+		return
+	}
+	size, _ := io.Copy(io.Discard, e.Body)
+	p.files = append(p.files, attachment(at, kind, disposition, name, e.Header.Get("Content-Id"), size))
+}
+
+func (p *parsed) isText(kind, disposition, name string) bool {
+	return (kind == "text/plain" || kind == "text/html" || kind == "") && disposition != "attachment" && name == ""
+}
+
+func (p *parsed) addText(kind, text string) {
+	text = strings.ToValidUTF8(text, "�")
+	if kind == "text/html" {
+		p.html += text
+		return
+	}
+	if p.text != "" {
+		p.text += "\n"
+	}
+	p.text += clean(text)
+}
+
+func attachment(at []int, kind, disposition, name, cid string, size int64) Attachment {
+	a := Attachment{Part: partName(at), Name: name, Type: strings.ToLower(kind), Size: size, CID: strings.Trim(cid, "<> ")}
+	if a.Type == "" {
+		a.Type = "application/octet-stream"
+	}
+	// A picture in the text: it has an id and is not offered as a file.
+	a.Inline = a.CID != "" && disposition != "attachment" && strings.HasPrefix(a.Type, "image/")
+	if a.Name == "" {
+		a.Name = "file"
+		if a.Type == "message/rfc822" {
+			a.Name = "message.eml"
+		} else if ext, _ := mime.ExtensionsByType(a.Type); len(ext) > 0 {
+			a.Name += ext[0]
+		}
+	}
+	return a
+}
+
+// decodeName picks a file name and takes away what could make it a path or hide its end.
+func decodeName(names ...string) string {
+	for _, n := range names {
+		if d, err := words.DecodeHeader(n); err == nil {
+			n = d
+		}
+		n = path.Base(strings.ReplaceAll(n, `\`, "/"))
+		n = strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || strings.ContainsRune(`<>:"|?*`, r) {
+				return -1
+			}
+			return r
+		}, strings.ToValidUTF8(n, ""))
+		if n = strings.Trim(n, ". "); n != "" {
+			return clip(n, 150)
+		}
+	}
+	return ""
+}
+
+func partName(at []int) string {
+	s := make([]string, len(at))
+	for i, n := range at {
+		s[i] = strconv.Itoa(n)
+	}
+	return strings.Join(s, ".")
+}
+
+func partPath(name string) []int {
+	var out []int
+	for s := range strings.SplitSeq(name, ".") {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 {
+			return nil
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// decodePart undoes the transfer encoding of a part.
+func decodePart(raw []byte, encoding string) ([]byte, error) {
+	switch strings.ToLower(encoding) {
+	case "base64":
+		// Line ends are skipped by the decoder; other rubbish is not.
+		out := make([]byte, base64.StdEncoding.DecodedLen(len(raw)))
+		n, err := base64.StdEncoding.Decode(out, bytes.TrimSpace(raw))
+		if err != nil && n == 0 {
+			return nil, fmt.Errorf("this file is damaged: %w", err)
+		}
+		return out[:n], nil
+	case "quoted-printable":
+		return io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw)))
+	}
+	return raw, nil
+}
+
+func decodeText(raw []byte, encoding, set string) string {
+	b, err := decodePart(raw, encoding)
+	if err != nil {
+		return ""
+	}
+	if set != "" {
+		if r, err := charset.Reader(set, bytes.NewReader(b)); err == nil {
+			if u, err := io.ReadAll(r); err == nil {
+				b = u
+			}
+		}
+	}
+	return string(b)
+}
+
+var blankLines = regexp.MustCompile(`\n{3,}`)
+
+func clean(text string) string {
+	text = strings.ReplaceAll(strings.ToValidUTF8(text, "�"), "\r\n", "\n")
+	text = strings.Map(func(r rune) rune {
+		if r == 0 {
+			return -1
+		}
+		return r
+	}, text)
+	return strings.TrimSpace(blankLines.ReplaceAllString(text, "\n\n"))
+}
+
+// snippet is the first bit of what somebody wrote, without what they quote.
+func snippet(text string) string {
+	var b strings.Builder
+	for line := range strings.SplitSeq(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, ">") || strings.Trim(line, "-_=*") == "" {
+			continue
+		}
+		b.WriteString(line)
+		b.WriteByte(' ')
+		if b.Len() > 400 {
+			break
+		}
+	}
+	return clip(strings.Join(strings.FieldsFunc(b.String(), func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || r == '\u034f'
+	}), " "), 160)
+}
+
+func addresses(list []Address) []*gomail.Address {
+	out := make([]*gomail.Address, len(list))
+	for i, a := range list {
+		out[i] = &gomail.Address{Name: a.Name, Address: a.Email}
+	}
+	return out
+}
+
+// oneLine keeps a header on one line, whatever is typed or passed in.
+func oneLine(s string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s))
+}
+
+// build makes the message to send. Bcc is left out: the server gets those addresses separately.
+// A draft keeps it, or it would be lost.
+func build(from Address, out Outgoing, inReplyTo string, refs []string, files []OutputFile, draft bool) ([]byte, error) {
+	var h gomail.Header
+	h.SetDate(time.Now())
+	h.SetAddressList("From", addresses([]Address{from}))
+	h.SetAddressList("To", addresses(out.To))
+	if len(out.Cc) > 0 {
+		h.SetAddressList("Cc", addresses(out.Cc))
+	}
+	if draft && len(out.Bcc) > 0 {
+		h.SetAddressList("Bcc", addresses(out.Bcc))
+	}
+	h.SetSubject(oneLine(out.Subject))
+	domain := from.Email[strings.LastIndexByte(from.Email, '@')+1:]
+	if err := h.GenerateMessageIDWithHostname(domain); err != nil {
+		return nil, err
+	}
+	if inReplyTo != "" {
+		h.SetMsgIDList("In-Reply-To", []string{inReplyTo})
+		h.SetMsgIDList("References", append(refs[:len(refs):len(refs)], inReplyTo))
+	}
+	var buf bytes.Buffer
+	w, err := gomail.CreateWriter(&buf, h)
+	if err != nil {
+		return nil, err
+	}
+	alt, err := w.CreateInline()
+	if err != nil {
+		return nil, err
+	}
+	for _, part := range [][2]string{{"text/plain", out.Text}, {"text/html", textHTML(out.Text)}} {
+		var ih gomail.InlineHeader
+		ih.SetContentType(part[0], map[string]string{"charset": "utf-8"})
+		ih.Set("Content-Transfer-Encoding", "quoted-printable")
+		pw, err := alt.CreatePart(ih)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = io.WriteString(pw, strings.ReplaceAll(part[1], "\r\n", "\n")); err != nil {
+			return nil, err
+		}
+		if err = pw.Close(); err != nil {
+			return nil, err
+		}
+	}
+	if err = alt.Close(); err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		name := decodeName(f.Name)
+		if name == "" {
+			name = "file"
+		}
+		kind, _, err := mime.ParseMediaType(f.Type)
+		// A message as an attachment may not be base64, so it goes as a plain file.
+		if err != nil || strings.HasPrefix(kind, "message/") || strings.HasPrefix(kind, "multipart/") {
+			kind = "application/octet-stream"
+		}
+		var ah gomail.AttachmentHeader
+		ah.SetContentType(kind, nil)
+		ah.SetFilename(name)
+		ah.Set("Content-Transfer-Encoding", "base64")
+		pw, err := w.CreateAttachment(ah)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = pw.Write(f.Data); err != nil {
+			return nil, err
+		}
+		if err = pw.Close(); err != nil {
+			return nil, err
+		}
+	}
+	if err = w.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+var link = regexp.MustCompile(`https?://[^\s<>"]+[^\s<>".,;:!?)\]]`)
+
+// textHTML is the text as simple HTML: paragraphs stay, web addresses become links and quoted
+// lines get a bar.
+func textHTML(text string) string {
+	var b strings.Builder
+	b.WriteString(`<div style="font-family:sans-serif;font-size:14px;line-height:1.5">`)
+	quoted := false
+	for line := range strings.SplitSeq(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		rest, isQuote := strings.CutPrefix(line, ">")
+		if isQuote != quoted {
+			if isQuote {
+				b.WriteString(`<blockquote style="margin:8px 0;padding-left:12px;border-left:2px solid #ccc;color:#555">`)
+			} else {
+				b.WriteString(`</blockquote>`)
+			}
+			quoted = isQuote
+		}
+		if isQuote {
+			line = strings.TrimPrefix(rest, " ")
+		}
+		at := 0
+		for _, m := range link.FindAllStringIndex(line, -1) {
+			b.WriteString(html.EscapeString(line[at:m[0]]))
+			u := html.EscapeString(line[m[0]:m[1]])
+			b.WriteString(`<a href="` + u + `">` + u + `</a>`)
+			at = m[1]
+		}
+		b.WriteString(html.EscapeString(line[at:]))
+		b.WriteString("<br>\n")
+	}
+	if quoted {
+		b.WriteString(`</blockquote>`)
+	}
+	b.WriteString(`</div>`)
+	return b.String()
+}
+
+var errTooLarge = errors.New("this is larger than 25 MB, which most mail servers refuse")

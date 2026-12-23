@@ -15,10 +15,26 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 )
 
-const accessFile = "access.json"
+const (
+	accessFile = "access.json"
+	levelFile  = "mail-level"
+)
+
+// How far agents may go with mail. Managing mailboxes is part of access itself.
+const (
+	MailOff  = "off"  // no mail at all
+	MailRead = "read" // list, search and read
+	MailAsk  = "ask"  // also archive, mark and make drafts; sending waits for a yes in the app
+	MailFull = "full" // also send without asking
+)
+
+// MailLevels are all of them, from little to much.
+var MailLevels = []string{MailOff, MailRead, MailAsk, MailFull}
 
 // Access is the switch for agents. It is on while its file exists. The key in the file is not the
 // API token: it opens the agent routes only, and it is new after every start and every switch.
@@ -88,6 +104,44 @@ func (a *Access) Set(on bool, level Level) error {
 	return nil
 }
 
+// mailIncludes says whether the level have allows what needs the other one.
+func mailIncludes(have, need string) bool {
+	return slices.Index(MailLevels, have) >= slices.Index(MailLevels, need)
+}
+
+// mailLevelIn reads the choice from the folder with the access file.
+func mailLevelIn(dir string) string {
+	raw, err := os.ReadFile(filepath.Join(dir, levelFile))
+	if level := strings.TrimSpace(string(raw)); err == nil && slices.Contains(MailLevels, level) {
+		return level
+	}
+	return MailOff
+}
+
+// MailLevel is what the person allows. Without a choice, and without access, it is nothing.
+func (a *Access) MailLevel() string {
+	if !a.Enabled() {
+		return MailOff
+	}
+	return a.ChosenMailLevel()
+}
+
+// ChosenMailLevel is the choice, also while access is off.
+func (a *Access) ChosenMailLevel() string {
+	return mailLevelIn(a.dir)
+}
+
+// SetMailLevel stores the choice.
+func (a *Access) SetMailLevel(level string) error {
+	if !slices.Contains(MailLevels, level) {
+		return errors.New("unknown level")
+	}
+	if err := os.MkdirAll(a.dir, 0o700); err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(a.dir, levelFile), []byte(level))
+}
+
 func (a *Access) enable(level Level) error {
 	if a.url == "" {
 		return errors.New("the API is not listening yet")
@@ -146,19 +200,33 @@ func (a *Access) Command() string {
 	return filepath.Join(a.dir, name)
 }
 
+// signalLibrary is what the core on Windows needs beside it in a build with Signal (docs/signal.md).
+// Without it the program does not even start.
+const signalLibrary = "signal_ffi.dll"
+
 // installProgram copies the core next to the access file. Agents start the copy, because the
 // original can move (AppImage, portable) and a program in use would hold up an update on Windows.
 func (a *Access) installProgram() error {
-	src, err := os.Stat(a.exe)
+	library := filepath.Join(filepath.Dir(a.exe), signalLibrary)
+	if _, err := os.Stat(library); err == nil {
+		if err = install(library, filepath.Join(a.dir, signalLibrary)); err != nil {
+			return err
+		}
+	}
+	return install(a.exe, a.Command())
+}
+
+// install puts a copy of a program or library at dst, unless it is there already.
+func install(from, dst string) error {
+	src, err := os.Stat(from)
 	if err != nil {
 		return err
 	}
-	dst := a.Command()
 	if have, statErr := os.Stat(dst); statErr == nil && have.Size() == src.Size() && have.ModTime().Equal(src.ModTime()) {
 		return nil
 	}
 	tmp := dst + ".new"
-	if err = copyFile(a.exe, tmp); err != nil {
+	if err = copyFile(from, tmp); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

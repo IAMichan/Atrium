@@ -1,0 +1,361 @@
+package api_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/rs/zerolog"
+
+	"github.com/IAMichan/atrium/core/internal/agent"
+	"github.com/IAMichan/atrium/core/internal/api"
+	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/mail"
+)
+
+// serveMail is the API with the mail of the demo and access for agents, still off.
+func serveMail(t *testing.T) (ts *httptest.Server, dir string, hub *events.Hub) {
+	t.Helper()
+	dir = t.TempDir()
+	hub = events.NewHub()
+	ctx, cancel := context.WithCancel(context.Background())
+	m, err := mail.Open(ctx, mail.Options{Log: zerolog.Nop(), Hub: hub, Dir: t.TempDir(), Demo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(t.TempDir(), "core")
+	if err = os.WriteFile(exe, []byte("x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	access := agent.NewAccess(dir, exe)
+	srv, err := api.New(api.Options{Log: zerolog.Nop(), Hub: hub, Mail: m, Agent: access, Token: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts = httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { ts.Close(); cancel(); _ = m.Close() })
+	if err = access.Start(ts.URL); err != nil {
+		t.Fatal(err)
+	}
+	return ts, dir, hub
+}
+
+type mailPage struct{ Messages []mail.Message }
+
+func TestMailOverTheAPI(t *testing.T) {
+	ts, _, _ := serveMail(t)
+	var boxes []mail.Mailbox
+	if code := call(t, ts, "GET", "/v1/mail/mailboxes", nil, &boxes); code != 200 || len(boxes) != 2 || boxes[0].Unread != 2 {
+		t.Fatalf("%d %+v", code, boxes)
+	}
+	var page mailPage
+	call(t, ts, "GET", "/v1/mail/messages?q=order", nil, &page)
+	if len(page.Messages) != 1 {
+		t.Fatalf("search: %+v", page)
+	}
+	id := page.Messages[0].ID
+	var got struct {
+		HasHTML      bool `json:"has_html"`
+		RemoteImages bool `json:"remote_images"`
+	}
+	if call(t, ts, "GET", "/v1/mail/messages/"+id, nil, &got); !got.HasHTML || !got.RemoteImages {
+		t.Errorf("%+v", got)
+	}
+	get := func(path string) *http.Response {
+		res, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return res
+	}
+	media := "token=" + api.MediaToken(token)
+	res := get("/v1/mail/messages/" + id + "/frame?" + media)
+	csp := res.Header.Get("Content-Security-Policy")
+	if res.StatusCode != 200 || !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "sandbox") || strings.Contains(csp, "https:") || strings.Contains(csp, "allow-scripts") {
+		t.Errorf("frame: %d %q", res.StatusCode, csp)
+	}
+	if csp = get("/v1/mail/messages/" + id + "/frame?images=1&" + media).Header.Get("Content-Security-Policy"); !strings.Contains(csp, "https:") {
+		t.Errorf("with pictures: %q", csp)
+	}
+	// The media token is in addresses of pictures, so it may open nothing else.
+	for _, path := range []string{"/v1/mail/messages/" + id + "?" + media, "/v1/mail/messages?" + media, "/v1/mail/mailboxes?" + media, "/v1/mail/messages/" + id + "/frame", "/v1/mail/messages/" + id + "/frame?token=" + token} {
+		if res = get(path); res.StatusCode != 401 {
+			t.Errorf("%s: %d", path, res.StatusCode)
+		}
+	}
+	if code := call(t, ts, "POST", "/v1/mail/move", map[string]any{"ids": []string{id}, "role": "archive"}, nil); code != 204 {
+		t.Errorf("move: %d", code)
+	}
+	if call(t, ts, "GET", "/v1/mail/messages?mailbox=mdemo-work", nil, &page); len(page.Messages) != 3 {
+		t.Errorf("after the move: %d", len(page.Messages))
+	}
+	if code := call(t, ts, "GET", "/v1/mail/messages/nope", nil, nil); code != 404 {
+		t.Errorf("unknown: %d", code)
+	}
+}
+
+func setAgent(t *testing.T, ts *httptest.Server, level string) {
+	t.Helper()
+	if code := call(t, ts, "PUT", "/v1/agent-access", map[string]any{"enabled": true, "mail": level}, nil); code != 200 {
+		t.Fatalf("level %s: %d", level, code)
+	}
+}
+
+func (c *mcpClient) mail(name string, args map[string]any, out any) (text string, failed bool) {
+	c.t.Helper()
+	var res struct {
+		Content []struct{ Text string }
+		IsError bool
+	}
+	c.request("tools/call", map[string]any{"name": name, "arguments": args}, &res)
+	if out != nil && !res.IsError {
+		if err := json.Unmarshal([]byte(res.Content[0].Text), out); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	return res.Content[0].Text, res.IsError
+}
+
+func TestWhatAnAgentMayDoWithMail(t *testing.T) {
+	ts, dir, _ := serveMail(t)
+	c := startMCP(t, dir)
+	send := map[string]any{"mailbox_id": "mdemo-work", "to": []string{"x@example.com"}, "subject": "Hi", "text": "Hello"}
+	list := map[string]any{}
+	sent := func() int {
+		var page mailPage
+		call(t, ts, "GET", "/v1/mail/messages?role=sent", nil, &page)
+		return len(page.Messages)
+	}
+	works := func(level, name string, args map[string]any, want bool) {
+		t.Helper()
+		if text, failed := c.mail(name, args, nil); failed == want {
+			t.Errorf("%s at level %s: %q", name, level, text)
+		}
+	}
+	mark := map[string]any{"ids": []string{"edemo-mdemo-work-inbox-1"}, "change": "read"}
+
+	// Turning on access says nothing about mail.
+	call(t, ts, "PUT", "/v1/agent-access", map[string]any{"enabled": true}, nil)
+	works("default", "list_mailboxes", list, true)
+	works("default", "list_mail", list, false)
+	works("default", "send_mail", send, false)
+	setAgent(t, ts, "read")
+	works("read", "list_mail", list, true)
+	works("read", "read_mail", map[string]any{"id": "edemo-mdemo-work-inbox-1"}, true)
+	works("read", "change_mail", mark, false)
+	works("read", "draft_mail", send, false)
+	works("read", "send_mail", send, false)
+
+	setAgent(t, ts, "ask")
+	works("ask", "change_mail", mark, true)
+	works("ask", "draft_mail", send, true)
+	withFile := map[string]any{"mailbox_id": "mdemo-work", "to": []string{"x@example.com"}, "text": "a", "files": []map[string]string{{"name": "passwd"}}}
+	var ask agent.Request
+	if text, failed := c.mail("send_mail", withFile, &ask); !failed && ask.Mail != nil && len(ask.Mail.Files) > 0 {
+		t.Errorf("a file of an agent: %q", text)
+	}
+	if ask.ID != "" {
+		call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "declined"}, nil)
+	}
+	if text, failed := c.mail("send_mail", send, &ask); failed || ask.Status != "waiting" || ask.Mail.Text != "Hello" {
+		t.Fatalf("asking: %q", text)
+	}
+	var other agent.Request
+	if c.mail("send_mail", send, &other); other.ID == ask.ID {
+		t.Error("two mails became one question")
+	}
+	if sent() != 0 {
+		t.Fatal("sent without a yes")
+	}
+	call(t, ts, "POST", "/v1/agent-requests/"+other.ID, map[string]string{"status": "declined"}, nil)
+	var done agent.Request
+	if code := call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "accepted"}, &done); code != 200 || done.Status != "done" {
+		t.Errorf("a yes: %d %+v", code, done)
+	}
+	if code := call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "accepted"}, nil); code != 409 {
+		t.Errorf("a second yes: %d", code)
+	}
+	if n := sent(); n != 1 {
+		t.Errorf("%d mails sent", n)
+	}
+
+	setAgent(t, ts, "full")
+	limited := false
+	for range 31 {
+		if text, failed := c.mail("send_mail", send, nil); failed {
+			limited = strings.Contains(text, "30 mails")
+		}
+	}
+	if !limited {
+		t.Error("no limit on sending")
+	}
+
+	// Removing asks, at every level.
+	if c.mail("remove_mailbox", map[string]any{"mailbox_id": "mdemo-home"}, &ask); ask.Status != "waiting" {
+		t.Errorf("removing: %+v", ask)
+	}
+	if text, failed := c.mail("add_mailboxes", map[string]any{"mailboxes": []map[string]string{{"provider": "gmail", "email": "a@gmail.com", "password": "x"}}}, nil); !failed || !strings.Contains(text, "password") {
+		t.Errorf("a password from an agent: %q", text)
+	}
+	if text, failed := c.mail("add_mailboxes", map[string]any{"mailboxes": []map[string]string{{"provider": "outlook", "email": "a@org.example", "name": "A"}, {"provider": "outlook", "email": "b@org.example"}}}, &ask); failed {
+		t.Fatalf("adding: %q", text)
+	}
+	if call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "accepted"}, &done); done.Status != "done" {
+		t.Errorf("adding: %+v", done)
+	}
+	var boxes []mail.Mailbox
+	if call(t, ts, "GET", "/v1/mail/mailboxes", nil, &boxes); len(boxes) != 4 || boxes[2].Kind != "web" {
+		t.Errorf("%+v", boxes)
+	}
+	call(t, ts, "PUT", "/v1/agent-access", map[string]any{"enabled": false}, nil)
+	works("off", "list_mail", list, false)
+}
+
+func TestAWebMailboxThroughTheApp(t *testing.T) {
+	ts, dir, hub := serveMail(t)
+	setAgent(t, ts, "full")
+	var box mail.Mailbox
+	call(t, ts, "POST", "/v1/mail/mailboxes", map[string]string{"provider": "outlook", "email": "a@org.example", "name": "Org"}, &box)
+	_, _, ch, stop := hub.Subscribe(0)
+	defer stop()
+	jobs := make(chan mail.Job, 10)
+	go func() { // the app
+		for e := range ch {
+			j, ok := e.Data.(mail.Job)
+			if !ok {
+				continue
+			}
+			jobs <- j
+			answer := map[string]any{"data": map[string]any{"messages": []map[string]any{{"key": "k:1", "from": "Ann", "subject": "Hi", "unread": true}}}}
+			if j.Action == mail.JobSend {
+				answer = map[string]any{"error": "You are signed out"}
+			}
+			call(t, ts, "POST", "/v1/mail/jobs/"+j.ID, answer, nil)
+		}
+	}()
+	c := startMCP(t, dir)
+	var page struct {
+		Messages []struct{ ID, From string }
+	}
+	if text, failed := c.mail("list_mail", map[string]any{"mailbox_id": box.ID}, &page); failed || len(page.Messages) != 1 || page.Messages[0].ID != "web:"+box.ID+":k:1" {
+		t.Fatalf("list: %q", text)
+	}
+	<-jobs
+	if text, failed := c.mail("read_mail", map[string]any{"id": page.Messages[0].ID}, nil); failed {
+		t.Errorf("read: %q", text)
+	}
+	if j := <-jobs; j.Key != "k:1" || j.MailboxID != box.ID || j.Action != "read" {
+		t.Errorf("job: %+v", j)
+	}
+	if text, failed := c.mail("send_mail", map[string]any{"mailbox_id": box.ID, "to": []string{"x@example.com"}, "subject": "Hi", "text": "a"}, nil); !failed || !strings.Contains(text, "signed out") {
+		t.Errorf("send: %q", text)
+	}
+
+	var out strings.Builder
+	if err := agent.MailCLI(t.Context(), []string{"list", "org"}, []string{dir}, strings.NewReader(""), &out); err != nil || !strings.Contains(out.String(), "k:1") {
+		t.Errorf("command line: %v %s", err, out.String())
+	}
+}
+
+func TestMailOnTheCommandLine(t *testing.T) {
+	ts, dir, _ := serveMail(t)
+	setAgent(t, ts, "full")
+	run := func(args ...string) (string, error) {
+		var out strings.Builder
+		err := agent.MailCLI(t.Context(), args, []string{"/nowhere", dir}, strings.NewReader("From stdin"), &out)
+		return out.String(), err
+	}
+	for _, c := range []struct {
+		want string
+		args []string
+	}{
+		{"mdemo-work", []string{"boxes"}},
+		{"Offer for the new website", []string{"list"}},
+		{"Sunday lunch", []string{"list", "private"}},
+		{"Invoice 2026-118", []string{"search", "work", "invoice"}},
+		{"Invoice 2026-118", []string{"search", "invoice"}},
+		{"Shall we go through it", []string{"read", "edemo-mdemo-work-inbox-1"}},
+		{"Done.", []string{"archive", "edemo-mdemo-work-inbox-1"}},
+		{"Done.", []string{"send", "work", "--to", "a@example.com,b@example.com", "--subject", "Test", "-"}},
+		{"From stdin", []string{"read", "--json"}},
+		{"Done.", []string{"set", "work", "--name", "Studio", "--notify", "off"}},
+		{`"name": "Studio"`, []string{"boxes", "--json"}},
+		{"INBOX", []string{"folders", "studio"}},
+		{"Manage the mail", []string{"help"}},
+	} {
+		if c.args[0] == "read" && c.args[1] == "--json" {
+			var page mailPage
+			call(t, ts, "GET", "/v1/mail/messages?role=sent", nil, &page)
+			c.args = append(c.args, page.Messages[0].ID)
+		}
+		if out, err := run(c.args...); err != nil || !strings.Contains(out, c.want) {
+			t.Errorf("%v: %v\n%s", c.args, err, out)
+		}
+	}
+	for _, bad := range [][]string{{"fly"}, {"list", "nobody"}, {"read"}, {"send", "studio"}, {"send"}, {"add", "outlook"}, {"set", "studio"}} {
+		if out, err := run(bad...); err == nil {
+			t.Errorf("%v worked: %s", bad, out)
+		}
+	}
+}
+
+// Send was pressed in the page of a web mailbox, and nobody saw what came of it. An agent may not
+// press it again by itself, at no level.
+func TestAnAgentDoesNotRepeatADoubtfulSend(t *testing.T) {
+	ts, dir, hub := serveMail(t)
+	setAgent(t, ts, "full")
+	var box mail.Mailbox
+	call(t, ts, "POST", "/v1/mail/mailboxes", map[string]string{"provider": "outlook", "email": "a@org.example", "name": "Org"}, &box)
+	_, _, ch, stop := hub.Subscribe(0)
+	defer stop()
+	presses, states := make(chan string, 10), make(chan string, 20)
+	go func() {
+		for e := range ch {
+			switch v := e.Data.(type) {
+			case mail.Job:
+				presses <- v.ID
+				call(t, ts, "POST", "/v1/mail/jobs/"+v.ID, map[string]any{"error": "Org did not show that the mail was sent.", "maybe_sent": true}, nil)
+			case *mail.Planned:
+				states <- v.State
+			}
+		}
+	}()
+	var o mail.Planned
+	call(t, ts, "POST", "/v1/mail/outbox", map[string]any{"mailbox_id": box.ID, "to": []map[string]string{{"email": "x@example.com"}}, "subject": "Hi", "text": "a"}, &o)
+	for state := range states {
+		if state == mail.OutUnsure {
+			break
+		}
+	}
+	c := startMCP(t, dir)
+	var ask agent.Request
+	if text, failed := c.mail("change_planned_mail", map[string]any{"id": o.ID, "action": "send_now"}, &ask); failed || ask.Status != "waiting" {
+		t.Errorf("send_now: %q", text)
+	}
+	if len(presses) != 1 {
+		t.Errorf("Send was pressed %d times without a question", len(presses))
+	}
+	var problem struct{ Error struct{ Code string } }
+	if code := call(t, ts, "POST", "/v1/mail/send", map[string]any{"mailbox_id": "mdemo-work", "to": []map[string]string{{"email": "x@example.com"}}, "text": "a", "forward_id": "edemo-mdemo-work-inbox-1"}, nil); code != 204 {
+		t.Errorf("a person forwards: %d", code)
+	}
+	req, _ := http.NewRequest("POST", ts.URL+"/v1/agent/mail/send", strings.NewReader(`{"mailbox_id":"mdemo-work","to":[{"email":"x@example.com"}],"text":"a","forward_id":"edemo-mdemo-work-inbox-1"}`))
+	req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if _ = json.NewDecoder(res.Body).Decode(&problem); res.StatusCode != 400 {
+		t.Errorf("an agent forwards files: %d", res.StatusCode)
+	}
+}

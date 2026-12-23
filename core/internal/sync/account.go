@@ -357,10 +357,17 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 	if c.infaris() {
 		password = rk.Format()
 	}
+	next := *c
+	next.DataKey = newKey
+	passwords := e.resealPasswords(&next)
 	var items []proto.PushItem
-	for _, r := range e.recs {
+	for id, r := range e.recs {
 		rid := crypt.RecordID(newKey, r.Type, r.Key)
-		items = append(items, proto.PushItem{ID: rid, Blob: crypt.SealRecord(newKey, c.UserID, rid, r.wire().Canonical())})
+		w := r.wire()
+		if f, ok := passwords[id]; ok {
+			w.Set(passField, f.V, f.H)
+		}
+		items = append(items, proto.PushItem{ID: rid, Blob: crypt.SealRecord(newKey, c.UserID, rid, w.Canonical())})
 	}
 	if len(items) == 0 {
 		return "", errors.New("There is nothing to re-key yet")
@@ -406,16 +413,18 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 	if err := e.srv.do(ctx, "POST", "/v1/rekey/commit", req, &out); err != nil {
 		return "", err
 	}
-	next := *c
-	next.DataKey, next.Epoch, next.KDF = newKey, out.Epoch, maxKDF(c.KDF, kdf)
+	next.Epoch, next.KDF = out.Epoch, maxKDF(c.KDF, kdf)
 	if err := saveCreds(e.Dir, &next); err != nil {
 		return "", err
 	}
 	e.creds = &next
 	e.shareLogin()
 	// The server has a new history: read it from the start, once.
-	for _, r := range e.recs {
+	for id, r := range e.recs {
 		r.Base = 0
+		if f, ok := passwords[id]; ok {
+			r.Fields[passField] = f
+		}
 	}
 	_ = e.st.saveRecs(recList(e.recs))
 	e.setCursor(0, "")

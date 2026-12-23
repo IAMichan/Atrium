@@ -19,6 +19,7 @@ Atrium is a desktop app with a separate local daemon. This page explains the par
 |  internal/store     SQLite: accounts, contacts, chats, messages, search            |
 |  internal/bridges   one bridgev2 connector per network + localMX adapter           |
 |  internal/events    numbered events with a replay buffer                           |
+|  internal/mail      mailboxes: IMAP, SMTP, and jobs for web mailboxes             |
 |  internal/media     files stored by content hash                                   |
 |  internal/schedule  scheduled messages, reminders, snooze wake-ups                 |
 |  internal/webaccess lets your own signed-in browser in (docs/web.md)               |

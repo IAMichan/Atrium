@@ -35,6 +35,11 @@ Core (Go)
   github.com/rs/zerolog                        MIT
   golang.org/x/text and other golang.org/x     BSD-3-Clause
   gopkg.in/yaml.v3                             MIT and Apache-2.0
+  github.com/emersion/go-imap, go-smtp, go-message, go-sasl
+                                               MIT
+  github.com/zalando/go-keyring                MIT
+  github.com/godbus/dbus                       BSD-2-Clause
+  github.com/danieljoos/wincred                MIT
   modernc.org/sqlite (pure-Go SQLite)          BSD-3-Clause
   imroc/req (patched fork, see core/go.mod)    MIT
   bwmarrin/discordgo (patched fork, see core/go.mod)

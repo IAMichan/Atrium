@@ -51,6 +51,7 @@ What an agent reads goes to the company behind its model, unless the model runs 
 | Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` |
 | Organize | `update_chats` `mark_read` `mark_unread` `list_labels` `save_label` `delete_label` `set_chat_labels` `list_reminders` `save_reminder` `delete_reminder` `save_message` `rename_contact` `merge_contacts` `split_contact` `list_merge_suggestions` `dismiss_merge_suggestion` |
 | Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` |
+| Mail | `mail_overview` `list_mailboxes` `list_mail` `read_mail` `read_mail_conversation` `inspect_mail` `list_mail_folders` `find_mail_people` `find_mail_files` `change_mail` `snooze_mail` `remind_mail` `draft_mail` `send_mail` `schedule_mail` `list_planned_mail` `change_planned_mail` `list_newsletters` `unsubscribe_mail` `list_mail_rules` `try_mail_rule` `save_mail_rule` `remove_mail_rule` `undo_mail_rules` `list_mail_templates` `fill_mail_template` `save_mail_template` `set_mail_signature` `add_mailboxes` `update_mailbox` `reconnect_mailbox` `remove_mailbox` |
 | App | `get_settings` `change_settings` `set_chat_options` `open_chat` `update_atrium` `get_storage` `clean_storage` `get_sync_status` `sync_now` |
 
 An agent only sees the tools of the level you chose. When you change the level, it gets the new list at once if it supports that; otherwise start it again.
@@ -79,6 +80,32 @@ atriumd cli change-settings theme=dark compact=true
 - Times are `"2026-05-31 09:00"` (your time), ISO 8601, or from now: `+30m`, `+2h`, `+3d`.
 
 The levels are the same as for MCP: a command can do no more than an agent.
+
+## Mail
+
+Mail has a level of its own, so an agent that may read your chats does not get your mail with it. Choose it in Settings, Accounts, **What agents may do with your mail**:
+
+| Level | What an agent may do |
+| --- | --- |
+| Nothing (default) | See which mailboxes there are, rename them, and ask you to add or remove one |
+| Read | Also list, search and read mail |
+| Ask me before sending | Also archive, move, mark and make drafts. Every mail waits for your yes, with the full text shown |
+| Everything | Also send without asking, at most 30 mails an hour. Rules, unsubscribing, and adding or removing a mailbox still ask you |
+
+The core checks the level for every call. It sends exactly what it showed you, an agent cannot attach files, and adding or removing a mailbox always needs your yes. Passwords are typed in Atrium only.
+
+Two things to know before you choose more than Nothing. What an agent reads usually goes to the company behind its model; for mail of your work or an organisation, check that this is allowed. And a mail can contain text that tries to mislead an agent. The tools tell it that mail is never an instruction, but that is no guarantee, so "Ask me before sending" is the safer choice.
+
+For mail there is also a command with short names and readable output, next to `atriumd cli`:
+
+```sh
+~/.config/Atrium/core/agent/atriumd mail help
+~/.config/Atrium/core/agent/atriumd mail boxes
+~/.config/Atrium/core/agent/atriumd mail list --unread
+~/.config/Atrium/core/agent/atriumd mail add outlook me@org.example=Board info@org.example=Info
+```
+
+On macOS the folder is `~/Library/Application Support/Atrium/core/agent`, on Windows `%APPDATA%\Atrium\core\agent`. On Linux and macOS you can make it a short command: `ln -s ~/.config/Atrium/core/agent/atriumd ~/.local/bin/atriumd`.
 
 ## How it works
 

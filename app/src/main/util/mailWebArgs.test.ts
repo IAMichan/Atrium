@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { isMailId, parseBoxes, parseJob, parseMailBounds, parseMailSettings } from './mailWebArgs'
+
+const box = {
+  id: 'm1',
+  name: 'Work',
+  provider: 'outlook',
+  url: 'https://outlook.office.com/mail/',
+  session: 'm1',
+}
+const mail = { to: [{ email: 'a@example.com' }], cc: null, bcc: [], subject: 'Hi', text: 'Hello' }
+const send = { id: 'j1', mailbox_id: 'm1', action: 'send', mail }
+
+describe('parseBoxes', () => {
+  it('takes good ones and drops unknown fields', () => {
+    expect(parseBoxes([{ ...box, extra: 1 }])).toEqual([box])
+    expect(parseBoxes([])).toEqual([])
+  })
+  it('refuses the whole list when one is wrong', () => {
+    for (const wrong of [
+      { id: '../../x' },
+      { session: 'a/b' },
+      { provider: 'yahoo' },
+      { url: 'https://example.com/' },
+      { url: 'http://outlook.office.com/' },
+      { url: 'javascript:alert(1)' },
+      { name: 5 },
+    ]) {
+      expect(parseBoxes([box, { ...box, id: 'm2', ...wrong }])).toBeNull()
+    }
+    expect(parseBoxes([box, box])).toBeNull()
+    expect(parseBoxes({})).toBeNull()
+  })
+  it('takes any https address for an own server', () => {
+    const own = { ...box, provider: 'owa', url: 'https://mail.example.org/owa/' }
+    expect(parseBoxes([own])).toHaveLength(1)
+    expect(parseBoxes([{ ...own, url: 'https://a:b@mail.example.org/owa/' }])).toBeNull()
+  })
+})
+
+describe('settings, bounds and ids', () => {
+  it('checks them', () => {
+    expect(parseMailSettings({ awake: 2, checkMinutes: 5 })).toEqual({ awake: 2, checkMinutes: 5 })
+    expect(parseMailSettings({ awake: 11, checkMinutes: 5 })).toBeNull()
+    expect(parseMailSettings({ awake: 2, checkMinutes: -1 })).toBeNull()
+    expect(parseMailSettings({ awake: 2, checkMinutes: NaN })).toBeNull()
+    expect(parseMailBounds({ x: 1, y: 2, width: 3, height: 4 })).not.toBeNull()
+    expect(parseMailBounds({ x: 1, y: 2, width: -3, height: 4 })).toBeNull()
+    expect(parseMailBounds({ x: Infinity, y: 2, width: 3, height: 4 })).toBeNull()
+    expect(isMailId('')).toBe(false)
+    expect(isMailId('__proto__/')).toBe(false)
+  })
+})
+
+describe('parseJob', () => {
+  it('takes a mail as the core sends it', () => {
+    expect(parseJob({ ...send, mail: { ...mail, files: null, reply_to_id: '' } })?.mail).toEqual({
+      ...{ to: [{ email: 'a@example.com' }], cc: [], bcc: [], subject: 'Hi', text: 'Hello' },
+    })
+  })
+  it('refuses what the page cannot do instead of leaving it out', () => {
+    expect(parseJob({ ...send, mail: { ...mail, files: [{ name: 'x' }] } })).toBeNull()
+    expect(parseJob({ ...send, mail: { ...mail, reply_to_id: 'x' } })).toBeNull()
+    expect(parseJob({ ...send, mail: { ...mail, to: [] } })).toBeNull()
+    expect(parseJob({ ...send, action: 'draft', mail: { ...mail, to: [] } })).not.toBeNull()
+  })
+  it('refuses more than one address in one recipient', () => {
+    for (const email of ['a@example.com,b@example.com', 'a@example.com; b', 'a', 'a b@c.nl']) {
+      expect(parseJob({ ...send, mail: { ...mail, to: [{ email }] } })).toBeNull()
+    }
+    expect(parseJob({ ...send, mail: { ...mail, subject: 'a\nb' } })).toBeNull()
+  })
+  it('needs a key or a text where there must be one', () => {
+    const job = { id: 'j', mailbox_id: 'm1' }
+    expect(parseJob({ ...job, action: 'read' })).toBeNull()
+    expect(parseJob({ ...job, action: 'read', key: 'k' })).toEqual({
+      ...job,
+      action: 'read',
+      key: 'k',
+    })
+    expect(parseJob({ ...job, action: 'search', text: ' ' })).toBeNull()
+    expect(parseJob({ ...job, action: 'list', limit: 5000 })?.limit).toBe(100)
+    expect(parseJob({ ...job, action: 'list' })?.limit).toBe(25)
+    expect(parseJob({ ...job, action: 'constructor' })).toBeNull()
+  })
+})

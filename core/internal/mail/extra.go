@@ -1,0 +1,175 @@
+package mail
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// The tables and columns that came after the first version of mail.db. Unlike the copy of the mail,
+// some of this cannot be fetched again from a server: mail that waits to be sent, rules, templates,
+// what is snoozed.
+
+// messageColumns are added to an existing database one by one.
+var messageColumns = [][2]string{
+	// sort is the place in the list: the date, or the moment a snoozed mail came back.
+	{"sort", "INTEGER NOT NULL DEFAULT 0"},
+	{"snoozed", "INTEGER NOT NULL DEFAULT 0"}, // until when; 0 is not
+	{"woken", "INTEGER NOT NULL DEFAULT 0"},   // came back and nobody looked yet
+	{"opened", "INTEGER NOT NULL DEFAULT 0"},  // opened here, not only marked as read
+	{"pending", "INTEGER NOT NULL DEFAULT 0"}, // new, and the rules did not see it yet
+	// headed says that the headers below were fetched. Mail from an older version gets them later.
+	{"headed", "INTEGER NOT NULL DEFAULT 0"},
+	{"reply_to_msg", "TEXT NOT NULL DEFAULT ''"}, // In-Reply-To
+	{"thread", "TEXT NOT NULL DEFAULT ''"},       // the first message of the conversation
+	{"list_key", "TEXT NOT NULL DEFAULT ''"},     // groups the mail of one mailing list
+	{"list", "TEXT NOT NULL DEFAULT ''"},         // listInfo
+	{"auth", "TEXT NOT NULL DEFAULT ''"},         // []authResult
+	{"auto", "INTEGER NOT NULL DEFAULT 0"},       // sent by a program, such as an out of office
+}
+
+const extraSchema = `
+DROP INDEX IF EXISTS messages_folder;
+DROP INDEX IF EXISTS messages_date;
+CREATE INDEX IF NOT EXISTS messages_folder_sort ON messages (folder_id, sort DESC, id DESC);
+CREATE INDEX IF NOT EXISTS messages_sort ON messages (sort DESC, id DESC);
+CREATE INDEX IF NOT EXISTS messages_msgid ON messages (message_id);
+CREATE INDEX IF NOT EXISTS messages_thread ON messages (thread);
+CREATE INDEX IF NOT EXISTS messages_sender ON messages (lower(from_email), date);
+CREATE INDEX IF NOT EXISTS messages_files ON messages (sort DESC, id DESC) WHERE has_files = 1;
+CREATE INDEX IF NOT EXISTS messages_snoozed ON messages (mailbox_id) WHERE snoozed > 0 OR woken = 1;
+CREATE INDEX IF NOT EXISTS messages_pending ON messages (folder_id) WHERE pending = 1;
+CREATE INDEX IF NOT EXISTS messages_headed ON messages (mailbox_id) WHERE headed = 0;
+CREATE TABLE IF NOT EXISTS outbox (
+	id TEXT PRIMARY KEY,
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	state TEXT NOT NULL,
+	send_at INTEGER NOT NULL,
+	try_at INTEGER NOT NULL DEFAULT 0,
+	tries INTEGER NOT NULL DEFAULT 0,
+	first_try INTEGER NOT NULL DEFAULT 0,
+	rev INTEGER NOT NULL DEFAULT 0,
+	error TEXT NOT NULL DEFAULT '',
+	message_id TEXT NOT NULL DEFAULT '',
+	mail TEXT NOT NULL,
+	created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outbox_files (
+	outbox_id TEXT NOT NULL REFERENCES outbox(id) ON DELETE CASCADE,
+	n INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	type TEXT NOT NULL,
+	size INTEGER NOT NULL,
+	data BLOB NOT NULL,
+	PRIMARY KEY (outbox_id, n)
+);
+CREATE TABLE IF NOT EXISTS sent_copies (
+	id TEXT PRIMARY KEY,
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	message_id TEXT NOT NULL,
+	raw BLOB NOT NULL,
+	at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS snoozes (
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	key TEXT NOT NULL,
+	until INTEGER NOT NULL,
+	state TEXT NOT NULL,
+	PRIMARY KEY (mailbox_id, key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS followups (
+	id TEXT PRIMARY KEY,
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	message_id TEXT NOT NULL,
+	subject TEXT NOT NULL,
+	people TEXT NOT NULL,
+	sent_at INTEGER NOT NULL,
+	due INTEGER NOT NULL,
+	state TEXT NOT NULL,
+	UNIQUE (mailbox_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS rules (
+	id TEXT PRIMARY KEY,
+	mailbox_id TEXT REFERENCES mailboxes(id) ON DELETE CASCADE,
+	position INTEGER NOT NULL,
+	enabled INTEGER NOT NULL,
+	rule TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rule_log (
+	n INTEGER PRIMARY KEY AUTOINCREMENT,
+	at INTEGER NOT NULL,
+	rule_id TEXT NOT NULL,
+	rule_name TEXT NOT NULL,
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	key TEXT NOT NULL,
+	mail TEXT NOT NULL,
+	did TEXT NOT NULL,
+	error TEXT NOT NULL DEFAULT '',
+	undone INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS rule_kept (
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	key TEXT NOT NULL,
+	at INTEGER NOT NULL,
+	PRIMARY KEY (mailbox_id, key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS unsubscribed (
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	list_key TEXT NOT NULL,
+	at INTEGER NOT NULL,
+	way TEXT NOT NULL,
+	PRIMARY KEY (mailbox_id, list_key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS signatures (
+	mailbox_id TEXT PRIMARY KEY REFERENCES mailboxes(id) ON DELETE CASCADE,
+	text TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS templates (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	subject TEXT NOT NULL,
+	text TEXT NOT NULL
+);
+UPDATE messages SET sort = date WHERE sort = 0;
+UPDATE outbox SET state = 'unsure' WHERE state = 'sending';
+`
+
+// upgrade brings a database of an older version up to date, and does nothing to a new one. An older
+// version can still open the result.
+func upgrade(ctx context.Context, w *sql.DB) error {
+	have := map[string]bool{}
+	rows, err := w.QueryContext(ctx, `SELECT name FROM pragma_table_info('messages')`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var name string
+		if err = rows.Scan(&name); err != nil {
+			break
+		}
+		have[name] = true
+	}
+	if err == nil {
+		err = rows.Err()
+	}
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	tx, err := w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, c := range messageColumns {
+		if !have[c[0]] {
+			if _, err = tx.ExecContext(ctx, `ALTER TABLE messages ADD COLUMN `+c[0]+` `+c[1]); err != nil {
+				return fmt.Errorf("column %s: %w", c[0], err)
+			}
+		}
+	}
+	if _, err = tx.ExecContext(ctx, extraSchema); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

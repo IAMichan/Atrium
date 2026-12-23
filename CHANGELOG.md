@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
+- More with mail: a start page for today, send later with an outbox, snooze, a reminder when nobody answers, newsletters with unsubscribe, rules with a preview and undo, all files on one page, signatures and templates, sign-in codes to copy, blocked trackers and warnings, and a panel with everything from the sender, also their chats. With your own AI service also summaries, translations and help with writing ([docs/mail.md](docs/mail.md)).
+- AI agents and the new command `atriumd mail` can manage mailboxes, and read, sort and send mail as far as you allow: nothing, read, ask me before sending, or everything. It is off until you choose.
 - Atrium in the browser: sign in on the address of your sync server and use your chats there, through your own computer and encrypted all the way. Off until you turn it on in Settings, Account and sync ([docs/web.md](docs/web.md)).
 - An always-on Atrium for a server of your own: networks are connected there once, also from the browser, and every computer and browser shows the same accounts and chats ([docs/always-on.md](docs/always-on.md)).
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
@@ -78,6 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- AI agents and the commands work on Windows again: since Signal came with the installer, the program they start missed a file.
 - Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.
 - When several newer versions came out, Restart to update installs the newest one at once, instead of one after another.

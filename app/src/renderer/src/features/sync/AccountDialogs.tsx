@@ -201,6 +201,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const [sure, setSure] = useState(false)
   const { busy, error, run } = useAction()
   const accounts = useStore((s) => Object.keys(s.accounts).length)
+  const boxes = useStore((s) => s.mail.boxes.length)
   const submit = (): void => {
     if (remove && !sure) return
     void run(async () => {
@@ -239,7 +240,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
         <label className="dlg-check">
           <input type="radio" name="keep" checked={!remove} onChange={() => setRemove(false)} />
           <span>
-            <b>Keep my networks and messages on this computer</b>
+            <b>Keep my networks, mailboxes and messages on this computer</b>
             <span className="dlg-hint">
               Recommended. Nothing is disconnected. Settings that were synced stay as they are.
             </span>
@@ -248,11 +249,13 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
         <label className="dlg-check">
           <input type="radio" name="keep" checked={remove} onChange={() => setRemove(true)} />
           <span>
-            <b>Also remove my networks and messages from this computer</b>
+            <b>Also remove my networks, mailboxes and messages from this computer</b>
             <span className="dlg-hint">
               {accounts === 0
                 ? 'No networks are connected here.'
                 : `Signs out of ${accounts} connected ${accounts === 1 ? 'network' : 'networks'} here and deletes their messages from this computer. You can connect them again later.`}
+              {boxes > 0 &&
+                ' Mailboxes and their passwords go off this computer; the mail itself stays with your provider.'}
             </span>
           </span>
         </label>

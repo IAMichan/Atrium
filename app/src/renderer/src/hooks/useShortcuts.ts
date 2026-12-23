@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { hotkeyActions } from '@/features/commands'
+import { mailBack, onMailKey } from '@/features/mail/keys'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
 import { hasMod, isTypingTarget } from '@/lib/keys'
@@ -19,7 +20,12 @@ function onKeyDown(event: KeyboardEvent): void {
   const done = (): void => event.preventDefault()
 
   if (event.key === 'Escape') {
-    if (s.closeOverlays()) done()
+    const open = s.lightbox || s.paletteOpen || s.dialog
+    if (s.view === 'mail' && !open) {
+      // Mail is a place of its own: Esc goes back in it, never out of it.
+      if (!event.repeat) mailBack()
+      done()
+    } else if (s.closeOverlays()) done()
     else if (s.panelOpen && s.activeKey && window.matchMedia(NARROW_QUERY).matches) {
       // The details are a sheet in a narrow window; closing it does not change the saved choice.
       useStore.setState({ panelOpen: false })
@@ -37,11 +43,14 @@ function onKeyDown(event: KeyboardEvent): void {
   const overlay = s.paletteOpen || !!s.dialog || !!s.lightbox
   const typing = isTypingTarget(event.target)
 
+  if (s.view === 'mail' && !overlay && (!typing || hasModifier(combo))) {
+    if (onMailKey(combo, event.target)) return done()
+  }
   const id = findHotkey(combo, s.prefs.hotkeys)
   if (id) {
     if (typing && !hasModifier(combo)) return
     if (overlay && !ALWAYS.has(id)) return
-    if (!ALWAYS.has(id) && s.view !== 'inbox') return
+    if (!ALWAYS.has(id) && id !== 'mail' && s.view !== 'inbox') return
     done()
     hotkeyActions[id](s)
     return

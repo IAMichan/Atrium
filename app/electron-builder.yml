@@ -37,11 +37,19 @@ extraResources:
     filter:
       - '*.png'
 
+# Atrium can open mailto: links: the menu entry on Linux and the Info.plist on macOS say so. It does
+# not make itself the default; a person chooses that in Settings.
+protocols:
+  - name: Email address
+    schemes: [mailto]
+    role: Viewer
+
 asar: true
 # Fuses are flipped when the app is packed. The app never runs as a plain Node program, never
 # honours NODE_OPTIONS or --inspect, checks its asar and loads code only from it.
-# Cookies stay unencrypted because Atrium keeps none: sign-in windows and the updater use sessions
-# in memory. With encryption on, macOS guards the key per signature. Without an Apple certificate
+# Cookies stay unencrypted. Sign-in windows and the updater use sessions in memory; only web
+# mailboxes keep theirs on disk, like the network sessions of the core (docs/privacy.md). With
+# encryption on, macOS guards the key per signature. Without an Apple certificate
 # every version has another one, so after an update each request waited for the keychain.
 electronFuses:
   runAsNode: false

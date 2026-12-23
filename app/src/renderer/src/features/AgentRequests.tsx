@@ -5,6 +5,7 @@ import { networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { ActQuestion } from './AgentAct'
 import { Modal, useAction } from './dialogs/kit'
+import { MailQuestion, mailQuestionTitle } from './mail/MailQuestion'
 
 /** Asks the person about what an AI agent wants, one question at a time. */
 export function AgentRequests() {
@@ -16,6 +17,7 @@ export function AgentRequests() {
   const name = useStore((s) => (request ? networkInfo(s.networks, request.network).name : ''))
   const id = request?.id
   const action = request?.action
+  const mail = request?.action.startsWith('mail_') ? mailQuestionTitle(request) : null
   const act = request?.act
   const preview = useStore((s) => s.prefs.notificationPreview)
 
@@ -24,7 +26,8 @@ export function AgentRequests() {
     window.atrium?.notify({
       title: 'Your AI agent has a question',
       body:
-        action === 'act'
+        mail ??
+        (action === 'act'
           ? act && preview
             ? actCopy(act).title
             : 'It wants to do something for you.'
@@ -32,12 +35,13 @@ export function AgentRequests() {
             ? 'Bring your accounts over?'
             : action === 'remove'
               ? `Remove a ${name} account?`
-              : `Add a ${name} account?`,
+              : `Add a ${name} account?`),
       chatId: '',
     })
-  }, [id, action, act, preview, name])
+  }, [id, action, act, preview, name, mail])
 
   if (!request || busy) return null
+  if (mail) return <MailQuestion key={request.id} request={request} />
   if (request.act) return <ActQuestion key={request.id} request={request} act={request.act} />
   return <Question key={request.id} request={request} name={name} />
 }
@@ -71,7 +75,9 @@ function Question({ request, name }: { request: AgentRequest; name: string }) {
       await answerAgent(request, 'done')
       showToast(`Removed ${who ?? `the ${name} account`}`)
     })
-  const no = (): void => void run(() => answerAgent(request, 'declined'))
+  const no = (): void => {
+    void run(async () => void (await answerAgent(request, 'declined')))
+  }
 
   return (
     <Modal

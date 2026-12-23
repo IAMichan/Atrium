@@ -1,0 +1,427 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/IAMichan/atrium/core/internal/agent"
+	"github.com/IAMichan/atrium/core/internal/mail"
+)
+
+// The mail functions around reading and sending: planned mail, snoozing, reminders, rules, mailing
+// lists, people, files, templates and the overview. See docs/api-mail.md.
+
+// These answer the app and an agent in the same way.
+
+func (s *Server) mailSnooze(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		IDs   []string `json:"ids"`
+		Until int64    `json:"until"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.Until == 0 {
+		return ok(s.Mail.Unsnooze(r.Context(), in.IDs))
+	}
+	return ok(s.Mail.Snooze(r.Context(), in.IDs, in.Until))
+}
+
+func ok(err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return map[string]bool{"ok": true}, nil
+}
+
+func (s *Server) mailFollow(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		MessageID string `json:"message_id"`
+		Days      int    `json:"days"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if id := r.PathValue("id"); id != "" {
+		return s.Mail.Refollow(r.Context(), id, in.Days)
+	}
+	return s.Mail.Follow(r.Context(), in.MessageID, in.Days)
+}
+
+func (s *Server) mailUnfollow(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return ok(s.Mail.Unfollow(r.Context(), r.PathValue("id")))
+}
+
+// decodeRule reads a rule. It works right away unless it says otherwise.
+func decodeRule(w http.ResponseWriter, r *http.Request) (mail.Rule, error) {
+	var in struct {
+		mail.Rule
+		Enabled *bool `json:"enabled"`
+	}
+	err := decode(w, r, &in)
+	in.Rule.Enabled = in.Enabled == nil || *in.Enabled
+	if id := r.PathValue("id"); id != "" {
+		in.ID = id
+	}
+	return in.Rule, err
+}
+
+func (s *Server) mailTryRule(w http.ResponseWriter, r *http.Request) (any, error) {
+	rule, err := decodeRule(w, r)
+	if err != nil {
+		return nil, err
+	}
+	return s.Mail.TryRule(r.Context(), rule)
+}
+
+func (s *Server) mailUndoRules(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Log    []int64 `json:"log"`
+		RuleID string  `json:"rule_id"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	n, err := s.Mail.UndoRules(r.Context(), in.Log, in.RuleID)
+	return map[string]int{"undone": n}, err
+}
+
+func (s *Server) mailPeople(_ http.ResponseWriter, r *http.Request) (any, error) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	return s.Mail.Suggest(r.Context(), r.URL.Query().Get("q"), limit)
+}
+
+func (s *Server) mailFiles(_ http.ResponseWriter, r *http.Request) (any, error) {
+	q := r.URL.Query()
+	number := func(name string) int64 { n, _ := strconv.ParseInt(q.Get(name), 10, 64); return n }
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	return s.Mail.Files(r.Context(), mail.FileQuery{
+		Text: q.Get("q"), Kind: q.Get("kind"), From: q.Get("from"), MailboxID: q.Get("mailbox"), After: number("after"), Until: number("until"),
+		Before: number("before"), BeforeID: q.Get("before_id"), Limit: limit,
+	})
+}
+
+func (s *Server) mailConversation(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.Mail.Conversation(r.Context(), r.PathValue("id"), r.URL.Query().Get("server") == "1")
+}
+
+func (s *Server) mailSignature(w http.ResponseWriter, r *http.Request) (any, error) {
+	if r.Method == http.MethodPut {
+		var in struct {
+			Text string `json:"text"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		if err := s.Mail.SetSignature(r.Context(), r.PathValue("id"), in.Text); err != nil {
+			return nil, err
+		}
+	}
+	text, err := s.Mail.Signature(r.Context(), r.PathValue("id"))
+	return map[string]string{"text": text}, err
+}
+
+func (s *Server) mailSaveTemplate(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in mail.Template
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	in.ID = r.PathValue("id")
+	return s.Mail.SaveTemplate(r.Context(), in)
+}
+
+func (s *Server) mailFillTemplate(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in mail.Fill
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.Mail.FillTemplate(r.Context(), r.PathValue("id"), in)
+}
+
+// mailReading are the routes that only read, under a prefix.
+func (s *Server) mailReading(prefix string, route func(string, handlerFunc)) {
+	route("GET "+prefix+"/overview", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Overview(r.Context()) })
+	route("GET "+prefix+"/outbox", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Outbox(r.Context()) })
+	route("GET "+prefix+"/snoozed", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Snoozed(r.Context()) })
+	route("GET "+prefix+"/followups", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.FollowUps(r.Context()) })
+	route("GET "+prefix+"/rules", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Rules(r.Context()) })
+	route("GET "+prefix+"/rules/log", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.RuleLog(r.Context()) })
+	route("POST "+prefix+"/rules/try", s.mailTryRule)
+	route("GET "+prefix+"/newsletters", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Newsletters(r.Context(), r.URL.Query().Get("mailbox"))
+	})
+	route("GET "+prefix+"/messages/{id}/insight", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Insight(r.Context(), r.PathValue("id"))
+	})
+	route("GET "+prefix+"/messages/{id}/conversation", s.mailConversation)
+	route("GET "+prefix+"/people", s.mailPeople)
+	route("GET "+prefix+"/people/{email}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Person(r.Context(), r.PathValue("email"))
+	})
+	route("GET "+prefix+"/files", s.mailFiles)
+	route("GET "+prefix+"/mailboxes/{id}/signature", s.mailSignature)
+	route("GET "+prefix+"/templates", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Templates(r.Context()) })
+	route("POST "+prefix+"/templates/{id}/fill", s.mailFillTemplate)
+}
+
+// mailChanging are the routes that change something that the person can change back, and that sends
+// nothing.
+func (s *Server) mailChanging(prefix string, route func(string, handlerFunc)) {
+	route("POST "+prefix+"/snooze", s.mailSnooze)
+	route("POST "+prefix+"/followups", s.mailFollow)
+	route("PATCH "+prefix+"/followups/{id}", s.mailFollow)
+	route("DELETE "+prefix+"/followups/{id}", s.mailUnfollow)
+	route("POST "+prefix+"/rules/undo", s.mailUndoRules)
+	route("PUT "+prefix+"/mailboxes/{id}/signature", s.mailSignature)
+	route("POST "+prefix+"/templates", s.mailSaveTemplate)
+	route("PUT "+prefix+"/templates/{id}", s.mailSaveTemplate)
+	route("DELETE "+prefix+"/templates/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return ok(s.Mail.RemoveTemplate(r.Context(), r.PathValue("id")))
+	})
+}
+
+func (s *Server) mailExtraRoutes(route func(string, handlerFunc)) {
+	s.mailReading("/v1/mail", route)
+	s.mailChanging("/v1/mail", route)
+
+	route("POST /v1/mail/outbox", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			mail.Outgoing
+			SendAt int64 `json:"send_at"`
+		}
+		if err := decodeLarge(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.Mail.Schedule(r.Context(), in.Outgoing, in.SendAt)
+	})
+	route("GET /v1/mail/outbox/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.OutboxItem(r.Context(), r.PathValue("id"))
+	})
+	route("PATCH /v1/mail/outbox/{id}", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in mail.PlannedPatch
+		if err := decodeLarge(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.Mail.ChangePlanned(r.Context(), r.PathValue("id"), in)
+	})
+	route("DELETE /v1/mail/outbox/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return ok(s.Mail.CancelPlanned(r.Context(), r.PathValue("id"), r.URL.Query().Get("draft") == "1"))
+	})
+	route("POST /v1/mail/outbox/{id}/send", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return ok(s.Mail.SendPlanned(r.Context(), r.PathValue("id"), 0))
+	})
+
+	saveRule := func(w http.ResponseWriter, r *http.Request) (any, error) {
+		rule, err := decodeRule(w, r)
+		if err != nil {
+			return nil, err
+		}
+		if r.Method == http.MethodPost {
+			rule.ID = ""
+		}
+		return s.Mail.SaveRule(r.Context(), rule)
+	}
+	route("POST /v1/mail/rules", saveRule)
+	route("PUT /v1/mail/rules/{id}", saveRule)
+	route("DELETE /v1/mail/rules/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return ok(s.Mail.RemoveRule(r.Context(), r.PathValue("id")))
+	})
+	route("PUT /v1/mail/rules/order", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			IDs []string `json:"ids"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		return ok(s.Mail.OrderRules(r.Context(), in.IDs))
+	})
+
+	route("GET /v1/mail/messages/{id}/unsubscribe", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.PlanLeave(r.Context(), r.PathValue("id"))
+	})
+	route("POST /v1/mail/messages/{id}/unsubscribe", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Leave(r.Context(), r.PathValue("id"), "")
+	})
+}
+
+// decodeLarge is for a body with files.
+func decodeLarge(w http.ResponseWriter, r *http.Request, v any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(v); err != nil {
+		var large *http.MaxBytesError
+		if errors.As(err, &large) {
+			return badRequest("The files are larger than 25 MB together, which most mail servers refuse")
+		}
+		return badRequest("Invalid JSON body")
+	}
+	return nil
+}
+
+// --- for agents -------------------------------------------------------------
+
+// ownMail refuses ids of web mailboxes with words that help.
+func ownMail(fn handlerFunc) handlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if _, _, web := splitWebID(r.PathValue("id")); web {
+			return nil, badRequest("This works for Gmail and IMAP mailboxes only, not for a web mailbox")
+		}
+		return fn(w, r)
+	}
+}
+
+func (s *Server) agentMailExtra(route func(string, handlerFunc), needs func(string, handlerFunc) handlerFunc) {
+	const reading, changing = "read ask full", "ask full"
+	s.mailReading("/v1/agent/mail", func(pattern string, fn handlerFunc) { route(pattern, needs(reading, ownMail(fn))) })
+	s.mailChanging("/v1/agent/mail", func(pattern string, fn handlerFunc) { route(pattern, needs(changing, fn)) })
+
+	route("POST /v1/agent/mail/outbox", needs(changing, s.agentPlan))
+	route("PATCH /v1/agent/mail/outbox/{id}", needs(changing, s.agentReplan))
+	route("DELETE /v1/agent/mail/outbox/{id}", needs(changing, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		// The text stays with the drafts: an agent does not throw away what somebody wrote.
+		return ok(s.Mail.CancelPlanned(r.Context(), r.PathValue("id"), true))
+	}))
+	// These ask at every level: they go on working after the agent is gone, or tell a stranger that
+	// the address is read.
+	route("POST /v1/agent/mail/rules", needs(changing, s.agentRule))
+	route("DELETE /v1/agent/mail/rules/{id}", needs(changing, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		rule, err := s.Mail.Rule(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return nil, err
+		}
+		return s.askPerson(agent.Request{Action: agent.ActionMailRuleRemove, MailboxID: rule.MailboxID, Rule: rule})
+	}))
+	route("POST /v1/agent/mail/messages/{id}/unsubscribe", needs(changing, ownMail(func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		plan, err := s.Mail.PlanLeave(r.Context(), r.PathValue("id"))
+		if err != nil || plan.Way == mail.LeaveWeb {
+			return plan, err // the person has to open that page, so there is nothing to agree to
+		}
+		return s.askPerson(agent.Request{Action: agent.ActionMailLeave, MailboxID: plan.MailboxID, Leave: plan})
+	})))
+}
+
+func (s *Server) askPerson(ask agent.Request) (any, error) {
+	out, err := s.agentRequests.Add(ask)
+	if errors.Is(err, agent.ErrTooMany) {
+		return nil, badRequest(sentence(err.Error()))
+	}
+	return out, err
+}
+
+// agentPlan is agentSend for later.
+func (s *Server) agentPlan(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		mail.Outgoing
+		SendAt int64 `json:"send_at"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	if in.SendAt <= time.Now().UnixMilli() {
+		return nil, badRequest("Give a send_at in the future, or use send_mail")
+	}
+	out, box, err := s.checkAgentMail(r.Context(), in.Outgoing, false)
+	if err != nil {
+		return nil, err
+	}
+	if s.Agent.MailLevel() != agent.MailFull {
+		return s.askPerson(agent.Request{Action: agent.ActionMailSend, MailboxID: box.ID, Mail: &out, SendAt: in.SendAt})
+	}
+	if !s.mailSent.take(time.Now()) {
+		return nil, tooMuchMail()
+	}
+	plan, err := s.Mail.Schedule(r.Context(), out, in.SendAt)
+	return map[string]any{"status": "planned", "mail": plan}, err
+}
+
+func tooMuchMail() error {
+	return badRequest("That is more than 30 mails in an hour. Ask the user to go on by hand")
+}
+
+// agentReplan gives a planned mail another time, or sends it now. That is sending, so it asks like
+// sending does.
+func (s *Server) agentReplan(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		SendAt int64 `json:"send_at"` // 0 is now
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	p, err := s.Mail.OutboxItem(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	if in.SendAt != 0 && in.SendAt <= time.Now().UnixMilli() {
+		return nil, badRequest("Give a send_at in the future, or leave it out to send now")
+	}
+	// The person sees the names of the files too.
+	shown := p.Mail
+	for _, f := range p.Files {
+		shown.Files = append(shown.Files, mail.OutputFile{Name: f.Name, Type: f.Type})
+	}
+	ask := agent.Request{Action: agent.ActionMailSend, MailboxID: p.MailboxID, Mail: &shown, SendAt: in.SendAt, OutboxID: p.ID, OutboxRev: p.Rev}
+	// Sending again what was maybe sent is never up to an agent.
+	if s.Agent.MailLevel() != agent.MailFull || p.State == mail.OutUnsure {
+		return s.askPerson(ask)
+	}
+	if !s.mailSent.take(time.Now()) {
+		return nil, tooMuchMail()
+	}
+	if err = s.sendAgreed(r.Context(), ask, mail.Mailbox{}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"status": map[bool]string{true: "sent", false: "planned"}[in.SendAt == 0]}, nil
+}
+
+// sendAgreed sends what the person agreed to, now or at the time that was shown.
+func (s *Server) sendAgreed(ctx context.Context, ask agent.Request, box mail.Mailbox) error {
+	switch {
+	case ask.OutboxID != "" && ask.SendAt == 0:
+		return s.Mail.SendPlanned(ctx, ask.OutboxID, ask.OutboxRev)
+	case ask.OutboxID != "":
+		_, err := s.Mail.ChangePlanned(ctx, ask.OutboxID, mail.PlannedPatch{SendAt: &ask.SendAt, Rev: ask.OutboxRev})
+		return err
+	case ask.SendAt != 0:
+		_, err := s.Mail.Schedule(ctx, *ask.Mail, ask.SendAt)
+		return err
+	}
+	return s.sendMail(ctx, *ask.Mail, box)
+}
+
+func (s *Server) agentRule(w http.ResponseWriter, r *http.Request) (any, error) {
+	rule, err := decodeRule(w, r)
+	if err != nil {
+		return nil, err
+	}
+	if rule.ID != "" {
+		if _, err = s.Mail.Rule(r.Context(), rule.ID); err != nil {
+			return nil, err
+		}
+	}
+	if rule, err = s.Mail.CheckRule(r.Context(), rule); err != nil {
+		return nil, err
+	}
+	trial, err := s.Mail.TryRule(r.Context(), rule)
+	if err != nil {
+		return nil, err
+	}
+	return s.askPerson(agent.Request{Action: agent.ActionMailRule, MailboxID: rule.MailboxID, Rule: &rule, RuleHits: &trial.Hits})
+}
+
+// acceptMailExtra does what the person just agreed to.
+func (s *Server) acceptMailExtra(ctx context.Context, ask agent.Request) error {
+	var err error
+	switch ask.Action {
+	case agent.ActionMailRule:
+		_, err = s.Mail.SaveRule(ctx, *ask.Rule)
+	case agent.ActionMailRuleRemove:
+		err = s.Mail.RemoveRule(ctx, ask.Rule.ID)
+	case agent.ActionMailLeave:
+		_, err = s.Mail.Leave(ctx, ask.Leave.MessageID, ask.Leave.Way)
+	default:
+		err = errors.New("Atrium does not know this request")
+	}
+	return err
+}

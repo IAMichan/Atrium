@@ -5,6 +5,8 @@ import { CoreSupervisor } from './core'
 import { DesktopSettingsStore } from './desktop'
 import { registerIpc } from './ipcHandlers'
 import { mt, onLanguage } from './lang'
+import { Mailto } from './mailto'
+import { MailWeb } from './mailWeb'
 import { installMenu } from './menu'
 import { proxyLogin } from './proxy'
 import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
@@ -41,7 +43,11 @@ const desktop = new DesktopSettingsStore({
     }
   },
   toggleWindow: () => windows.toggleMain(),
-  setCoreEnv: (env) => core.setEnv(env),
+  setCoreEnv: (env) => {
+    core.setEnv(env)
+    // It follows the proxy, and so do the web mailboxes.
+    mailWeb.proxyChanged()
+  },
   restartCore: () => void core.restart(),
   setAutoUpdate: (on) => updates.setAuto(on),
   setBetaUpdates: (on) => updates.setBeta(on),
@@ -61,6 +67,14 @@ const updates = new Updates({
   changed: (state) => windows.broadcast(IPC.updateState, state),
 })
 
+const mailWeb = new MailWeb({
+  mainWindow: () => windows.mainWindow,
+  changed: (state) => {
+    const contents = windows.mainWindow?.webContents
+    if (contents && !contents.isCrashed()) contents.send(IPC.mailWebState, state)
+  },
+})
+const mailto = new Mailto(() => windows.showMain())
 const snapchat = new SnapchatHost(core, () => windows.mainWindow)
 
 registerAppScheme()
@@ -79,7 +93,11 @@ if (installerBusyNow()) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => windows.showMain())
+  mailto.start()
+  app.on('second-instance', (_event, argv) => {
+    windows.showMain()
+    mailto.openFrom(argv)
+  })
   // A proxy that asks for a login gets the stored one, and nobody else does.
   app.on('login', (event, _contents, _request, authInfo, callback) => {
     const login = proxyLogin(authInfo)
@@ -92,7 +110,16 @@ if (installerBusyNow()) {
     const origins = [APP_ORIGIN, ...(devOrigin ? [devOrigin] : [])]
     hardenDefaultSession(!!devOrigin, origins)
     serveApp(join(__dirname, '../renderer'))
-    registerIpc({ core, windows, desktop, secrets: new Secrets(), updates, origins })
+    registerIpc({
+      core,
+      windows,
+      desktop,
+      secrets: new Secrets(),
+      updates,
+      mailWeb,
+      mailto,
+      origins,
+    })
     const menu = (): void => installMenu(() => windows.mainWindow, !!devOrigin)
     menu()
     onLanguage(menu)

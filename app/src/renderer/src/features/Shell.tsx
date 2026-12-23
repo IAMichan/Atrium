@@ -6,6 +6,7 @@ import { useStore } from '@/store'
 import { AddAccount } from './AddAccount'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
+import { MailPage } from './mail/MailPage'
 import { MoveAccounts } from './MoveAccounts'
 import { OnComputerOnly } from './OnComputerOnly'
 import { Rail } from './Rail'
@@ -52,6 +53,8 @@ export function Shell() {
           <MoveAccounts key={agentLogin} />
         ) : view === 'settings' ? (
           <Settings />
+        ) : view === 'mail' ? (
+          <MailPage />
         ) : view === 'status' ? (
           <StatusPage />
         ) : view === 'stats' ? (

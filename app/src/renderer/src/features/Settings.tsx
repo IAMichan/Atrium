@@ -64,6 +64,36 @@ const INDEX: SettingEntry[] = [
     words: 'beeper import switch migrate transfer move texts',
   },
   {
+    id: 'add-mailbox',
+    section: 'accounts',
+    title: 'Mailboxes',
+    words: 'mail email outlook gmail imap add password',
+  },
+  {
+    id: 'mail-awake',
+    section: 'accounts',
+    title: 'Web mailboxes that stay awake',
+    words: 'mail outlook memory sleep',
+  },
+  {
+    id: 'mail-check',
+    section: 'accounts',
+    title: 'Look for new mail in the others',
+    words: 'mail outlook interval minutes unread check',
+  },
+  {
+    id: 'mail-links',
+    section: 'accounts',
+    title: 'Open mail links in Atrium',
+    words: 'mailto default app email address',
+  },
+  {
+    id: 'agents-mail',
+    section: 'accounts',
+    title: 'What agents may do with your mail',
+    words: 'mcp ai claude codex read send email permission',
+  },
+  {
     id: 'agents',
     section: 'accounts',
     title: 'Let AI agents use Atrium',
