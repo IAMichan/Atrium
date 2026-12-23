@@ -63,7 +63,7 @@ test('the image is built for every package that the sync server uses', () => {
       if (!name.endsWith('.go') || name.endsWith('_test.go')) continue
       assert.equal(jobsFor([`core/${folder}/${name}`]).image, true, `core/${folder}/${name}`)
       const source = readFileSync(new URL(`${folder}/${name}`, core), 'utf8')
-      for (const [, next] of source.matchAll(/"github\.com\/IAMichan\/atrium\/core\/([\w/-]+)"/g))
+      for (const [, next] of source.matchAll(/"github\.com\/IAMichan\/Atrium\/core\/([\w/-]+)"/g))
         visit(next)
     }
   }
