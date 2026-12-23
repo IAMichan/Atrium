@@ -11,7 +11,6 @@ import {
   PinOff,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat } from '@/api/types'
 import { downloadBlob, fileName } from '@/lib/files'
@@ -20,6 +19,7 @@ import type { Conversation } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
 import type { ChatAction } from '@/lib/quick'
 import { useStore } from '@/store'
+import { useHasAi } from '@/lib/helper'
 
 const HOUR = 3_600_000
 
@@ -54,18 +54,7 @@ export const askAbout = (c: Pick<Conversation, 'title' | 'chatIds'>): void =>
 
 /** True once an AI service key is stored, so "Summarize" is only offered when it can work. */
 export function useAiReady(): boolean {
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    let live = true
-    void window.atrium?.hasSecret('ai').then(
-      (has) => live && setReady(has),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return ready
+  return useHasAi() ?? false
 }
 
 export function muteFor(c: Conversation, hours: number | null): void {

@@ -41,6 +41,7 @@ import { errorMessage } from '../dialogs/kit'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { takeBack } from './compose'
 import { fasterWay } from './faster'
+import { isWebVersion } from '@/lib/web'
 
 const ICONS: Record<MailRole, LucideIcon> = {
   inbox: Inbox,
@@ -161,9 +162,11 @@ export function Mailboxes() {
         <Places full={boxes.some((b) => b.kind === 'imap')} />
         <Unfinished />
       </div>
-      <button className="box-add" onClick={() => openDialog({ type: 'mail-add' })}>
-        <Plus size={16} aria-hidden="true" /> Add mailbox
-      </button>
+      {!isWebVersion && (
+        <button className="box-add" onClick={() => openDialog({ type: 'mail-add' })}>
+          <Plus size={16} aria-hidden="true" /> Add mailbox
+        </button>
+      )}
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -546,7 +549,8 @@ function BoxMenu({
               .catch((e: unknown) => showToast(errorMessage(e), { tone: 'error' }))
           })
         : window.atrium?.mailWebSignOut && item(LogOut, 'Sign out…', () => confirmWebSignOut(box))}
-      {fasterWay(box, mail.boxes) &&
+      {!isWebVersion &&
+        fasterWay(box, mail.boxes) &&
         item(Zap, 'Faster, in Atrium itself…', () =>
           openDialog({ type: 'mail-add', instead: box.id }),
         )}

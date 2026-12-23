@@ -136,6 +136,7 @@ export type DialogState =
   | { type: 'mail-rule'; rule: MailRule | NewMailRule }
   | { type: 'mail-template'; start: Partial<MailTemplate> }
   | { type: 'mail-share'; share: MailShare }
+  | { type: 'mail-document'; load: () => Promise<Blob>; name: string; save: () => void }
   | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {
       type: 'confirm'
