@@ -1364,6 +1364,8 @@
   "Sending in {0} s": "Versturen over {0} s",
   "Sending via {0}": "Versturen via {0}",
   "Sending…": "Versturen…",
+  "Waiting for a connection…": "Wacht op verbinding…",
+  "Atrium closed before this was sent.": "Atrium werd gesloten voordat dit verstuurd was.",
   "Sent": "Verstuurd",
   "Sent an attachment": "Stuurde een bijlage",
   "Sent by you": "Door jou verstuurd",

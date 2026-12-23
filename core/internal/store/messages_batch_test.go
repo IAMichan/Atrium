@@ -3,8 +3,9 @@ package store
 import (
 	"context"
 	"fmt"
-	"github.com/IAMichan/atrium/core/internal/model"
 	"testing"
+
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 func TestInsertMessagesBatch(t *testing.T) {
@@ -57,5 +58,21 @@ func TestImportedHistoryLeavesTheUnreadCountAlone(t *testing.T) {
 	}
 	if c, _ := s.GetChat(ctx, chatID); c.UnreadCount != 1 || c.LastMessage.Text != "new" {
 		t.Errorf("got %+v", c)
+	}
+}
+
+func TestMessagesLeftOnTheirWayAreFailedAtStart(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusPending})
+	add(t, s, NewMessage{ID: "m2", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusSent})
+	if n, err := s.FailPending(ctx, "closed"); err != nil || n != 1 {
+		t.Fatalf("changed %d, %v", n, err)
+	}
+	if m, err := s.GetMessage(ctx, "m1"); err != nil || m.Status != model.StatusFailed || m.Error != "closed" {
+		t.Errorf("got %+v, %v", m, err)
+	}
+	if m, err := s.GetMessage(ctx, "m2"); err != nil || m.Status != model.StatusSent {
+		t.Errorf("got %+v, %v", m, err)
 	}
 }

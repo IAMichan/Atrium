@@ -115,6 +115,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- WhatsApp messages no longer hang on “Sending…” on a connection that is dead without anybody noticing, for example after a change of Wi-Fi. Atrium checks the connection when you open a chat and when a message gets no answer within 5 seconds, makes a new one if needed and sends the message again. WhatsApp shows it once.
+- The first WhatsApp message in a chat leaves faster: what WhatsApp has to be asked first is fetched when you open the chat.
+- A message you write while a network has no connection waits and goes out by itself, in order, instead of failing at once. It says “Waiting for a connection…”.
+- Try again works for every message that was not sent, also photos, voice messages, polls and places, and after a restart. Messages that were still on their way when Atrium closed no longer say “Sending…” for ever.
+- A message the network refuses says so at once. It kept saying “Sending…” until you opened Atrium again.
+- When sending takes more than 3 seconds, Atrium notes how long it took and what it waited for in a small file on your computer, without text, names or numbers ([docs/privacy.md](docs/privacy.md)).
 - A chat you open from the command bar (Ctrl or Cmd+K, then Enter) has the cursor in the message field, so you can write at once.
 - The buttons on a message go away once you have reacted with an emoji. They come back when you point at the message again.
 - Messages go out at once. A message no longer waits until the network has heard that you were typing, or that you read the chat, which took a round trip to Signal or Telegram first. Photos show the moment you press Enter, and several photos, or a photo and the text after it, arrive in the order you sent them.

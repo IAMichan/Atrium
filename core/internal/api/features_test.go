@@ -311,3 +311,15 @@ func TestContactNameAndStorage(t *testing.T) {
 		t.Errorf("fresh files must stay: %d %v", code, freed)
 	}
 }
+
+func TestPrepareAndRetryAreHarmlessWithoutANetwork(t *testing.T) {
+	ts := serve(t)
+	chat := chatNamed(t, ts, "Emma Clarke")
+	call(t, ts, "POST", "/v1/chats/"+chat.ID+"/prepare", nil, nil)
+	mine := find(t, messages(t, ts, chat.ID), "my name", func(m model.Message) bool { return m.Sender.IsMe && !m.Deleted })
+	var same model.Message
+	call(t, ts, "POST", "/v1/messages/"+mine.ID+"/retry", nil, &same)
+	if same.ID != mine.ID || same.Status != mine.Status {
+		t.Errorf("a message that was sent changed: %+v", same)
+	}
+}

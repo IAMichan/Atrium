@@ -174,10 +174,18 @@ func (mx *localMX) roomID(local string) id.RoomID {
 }
 
 // MessageIDFromEvent maps an internal event ID to an API message ID.
-func MessageIDFromEvent(evtID id.EventID) string { return "m" + strings.TrimPrefix(string(evtID), "$") }
+func MessageIDFromEvent(evtID id.EventID) string {
+	if own, ok := strings.CutPrefix(string(evtID), database.NetworkTxnMXIDPrefix); ok {
+		return "m~" + own // an ID of the network itself, see newMessageID
+	}
+	return "m" + strings.TrimPrefix(string(evtID), "$")
+}
 
 // EventIDFromMessage is the inverse of MessageIDFromEvent.
 func EventIDFromMessage(msgID string) id.EventID {
+	if own, ok := strings.CutPrefix(msgID, "m~"); ok {
+		return id.EventID(database.NetworkTxnMXIDPrefix + own)
+	}
 	return id.EventID("$" + strings.TrimPrefix(msgID, "m"))
 }
 
@@ -346,6 +354,16 @@ func mapState(s status.BridgeStateEvent) string {
 func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageStatus, info *bridgev2.MessageStatusEventInfo) {
 	if st == nil || info == nil || info.SourceEventID == "" {
 		return
+	}
+	switch st.Status {
+	case event.MessageStatusPending:
+	case event.MessageStatusSuccess:
+		defer mx.m.settle(info.SourceEventID, true)
+	default:
+		if mx.m.again(info.SourceEventID, st.InternalError) {
+			return // it stays on its way
+		}
+		defer mx.m.settle(info.SourceEventID, false)
 	}
 	reason := st.Message
 	if reason == "" && st.InternalError != nil {

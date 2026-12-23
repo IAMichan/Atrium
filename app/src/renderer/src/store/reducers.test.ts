@@ -99,6 +99,15 @@ describe('upsertMessage', () => {
     expect(list[0]).toMatchObject({ status: 'sent', text: 'new' })
   })
 
+  it('a message on its way can fail, one that was sent cannot', () => {
+    const failed = message('1', { status: 'failed', error: 'No' })
+    expect(upsertMessage([message('1', { status: 'pending' })], failed)[0]).toMatchObject({
+      status: 'failed',
+      error: 'No',
+    })
+    expect(upsertMessage([message('1', { status: 'sent' })], failed)[0]?.status).toBe('sent')
+  })
+
   it('a failed message can be replaced by the real one', () => {
     const list = upsertMessage(
       [message('1', { status: 'failed' })],

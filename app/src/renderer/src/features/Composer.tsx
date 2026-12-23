@@ -121,6 +121,25 @@ function useTypingSignal(chat: Chat, allowed: boolean): { note: () => void; stop
   return { note, stop }
 }
 
+/** Not for a chat you only pass on the way to another. */
+const PREPARE_MS = 400
+
+/** Gets an open chat ready for sending: the first message then does not wait for the network. */
+function usePrepared(chatId: string): void {
+  useEffect(() => {
+    const prepare = (): void => {
+      if (document.visibilityState === 'visible') useStore.getState().prepareChat(chatId)
+    }
+    const timer = setTimeout(prepare, PREPARE_MS)
+    // Back after a while, perhaps on another Wi-Fi: the connection may be gone.
+    window.addEventListener('focus', prepare)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', prepare)
+    }
+  }, [chatId])
+}
+
 /** Decides whether there is a composer at all; the actual one lives in `Writer`. */
 export function Composer(props: Props) {
   const { chat, conversation } = props
@@ -234,6 +253,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   // "WhatsApp · Work" when there are several WhatsApp accounts: which one this goes out from.
   const via = useStore((s) => viaName(s.accounts, chat.account_id, network.name))
   const typing = useTypingSignal(chat, typingAllowed)
+  usePrepared(chat.id)
   const recorder = useRecorder()
   const {
     sendText,

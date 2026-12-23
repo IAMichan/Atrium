@@ -54,8 +54,9 @@ export function indexById<T extends { id: string }>(items: T[]): Record<string, 
   return out
 }
 
+/** Failed is as far as pending: the network can refuse what is on its way, not what was sent. */
 const STATUS_RANK: Record<MessageStatus, number> = {
-  failed: 0,
+  failed: 1,
   pending: 1,
   sent: 2,
   delivered: 3,

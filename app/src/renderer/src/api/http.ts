@@ -249,6 +249,8 @@ export function createHttpClient(
     markUnread: (id: string, mirror = false) => post<Chat>(chat(id, '/unread'), { mirror }),
     /** Asks the network for messages from before the oldest one here. Can take a while. */
     loadHistory: (id: string) => post<{ added: number; more: boolean }>(chat(id, '/history')),
+    /** Gets a chat ready for a first message, so that it leaves at once. Nobody notices. */
+    prepare: (id: string) => post<void>(chat(id, '/prepare')),
     setTyping: (id: string, typing: boolean) => post<void>(chat(id, '/typing'), { typing }),
     members: (id: string) => get<Person[]>(chat(id, '/members')),
     addMember: (id: string, personId: string) =>
@@ -307,6 +309,8 @@ export function createHttpClient(
       post<Message>(chat(chatId, '/location'), body),
     vote: (id: string, answers: string[]) => post<Message>(message(id, '/vote'), { answers }),
     refreshPoll: (id: string) => post<Message>(message(id, '/refresh')),
+    /** Sends your own message again that failed. */
+    retry: (id: string) => post<Message>(message(id, '/retry')),
     retryMedia: (id: string, ref: string) => post<Message>(message(id, '/retry-media'), { ref }),
     /** Keeps what is said in a recording; empty when nobody speaks. */
     setTranscript: (id: string, mediaId: string, text: string) =>

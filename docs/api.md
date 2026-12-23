@@ -198,6 +198,7 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 | `GET /v1/stats/chats?chat_id=…` | | `Stats` of one conversation; repeat `chat_id` for a person on more networks. |
 | `GET /v1/stats/years/{year}` | | `{year, years, all, people, groups, people_count, group_count}`: the `Stats` of a year on the computer's clock, or of everything for `0`, with the 25 people and 25 groups with the most messages. |
 | `POST /v1/chats/{id}/typing` | `{typing: bool}` | `204`. Does nothing when the network has no typing indicators. |
+| `POST /v1/chats/{id}/prepare` | | `204`, at once. Gets the chat ready for a first message in the background: tries the connection and, on WhatsApp, asks which devices the people in it have. Call it when a chat is opened. The other side does not notice, and calling it often does no harm. |
 | `PUT /v1/chats/{id}/labels` | `{labels: [label_id]}` | The `Chat`. Replaces the labels. |
 | `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to, read_at?}`. How far each person has read, and when they read that message. |
 | `GET /v1/chats/{id}/export` | query `format=txt` (default) or `json` | The whole chat as a file, streamed. `json` is `{"chat": {...}, "messages": [...]}`. |
@@ -236,6 +237,8 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | `POST /v1/chats/{id}/location` | `{lat, lng, name?}` | Without `capabilities.location` it goes as a text message with a map link, under the name when there is one. |
 | `POST /v1/messages/{id}/forward` | `{chat_id, client_txn_id?}` | Copies a message to another chat, on any network. Polls and system lines cannot be forwarded. A location becomes a map link when the target has no locations. |
 
+A message does not fail because the account happens to have no connection: it stays `pending` for up to 5 minutes and goes out when the account is back, in the order of the chat. When it did fail, `POST /v1/messages/{id}/retry` sends it again, and so does the same request with the same `client_txn_id`. It keeps its ID, and WhatsApp shows it once even when the first attempt arrived after all.
+
 **File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus.
 
 ### Messages
@@ -271,6 +274,7 @@ An `Attachment` is `{id, kind: "image" | "video" | "audio" | "file" | "sticker",
 
 | Route | Body | Answer |
 | --- | --- | --- |
+| `POST /v1/messages/{id}/retry` | | The `Message`, `pending` again. Only your own; one that did not fail is left alone. |
 | `POST /v1/messages/{id}/retry-media` | `{ref}` (the `retry_ref` of the attachment) | The `Message`, with the file stored or, on WhatsApp, `queued`: a `message.upserted` event follows when it is here. `413`/`507` when it is still too large or there is still too little room; `410` (code `gone`) when the download cannot be started again from here (Atrium was restarted since, or more than 200 later files were refused): open the file in the network's own app. |
 
 A received file is written to disk while it downloads and stops at the limit, so a huge file never fills the disk or the memory. Where a network connector only offers whole files in memory (`DownloadMedia`, used to send a stored file), the size is checked first, so at most 2 GiB is held at once; that is the remaining limit.

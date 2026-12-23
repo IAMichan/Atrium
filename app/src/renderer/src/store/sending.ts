@@ -25,6 +25,7 @@ type SendingActions = Pick<
   | 'deleteMessage'
   | 'toggleReaction'
   | 'setTyping'
+  | 'prepareChat'
 >
 
 type Send = () => Promise<Message>
@@ -62,10 +63,16 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
   const put = (message: Message): void =>
     set((s) => ({ messages: upsertMessages(s.messages, [message]) }))
 
+  /** Puts the core's answer in the list, unless the news that it failed was faster. */
+  const accept = (answer: Message): void => {
+    const now = get().messages[answer.chat_id]?.find((m) => m.id === answer.id)
+    if (answer.status !== 'pending' || now?.status !== 'failed') put(answer)
+  }
+
   async function attempt(chatId: string, txn: string, send: Send): Promise<void> {
     attempts.set(txn, send)
     try {
-      put(await inOrder(chatId, send))
+      accept(await inOrder(chatId, send))
       attempts.delete(txn)
     } catch (error) {
       set((s) => ({ messages: markFailed(s.messages, chatId, txn, errorText(error)) }))
@@ -249,8 +256,19 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
 
     async retrySend(message) {
       const txn = message.client_txn_id
-      if (!txn) return
+      const known = !message.id.startsWith('pending:')
+      if (!known && !txn) return
       put({ ...message, status: 'pending', error: undefined })
+      if (known) {
+        // The core has it, with its file, poll or place, and sends the same message again.
+        try {
+          accept(await inOrder(message.chat_id, () => getClient().retry(message.id)))
+        } catch (error) {
+          put({ ...message, status: 'failed', error: errorText(error) })
+        }
+        return
+      }
+      if (!txn) return
       const send =
         attempts.get(txn) ??
         (() =>
@@ -322,6 +340,12 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       } catch {
         get().showToast('Could not send the reaction', { tone: 'error' })
       }
+    },
+
+    prepareChat(chatId) {
+      void getClient()
+        .prepare(chatId)
+        .catch(() => undefined)
     },
 
     setTyping(chatId, typing) {

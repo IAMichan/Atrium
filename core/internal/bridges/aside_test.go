@@ -63,6 +63,16 @@ func startSlow(t *testing.T) (*Manager, *store.Store, *slowNet, *model.Chat) {
 		}
 		return chats[0], true
 	})
+	// The store has a message a moment before the bridge's own database does.
+	nb, err := m.net(chat.Network)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the bridge to know the message", func() (bool, bool) {
+		last, _, _ := st.LastMessageID(context.Background(), chat.ID)
+		msg, err := nb.br.DB.Message.GetPartByMXID(context.Background(), EventIDFromMessage(last))
+		return true, err == nil && msg != nil
+	})
 	slow := &slowNet{fakeClient: client, delay: 600 * time.Millisecond}
 	client.login.Client = slow
 	return m, st, slow, chat

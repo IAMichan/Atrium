@@ -22,6 +22,7 @@ require (
 	go.mau.fi/mautrix-twitter v0.2612.1-0.20261221110358-571f8ace0c3c
 	go.mau.fi/mautrix-whatsapp v0.2612.1-0.20261221171927-e101bf884580
 	go.mau.fi/util v0.12.1-0.20261216160501-f1666fa6a536
+	go.mau.fi/whatsmeow v0.0.0-20261216173742-6986d8707c02
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
@@ -199,7 +200,6 @@ require (
 	gitlab.com/yawning/tuplehash v0.0.0-20230713102510-df83abbf9a02 // indirect
 	go.mau.fi/libsignal v0.2.3 // indirect
 	go.mau.fi/webp v0.3.0 // indirect
-	go.mau.fi/whatsmeow v0.0.0-20261216173742-6986d8707c02 // indirect
 	go.mau.fi/zeroconfig v0.2.0 // indirect
 	go.mau.fi/zerozap v0.1.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect

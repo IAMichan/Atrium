@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"time"
+	"net/url"
+	"regexp"
+	"strings"
 
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
@@ -19,39 +21,6 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/upload"
 )
-
-// queue hands a synthetic Matrix event from the local user to the bridge.
-// It runs asynchronously: the result comes back through SendMessageStatus.
-func (m *Manager) queue(chat *model.Chat, evt *event.Event) error {
-	nb, err := m.net(chat.Network)
-	if err != nil {
-		return err
-	}
-	evt.Sender = userMXID
-	evt.RoomID = id.RoomID(chat.RoomID)
-	if evt.Type.Class == event.EphemeralEventType {
-		// The bridge code only looks at read receipts and typing that carry this mark.
-		evt.Mautrix.EventSource |= event.SourceEphemeral
-	}
-	if evt.ID == "" {
-		evt.ID = newEventID()
-	}
-	if evt.Timestamp == 0 {
-		evt.Timestamp = time.Now().UnixMilli()
-	}
-	go func() {
-		ctx := nb.br.Log.WithContext(m.ctx)
-		res := nb.br.QueueMatrixEvent(ctx, evt)
-		if res.Queued {
-			return
-		}
-		m.finish(evt.ID, res.Error)
-		if !res.Success && res.Error != nil {
-			_ = m.refused(ctx, evt.ID, evt.Type, res.Error.Error())
-		}
-	}()
-	return nil
-}
 
 // refused shows that the network did not take something. A reaction has no state, so it goes away.
 func (m *Manager) refused(ctx context.Context, evtID id.EventID, typ event.Type, reason string) (err error) {
@@ -110,10 +79,12 @@ func (m *Manager) formatText(chat *model.Chat, text string, mentions []model.Men
 func (m *Manager) insert(ctx context.Context, chat *model.Chat, out model.Outgoing, n store.NewMessage) (*model.Message, id.EventID, bool, error) {
 	if out.TxnID != "" {
 		if existing, err := m.store.FindByTxnID(ctx, chat.ID, out.TxnID); err == nil {
-			return existing, "", true, nil
+			// Sent again after it failed: that has to do something.
+			existing, err = m.Resend(ctx, chat, existing)
+			return existing, "", true, err
 		}
 	}
-	evtID := newEventID()
+	evtID := newMessageID(chat.Network)
 	n.ID, n.ChatID, n.IsMe, n.SenderName = MessageIDFromEvent(evtID), chat.ID, true, "You"
 	n.Status, n.ClientTxnID = model.StatusPending, out.TxnID
 	n.ReplyToID, n.ThreadRoot = out.ReplyTo, out.ThreadRoot
@@ -132,12 +103,8 @@ func (m *Manager) SendText(ctx context.Context, chat *model.Chat, out model.Outg
 	return msg, m.queue(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: content}})
 }
 
-// SendMedia sends a file; the text of out is the caption.
-func (m *Manager) SendMedia(ctx context.Context, chat *model.Chat, up model.Upload, out model.Outgoing) (*model.Message, error) {
-	att, err := upload.Save(ctx, m.store, m.media, up)
-	if err != nil {
-		return nil, err
-	}
+// mediaContent describes a stored file, still without its caption.
+func mediaContent(att model.Attachment, rel *event.RelatesTo) (event.Type, *event.MessageEventContent) {
 	msgType := event.MsgFile
 	switch att.Kind {
 	case "image":
@@ -148,20 +115,30 @@ func (m *Manager) SendMedia(ctx context.Context, chat *model.Chat, up model.Uplo
 		msgType = event.MsgAudio
 	}
 	content := &event.MessageEventContent{
-		MsgType: msgType, FileName: att.Name, URL: contentURI(att.ID), RelatesTo: relation(out),
+		MsgType: msgType, FileName: att.Name, URL: contentURI(att.ID), RelatesTo: rel,
 		Info: &event.FileInfo{MimeType: att.Mime, Size: int(att.Size), Width: att.Width, Height: att.Height, Duration: att.DurationMS},
-	}
-	plain, html := m.formatText(chat, out.Text, out.Mentions, content)
-	if content.Body == "" {
-		content.Body = att.Name
-	}
-	evtType := event.EventMessage
-	if att.Kind == "sticker" {
-		evtType, content.MsgType, content.FileName = event.EventSticker, "", ""
 	}
 	if att.Voice {
 		content.MSC3245Voice = &event.MSC3245Voice{}
 		content.MSC1767Audio = &event.MSC1767Audio{Duration: att.DurationMS, Waveform: att.Waveform}
+	}
+	if att.Kind == "sticker" {
+		content.MsgType, content.FileName = "", ""
+		return event.EventSticker, content
+	}
+	return event.EventMessage, content
+}
+
+// SendMedia sends a file; the text of out is the caption.
+func (m *Manager) SendMedia(ctx context.Context, chat *model.Chat, up model.Upload, out model.Outgoing) (*model.Message, error) {
+	att, err := upload.Save(ctx, m.store, m.media, up)
+	if err != nil {
+		return nil, err
+	}
+	evtType, content := mediaContent(*att, relation(out))
+	plain, html := m.formatText(chat, out.Text, out.Mentions, content)
+	if content.Body == "" {
+		content.Body = att.Name
 	}
 	msg, evtID, done, err := m.insert(ctx, chat, out, store.NewMessage{
 		Kind: "media", Text: plain, HTML: html, Attachments: []model.Attachment{*att},
@@ -172,6 +149,12 @@ func (m *Manager) SendMedia(ctx context.Context, chat *model.Chat, up model.Uplo
 	return msg, m.queue(chat, &event.Event{ID: evtID, Type: evtType, Content: event.Content{Parsed: content}})
 }
 
+func locationContent(loc model.Location, name string, rel *event.RelatesTo) *event.MessageEventContent {
+	return &event.MessageEventContent{
+		MsgType: event.MsgLocation, Body: name, GeoURI: fmt.Sprintf("geo:%f,%f", loc.Lat, loc.Lng), RelatesTo: rel,
+	}
+}
+
 // SendLocation shares a place.
 func (m *Manager) SendLocation(ctx context.Context, chat *model.Chat, loc model.Location, out model.Outgoing) (*model.Message, error) {
 	name := firstNonEmpty(loc.Name, "Location")
@@ -179,10 +162,7 @@ func (m *Manager) SendLocation(ctx context.Context, chat *model.Chat, loc model.
 	if done || err != nil {
 		return msg, err
 	}
-	content := &event.MessageEventContent{
-		MsgType: event.MsgLocation, Body: name, GeoURI: fmt.Sprintf("geo:%f,%f", loc.Lat, loc.Lng), RelatesTo: relation(out),
-	}
-	return msg, m.queue(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: content}})
+	return msg, m.queue(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: locationContent(loc, name, relation(out))}})
 }
 
 // PollOptionID names an option by its text, like WhatsApp does, so votes can
@@ -192,9 +172,9 @@ func PollOptionID(text string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// SendPoll starts a poll.
-func (m *Manager) SendPoll(ctx context.Context, chat *model.Chat, poll model.Poll, out model.Outgoing) (*model.Message, error) {
-	content := &event.PollStartEventContent{RelatesTo: relation(out), Mentions: &event.Mentions{}}
+// pollContent describes a poll, and gives its options their IDs.
+func pollContent(poll *model.Poll, rel *event.RelatesTo) *event.PollStartEventContent {
+	content := &event.PollStartEventContent{RelatesTo: rel, Mentions: &event.Mentions{}}
 	content.PollStart = event.PollStart{
 		Kind: "org.matrix.msc3381.poll.disclosed", MaxSelections: poll.MaxChoices,
 		Question: event.MSC1767Message{Text: poll.Question},
@@ -204,6 +184,12 @@ func (m *Manager) SendPoll(ctx context.Context, chat *model.Chat, poll model.Pol
 		o.ID = PollOptionID(o.Text)
 		content.PollStart.Answers = append(content.PollStart.Answers, event.PollOption{ID: o.ID, MSC1767Message: event.MSC1767Message{Text: o.Text}})
 	}
+	return content
+}
+
+// SendPoll starts a poll.
+func (m *Manager) SendPoll(ctx context.Context, chat *model.Chat, poll model.Poll, out model.Outgoing) (*model.Message, error) {
+	content := pollContent(&poll, relation(out))
 	msg, evtID, done, err := m.insert(ctx, chat, out, store.NewMessage{Kind: "poll", Text: poll.Question, Poll: &poll})
 	if done || err != nil {
 		return msg, err
@@ -318,4 +304,40 @@ func (m *Manager) Unreact(ctx context.Context, chat *model.Chat, msg *model.Mess
 		Type: event.EventRedaction, Redacts: target,
 		Content: event.Content{Parsed: &event.RedactionEventContent{Redacts: target}},
 	})
+}
+
+var mentionLink = regexp.MustCompile(`https://matrix\.to/#/([^"?]+)`)
+
+// rebuild makes the event of a stored message again, for one that failed before a restart. It
+// returns nil for what cannot be made from what is stored.
+func rebuild(msg *model.Message) *event.Event {
+	out := model.Outgoing{ThreadRoot: msg.ThreadRoot}
+	if msg.ReplyTo != nil {
+		out.ReplyTo = msg.ReplyTo.ID
+	}
+	rel := relation(out)
+	evtType, content := event.EventMessage, &event.MessageEventContent{MsgType: event.MsgText, RelatesTo: rel}
+	switch {
+	case msg.Poll != nil:
+		return &event.Event{Type: event.EventUnstablePollStart, Content: event.Content{Parsed: pollContent(msg.Poll, rel)}}
+	case msg.Location != nil:
+		return &event.Event{Type: evtType, Content: event.Content{Parsed: locationContent(*msg.Location, msg.Text, rel)}}
+	case len(msg.Attachments) > 0:
+		evtType, content = mediaContent(msg.Attachments[0], rel)
+	case msg.Text == "":
+		return nil
+	}
+	if content.Body = msg.Text; content.Body == "" {
+		content.Body = msg.Attachments[0].Name
+	}
+	content.Mentions = &event.Mentions{}
+	if msg.HTML != "" {
+		content.Format, content.FormattedBody = event.FormatHTML, msg.HTML
+		for _, link := range mentionLink.FindAllStringSubmatch(msg.HTML, -1) {
+			if mxid, err := url.PathUnescape(link[1]); err == nil && strings.HasPrefix(mxid, "@") {
+				content.Mentions.Add(id.UserID(mxid))
+			}
+		}
+	}
+	return &event.Event{Type: evtType, Content: event.Content{Parsed: content}}
 }

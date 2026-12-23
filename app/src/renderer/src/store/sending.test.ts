@@ -67,6 +67,8 @@ beforeEach(() => {
     react: vi.fn(),
     unreact: vi.fn(),
     setTyping: vi.fn(async () => undefined),
+    prepare: vi.fn(async () => undefined),
+    retry: vi.fn(),
   }
   setClient(client as unknown as AtriumClient)
   setup()
@@ -151,6 +153,16 @@ describe('failure and retry', () => {
     expect(list()[0]).toMatchObject({ id: 'srv-1', status: 'sent' })
   })
 
+  it('news that it failed is not undone by the slower answer to the request', async () => {
+    client.sendMessage?.mockImplementationOnce(async (_c: string, b: { client_txn_id: string }) => {
+      const m = served(b.client_txn_id, { status: 'failed', error: 'Signed out' })
+      state.messages = { c1: [m] }
+      return { ...m, status: 'pending', error: undefined }
+    })
+    await actions.sendText('c1', 'hello')
+    expect(list()[0]).toMatchObject({ status: 'failed', error: 'Signed out' })
+  })
+
   it('a second failure keeps it failed and retryable', async () => {
     client.sendMessage?.mockRejectedValue(new Error('offline'))
     await actions.sendText('c1', 'hello')
@@ -178,9 +190,28 @@ describe('failure and retry', () => {
     )
   })
 
-  it('retry of a message without a transaction id does nothing', async () => {
-    await actions.retrySend(message('1', { client_txn_id: undefined, status: 'failed' }))
+  it('retry of a message that never reached the core and has no transaction id does nothing', async () => {
+    await actions.retrySend(message('pending:1', { client_txn_id: undefined, status: 'failed' }))
     expect(client.sendMessage).not.toHaveBeenCalled()
+    expect(client.retry).not.toHaveBeenCalled()
+  })
+
+  it('retry of a message the core has asks the core, whatever kind it is', async () => {
+    const failed = message('srv-9', { kind: 'media', status: 'failed', error: 'gone', text: '' })
+    state.messages = { c1: [failed] }
+    let answer: (m: Message) => void = () => undefined
+    client.retry?.mockReturnValueOnce(new Promise<Message>((resolve) => (answer = resolve)))
+    const retrying = actions.retrySend(failed)
+    expect(list()[0]).toMatchObject({ status: 'pending', error: undefined })
+    answer({ ...failed, status: 'pending', error: undefined })
+    await retrying
+    expect(client.retry).toHaveBeenCalledWith('srv-9')
+    expect(client.sendMessage).not.toHaveBeenCalled()
+    expect(list()).toHaveLength(1)
+
+    client.retry?.mockRejectedValueOnce(new Error('offline'))
+    await actions.retrySend(failed)
+    expect(list()[0]).toMatchObject({ status: 'failed', error: 'offline' })
   })
 
   it('a failed file is sent again with the same file', async () => {

@@ -301,6 +301,8 @@ export interface Actions {
   deleteMessage(message: Message): Promise<void>
   toggleReaction(message: Message, key: string): Promise<void>
   setTyping(chatId: string, typing: boolean): void
+  /** Gets a chat ready for sending, before there is something to send. */
+  prepareChat(chatId: string): void
 
   archive(key?: string): void
   unarchive(key?: string): void

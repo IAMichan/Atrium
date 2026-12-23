@@ -441,6 +441,15 @@ func (s *Store) SetMessageStatus(ctx context.Context, id, status, errMsg string)
 	return m, err
 }
 
+// FailPending marks every message that is still on its way as failed, for when Atrium starts.
+func (s *Store) FailPending(ctx context.Context, reason string) (int64, error) {
+	res, err := s.w.ExecContext(ctx, `UPDATE messages SET status = 'failed', error = ? WHERE status = 'pending' AND is_me = 1 AND deleted = 0`, reason)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // MarkOutgoingRead marks the user's messages up to ts as read by the other side.
 func (s *Store) MarkOutgoingRead(ctx context.Context, chatID string, ts int64) error {
 	rows, err := s.w.QueryContext(ctx, `SELECT id FROM messages WHERE chat_id = ? AND is_me = 1 AND ts <= ? AND status IN ('sent','delivered') ORDER BY ts DESC LIMIT 50`, chatID, ts)

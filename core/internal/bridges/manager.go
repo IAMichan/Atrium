@@ -108,6 +108,10 @@ type Manager struct {
 	stories storyKeeper
 	// aside sends typing and read receipts next to the queue of a chat, see aside.go.
 	aside asideLanes
+	// out is the way out of each chat, see outbox.go.
+	out outbox
+	// lines looks after the connections, see line.go.
+	lines lineStates
 }
 
 func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir string) *Manager {
@@ -156,6 +160,7 @@ func bridgeConfig() *bridgeconfig.BridgeConfig {
 		PortalEventBuffer:         64,
 		CrossRoomReplies:          true,
 		TransientStateDebounce:    5 * time.Second,
+		SendReconnectWait:         10 * time.Second,
 		UnknownErrorAutoReconnect: 30 * time.Second,
 		CleanupOnLogout: bridgeconfig.CleanupOnLogouts{
 			Enabled: true,
@@ -201,6 +206,12 @@ func (m *Manager) Start(ctx context.Context) error {
 				m.log.Error().Err(err).Str("network", c.Network).Msg("Network failed to start")
 			}
 		}(c)
+	}
+	// Nothing is on its way yet, so what still says so is from before Atrium stopped.
+	if n, err := m.store.FailPending(ctx, "Atrium closed before this was sent."); err != nil {
+		m.log.Warn().Err(err).Msg("Could not look for messages that were not sent")
+	} else if n > 0 {
+		m.log.Info().Int64("messages", n).Msg("Messages were still on their way when Atrium stopped")
 	}
 	go m.watchSleep(ctx)
 	go m.watchStories(ctx)

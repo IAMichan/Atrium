@@ -108,10 +108,15 @@ export function MetaLine({
 
 function HeldOr({ message }: { message: Message }) {
   const held = useStore((s) => s.held[message.client_txn_id ?? ''] !== undefined)
+  // It goes out by itself once the network is back, so say what it waits for.
+  const waiting = useStore((s) => {
+    const state = s.accounts[message.account_id]?.state
+    return state === 'connecting' || state === 'transient_disconnect'
+  })
   if (held) return <HeldLine message={message} />
   return (
     <span className="msg-meta">
-      <span className="state pending">Sending…</span>
+      <span className="state pending">{waiting ? 'Waiting for a connection…' : 'Sending…'}</span>
     </span>
   )
 }
@@ -121,7 +126,7 @@ export function FailedLine({ message }: { message: Message }) {
     <span className="msg-failed" role="alert">
       <CircleAlert size={13} aria-hidden="true" />
       <span>Not sent{message.error ? `: ${message.error}` : ''}</span>
-      {message.client_txn_id && (
+      {(message.client_txn_id || !message.id.startsWith('pending:')) && (
         <button
           type="button"
           className="link-btn"
