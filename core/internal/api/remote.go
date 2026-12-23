@@ -166,6 +166,7 @@ var mailRoutes = map[string]bool{
 	"PATCH /v1/mail/mailboxes/{id}":           true, // not the password, see patchMailbox
 	"POST /v1/mail/mailboxes/{id}/reconnect":  true,
 	"GET /v1/mail/mailboxes/{id}/folders":     true,
+	"POST /v1/mail/mailboxes/{id}/folders":    true,
 	"GET /v1/mail/mailboxes/{id}/signature":   true,
 	"PUT /v1/mail/mailboxes/{id}/signature":   true,
 	"GET /v1/mail/messages":                   true,

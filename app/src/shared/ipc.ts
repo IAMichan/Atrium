@@ -17,6 +17,8 @@ export interface CoreConnection {
   /** Opens media URLs only; the page puts this one in <img> and <video> addresses. */
   mediaToken?: string
   version: string
+  /** The core runs on made-up chats, for a person who looks around first. */
+  sample?: boolean
 }
 
 export type CoreStatus =
@@ -98,6 +100,9 @@ export type SpeechState =
   | { status: 'none'; error?: string }
   | { status: 'downloading'; percent: number }
   | { status: 'ready' }
+
+/** The languages of the interface. */
+export type AppLanguage = 'en' | 'nl' | 'de'
 
 /** Something that was just said, to turn into text. */
 export interface AiHearParams {
@@ -286,12 +291,14 @@ export interface AtriumBridge {
   getAppVersion(): Promise<string>
   getConnection(): Promise<CoreConnection>
   restartCore(): Promise<void>
+  /** Starts the core again with made-up chats, or with the person's own data. Not kept after a restart. */
+  setSample(on: boolean): Promise<void>
   onCoreStatus(listener: (status: CoreStatus) => void): () => void
   openLoginWindow(params: LoginWindowParams): Promise<LoginWindowResult>
   setBadgeCount(count: number): void
   setTheme(mode: ThemeMode): void
   /** The language of the tray, the Mac menu and native dialogs. */
-  setLanguage(language: 'en' | 'nl'): void
+  setLanguage(language: AppLanguage): void
   notify(payload: NotifyPayload): void
   /** Puts text on the clipboard. The web page itself can only do that while its window is in front. */
   copyText(text: string): void
@@ -405,6 +412,7 @@ export const IPC = {
   getConnection: 'atrium:get-connection',
   getAppVersion: 'atrium:get-app-version',
   restartCore: 'atrium:restart-core',
+  setSample: 'atrium:set-sample',
   coreStatus: 'atrium:core-status',
   openLoginWindow: 'atrium:open-login-window',
   setBadgeCount: 'atrium:set-badge-count',

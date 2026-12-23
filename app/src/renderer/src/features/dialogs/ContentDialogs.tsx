@@ -352,6 +352,7 @@ export function SummaryDialog({ chatKey }: { chatKey: string }) {
     }, 'Could not get a summary. Check the AI settings and try again.')
   }
 
+  // A model on this computer needs no key.
   const notReady = configured === false
   const host = aiHost(aiUrl)
 

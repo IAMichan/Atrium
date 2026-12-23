@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
+import { isLocalService } from './ask'
 import type { Can } from './helper'
 import { hereReady } from './voiceText'
 
@@ -9,12 +10,13 @@ export async function doForBrowser(call: string, data: Record<string, unknown>):
   if (!bridge) throw new Error('This only works in the desktop app')
   switch (call) {
     case 'can': {
-      const [ai, giphy] = await Promise.all([bridge.hasSecret('ai'), bridge.hasSecret('giphy')])
+      const { aiUrl } = useStore.getState().prefs
+      const [key, giphy] = await Promise.all([bridge.hasSecret('ai'), bridge.hasSecret('giphy')])
       return {
-        ai,
+        ai: key || isLocalService(aiUrl),
         giphy,
-        speech: ai || hereReady(),
-        ai_url: useStore.getState().prefs.aiUrl,
+        speech: key || hereReady(),
+        ai_url: aiUrl,
       } satisfies Can
     }
     case 'ai': {

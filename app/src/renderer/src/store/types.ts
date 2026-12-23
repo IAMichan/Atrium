@@ -135,6 +135,7 @@ export type DialogState =
   | { type: 'chat-rule'; rule: ChatRule | NewChatRule }
   | { type: 'mail-rule'; rule: MailRule | NewMailRule }
   | { type: 'mail-template'; start: Partial<MailTemplate> }
+  | { type: 'mail-folder'; mailbox: string; parent?: string }
   | { type: 'mail-share'; share: MailShare }
   | { type: 'mail-document'; load: () => Promise<Blob>; name: string; save: () => void }
   | { type: 'mail-picture'; url: string; name: string; save: () => void }
@@ -160,6 +161,8 @@ export interface UiState {
   /** Bumped whenever the client is replaced; media URLs depend on it. */
   epoch: number
   health: Health | null
+  /** Made-up chats are on the screen, for a person who looks around first. */
+  sample: boolean
   view: View
   /** The network to sign in to when the add-account page opens. */
   signInTo: NetworkID | null

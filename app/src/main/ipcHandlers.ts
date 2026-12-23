@@ -130,7 +130,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode
   })
   listen(IPC.setLanguage, (_event, language: unknown) => {
-    if (language === 'en' || language === 'nl') setLanguage(language)
+    if (language === 'en' || language === 'nl' || language === 'de') setLanguage(language)
   })
   listen(IPC.openChatWindow, (_event, key: unknown) => {
     if (isString(key, 500) && key) windows.openChat(key)
@@ -256,7 +256,15 @@ export function registerIpc(deps: IpcDeps): void {
     listen(channel, (event, ...args: A) => {
       if (fromMain(event)) fn(...args)
     })
-  handleMain(IPC.mailWebSync, (boxes: unknown, settings: unknown) => mailWeb.sync(boxes, settings))
+  handleMain(IPC.setSample, (on: unknown) => {
+    // Their chats are gone in a moment.
+    windows.closeChats()
+    return core.setSample(on === true)
+  })
+  handleMain(IPC.mailWebSync, async (boxes: unknown, settings: unknown) => {
+    // A mailbox that is not in the list loses its sign-in, and the made-up ones are not real.
+    if (!core.sample) await mailWeb.sync(boxes, settings)
+  })
   listenMain(IPC.mailWebShow, (id: unknown, bounds: unknown) => mailWeb.show(id, bounds))
   listenMain(IPC.mailWebSoon, (id: unknown) => mailWeb.soon(id))
   listenMain(IPC.mailWebHide, () => mailWeb.hide())

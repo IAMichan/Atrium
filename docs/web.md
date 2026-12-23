@@ -29,7 +29,7 @@ mailboxes, in Settings, Account and sync. Whoever gets into a browser that is si
 read your mail as well, with the links that reset passwords of other services. A browser cannot turn
 the switch on, and turning **Open this computer elsewhere** off turns it off too.
 
-- You read, answer, send, plan, snooze, search and tidy your mail like in the app. It stays on the
+- You read, answer, send, plan, snooze, search and tidy your mail like in the app, and let your AI service prepare answers when you ask. It stays on the
   computer; the browser gets what you open.
 - A mail opens in a frame that runs none of its own scripts and has no access to the rest of the page.
   Pictures from the internet stay out until you click **Load images**.

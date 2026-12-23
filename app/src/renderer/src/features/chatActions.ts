@@ -52,7 +52,10 @@ export const hasOwnWindow = (): boolean => !!window.atrium?.openChatWindow
 export const askAbout = (c: Pick<Conversation, 'title' | 'chatIds'>): void =>
   useStore.setState({ view: 'ask', askIn: { title: c.title, chatIds: c.chatIds } })
 
-/** True once an AI service key is stored, so "Summarize" is only offered when it can work. */
+/**
+ * True once an AI service key is stored, so "Summarize" is only offered when it can work. A model
+ * on this computer, such as Ollama, needs no key.
+ */
 export function useAiReady(): boolean {
   return useHasAi() ?? false
 }

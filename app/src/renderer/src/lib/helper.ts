@@ -2,6 +2,7 @@ import type { Gif, SecretName } from '@shared/ipc'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
+import { isLocalService } from './ask'
 import { useHome } from './home'
 import { isWebVersion } from './web'
 
@@ -64,8 +65,15 @@ function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true): T | null 
 
 const askHasAi = (): Promise<boolean> => hasKey('ai')
 
-/** Whether there is a key for the AI service. Null until it is known. */
-export const useHasAi = (): boolean | null => useAnswer(askHasAi, false)
+/**
+ * Whether the AI service can be used: there is a key, or it is a model on the computer itself, which
+ * needs none. Null until it is known.
+ */
+export function useHasAi(): boolean | null {
+  const local = useStore((s) => isLocalService(s.prefs.aiUrl))
+  const key = useAnswer(askHasAi, false)
+  return (local && !!window.atrium) || key
+}
 
 /** True once speech can be turned into text for a click. */
 export const useSpeech = (enabled: boolean): boolean =>
