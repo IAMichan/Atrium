@@ -103,20 +103,22 @@ Contributions are licensed under AGPL-3.0-only, like the rest of the project.
 Releases make themselves, in two steps:
 
 1. **Beta.** After every green CI on `main` that changed the app or the core (tests and docs do not count), the Beta workflow takes the newest green commit, builds it, installs and starts every installer on Windows, macOS and Linux, updates each system to a throwaway next version, publishes the beta and checks the published files. A release that is being made is always finished first; the next one then has everything that was merged meanwhile, not one release per merge. Only the newest run waits; GitHub shows the ones it replaces as cancelled.
-2. **Stable.** On working days the Stable workflow looks at the newest beta. When it has been out for 24 hours it builds the same commit as a stable version, with the same tests, and publishes that as the latest release.
+2. **Stable.** On working days the Stable workflow takes the newest beta that is the last one of its version and has been out for 24 hours, builds the same commit as a stable version, with the same tests, and publishes that as the latest release. Newer betas can keep coming out meanwhile.
 
 If anything fails, the run stops and the last release stays the latest one.
 
 | To do this                           | Use                                                                               |
 | ------------------------------------ | --------------------------------------------------------------------------------- |
-| Turn automatic stable releases on    | Repository variable `AUTO_RELEASE` = `true`. Without it only betas are automatic. |
+| Turn automatic stable releases off   | Repository variable `AUTO_RELEASE` = `false`. Then only betas are automatic.      |
 | Wait longer or shorter than 24 hours | Repository variable `STABLE_AFTER_HOURS`                                          |
 | Hold back the next stable release    | An open issue with the label `release-blocker`                                    |
 | Make the newest beta stable now      | **Actions, Stable, Run workflow**                                                 |
 | Choose the number of the next beta   | **Actions, Beta, Run workflow**, or push a tag such as `v0.2.0-beta.1`            |
 
-Only the newest beta can become stable, so nobody on a beta ever goes back to older code. As long as a new beta comes out every day, stable waits.
+A version gets betas for a day. The first beta after that starts the next version, so `v0.2.0-beta.1` can follow `v0.1.0-beta.17` before `v0.1.0` is out. Only the last beta of a version can become stable: `v0.1.0` counts as newer than all its betas, so nobody on a beta ever goes back to older code.
 
-Commit titles set the version: `feat:` raises the middle number, anything else the last one.
+Close a `release-blocker` as completed when it is fixed: only betas made after that can become stable. Close it as not planned when it was a false alarm: then the betas that were waiting still count.
+
+Commit titles since the version before set the version: `feat:` raises the middle number, anything else the last one.
 
 The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. A pull request that touches the installers or the updater runs the whole installer build and its tests too.

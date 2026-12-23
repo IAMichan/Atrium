@@ -1,14 +1,16 @@
 name: Stable
 
-# Turns the newest beta into a stable release, from exactly the same commit:
-#   1. pick the newest beta; by itself only when it is old enough and nothing blocks it
+# Turns a beta into a stable release, from exactly the same commit:
+#   1. pick the beta: the newest one that is old enough, while newer betas keep coming out
 #   2. check the files of that beta once more
 #   3. build it with the stable version, install, start and update every installer
 #   4. publish it as the latest release and check the published files
-# Runs by itself on working days when the repository variable AUTO_RELEASE is "true". A beta must
-# have been out for STABLE_AFTER_HOURS (repository variable, 24 without it), and an open issue with
-# the label release-blocker stops it. Started by hand (Actions, Stable, Run workflow) it does not
-# wait and does not look at issues.
+# Runs by itself on working days, unless the repository variable AUTO_RELEASE is "false". A beta
+# must be the last one of its version (see promotable in scripts/next-version.mjs) and have been out
+# for STABLE_AFTER_HOURS (repository variable, 24 without it). An open issue with the label
+# release-blocker stops it, and once that is closed as completed only betas made after it count,
+# because older ones do not have the fix. Started by hand (Actions, Stable, Run workflow) it takes
+# the newest beta, does not wait and does not look at issues.
 on:
   schedule:
     - cron: "23 7,10,13 * * 1-5"
@@ -26,7 +28,7 @@ concurrency:
 jobs:
   plan:
     name: plan
-    if: github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,7 +45,7 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: Pick the newest beta
+      - name: Pick the beta
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,20 +58,34 @@ jobs:
             echo "go=false" >> "$GITHUB_OUTPUT"
             exit 0
           }
-          git tag | node scripts/next-version.mjs promote > picked.txt
-          [ -s picked.txt ] || stop "No beta newer than the last stable release."
-          beta="$(sed -n 's/^beta=//p' picked.txt)"
-          sha="$(git rev-parse "v$beta^{commit}")"
-          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::v$beta is not on main"; exit 1; }
+          git tag | node scripts/next-version.mjs promote > betas.txt
+          [ -s betas.txt ] || stop "No beta newer than the last stable release."
+          read -r beta stable < betas.txt
           if [ "$AUTO" = "true" ]; then
             case "$HOURS" in *[!0-9]*) echo "::error::STABLE_AFTER_HOURS is not a number: $HOURS"; exit 1 ;; esac
-            published="$(gh release view "v$beta" --json publishedAt --jq .publishedAt)"
-            age=$(( ($(date +%s) - $(date -d "$published" +%s)) / 3600 ))
-            [ "$age" -ge "$HOURS" ] || stop "v$beta is out for $age hours, stable follows after $HOURS."
             blockers="$(gh issue list --state open --label release-blocker --json number --jq 'map("#\(.number)") | join(", ")')"
-            [ -z "$blockers" ] || stop "v$beta waits for $blockers (release-blocker)."
+            [ -z "$blockers" ] || stop "Stable waits for $blockers (release-blocker)."
+            # A merged fix closes its issue a moment after the commit, hence the minute.
+            fixed="$(gh issue list --state closed --label release-blocker --limit 1000 --json closedAt,stateReason \
+              --jq 'map(select(.stateReason == "COMPLETED") | .closedAt | fromdate - 60) | max // 0')"
+            found=""
+            while read -r beta stable; do
+              published="$(gh release view "v$beta" --json publishedAt --jq .publishedAt < /dev/null)" || continue
+              age=$(( ($(date +%s) - $(date -d "$published" +%s)) / 3600 ))
+              if [ "$age" -lt "$HOURS" ]; then
+                echo "v$beta is out for $age hours, it can become stable after $HOURS." | tee -a "$GITHUB_STEP_SUMMARY"
+              elif [ "$(git log -1 --format=%ct "v$beta")" -lt "$fixed" ]; then
+                echo "v$beta is older than the fix of a release-blocker." | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                found="yes"
+                break
+              fi
+            done < betas.txt
+            [ -n "$found" ] || stop "No beta is ready to become stable."
           fi
-          tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" < picked.txt
+          sha="$(git rev-parse "v$beta^{commit}")"
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::v$beta is not on main"; exit 1; }
+          printf 'beta=%s\nstable=%s\n' "$beta" "$stable" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "go=true" >> "$GITHUB_OUTPUT"
 

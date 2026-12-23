@@ -76,11 +76,13 @@ jobs:
         id: version
         env:
           WANT: ${{ github.event_name == 'push' && github.ref_name || inputs.step }}
+          # Only with automatic stable releases does a version stop getting betas after a day.
+          CLOSE: ${{ vars.AUTO_RELEASE != 'false' && '--close' || '' }}
         run: |
-          git tag > tags.txt
+          git for-each-ref --format='%(refname:short) %(creatordate:unix)' refs/tags > tags.txt
           auto=""
           if [ -z "$WANT" ]; then
-            auto="--auto"
+            auto="--auto $CLOSE"
             last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
             if [ -n "$(git tag --contains HEAD --list 'v*')" ] ||
               { [ -n "$last" ] && git diff --quiet "$last" HEAD -- app core ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'; }; then
@@ -88,9 +90,9 @@ jobs:
               echo "go=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            # A new feature since the last release raises the middle number, a fix the last one.
-            stable="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' 2>/dev/null || true)"
-            git log --format=%s "${stable:+$stable..}HEAD" > titles.txt
+            # A new feature since the version before raises the middle number, a fix the last one.
+            since="$(node scripts/next-version.mjs since $CLOSE < tags.txt)"
+            git log --format=%s "${since:+$since..}HEAD" > titles.txt
             if grep -qE '^feat|^[a-z]+(\([^)]*\))?!:' titles.txt; then WANT="minor"; else WANT="patch"; fi
           fi
           node scripts/next-version.mjs "$WANT" $auto < tags.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"

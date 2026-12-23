@@ -2,14 +2,21 @@
 //   node scripts/next-version.mjs <patch|minor|major> [--auto] < tags.txt
 //   node scripts/next-version.mjs v0.2.0-beta.3 < tags.txt
 // Prints beta=0.2.0-beta.1 for $GITHUB_OUTPUT. With --auto it never goes below a beta that is
-// already out, because whoever runs that beta would not get the new one.
+// already out, because whoever runs that beta would not get the new one. With --auto --close it
+// also starts the next version when the betas of the current one are closed (see isClosed).
+//   node scripts/next-version.mjs since [--close] < tags.txt
+// Prints the tag whose later changes decide the step of an automatic beta, or nothing.
 //   node scripts/next-version.mjs promote < tags.txt
-// Prints beta= and stable= of the newest beta that has no stable release yet, or nothing.
+// Prints the betas that can become stable, newest first, as "0.2.0-beta.3 0.2.0", or nothing.
+// A line of tags.txt is a tag, for --close followed by its time in seconds:
+//   git for-each-ref --format='%(refname:short) %(creatordate:unix)' refs/tags
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const STABLE = /^v(\d+)\.(\d+)\.(\d+)$/;
 const BETA = /^v(\d+)\.(\d+)\.(\d+)-beta\.([1-9]\d*)$/;
+/** How long a version gets new betas. */
+const LINE_SECONDS = 24 * 3600;
 
 const read = (pattern, tags) =>
   tags
@@ -43,14 +50,50 @@ function openBeta(tags) {
     : null;
 }
 
-export function newestBeta(tags) {
-  const beta = openBeta(tags);
-  if (!beta) return null;
-  const stable = beta.slice(0, 3).join(".");
-  return { beta: `${stable}-beta.${beta[3]}`, stable };
+/**
+ * The last beta of every version that is newer than the last stable release, newest first. Only a
+ * last beta can become stable: 0.2.0 counts as newer than all betas of 0.2.0, so made from an
+ * earlier one it would take people on a later one back to older code.
+ */
+export function promotable(tags) {
+  const [released] = read(STABLE, tags);
+  const last = new Map();
+  for (const beta of read(BETA, tags)) {
+    const stable = beta.slice(0, 3).join(".");
+    if (released && compare(beta.slice(0, 3), released) <= 0) continue;
+    if (!last.has(stable)) last.set(stable, `${stable}-beta.${beta[3]}`);
+  }
+  return [...last].map(([stable, beta]) => ({ beta, stable }));
 }
 
-export function nextBeta(want, tags, auto = false) {
+/**
+ * Whether the newest version has had betas for a day. The next beta then gets a higher version, so
+ * the last beta of this one can grow old enough for stable while new betas keep coming out.
+ * `times` has the time of every tag, in seconds.
+ */
+export function isClosed(tags, times, now) {
+  const open = openBeta(tags);
+  if (!open) return false;
+  const first = read(BETA, tags)
+    .filter((b) => compare(b.slice(0, 3), open.slice(0, 3)) === 0)
+    .at(-1);
+  const time = times.get(`v${first.slice(0, 3).join(".")}-beta.${first[3]}`);
+  return now - time >= LINE_SECONDS;
+}
+
+/** The tag of the version the next beta counts on from: the last one that gets no more betas. */
+export function versionBefore(tags, closed = false) {
+  const open = openBeta(tags)?.slice(0, 3);
+  const [beta] = read(BETA, tags).filter(
+    (b) => !open || closed || compare(b.slice(0, 3), open) < 0,
+  );
+  const [released] = read(STABLE, tags);
+  if (released && (!beta || compare(released, beta.slice(0, 3)) >= 0))
+    return `v${released.join(".")}`;
+  return beta ? `v${beta.slice(0, 3).join(".")}-beta.${beta[3]}` : null;
+}
+
+export function nextBeta(want, tags, auto = false, closed = false) {
   const pushed = BETA.exec(want);
   if (pushed) {
     const stable = pushed.slice(1, 4).join(".");
@@ -60,10 +103,13 @@ export function nextBeta(want, tags, auto = false) {
   }
   if (!["patch", "minor", "major"].includes(want))
     throw new Error(`Not a version or a step: ${want}`);
-  const [released] = read(STABLE, tags);
+  const before = versionBefore(tags, closed)
+    ?.match(/\d+/g)
+    .slice(0, 3)
+    .map(Number);
   let next = [0, 1, 0];
-  if (released) {
-    const [major, minor, patch] = released;
+  if (before) {
+    const [major, minor, patch] = before;
     next = {
       patch: [major, minor, patch + 1],
       minor: [major, minor + 1, 0],
@@ -77,10 +123,25 @@ export function nextBeta(want, tags, auto = false) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tags = readFileSync(0, "utf8").split(/\s+/).filter(Boolean);
-  const [want = "", flag] = process.argv.slice(2);
+  const lines = readFileSync(0, "utf8").split("\n").filter((l) => l.trim());
+  const times = new Map(
+    lines.map((line) => {
+      const [tag, time] = line.trim().split(/\s+/);
+      return [tag, Number(time)];
+    }),
+  );
+  const tags = [...times.keys()];
+  const [want = "", ...flags] = process.argv.slice(2);
+  const closed =
+    flags.includes("--close") && isClosed(tags, times, Date.now() / 1000);
   if (want === "promote") {
-    const found = newestBeta(tags);
-    if (found) console.log(`beta=${found.beta}\nstable=${found.stable}`);
-  } else console.log(`beta=${nextBeta(want, tags, flag === "--auto")}`);
+    for (const { beta, stable } of promotable(tags))
+      console.log(`${beta} ${stable}`);
+  } else if (want === "since") {
+    const tag = versionBefore(tags, closed);
+    if (tag) console.log(tag);
+  } else
+    console.log(
+      `beta=${nextBeta(want, tags, flags.includes("--auto"), closed)}`,
+    );
 }

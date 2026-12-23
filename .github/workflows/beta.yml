@@ -6,8 +6,8 @@ name: Beta
 #   2. build it, install, start and update every installer (build.yml)
 #   3. publish it as a pre-release (publish.yml)
 #   4. download the published beta and check its files (check.yml)
-# stable.yml later turns the newest beta into a stable release. A beta can also be started by
-# hand (Actions, Beta, Run workflow) or by pushing a tag such as v0.2.0-beta.1.
+# stable.yml later turns a beta that has been out for a day into a stable release. A beta can also
+# be started by hand (Actions, Beta, Run workflow) or by pushing a tag such as v0.2.0-beta.1.
 on:
   workflow_run:
     workflows: [CI]
