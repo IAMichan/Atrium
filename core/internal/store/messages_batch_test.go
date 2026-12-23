@@ -64,13 +64,17 @@ func TestImportedHistoryLeavesTheUnreadCountAlone(t *testing.T) {
 func TestMessagesLeftOnTheirWayAreFailedAtStart(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")
-	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusPending})
+	add(t, s, NewMessage{ID: "m1", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusPending, Timestamp: 1000})
+	add(t, s, NewMessage{ID: "m3", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusPending, Timestamp: 3000})
 	add(t, s, NewMessage{ID: "m2", ChatID: c.ID, IsMe: true, Text: "x", Status: model.StatusSent})
-	if n, err := s.FailPending(ctx, "closed"); err != nil || n != 1 {
+	if n, err := s.FailPending(ctx, 2000, "closed"); err != nil || n != 1 {
 		t.Fatalf("changed %d, %v", n, err)
 	}
 	if m, err := s.GetMessage(ctx, "m1"); err != nil || m.Status != model.StatusFailed || m.Error != "closed" {
 		t.Errorf("got %+v, %v", m, err)
+	}
+	if m, err := s.GetMessage(ctx, "m3"); err != nil || m.Status != model.StatusPending {
+		t.Errorf("a message from after the start changed: %+v, %v", m, err)
 	}
 	if m, err := s.GetMessage(ctx, "m2"); err != nil || m.Status != model.StatusSent {
 		t.Errorf("got %+v, %v", m, err)

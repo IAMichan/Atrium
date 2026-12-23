@@ -33,6 +33,10 @@ var (
 // outTries is how often one message is handed to the bridge when the connection breaks under it.
 const outTries = 4
 
+// againAfter is the wait before the second time, twice that before the third, and so on: what broke
+// may need a moment. A variable for the tests.
+var againAfter = time.Second
+
 // keptFailures is how many failed messages stay in memory as they were, to send them again.
 const keptFailures = 100
 
@@ -126,11 +130,17 @@ func (m *Manager) drain(room id.RoomID) {
 func (m *Manager) handOver(o *outItem) {
 	nb, err := m.net(o.chat.Network)
 	if err != nil {
+		m.finish(o.evt.ID, err)
+		_ = m.refused(m.ctx, o.evt.ID, o.evt.Type, err.Error())
+		m.settle(o.evt.ID, false)
 		return
 	}
 	ctx := nb.br.Log.WithContext(m.ctx)
 	if waitsForLine(o.evt.Type) {
 		start := time.Now()
+		if o.tries > 0 && !pause(ctx, time.Duration(o.tries)*againAfter) {
+			return
+		}
 		m.waitForLine(ctx, o)
 		m.out.mu.Lock()
 		o.waited += time.Since(start)
@@ -221,7 +231,9 @@ func (m *Manager) calledOff(ctx context.Context, o *outItem) bool {
 }
 
 func (m *Manager) deletedMeanwhile(ctx context.Context, o *outItem) bool {
-	if !isMessage(o.evt.Type) {
+	// One that was with the bridge before may have arrived. It goes again, with the same ID, so that
+	// the bridge knows it and the delete behind it reaches the other side.
+	if !isMessage(o.evt.Type) || o.tries > 0 {
 		return false
 	}
 	msg, err := m.store.GetMessage(ctx, MessageIDFromEvent(o.evt.ID))
@@ -304,6 +316,17 @@ func (m *Manager) again(evtID id.EventID, err error) bool {
 	}
 	m.enqueue(o, true)
 	return true
+}
+
+// failLeftovers marks messages from before the start that are still on their way: what was in the
+// outbox is gone. In the background, as it can take a second on a large database.
+func (m *Manager) failLeftovers(ctx context.Context, start int64) {
+	n, err := m.store.FailPending(ctx, start, "Atrium closed before this was sent.")
+	if err != nil {
+		m.log.Warn().Err(err).Msg("Could not look for messages that were not sent")
+	} else if n > 0 {
+		m.log.Info().Int("messages", n).Msg("Messages were still on their way when Atrium stopped")
+	}
 }
 
 // Resend sends a message again that did not go out. It keeps its ID, so the bridge does not send it

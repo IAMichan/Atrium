@@ -5,12 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"net"
 	"strings"
 	"time"
 
 	"go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/mautrix-whatsapp/pkg/waid"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/socket"
 	"go.mau.fi/whatsmeow/types"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
@@ -56,6 +58,12 @@ func (l waLine) reset() { l.cli.ResetConnection() }
 
 func (l waLine) lost(err error) bool {
 	var gone *whatsmeow.DisconnectedError
+	var network net.Error
+	// A frame that was being written when the connection closed gives an error of the socket, and a
+	// file that could not be uploaded one of the network.
+	if errors.Is(err, socket.ErrSocketClosed) || errors.Is(err, net.ErrClosed) || errors.Is(err, context.Canceled) || errors.As(err, &network) {
+		return true
+	}
 	return errors.Is(err, whatsmeow.ErrNotConnected) || errors.Is(err, whatsmeow.ErrMessageTimedOut) ||
 		errors.Is(err, whatsmeow.ErrIQTimedOut) || errors.As(err, &gone)
 }

@@ -441,14 +441,36 @@ func (s *Store) SetMessageStatus(ctx context.Context, id, status, errMsg string)
 	return m, err
 }
 
-// FailPending marks every message that is still on its way as failed, for when Atrium starts.
-func (s *Store) FailPending(ctx context.Context, reason string) (int64, error) {
-	res, err := s.w.ExecContext(ctx, `UPDATE messages SET status = 'failed', error = ? WHERE status = 'pending' AND is_me = 1 AND deleted = 0`, reason)
+// FailPending marks the user's messages from before a time that are still on their way as failed.
+func (s *Store) FailPending(ctx context.Context, before int64, reason string) (int, error) {
+	// Found with the reader: without the index this goes through every message, and nothing else
+	// can be written meanwhile.
+	rows, err := s.r.QueryContext(ctx, `SELECT id FROM messages WHERE `+isPending+` AND is_me = 1 AND deleted = 0 AND ts < ?`, before)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	if err = rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if _, err = s.SetMessageStatus(ctx, id, model.StatusFailed, reason); err != nil {
+			return 0, err
+		}
+	}
+	return len(ids), nil
 }
+
+// isPending is written like this in the index messages_pending too, or SQLite does not use it.
+const isPending = `status = 'pending'`
 
 // MarkOutgoingRead marks the user's messages up to ts as read by the other side.
 func (s *Store) MarkOutgoingRead(ctx context.Context, chatID string, ts int64) error {

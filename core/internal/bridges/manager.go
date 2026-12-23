@@ -207,12 +207,7 @@ func (m *Manager) Start(ctx context.Context) error {
 			}
 		}(c)
 	}
-	// Nothing is on its way yet, so what still says so is from before Atrium stopped.
-	if n, err := m.store.FailPending(ctx, "Atrium closed before this was sent."); err != nil {
-		m.log.Warn().Err(err).Msg("Could not look for messages that were not sent")
-	} else if n > 0 {
-		m.log.Info().Int64("messages", n).Msg("Messages were still on their way when Atrium stopped")
-	}
+	go m.failLeftovers(ctx, time.Now().UnixMilli())
 	go m.watchSleep(ctx)
 	go m.watchStories(ctx)
 	go m.resumeHistoryImport(ctx)

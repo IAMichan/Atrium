@@ -3,6 +3,8 @@ package bridges
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/socket"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
 	"maunium.net/go/mautrix/bridgev2/status"
@@ -84,7 +87,8 @@ func startLine(t *testing.T) (*Manager, *store.Store, *lineNet, *model.Chat) {
 	c.isUp.Store(true)
 	c.isAlive.Store(true)
 	c.login.Client = c
-	oldLine, oldWatch := lineOf, watchAfter
+	oldLine, oldWatch, oldAgain := lineOf, watchAfter, againAfter
+	againAfter = 50 * time.Millisecond
 	lineOf = func(client bridgev2.NetworkAPI) line {
 		if l, ok := client.(line); ok {
 			return l
@@ -95,7 +99,7 @@ func startLine(t *testing.T) (*Manager, *store.Store, *lineNet, *model.Chat) {
 	t.Cleanup(func() {
 		m.Stop()
 		time.Sleep(50 * time.Millisecond) // the watchers end
-		lineOf, watchAfter = oldLine, oldWatch
+		lineOf, watchAfter, againAfter = oldLine, oldWatch, oldAgain
 	})
 	return m, st, c, chat
 }
@@ -172,6 +176,36 @@ func TestMessagesWaitForTheConnectionInOrder(t *testing.T) {
 	waitStatus(t, st, last.ID, model.StatusSent)
 	if got := c.texts(); !slices.Equal(got, []string{"one", "three"}) {
 		t.Errorf("the network got %v, want one and three", got)
+	}
+}
+
+func TestAMessageThatMayHaveArrivedIsNotDroppedWhenDeleted(t *testing.T) {
+	m, st, c, chat := startLine(t)
+	againAfter = 200 * time.Millisecond
+	c.failNext = []error{errLineLost}
+	msg := sendText(t, m, chat, "Hi")
+	eventually(t, "the first attempt", func() (bool, bool) { c.mu.Lock(); defer c.mu.Unlock(); return true, len(c.seen) == 1 })
+	if err := m.Delete(context.Background(), chat, msg); err != nil {
+		t.Fatal(err)
+	}
+	// The bridge has to know the message, or the delete goes nowhere.
+	eventually(t, "the second attempt", func() (bool, bool) { return true, len(c.texts()) == 1 })
+	if got := waitStatus(t, st, msg.ID, model.StatusSent); !got.Deleted {
+		t.Error("the message came back")
+	}
+}
+
+func TestMessagesFromBeforeTheStartFail(t *testing.T) {
+	m, st, c, chat := startLine(t)
+	c.isUp.Store(false)
+	msg := sendText(t, m, chat, "Hi")
+	m.failLeftovers(context.Background(), msg.Timestamp)
+	if got, _ := st.GetMessage(context.Background(), msg.ID); got.Status != model.StatusPending {
+		t.Errorf("a new message got %s", got.Status)
+	}
+	m.failLeftovers(context.Background(), msg.Timestamp+1)
+	if got, _ := st.GetMessage(context.Background(), msg.ID); got.Status != model.StatusFailed {
+		t.Errorf("an old message stayed %s", got.Status)
 	}
 }
 
@@ -280,7 +314,8 @@ func TestMessageIDs(t *testing.T) {
 
 func TestWhatsAppErrorsOfALostConnection(t *testing.T) {
 	l := waLine{}
-	for _, err := range []error{whatsmeow.ErrNotConnected, whatsmeow.ErrIQTimedOut, &whatsmeow.DisconnectedError{Action: "message send"}} {
+	for _, err := range []error{whatsmeow.ErrNotConnected, whatsmeow.ErrIQTimedOut, &whatsmeow.DisconnectedError{Action: "message send"},
+		socket.ErrSocketClosed, fmt.Errorf("failed to write: %w", context.Canceled), &net.OpError{Op: "dial", Err: errors.New("unreachable")}} {
 		if !l.lost(bridgev2.WrapErrorInStatus(err)) {
 			t.Errorf("%v is a lost connection", err)
 		}
