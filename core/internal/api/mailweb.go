@@ -101,5 +101,5 @@ func (s *Server) searchWeb(ctx context.Context, mailboxID, text string) error {
 	if err = json.Unmarshal(raw, &found); err != nil {
 		return err
 	}
-	return s.Mail.PutWeb(ctx, mailboxID, mail.WebPage{Tab: "found", Messages: found.Messages})
+	return s.Mail.PutWeb(ctx, mailboxID, mail.WebPage{Tab: "found", Messages: found.Messages, Found: text})
 }

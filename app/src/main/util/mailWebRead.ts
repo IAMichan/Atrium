@@ -193,10 +193,21 @@ export function inboxTabs(
   return { focused: focused.name, other: other.name, selected }
 }
 
+/** The tabs that are selected, without counts. The same names give the same `all`. */
+export function tabsOf(facts: PageFacts): { all: string; selected: string } {
+  const names = (tabs: PageFacts['tabs']): string =>
+    JSON.stringify(tabs.map((tab) => tidy(tab.name.replace(/[\d.,()+]+/g, ' '))))
+  return { all: names(facts.tabs), selected: names(facts.tabs.filter((tab) => tab.selected)) }
+}
+
 /** Whether the list in the page is the inbox, and not another folder or what a search found. */
 export function showsInbox(box: Pick<MailWebBox, 'provider'>, facts: PageFacts): boolean {
   if (facts.searching) return false
-  if (box.provider === 'gmail-web') return /^(#inbox)?$/.test(hashOf(facts.url))
+  if (box.provider === 'gmail-web') {
+    // Promotions and the like are tabs of the inbox. The first is what Gmail itself calls new mail.
+    const at = facts.tabs.findIndex((tab) => tab.selected)
+    return at <= 0 && /^(#inbox)?$/.test(hashOf(facts.url))
+  }
   const inbox = inboxOf(facts.folders, facts.url)
   return !!inbox && facts.folders.some((f) => f.selected) && inbox.selected
 }

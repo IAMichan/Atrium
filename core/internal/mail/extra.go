@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS web_messages (
 	date INTEGER NOT NULL,
 	unread INTEGER NOT NULL,
 	checked INTEGER NOT NULL,
+	found TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (mailbox_id, key)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS web_messages_date ON web_messages (date DESC);

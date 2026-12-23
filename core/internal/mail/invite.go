@@ -477,8 +477,11 @@ func (inv *Invite) look(box *Mailbox, m *Message, auth *authResult) {
 		if inv.Who != nil && inv.Who.Email != "" && !sameAddress(inv.Who.Email, from) && !service {
 			inv.Warning = fmt.Sprintf("This is about %s, but the mail comes from %s.", inv.Who.Email, from)
 		}
-	case inv.organizer == nil || inv.organizer.is(from) || service:
-	case inv.Organizer == nil || inv.Organizer.Email == "":
+	case inv.Organizer == nil || inv.Organizer.Email == "" || service:
+	// Only the address that an answer goes to counts, not another one that is written beside it.
+	case sameAddress(inv.Organizer.Email, from):
+	// Apple takes answers on an address of its own, for the person beside it.
+	case strings.HasSuffix(strings.ToLower(inv.Organizer.Email), "@imip.me.com") && inv.organizer.is(from):
 	case inv.Kind == InviteNew || inv.Kind == InviteChange:
 		inv.Warning = fmt.Sprintf("The organiser is %s, but this mail comes from %s. An answer goes to the organiser.", inv.Organizer.Email, from)
 	default:

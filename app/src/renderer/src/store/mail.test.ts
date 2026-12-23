@@ -377,6 +377,24 @@ describe('web mailboxes', () => {
     expect(api.get).not.toHaveBeenCalled()
   })
 
+  it('is never opened by going through the list or by what happens to other mail', async () => {
+    vi.useRealTimers()
+    server = [mail(1), mail(3)]
+    api.list.mockResolvedValueOnce({
+      messages: [mail(1), web('a', { date: 9998 }), mail(3)],
+      more: false,
+    })
+    get().openMail({ mailbox: null, folder: null })
+    await vi.waitFor(() => expect(get().mail.lists[get().mail.showing]?.ids.length).toBe(3))
+    get().openMessageMail('m1')
+    get().moveMailCursor(1)
+    expect(get().mail).toMatchObject({ openId: 'm1', cursorId: 'web:w1:a' })
+    get().moveMailCursor(-1)
+    void get().moveMail(['m1'], { role: 'archive' })
+    expect(get().mail).toMatchObject({ openId: null, cursorId: 'web:w1:a' })
+    expect(mailWebOpen).not.toHaveBeenCalled()
+  })
+
   it('archives together with other mail, and leaves alone what only the page can do', async () => {
     vi.useRealTimers()
     get().adoptMail([web('a'), web('b')])

@@ -110,6 +110,14 @@ func TestWebMailIsInTheOneInbox(t *testing.T) {
 	if got := list(Query{MailboxID: box.ID, Text: "9"}) + "|" + list(Query{MailboxID: box.ID}) + "|" + list(Query{Text: "100% 5"}) + "|" + list(Query{Text: "100_"}); got != "S9|S5,S1,S4,S6,S3|S5|" {
 		t.Errorf("search: %s", got)
 	}
+	// The page also finds words in the text of a mail, which is not here.
+	if err := s.PutWeb(t.Context(), box.ID, WebPage{Tab: tabFound, Found: "Blue  Whale", Messages: []WebRow{row("3", 30, false)}}); err != nil {
+		t.Fatal(err)
+	}
+	put("focused", false, row("5", 1, true), row("1", 2, true), row("6", 25, false), row("3", 30, false))
+	if got := list(Query{Text: "blue whale"}) + "|" + list(Query{Text: "whale"}); got != "S3|" {
+		t.Errorf("found in the text: %s", got)
+	}
 	o, err := s.Overview(t.Context())
 	if err != nil || subjectsOf(o.Unread.Messages) != "Own,S5,S1,S4" || news() != "" {
 		t.Errorf("overview: %+v %v", o.Unread, err)

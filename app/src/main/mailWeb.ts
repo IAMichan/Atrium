@@ -31,6 +31,7 @@ import {
   parseRow,
   readFacts,
   showsInbox,
+  tabsOf,
   type PageFacts,
   type RawRow,
 } from './util/mailWebRead'
@@ -70,6 +71,8 @@ interface Awake {
   /** What the list was at the last look, and what was told of it. */
   list: string
   told: string
+  /** Which tabs were selected when the page first had these. */
+  tabs: Map<string, string>
 }
 
 interface Helper extends JobPage {
@@ -343,6 +346,7 @@ export class MailWeb {
       timer: null,
       list: '',
       told: '',
+      tabs: new Map(),
     }
     this.awake.set(box.id, page)
     guardUserPage(contents, box, page.windows, () => this.visible?.id === box.id)
@@ -478,13 +482,21 @@ export class MailWeb {
   /** Passes on the start of the inbox while that is on the screen. */
   private async readList(page: Awake, facts: PageFacts): Promise<void> {
     if (facts.composing || !showsInbox(page.box, facts)) return
+    const parts = inboxTabs(facts)
+    if (!parts) {
+      // Perhaps parts of the inbox in a language that Atrium does not know: then only the first one,
+      // or mail would seem to come and go with every click.
+      const { all, selected } = tabsOf(facts)
+      if (!page.tabs.has(all)) page.tabs.set(all, selected)
+      if (page.tabs.get(all) !== selected) return
+    }
     const [top, raw] = await Promise.all([
       page.page.call<boolean>('atTop', page.page.kind),
       page.page.call<RawRow[]>('rows', page.page.kind),
     ])
     if (!top || !raw || raw.length === 0) return
     const messages = raw.map((row) => parseRow(row, facts.lang))
-    const tab = inboxTabs(facts)?.selected ?? ''
+    const tab = parts?.selected ?? ''
     const list = JSON.stringify([tab, messages])
     // The rows change a moment after the tab does, so a list counts when it is still the same.
     const settled = page.list === list

@@ -98,6 +98,9 @@ describe('the inbox', () => {
         { provider: 'gmail-web' },
         facts({ url: `https://mail.google.com/mail/u/0/${hash}` }),
       )
+    const promotions = [tab('Primair'), tab('Reclame 3 nieuw', true)]
+    const url = 'https://mail.google.com/mail/u/0/#inbox'
+    expect(showsInbox({ provider: 'gmail-web' }, facts({ url, tabs: promotions }))).toBe(false)
     expect([gmail('#inbox'), gmail(''), gmail('#sent'), gmail('#inbox/abc')]).toEqual([
       ...[true, true, false, false],
     ])

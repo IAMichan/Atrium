@@ -42,6 +42,9 @@ type WebPage struct {
 	// Complete says that this is all there is, and not only the start.
 	Complete bool     `json:"complete"`
 	Messages []WebRow `json:"messages"`
+	// Found is what somebody searched for, when that brought up these messages. The page also looks in
+	// the text of a mail, which is not here.
+	Found string `json:"-"`
 }
 
 // WebID makes the id of a message in a web mailbox.
@@ -55,6 +58,9 @@ func SplitWebID(id string) (mailboxID, key string, ok bool) {
 	}
 	return strings.Cut(rest, ":")
 }
+
+// foundBy is how a search is remembered.
+func foundBy(text string) string { return strings.ToLower(strings.Join(strings.Fields(text), " ")) }
 
 func splitSender(from string) Address {
 	from = oneLine(from)
@@ -145,6 +151,11 @@ func (s *Service) PutWeb(ctx context.Context, mailboxID string, p WebPage) error
 				snippet = excluded.snippet, date = excluded.date, unread = excluded.unread, checked = excluded.checked`,
 				mailboxID, key, r.tab, from.Name, from.Email, r.subject, r.snippet, r.date, r.unread, now.UnixMilli()); err != nil {
 				return err
+			}
+			if p.Found != "" {
+				if _, err = tx.ExecContext(ctx, `UPDATE web_messages SET found = ? WHERE mailbox_id = ? AND key = ?`, foundBy(p.Found), mailboxID, key); err != nil {
+					return err
+				}
 			}
 			changed = changed || !had || old != r
 			// A new mail in a conversation keeps its key, and has a later time.
@@ -240,9 +251,15 @@ func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 	if q.Text == "" || q.Role != "" {
 		add(`tab != ?`, tabFound)
 	}
+	var words []string
+	var likes []any
 	for word := range strings.FieldsSeq(q.Text) {
 		like := "%" + likeEscape.Replace(word) + "%"
-		add(`(subject LIKE ? ESCAPE '\' OR from_name LIKE ? ESCAPE '\' OR from_email LIKE ? ESCAPE '\' OR snippet LIKE ? ESCAPE '\')`, like, like, like, like)
+		words = append(words, `(subject LIKE ? ESCAPE '\' OR from_name LIKE ? ESCAPE '\' OR from_email LIKE ? ESCAPE '\' OR snippet LIKE ? ESCAPE '\')`)
+		likes = append(likes, like, like, like, like)
+	}
+	if len(words) > 0 {
+		add(`(found = ? OR `+strings.Join(words, " AND ")+`)`, append([]any{foundBy(q.Text)}, likes...)...)
 	}
 	if q.Unread {
 		add(`unread = 1`)

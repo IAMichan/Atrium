@@ -495,6 +495,10 @@ func TestWhoAnInvitationIsFrom(t *testing.T) {
 	if inv := look(outlookInvite, "stranger@other.example", nil); !strings.Contains(inv.Warning, "Noor@example.com") || !strings.Contains(inv.Warning, "stranger@other.example") {
 		t.Errorf("another sender: %q", inv.Warning)
 	}
+	beside := strings.Replace(outlookInvite, "ORGANIZER;", "ORGANIZER;EMAIL=stranger@other.example;", 1)
+	if inv := look(beside, "stranger@other.example", nil); beside == outlookInvite || !strings.Contains(inv.Warning, "Noor@example.com") {
+		t.Errorf("another address beside the organiser: %q", inv.Warning)
+	}
 	if inv := look(outlookInvite, "NOOR@example.com", nil); inv.Warning != "" {
 		t.Errorf("the organiser: %q", inv.Warning)
 	}

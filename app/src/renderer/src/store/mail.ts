@@ -525,7 +525,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       cursorId: next,
       openId: wasOpen ? null : m.openId,
     }))
-    if (wasOpen && next && !start.composing) get().openMessageMail(next)
+    // Mail of a web mailbox opens in another place, and is read there: only after a click.
+    if (wasOpen && next && !webMailOf(next) && !start.composing) get().openMessageMail(next)
   }
 
   function outAgain(ids: ReadonlySet<string>, now = false): void {
@@ -937,7 +938,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (!id) return
       if (more && next > ids.length - 10) void get().loadMoreMail()
       // With a mail open the keys go from mail to mail; otherwise only the mark moves.
-      if (m.openId && !m.composing) {
+      if (m.openId && !m.composing && !webMailOf(id)) {
         if (id !== m.openId) get().openMessageMail(id)
       } else patch({ cursorId: id })
     },
