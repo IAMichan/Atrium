@@ -98,6 +98,12 @@ export const appearanceEntries: SettingEntry[] = [
     title: 'Logo colours',
     words: 'badges icons quiet grey monochrome brand',
   },
+  {
+    id: 'account-photos',
+    section: 'appearance',
+    title: 'Photos of your accounts',
+    words: 'avatar profile picture letter badge side bar',
+  },
   { id: 'clock', section: 'appearance', title: 'Clock', words: 'time 12 24 hour am pm' },
   { id: 'inbox-width', section: 'appearance', title: 'Inbox width', words: 'list sidebar wider' },
   {
@@ -558,6 +564,7 @@ export function AppearanceSettings() {
   const font = usePref('font')
   const logos = usePref('logoSize')
   const logoTone = usePref('logoTone')
+  const accountPhotos = usePref('accountPhotos')
   const clock = usePref('clock')
   const side = usePref('panelSide')
   const isDefault = useStore(
@@ -751,6 +758,13 @@ export function AppearanceSettings() {
                 onChange={set('logoTone')}
               />
             </Row>
+            <Switch
+              id="account-photos"
+              title="Photos of your accounts"
+              hint="With several accounts on a network, the side bar shows your profile photo on each instead of a letter."
+              checked={accountPhotos}
+              onChange={set('accountPhotos')}
+            />
             <Row id="clock" title="Clock" hint="System uses the format of your computer.">
               <Segmented
                 label="Clock"

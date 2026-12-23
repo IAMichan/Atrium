@@ -2308,3 +2308,26 @@ button.mail-file:hover:not(:disabled) {
     max-width: calc(100% - 24px);
   }
 }
+
+/* Signing in to a web mailbox with 1Password */
+.signin-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  max-width: 380px;
+}
+
+.signin-menu small {
+  color: var(--muted);
+}
+
+.signin-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--soft);
+  font-size: var(--fs-sm);
+}

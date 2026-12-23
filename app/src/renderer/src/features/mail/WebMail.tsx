@@ -3,6 +3,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import type { Mailbox } from '@/api/mail'
 import { useStore } from '@/store'
 import { BoxMark, boxStatus } from './BoxMark'
+import { SignInMenu } from './SignInMenu'
 
 /** The page lies above everything in the window, so it has to go while one of these is over it. */
 const ABOVE = '.scrim, .lightbox, .menu, .float, .toast, .update-notice, [role="dialog"]'
@@ -109,6 +110,7 @@ export function WebMail({ box }: { box: Mailbox }) {
           </b>
           {box.email !== box.name && <span className="truncate">{box.email}</span>}
         </span>
+        {possible && <SignInMenu box={box} />}
         <span className="mail-web-state" role="status">
           <span
             className={`status-dot${

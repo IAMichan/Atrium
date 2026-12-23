@@ -1,7 +1,9 @@
 import type { DesktopSettings } from '../../shared/ipc'
 
 export const DEFAULT_SETTINGS: DesktopSettings = {
-  tray: false,
+  // On Windows closing the window keeps Atrium running for new messages. macOS does that without a
+  // tray, and not every Linux desktop shows one: a hidden window would be hard to get back there.
+  tray: process.platform === 'win32',
   openAtLogin: false,
   globalHotkey: '',
   proxy: '',
@@ -150,7 +152,7 @@ export function parseSettings(
   const hotkey = typeof value.globalHotkey === 'string' ? value.globalHotkey : ''
   const proxy = typeof value.proxy === 'string' ? value.proxy : ''
   return {
-    tray: value.tray === true,
+    tray: typeof value.tray === 'boolean' ? value.tray : DEFAULT_SETTINGS.tray,
     openAtLogin: value.openAtLogin === true,
     globalHotkey: isValidAccelerator(hotkey) ? hotkey : '',
     proxy: proxy && !('error' in parseProxy(proxy)) ? proxy : '',
