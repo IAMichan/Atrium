@@ -2,6 +2,10 @@ import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
+import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { emptyRule, ruleFrom } from '@/lib/mailRules'
+import type { MailPageId } from '@/store/mail'
+import { isWebVersion } from '@/lib/web'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
@@ -11,6 +15,8 @@ import { snoozePresets } from '@/lib/time'
 import type { AppState } from '@/store'
 import { conversationByKey } from '@/store/selectors'
 import type { SettingsSection } from '@/store/types'
+import { mailActions, targetMails } from './mail/keys'
+import { askLeave } from './mail/leave'
 import {
   acceptRequest,
   can,
@@ -68,6 +74,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   nextUnread: (s) => s.openNextUnread(),
   back: (s) => s.goBack(),
   forward: (s) => s.goForward(),
+  mail: (s) => (isWebVersion ? undefined : s.view === 'mail' ? s.setView('inbox') : s.openMail()),
   newChat: (s) => s.openDialog({ type: 'new-chat' }),
   reply: focusComposer,
   attach: composerEvent('atrium:attach'),
@@ -326,6 +333,59 @@ export function conversationCommands(
   return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
+const MAIL_COMMANDS: [MailKey, string, string?][] = [
+  ['reply', 'Reply'],
+  ['replyAll', 'Reply to all'],
+  ['forward', 'Forward'],
+  ['archive', 'Archive'],
+  ['trash', 'Move to the trash', 'delete remove'],
+  ['junk', 'Move to junk', 'spam'],
+  ['unread', 'Mark as read or unread'],
+  ['star', 'Add or remove the star', 'flag'],
+  ['snooze', 'Snooze, or back to the inbox', 'snooze later remind'],
+  ['about', 'Show or hide who sent this', 'person sender contact files'],
+]
+
+/** Commands about the open mail, or the selected ones. */
+export function mailCommands(s: AppState): Command[] {
+  const ids = targetMails(s)
+  const one = ids.length === 1 ? s.mail.messages[ids[0] ?? ''] : undefined
+  if (s.view !== 'mail' || ids.length === 0) return []
+  const commands = MAIL_COMMANDS.map<Command>(([key, label, keywords]) => ({
+    id: `mail-${key}`,
+    label,
+    keywords: `mail email ${keywords ?? ''}`,
+    shortcut: showMailKey(key, s.prefs.hotkeys),
+    run: () => mailActions[key](s),
+  }))
+  if (one)
+    commands.push({
+      id: 'mail-make-rule',
+      label: 'Make a rule of this…',
+      keywords: 'mail email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: ruleFrom(one) }),
+    })
+  if (one?.list)
+    commands.push({
+      id: 'mail-unsubscribe',
+      label: 'Unsubscribe…',
+      keywords: 'mail email newsletter leave stop',
+      run: () => void askLeave(one.id),
+    })
+  return commands
+}
+
+const MAIL_PAGES: [MailPageId, string, string, MailKey?][] = [
+  ['today', 'Mail: Today', 'start overview', 'today'],
+  ['snoozed', 'Mail: Snoozed', 'snoozed later', 'snoozed'],
+  ['outbox', 'Mail: Outbox', 'planned scheduled send later', 'outbox'],
+  ['waiting', 'Mail: Waiting for an answer', 'follow up reminder', 'waiting'],
+  ['files', 'Mail: Files', 'attachments documents pictures', 'files'],
+  ['newsletters', 'Mail: Newsletters', 'unsubscribe lists', 'newsletters'],
+  ['rules', 'Mail: Rules', 'filters automatic', 'rules'],
+  ['texts', 'Mail: Signatures and templates', 'snippets'],
+]
+
 const SETTINGS: [SettingsSection, string][] = [
   ['accounts', 'Accounts'],
   ['appearance', 'Appearance'],
@@ -369,6 +429,62 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'broadcast many',
       run: () => s.openDialog({ type: 'broadcast' }),
     },
+    {
+      id: 'mail',
+      label: s.view === 'mail' ? 'Back to the chats' : 'Mail',
+      shortcut: hk('mail'),
+      keywords: 'email inbox outlook gmail',
+      run: () => hotkeyActions.mail(s),
+    },
+    {
+      id: 'mail-new',
+      label: 'New mail…',
+      shortcut: s.view === 'mail' ? showMailKey('compose', s.prefs.hotkeys) : undefined,
+      keywords: 'email write compose send',
+      run: () => void s.startMail({}),
+    },
+    {
+      id: 'mail-search',
+      label: 'Search mail…',
+      shortcut: s.view === 'mail' ? showMailKey('search', s.prefs.hotkeys) : undefined,
+      keywords: 'email find',
+      run: () => {
+        s.openMail({ mailbox: null, folder: null })
+        // The field is there once the screen is.
+        requestAnimationFrame(() => requestAnimationFrame(() => mailActions.search(s)))
+      },
+    },
+    ...(s.mail.boxes.length > 0 ? MAIL_PAGES : []).map<Command>(([page, label, keywords, key]) => ({
+      id: `mail-page-${page}`,
+      label,
+      shortcut: key && s.view === 'mail' ? showMailKey(key, s.prefs.hotkeys) : undefined,
+      keywords: `email ${keywords}`,
+      run: () => s.openMailPage(page),
+    })),
+    {
+      id: 'mail-new-rule',
+      label: 'New mail rule…',
+      keywords: 'email filter automatic',
+      run: () => s.openDialog({ type: 'mail-rule', rule: emptyRule() }),
+    },
+    {
+      id: 'mail-new-template',
+      label: 'New mail template…',
+      keywords: 'email snippet',
+      run: () => s.openDialog({ type: 'mail-template', start: {} }),
+    },
+    {
+      id: 'mail-add',
+      label: 'Add a mailbox…',
+      keywords: 'email outlook gmail imap account',
+      run: () => s.openDialog({ type: 'mail-add' }),
+    },
+    ...s.mail.boxes.map<Command>((b) => ({
+      id: `mailbox-${b.id}`,
+      label: `Open mailbox ${b.name}`,
+      keywords: `email ${b.email}`,
+      run: () => s.openMail({ mailbox: b.id, folder: null }),
+    })),
     {
       id: 'next-unread',
       label: 'Go to the next unread chat',
@@ -564,7 +680,9 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     })
   }
   const own = new Set(commands.map((c) => c.id))
-  return [...commands, ...appearanceCommands.filter((c) => !own.has(c.id))]
+  // The browser version reaches the chats of a computer, not its mail.
+  const shown = isWebVersion ? commands.filter((c) => !c.id.startsWith('mail')) : commands
+  return [...shown, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }
 
 function keyOf(chat: { kind: string; contact_id?: string; id: string }): string {

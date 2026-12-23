@@ -1,0 +1,470 @@
+import {
+  Archive,
+  Check,
+  Clock,
+  Mail,
+  MailOpen,
+  Paperclip,
+  RefreshCw,
+  Reply,
+  Search,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { VList, type VListHandle } from 'virtua'
+import { useShallow } from 'zustand/react/shallow'
+import type { Mailbox, MailMessage } from '@/api/mail'
+import { Avatar } from '@/components/Avatar'
+import { useNow } from '@/hooks/useNow'
+import { hasMod, isTypingTarget } from '@/lib/keys'
+import { folderName, personName, viewKey, type MailFilter } from '@/lib/mail'
+import { showMailKey } from '@/lib/mailKeys'
+import { formatRelative } from '@/lib/time'
+import { useStore } from '@/store'
+import { BoxTag } from './BoxMark'
+import { CodeChip } from './CodeChip'
+import { toggleUnread } from './keys'
+import { askSnooze } from './later'
+
+const FILTERS: { id: MailFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'starred', label: 'Starred' },
+]
+
+const ROW = 80
+const COMPACT_ROW = 58
+/** How far from the end the next page is asked for. */
+const AHEAD = 900
+
+export function MailList() {
+  const list = useStore((s) => s.mail.lists[s.mail.showing])
+  const view = useStore((s) => s.mail.view)
+  const cursorId = useStore((s) => s.mail.cursorId)
+  const openId = useStore((s) => s.mail.openId)
+  const selecting = useStore((s) => s.mail.selected.length > 0)
+  const compact = useStore((s) => s.prefs.compact)
+  const title = useStore((s) => {
+    const box = s.mail.boxes.find((b) => b.id === view.mailbox)
+    if (!box) return 'All inboxes'
+    const folder = s.mail.folders[box.id]?.find((f) => f.id === view.folder)
+    return folder && folder.role !== 'inbox' ? folderName(folder) : box.name
+  })
+  const { setMailFilter, loadMailList, loadMoreMail } = useStore.getState()
+  const handle = useRef<VListHandle>(null)
+  const ids = list?.ids ?? []
+  const count = ids.length
+
+  const at = cursorId ? ids.indexOf(cursorId) : -1
+  useEffect(() => {
+    if (at < 0) return
+    handle.current?.scrollToIndex(at, { align: 'nearest' })
+    // Focus follows the mark, so Enter opens that mail and not the button used before.
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (isTypingTarget(active) || active?.closest('.dialog, .menu, .mail-composer')) return
+      document
+        .querySelector<HTMLElement>(`[data-mail="${CSS.escape(cursorId ?? '')}"]`)
+        ?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [at, cursorId])
+
+  // A new list starts at the top.
+  const place = viewKey(view)
+  useEffect(() => {
+    handle.current?.scrollTo(0)
+  }, [place])
+
+  const onScroll = (offset: number): void => {
+    const h = handle.current
+    if (h && offset > 0 && offset + h.viewportSize > h.scrollSize - AHEAD) void loadMoreMail()
+  }
+
+  const focusId = at >= 0 ? cursorId : openId && ids.includes(openId) ? openId : (ids[0] ?? null)
+  const searching = view.search.trim() !== ''
+
+  return (
+    <section className="inbox mail-list" aria-label="Mail">
+      <div className="inbox-head">
+        <div className="inbox-title">
+          <h1 className="truncate">{title}</h1>
+          <button
+            className="icon-btn small"
+            aria-label="Check for new mail"
+            title="Check for new mail"
+            onClick={() => void loadMailList()}
+          >
+            <RefreshCw size={15} />
+          </button>
+        </div>
+        <SearchField />
+        {selecting ? (
+          <SelectionBar />
+        ) : (
+          <div className="tabs" role="group" aria-label="Show">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                aria-pressed={view.filter === f.id}
+                onClick={() => setMailFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {searching && <ServerSearch />}
+      {(!list || (list.status === 'loading' && count === 0)) && <Skeleton />}
+      {list?.status === 'error' && (
+        <div className="empty">
+          <h2>Could not load your mail</h2>
+          <button className="btn" onClick={() => void loadMailList()}>
+            Try again
+          </button>
+        </div>
+      )}
+      {list?.status === 'ready' && count === 0 && <Empty searching={searching} />}
+      {count > 0 && (
+        <VList
+          ref={handle}
+          className="inbox-list mail-rows scroll"
+          itemSize={compact ? COMPACT_ROW : ROW}
+          onScroll={onScroll}
+        >
+          {ids.map((id) => (
+            <Row key={id} id={id} tabbable={id === focusId} mixed={!view.mailbox} />
+          ))}
+          <End key="end" />
+        </VList>
+      )}
+    </section>
+  )
+}
+
+/** Below the last mail: more from this computer, then from the server. */
+function End() {
+  const state = useStore((s) => {
+    const list = s.mail.lists[s.mail.showing]
+    if (!list || list.loadingMore) return 'busy'
+    if (list.more) return 'more'
+    if (s.mail.view.search.trim()) return 'none'
+    return list.complete ? 'complete' : 'older'
+  })
+  const { loadMoreMail } = useStore.getState()
+  if (state === 'none') return null
+  return (
+    <div className="mail-end">
+      {state === 'busy' ? (
+        <span className="spinner" role="status" aria-label="Getting more mail" />
+      ) : state === 'complete' ? (
+        'That is everything'
+      ) : (
+        <button className="btn" onClick={() => void loadMoreMail()}>
+          {state === 'more' ? 'Show more' : 'Get older mail'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Empty({ searching }: { searching: boolean }) {
+  const filter = useStore((s) => s.mail.view.filter)
+  const older = useStore((s) => {
+    const list = s.mail.lists[s.mail.showing]
+    return !!list && !list.complete && !list.loadingMore
+  })
+  const [title, text] = searching
+    ? ['Nothing found', 'Older mail can still be on the server.']
+    : filter === 'unread'
+      ? ['Nothing unread', 'You are up to date.']
+      : filter === 'starred'
+        ? ['No stars yet', 'Press S on a mail to find it back here.']
+        : ['No mail here', 'New mail shows up by itself.']
+  return (
+    <div className="empty">
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {!searching && filter !== 'unread' && older && (
+        <button className="btn" onClick={() => void useStore.getState().loadMoreMail()}>
+          Get older mail
+        </button>
+      )}
+    </div>
+  )
+}
+
+const SEARCH_DELAY_MS = 80
+
+function SearchField() {
+  const search = useStore((s) => s.mail.view.search)
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const { setMailSearch, searchMailServers } = useStore.getState()
+  const [text, setText] = useState(search)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => setText(search), [search])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const find = (value: string): void => {
+    setText(value)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setMailSearch(value), value.trim() ? SEARCH_DELAY_MS : 0)
+  }
+  return (
+    <div className="inbox-search mail-search">
+      <Search size={15} aria-hidden="true" />
+      <input
+        data-mail-search
+        type="text"
+        value={text}
+        placeholder="Search mail"
+        aria-label="Search mail"
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => find(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            if (text) find('')
+            else e.currentTarget.blur()
+          } else if (e.key === 'Enter' && text.trim()) {
+            clearTimeout(timer.current)
+            setMailSearch(text)
+            void searchMailServers()
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            e.currentTarget.blur()
+            useStore.getState().moveMailCursor(1)
+          }
+        }}
+      />
+      {text ? (
+        <button
+          className="icon-btn small"
+          aria-label="Clear search"
+          onClick={(e) => {
+            find('')
+            e.currentTarget.parentElement?.querySelector('input')?.focus()
+          }}
+        >
+          <X size={14} />
+        </button>
+      ) : (
+        <span className="kbd" aria-hidden="true">
+          {showMailKey('search', hotkeys)}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function ServerSearch() {
+  const state = useStore((s) =>
+    s.mail.server?.key === viewKey(s.mail.view) ? (s.mail.server.busy ? 'busy' : 'done') : null,
+  )
+  return (
+    <div className="mail-server" role="status">
+      {state === 'busy' ? (
+        <>
+          <span className="spinner" aria-hidden="true" /> Searching on the server…
+        </>
+      ) : state === 'done' ? (
+        'Also searched on the server'
+      ) : (
+        <button className="link-btn" onClick={() => void useStore.getState().searchMailServers()}>
+          Also search on the server
+        </button>
+      )}
+    </div>
+  )
+}
+
+function SelectionBar() {
+  const selected = useStore((s) => s.mail.selected)
+  const unread = useStore((s) => s.mail.selected.some((id) => s.mail.messages[id]?.unread))
+  const all = useStore((s) => s.mail.lists[s.mail.showing]?.ids ?? selected)
+  const { moveMail, clearMailSelection } = useStore.getState()
+  const readLabel = unread ? 'Mark as read' : 'Mark as unread'
+  return (
+    <div className="select-bar" role="toolbar" aria-label="Selected mail">
+      <span role="status">{selected.length} selected</span>
+      {selected.length < all.length && (
+        <button
+          className="link-btn"
+          onClick={() => useStore.setState((s) => ({ mail: { ...s.mail, selected: all } }))}
+        >
+          All
+        </button>
+      )}
+      <button
+        className="icon-btn small"
+        aria-label={readLabel}
+        title={readLabel}
+        onClick={() => toggleUnread(selected)}
+      >
+        {unread ? <MailOpen size={16} /> : <Mail size={16} />}
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label="Snooze"
+        title="Snooze"
+        onClick={() => askSnooze(selected)}
+      >
+        <Clock size={16} />
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label="Archive"
+        title="Archive"
+        onClick={() => void moveMail(selected, { role: 'archive' })}
+      >
+        <Archive size={16} />
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label="Move to the trash"
+        title="Move to the trash"
+        onClick={() => void moveMail(selected, { role: 'trash' })}
+      >
+        <Trash2 size={16} />
+      </button>
+      <button
+        className="icon-btn small"
+        aria-label="Clear selection"
+        title="Clear selection (Esc)"
+        onClick={clearMailSelection}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  )
+}
+
+/** Who a row is about: the sender, or for your own mail the people it went to. */
+function rowName(m: MailMessage, box: Mailbox | undefined): string {
+  if (box && m.from.email.toLowerCase() === box.email.toLowerCase() && m.to?.length)
+    return `To ${m.to.map(personName).join(', ')}`
+  return personName(m.from)
+}
+
+interface RowProps {
+  id: string
+  tabbable: boolean
+  /** Mail of several mailboxes together: show which one. */
+  mixed: boolean
+}
+
+const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
+  const m = useStore((s) => s.mail.messages[id])
+  const box = useStore((s) => s.mail.boxes.find((b) => b.id === m?.mailbox_id))
+  const [active, cursor, selected] = useStore(
+    useShallow((s) => [
+      s.mail.openId === id && !s.mail.composing,
+      s.mail.cursorId === id,
+      s.mail.selected.includes(id),
+    ]),
+  )
+  const compact = useStore((s) => s.prefs.compact)
+  const now = useNow()
+  if (!m) return <div className="row-wrap mail-row-wrap" />
+  const name = rowName(m, box)
+  const subject = m.subject || 'No subject'
+
+  const onClick = (event: MouseEvent): void => {
+    const s = useStore.getState()
+    const picked = event.target instanceof Element && event.target.closest('.mail-pick')
+    if (picked || event.shiftKey || hasMod(event) || s.mail.selected.length > 0)
+      s.selectMail(id, event.shiftKey)
+    else s.openMessageMail(id)
+  }
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== ' ') return
+    event.preventDefault()
+    useStore.getState().selectMail(id)
+  }
+
+  return (
+    <div className={`row-wrap mail-row-wrap${compact ? ' mail-compact' : ''}`}>
+      <button
+        className={`row mail-row${active ? ' active' : ''}${cursor ? ' cursor' : ''}${
+          m.unread ? ' unread' : ''
+        }${selected ? ' selected' : ''}`}
+        data-mail={id}
+        tabIndex={tabbable ? 0 : -1}
+        aria-current={active || undefined}
+        aria-pressed={selected || undefined}
+        // Half a click ahead: the text is there when the button comes up.
+        onPointerDown={(e) => {
+          if (e.button === 0) void useStore.getState().loadMailBody(id)
+        }}
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+      >
+        <span className="mail-pick" title="Select">
+          {selected ? (
+            <span className="row-check">
+              <Check size={compact ? 15 : 18} aria-hidden="true" />
+            </span>
+          ) : (
+            <Avatar name={name.replace(/^To /, '')} seed={m.from.email} size={compact ? 26 : 34} />
+          )}
+        </span>
+        <span className="row-text">
+          <span className="row-line">
+            {m.unread && <span className="mail-dot" role="img" aria-label="Unread" />}
+            <span className="row-name truncate">
+              <bdi>{name}</bdi>
+            </span>
+            {mixed && box && <BoxTag box={box} />}
+            {!!m.snoozed_until && <Clock size={12} className="row-muted" aria-label="Snoozed" />}
+            {m.answered && <Reply size={12} className="row-muted" aria-label="Answered" />}
+            {m.has_files && <Paperclip size={12} className="row-muted" aria-label="Has files" />}
+            <span className="row-time">{formatRelative(m.date, now)}</span>
+          </span>
+          <span className="row-line">
+            <span className="mail-subject truncate">{subject}</span>
+          </span>
+          {!compact && <span className="mail-snippet truncate">{m.snippet}</span>}
+        </span>
+      </button>
+      <CodeChip id={id} />
+      <button
+        className="mail-later"
+        aria-label="Snooze"
+        title="Snooze (H)"
+        tabIndex={-1}
+        onClick={() => askSnooze([id])}
+      >
+        <Clock size={15} aria-hidden="true" />
+      </button>
+      <button
+        className={`mail-star${m.starred ? ' on' : ''}`}
+        aria-label={m.starred ? 'Remove the star' : 'Add a star'}
+        aria-pressed={m.starred}
+        tabIndex={-1}
+        onClick={() => void useStore.getState().markMail([id], { starred: !m.starred })}
+      >
+        <Star size={15} aria-hidden="true" />
+      </button>
+    </div>
+  )
+})
+
+function Skeleton() {
+  return (
+    <div className="inbox-list skeleton" aria-label="Loading mail">
+      {Array.from({ length: 7 }, (_, i) => (
+        <div key={i} className="row">
+          <span className="bone" style={{ width: 34, height: 34, borderRadius: '50%' }} />
+          <span className="row-text">
+            <span className="bone" style={{ width: `${35 + ((i * 17) % 30)}%`, height: 11 }} />
+            <span className="bone" style={{ width: `${55 + ((i * 23) % 35)}%`, height: 11 }} />
+            <span className="bone" style={{ width: `${70 + ((i * 13) % 25)}%`, height: 9 }} />
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}

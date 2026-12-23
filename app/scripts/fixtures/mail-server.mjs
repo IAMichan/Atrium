@@ -1,0 +1,151 @@
+// Imitates the web mail of Outlook and Gmail for mail-web.mjs: the structure of the pages as they
+// are known (roles, data attributes, order), with made-up mail. One https server plays all hosts.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:https'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { URL, URLSearchParams, fileURLToPath } from 'node:url'
+
+const page = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8')
+
+const signIn = (host, next) => `<!doctype html><title>Sign in</title>
+<form method="post" action="https://${host}/fixture/sign-in">
+<input type="email" name="loginfmt"><input type="password" name="passwd">
+<input type="hidden" name="next" value="${next.replace(/"/g, '&quot;')}"><button>Next</button></form>`
+
+function mailbox(name, count) {
+  const inbox = Array.from({ length: count }, (_, i) => ({
+    key: name.startsWith('g')
+      ? `18f${String(i).padStart(13, '0')}`
+      : `AAQkADfixture${name}${String(i).padStart(4, '0')}+/x=`,
+    from: `Sender ${i}`,
+    email: `sender${i}@example.com`,
+    subject: `Subject ${i} of ${name}`,
+    snippet: `First words of mail ${i}`,
+    body: `Hello,\n\nThis is the text of mail ${i} for ${name}.`,
+    unread: i < 3,
+  }))
+  const old = (key) => [{ ...inbox[0], key: `${key}0000000000000000`, unread: false }]
+  return {
+    inbox,
+    sent: old('AAQkADoldsent'),
+    drafts: old('AAQkADolddraft'),
+    archive: [],
+    trash: [],
+  }
+}
+
+/** options: { lang, count, ... } per user; see outlook.html for what a page can do wrong. */
+export async function startMailServer(options = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'atrium-cert-'))
+  const [key, cert] = [join(dir, 'key.pem'), join(dir, 'cert.pem')]
+  execFileSync(
+    'openssl',
+    [
+      ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=fixture'],
+      ...['-keyout', key, '-out', cert],
+    ],
+    { stdio: 'ignore' },
+  )
+  const tls = { key: readFileSync(key), cert: readFileSync(cert) }
+  rmSync(dir, { recursive: true, force: true })
+
+  const users = new Map()
+  const user = (name) => {
+    if (!users.has(name)) users.set(name, mailbox(name, options[name]?.count ?? 40))
+    return users.get(name)
+  }
+  const hosts = new Set()
+  const sends = []
+
+  const act = (box, { op, key: id, mail }) => {
+    const found = box.inbox.find((m) => m.key === id)
+    if (op === 'seen' && found) found.unread = false
+    if (op === 'unread' && found) found.unread = true
+    if ((op === 'archive' || op === 'trash') && found) {
+      box.inbox.splice(box.inbox.indexOf(found), 1)
+      box[op].unshift(found)
+    }
+    if (op === 'send' || op === 'draft') {
+      const made = {
+        ...{ key: `AAQkADnewmail${Date.now()}00000`, from: 'Me', email: 'me@example.com' },
+        ...{ subject: mail.subject, snippet: mail.body.slice(0, 40), body: mail.body },
+        unread: false,
+      }
+      if (op === 'send') sends.push(mail)
+      if (!mail.lost) box[op === 'send' ? 'sent' : 'drafts'].unshift(made)
+    }
+  }
+
+  let blocked = false
+  const server = createServer(tls, async (request, response) => {
+    if (blocked) return request.socket.destroy()
+    const host = request.headers.host ?? ''
+    hosts.add(host)
+    const url = new URL(request.url ?? '/', `https://${host}`)
+    const name = /(?:^|; )who=([a-z0-9]+)/.exec(request.headers.cookie ?? '')?.[1]
+    const reply = (status, type, body, headers = {}) => {
+      response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, ...headers })
+      response.end(body)
+    }
+    let text = ''
+    for await (const part of request) text += part
+
+    if (url.pathname === '/fixture/sign-in') {
+      const form = new URLSearchParams(text)
+      const who = (form.get('loginfmt') ?? '').split('@')[0]
+      const next = new URL(form.get('next') ?? '/', `https://${host}`)
+      return reply(302, 'text/plain', '', {
+        // No end date on the first: like "stay signed in" that is off.
+        'Set-Cookie': `who=${who}; Path=/; Secure; Max-Age=86400`,
+        Location: next.href,
+      })
+    }
+    if (url.pathname === '/fixture/slow.zip') {
+      return reply(200, 'application/zip', 'zip', {
+        'Content-Disposition': 'attachment; filename="report.zip"',
+      })
+    }
+    if (url.pathname === '/fixture/to-http') {
+      return reply(302, 'text/plain', '', { Location: 'http://plain.example.com/' })
+    }
+    // The sign-in of the provider is on another host than the mail, like the real ones.
+    if (host === 'login.microsoftonline.com' || host === 'accounts.google.com') {
+      const next = url.searchParams.get('continue') ?? 'https://outlook.office.com/mail/'
+      return reply(200, 'text/html', signIn(new URL(next).host, next))
+    }
+    if (host.startsWith('outlook.') || host === 'mail.google.com') {
+      if (!name) {
+        const login =
+          host === 'mail.google.com' ? 'accounts.google.com' : 'login.microsoftonline.com'
+        const next = encodeURIComponent(url.href)
+        return reply(302, 'text/plain', '', { Location: `https://${login}/?continue=${next}` })
+      }
+      if (url.pathname === '/fixture/state') {
+        return reply(200, 'application/json', JSON.stringify(user(name)))
+      }
+      if (url.pathname === '/fixture/act') {
+        act(user(name), JSON.parse(text))
+        return reply(200, 'application/json', '{}')
+      }
+      const settings = JSON.stringify({ name, lang: 'en', ...options[name] })
+      const html = page(host === 'mail.google.com' ? 'gmail.html' : 'outlook.html')
+      return reply(200, 'text/html', html.replace('/*SETTINGS*/', `const settings = ${settings}`))
+    }
+    return reply(200, 'text/html', '<!doctype html><title>Elsewhere</title><p>Elsewhere')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    port: server.address().port,
+    user,
+    sends,
+    hosts,
+    /** As if the connection is gone. */
+    block: (on) => (blocked = on),
+    stop: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}

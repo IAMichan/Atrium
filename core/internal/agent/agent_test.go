@@ -104,3 +104,28 @@ func TestRequests(t *testing.T) {
 		t.Error("requests are still open")
 	}
 }
+
+// The Windows core with Signal does not start without its library, so agents need a copy of that
+// too, also when the program was copied by a version that forgot it.
+func TestTheLibraryOfSignalComesAlong(t *testing.T) {
+	from, dir := t.TempDir(), t.TempDir()
+	exe := filepath.Join(from, "core")
+	for _, name := range []string{exe, filepath.Join(from, signalLibrary)} {
+		if err := os.WriteFile(name, []byte("x"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := NewAccess(dir, exe)
+	copied := filepath.Join(dir, signalLibrary)
+	for range 2 {
+		if err := a.installProgram(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(copied); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(copied); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -17,7 +17,10 @@ interface Props {
 /** The small list above the composer for @names, :emoji and /snippets. The field keeps focus. */
 export function SuggestList({ items, index, title, onPick, onHover }: Props) {
   const active = useRef<HTMLLIElement>(null)
-  useEffect(() => active.current?.scrollIntoView({ block: 'nearest' }), [index])
+  useEffect(() => {
+    // Not returned: it can be a promise, and React takes what comes back for a clean-up.
+    void active.current?.scrollIntoView({ block: 'nearest' })
+  }, [index])
   return (
     <ul className="suggest scroll" role="listbox" aria-label={title} id="composer-suggest">
       {items.map((item, i) => (

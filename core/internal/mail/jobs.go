@@ -1,0 +1,101 @@
+package mail
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sync"
+	"time"
+)
+
+// The core cannot see the page of a web mailbox; the app can. A job is one thing to do there. The
+// core publishes it as "mail.job", the app does it in the page and gives the answer back.
+const (
+	JobList    = "list"    // the messages in the list of the page
+	JobSearch  = "search"  // the same, after a search
+	JobRead    = "read"    // the text of one message
+	JobSend    = "send"    // fill in a mail and send it
+	JobDraft   = "draft"   // fill in a mail and leave it with the drafts
+	JobArchive = "archive" // and the rest change one message
+	JobTrash   = "trash"
+	JobUnread  = "unread"
+	JobSeen    = "seen"
+)
+
+const jobWait = 60 * time.Second
+
+// ErrNoApp is for when nobody picks up a job.
+var ErrNoApp = errors.New("the page of this mailbox did not answer; open the mailbox in Atrium and check that you are signed in")
+
+// Job is something for the app to do in the page of a web mailbox.
+type Job struct {
+	ID        string    `json:"id"`
+	MailboxID string    `json:"mailbox_id"`
+	Action    string    `json:"action"`
+	Text      string    `json:"text,omitempty"`  // what to search for
+	Key       string    `json:"key,omitempty"`   // which message, from an earlier list
+	Limit     int       `json:"limit,omitempty"` // how many messages
+	Mail      *Outgoing `json:"mail,omitempty"`
+}
+
+type answer struct {
+	data json.RawMessage
+	err  error
+}
+
+// Jobs holds the ones that wait for an answer.
+type Jobs struct {
+	publish func(Job)
+	mu      sync.Mutex
+	open    map[string]chan answer
+}
+
+func newJobs(publish func(Job)) *Jobs { return &Jobs{publish: publish, open: map[string]chan answer{}} }
+
+// Run gives a job to the app and waits for what comes back.
+func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
+	j.ID = newID("j")
+	ch := make(chan answer, 1)
+	q.mu.Lock()
+	q.open[j.ID] = ch
+	q.mu.Unlock()
+	defer func() {
+		q.mu.Lock()
+		delete(q.open, j.ID)
+		q.mu.Unlock()
+	}()
+	q.publish(j)
+	ctx, cancel := context.WithTimeout(ctx, jobWait)
+	defer cancel()
+	select {
+	case a := <-ch:
+		return a.data, a.err
+	case <-ctx.Done():
+		if j.Action == JobSend {
+			// It may have pressed Send and never got to say so.
+			return nil, &doubt{ErrNoApp.Error() + ". Look in your sent mail before you try again"}
+		}
+		return nil, ErrNoApp
+	}
+}
+
+// Finish passes on the answer of the app. A job that nobody waits for any more is not found.
+// With maybeSent the app pressed Send and did not see what came of it.
+func (q *Jobs) Finish(id string, data json.RawMessage, problem string, maybeSent bool) error {
+	q.mu.Lock()
+	ch := q.open[id]
+	delete(q.open, id)
+	q.mu.Unlock()
+	if ch == nil {
+		return ErrNotFound
+	}
+	a := answer{data: data}
+	if problem != "" {
+		a.err = &Invalid{clip(oneLine(problem), 300)}
+		if maybeSent {
+			a.err = &doubt{clip(oneLine(problem), 300)}
+		}
+	}
+	ch <- a
+	return nil
+}

@@ -1,0 +1,521 @@
+import {
+  Archive,
+  ArrowLeft,
+  Clock,
+  Download,
+  File as FileIcon,
+  Filter,
+  Folder,
+  FolderInput,
+  Forward,
+  Inbox,
+  Mail,
+  MoreHorizontal,
+  Newspaper,
+  PanelRight,
+  PenLine,
+  Reply,
+  ReplyAll,
+  ShieldAlert,
+  Star,
+  Trash2,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getClient } from '@/api/session'
+import type { MailAddress, MailAttachment, MailBody, MailMessage } from '@/api/mail'
+import { Avatar } from '@/components/Avatar'
+import { Popover } from '@/components/Popover'
+import { folderName, formatAddress, personName } from '@/lib/mail'
+import { showMailKey, type MailKey } from '@/lib/mailKeys'
+import { plainText } from '@/lib/richtext'
+import { formatFileSize } from '@/lib/time'
+import { useStore } from '@/store'
+import { ruleFrom } from '@/lib/mailRules'
+import { AiItems, AiNote, useAiHelp, type AiHelp } from './AiNote'
+import { answerMail, continueDraft, mailWhen } from './compose'
+import { Conversation, useConversation } from './Conversation'
+import { InsightLines, useInsight } from './Insight'
+import { toggleStar, toggleUnread } from './keys'
+import { askSnooze } from './later'
+import { askLeave } from './leave'
+import { MAX_PREVIEW, openMailFile, PREVIEW, saveMailFile } from './openFile'
+import { RemindMenu } from './RemindMenu'
+import { Sender } from './Sender'
+import { attempt } from './pages/kit'
+
+export function Reader({ id }: { id: string }) {
+  const m = useStore((s) => s.mail.messages[id])
+  const body = useStore((s) => s.mail.bodies[id])
+  const problem = useStore((s) => s.mail.problems[id])
+  const box = useStore((s) => s.mail.boxes.find((b) => b.id === m?.mailbox_id))
+  const [images, setImages] = useState(false)
+  const about = useStore((s) => s.mail.about)
+  const { loadMailBody } = useStore.getState()
+  const insight = useInsight(id, !!body)
+  const parts = useConversation(id, !!body)
+  const help = useAiHelp(body, parts)
+  const setAbout = (on: boolean): void =>
+    useStore.setState((s) => ({ mail: { ...s.mail, about: on } }))
+
+  if (!m) {
+    return (
+      <section className="mail-reader" aria-label="Mail">
+        {problem ? (
+          <div className="empty">
+            <h2>This mail is not here any more</h2>
+            <p>{problem}</p>
+          </div>
+        ) : (
+          <div className="empty">
+            <span className="spinner" role="status" aria-label="Opening" />
+          </div>
+        )}
+      </section>
+    )
+  }
+  const files = (body?.attachments ?? []).filter((a) => !a.inline)
+  const mine = m.from.email.toLowerCase() === box?.email.toLowerCase()
+  // About your own mail the other side is who it went to.
+  const who = mine ? (m.to?.[0] ?? m.from) : m.from
+  return (
+    <>
+      <section className="mail-reader" aria-label="Mail">
+        <Toolbar
+          m={m}
+          body={body}
+          help={help}
+          talk={parts.length > 1}
+          mine={mine}
+          about={about}
+          onAbout={() => setAbout(!about)}
+        />
+        <header className="mail-head">
+          <h2 dir="auto">{m.subject || 'No subject'}</h2>
+          <div className="mail-who">
+            <button
+              className="mail-face"
+              aria-label={`About ${personName(who)}`}
+              title="About this person (I)"
+              aria-expanded={about}
+              onClick={() => setAbout(!about)}
+            >
+              <Avatar name={personName(m.from)} seed={m.from.email} size={36} />
+            </button>
+            <div>
+              <div className="mail-from">
+                <b className="truncate" dir="auto">
+                  {personName(m.from)}
+                </b>
+                {m.from.name && <span className="truncate">{m.from.email}</span>}
+              </div>
+              <People to={m.to ?? []} cc={m.cc ?? []} own={box?.email ?? ''} />
+            </div>
+            <time dateTime={new Date(m.date).toISOString()}>{mailWhen(m.date)}</time>
+          </div>
+          {files.length > 0 && <Files id={id} files={files} />}
+        </header>
+        <InsightLines m={m} insight={insight} images={images} />
+        <AiNote help={help} />
+        <Conversation key={id} id={id} parts={parts} />
+        {body?.remote_images && !images && (
+          <div className="mail-notice">
+            <span>
+              Pictures from the internet are off. They tell the sender that you opened this.
+            </span>
+            <button className="btn" onClick={() => setImages(true)}>
+              Load images
+            </button>
+          </div>
+        )}
+        {body ? (
+          body.has_html ? (
+            // A new frame for every address: changing it would add to the history of the window.
+            <iframe
+              key={String(images)}
+              className="mail-frame"
+              title={m.subject || 'Mail'}
+              src={getClient().mail.frameUrl(id, images)}
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="mail-text scroll" tabIndex={0} dir="auto">
+              {plainText(body.text ?? '')}
+            </div>
+          )
+        ) : problem ? (
+          <div className="empty">
+            <h2>This mail could not be opened</h2>
+            <p>{problem}</p>
+            <button className="btn" onClick={() => void loadMailBody(id)}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="empty">
+            <span className="spinner" role="status" aria-label="Opening" />
+          </div>
+        )}
+      </section>
+      {about && (
+        <Sender
+          key={who.email}
+          who={who}
+          verified={mine ? undefined : insight?.verified}
+          current={id}
+          onClose={() => setAbout(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function Tool({
+  icon: Icon,
+  label,
+  action,
+  on,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  action?: MailKey
+  on?: boolean
+  onClick: () => void
+}) {
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  const keys = action ? showMailKey(action, hotkeys) : ''
+  return (
+    <button
+      className={`icon-btn${on ? ' on' : ''}${action === 'star' ? ' star' : ''}`}
+      aria-label={label}
+      aria-pressed={on}
+      title={keys ? `${label} (${keys})` : label}
+      onClick={onClick}
+    >
+      <Icon size={17} />
+    </button>
+  )
+}
+
+function Toolbar({
+  m,
+  body,
+  help,
+  talk,
+  mine,
+  about,
+  onAbout,
+}: {
+  m: MailMessage
+  body: MailBody | undefined
+  help: AiHelp
+  talk: boolean
+  mine: boolean
+  about: boolean
+  onAbout: () => void
+}) {
+  const role = useStore(
+    (s) => s.mail.folders[m.mailbox_id]?.find((f) => f.id === m.folder_id)?.role,
+  )
+  const { moveMail, closeMessageMail, loadMailFolders, snoozeMail, openDialog } =
+    useStore.getState()
+  // Which folder this is in decides what the buttons do.
+  useEffect(() => {
+    if (!useStore.getState().mail.folders[m.mailbox_id]) void loadMailFolders(m.mailbox_id)
+  }, [m.mailbox_id, loadMailFolders])
+  const ids = [m.id]
+  const several = (m.to?.length ?? 0) + (m.cc?.length ?? 0) > 1
+  return (
+    <div className="mail-tools" role="toolbar" aria-label="Actions for this mail">
+      <button
+        className="icon-btn mail-back"
+        aria-label="Back"
+        title="Back"
+        onClick={closeMessageMail}
+      >
+        <ArrowLeft size={17} />
+      </button>
+      {role === 'drafts' ? (
+        <button
+          className="btn primary"
+          disabled={!body}
+          onClick={() => body && continueDraft(body)}
+        >
+          <PenLine size={15} aria-hidden="true" /> Continue writing
+        </button>
+      ) : (
+        <>
+          <Tool
+            icon={Reply}
+            label="Reply"
+            action="reply"
+            onClick={() => void answerMail(m.id, 'reply')}
+          />
+          {several && (
+            <Tool
+              icon={ReplyAll}
+              label="Reply to all"
+              action="replyAll"
+              onClick={() => void answerMail(m.id, 'replyAll')}
+            />
+          )}
+          <Tool
+            icon={Forward}
+            label="Forward"
+            action="forward"
+            onClick={() => void answerMail(m.id, 'forward')}
+          />
+        </>
+      )}
+      <span className="mail-tools-gap" />
+      <Tool
+        icon={Star}
+        label={m.starred ? 'Remove the star' : 'Add a star'}
+        action="star"
+        on={m.starred}
+        onClick={() => toggleStar(ids)}
+      />
+      {role === 'inbox' && (
+        <Tool
+          icon={m.snoozed_until ? Undo2 : Clock}
+          label={m.snoozed_until ? 'Back to the inbox now' : 'Snooze'}
+          action="snooze"
+          onClick={() => (m.snoozed_until ? void snoozeMail(ids, 0) : askSnooze(ids))}
+        />
+      )}
+      {(role === 'sent' || (mine && role !== 'drafts' && !!role)) && (
+        <RemindMenu
+          label="Remind me when nobody answers"
+          onPick={(days) =>
+            attempt(getClient().mail.follow(m.id, days), 'Atrium reminds you when nobody answers')
+          }
+        />
+      )}
+      {role === 'archive' || role === 'trash' || role === 'junk' ? (
+        <Tool
+          icon={Inbox}
+          label="Move to the inbox"
+          onClick={() => void moveMail(ids, { role: 'inbox' })}
+        />
+      ) : (
+        <Tool
+          icon={Archive}
+          label="Archive"
+          action="archive"
+          onClick={() => void moveMail(ids, { role: 'archive' })}
+        />
+      )}
+      {role !== 'trash' && (
+        <Tool
+          icon={Trash2}
+          label="Move to the trash"
+          action="trash"
+          onClick={() => void moveMail(ids, { role: 'trash' })}
+        />
+      )}
+      <MoveMenu m={m} />
+      <Tool
+        icon={PanelRight}
+        label="About this person"
+        action="about"
+        on={about}
+        onClick={onAbout}
+      />
+      <Popover
+        label="More actions"
+        trigger={(p) => (
+          <button className="icon-btn" aria-label="More actions" title="More actions" {...p}>
+            <MoreHorizontal size={17} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuButton
+              icon={Mail}
+              label={m.unread ? 'Mark as read' : 'Mark as unread'}
+              onClick={() => {
+                close()
+                toggleUnread(ids)
+              }}
+            />
+            {role !== 'junk' && (
+              <MenuButton
+                icon={ShieldAlert}
+                label="Move to junk"
+                onClick={() => {
+                  close()
+                  void moveMail(ids, { role: 'junk' })
+                }}
+              />
+            )}
+            {!mine && role !== 'drafts' && (
+              <MenuButton
+                icon={Filter}
+                label="Make a rule of this…"
+                onClick={() => {
+                  close()
+                  openDialog({ type: 'mail-rule', rule: ruleFrom(m) })
+                }}
+              />
+            )}
+            {m.list && (
+              <MenuButton
+                icon={Newspaper}
+                label="Unsubscribe…"
+                onClick={() => {
+                  close()
+                  void askLeave(m.id)
+                }}
+              />
+            )}
+            {body && <AiItems help={help} talk={talk} close={close} />}
+          </>
+        )}
+      </Popover>
+    </div>
+  )
+}
+
+function MenuButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="menu-item" onClick={onClick}>
+      <Icon size={15} aria-hidden="true" /> <span className="truncate">{label}</span>
+    </button>
+  )
+}
+
+function MoveMenu({ m }: { m: MailMessage }) {
+  const folders = useStore((s) => s.mail.folders[m.mailbox_id])
+  const list = (folders ?? []).filter(
+    (f) => f.id !== m.folder_id && f.role !== 'drafts' && f.role !== 'sent',
+  )
+  return (
+    <Popover
+      label="Move to a folder"
+      className="mail-move scroll"
+      trigger={(p) => (
+        <button className="icon-btn" aria-label="Move to a folder" title="Move to a folder" {...p}>
+          <FolderInput size={17} />
+        </button>
+      )}
+    >
+      {(close) =>
+        list.map((f) => (
+          <MenuButton
+            key={f.id}
+            icon={Folder}
+            label={folderName(f)}
+            onClick={() => {
+              close()
+              void useStore.getState().moveMail([m.id], { folder: f })
+            }}
+          />
+        ))
+      }
+    </Popover>
+  )
+}
+
+/** "To you and 3 others"; a click shows every address. */
+function People({ to, cc, own }: { to: MailAddress[]; cc: MailAddress[]; own: string }) {
+  const [open, setOpen] = useState(false)
+  const all = [...to, ...cc]
+  if (all.length === 0) return <span className="mail-to">No recipients shown</span>
+  const name = (a: MailAddress): string =>
+    `${a.email.toLowerCase() === own.toLowerCase() ? 'you' : personName(a)}`
+  if (open)
+    return (
+      <dl className="mail-people">
+        <dt>To</dt>
+        <dd>{to.map(formatAddress).join(', ')}</dd>
+        {cc.length > 0 && (
+          <>
+            <dt>Cc</dt>
+            <dd>{cc.map(formatAddress).join(', ')}</dd>
+          </>
+        )}
+      </dl>
+    )
+  const first = all.slice(0, 2).map(name).join(', ')
+  const more = all.length - 2
+  return (
+    <button className="mail-to truncate" title="Show all addresses" onClick={() => setOpen(true)}>
+      {more > 0 ? `To ${first} and ${more} more` : `To ${first}`}
+    </button>
+  )
+}
+
+function Files({ id, files }: { id: string; files: MailAttachment[] }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [broken, setBroken] = useState<string[]>([])
+
+  const run = async (part: string, work: Promise<void>): Promise<void> => {
+    setBusy(part)
+    await work
+    setBusy(null)
+  }
+  const save = (a: MailAttachment): void => void run(a.part, saveMailFile(id, a))
+
+  return (
+    <ul className="mail-files" aria-label="Files">
+      {files.map((a) => {
+        const picture = PREVIEW.test(a.type)
+        const url = getClient().mail.fileUrl(id, a.part)
+        const text = (
+          <>
+            {picture && a.size <= MAX_PREVIEW && !broken.includes(a.part) ? (
+              <img
+                src={url}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                onError={() => setBroken((b) => [...b, a.part])}
+              />
+            ) : (
+              <FileIcon size={18} aria-hidden="true" />
+            )}
+            <span>
+              <b className="truncate">
+                <bdi>{a.name || 'File'}</bdi>
+              </b>
+              <small>{formatFileSize(a.size)}</small>
+            </span>
+          </>
+        )
+        return (
+          <li key={a.part}>
+            <button
+              className="mail-file"
+              title={picture ? 'Show' : 'Download'}
+              disabled={busy === a.part}
+              onClick={() => void run(a.part, openMailFile(id, a))}
+            >
+              {text}
+            </button>
+            <button
+              className="icon-btn small"
+              aria-label={`Download ${a.name || 'file'}`}
+              title="Download"
+              disabled={busy === a.part}
+              onClick={() => save(a)}
+            >
+              {busy === a.part ? <span className="spinner" /> : <Download size={15} />}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

@@ -53,7 +53,7 @@ func TestFollowedRoutes(t *testing.T) {
 	}
 	// What is about this computer or the account never goes elsewhere.
 	there.paths = nil
-	for _, c := range []string{"PUT /v1/sync/settings", "PUT /v1/sync/options", "PUT /v1/sync/source", "GET /v1/nothing", "POST /v1/stream/ticket"} {
+	for _, c := range []string{"PUT /v1/sync/settings", "PUT /v1/sync/options", "PUT /v1/sync/source", "GET /v1/nothing", "POST /v1/stream/ticket", "GET /v1/mail/mailboxes", "GET /v1/mail/messages", "POST /v1/mail/send"} {
 		method, path, _ := strings.Cut(c, " ")
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, strings.NewReader("no json")))
 	}
@@ -65,6 +65,18 @@ func TestFollowedRoutes(t *testing.T) {
 	w := httptest.NewRecorder()
 	if s.agentHandler(mux).ServeHTTP(w, httptest.NewRequest("GET", "/v1/agent/chats", nil)); w.Code != http.StatusConflict || len(there.paths) != 0 {
 		t.Errorf("agent: %d %v", w.Code, there.paths)
+	}
+
+	// The mail is still the one of this computer, for agents too. Without a mail service there is
+	// no such route, which is another answer than "elsewhere".
+	for path, want := range map[string]int{"/v1/agent/mail/mailboxes": http.StatusForbidden, "/v1/agent/requests/x": http.StatusNotFound, "/v1/agent/mailbox": http.StatusConflict} {
+		w = httptest.NewRecorder()
+		if s.agentHandler(mux).ServeHTTP(w, httptest.NewRequest("GET", path, nil)); w.Code != want || len(there.paths) != 0 {
+			t.Errorf("agent, %s: %d %v", path, w.Code, there.paths)
+		}
+	}
+	if !localEvent("mail.new") || !localEvent("mail.job") || localEvent("message.upserted") {
+		t.Error("the events of the wrong Atrium")
 	}
 
 	// Without a token nothing is passed on.

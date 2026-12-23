@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	gosync "sync"
 	"time"
 
@@ -360,9 +361,11 @@ func (a *answer) end() error {
 }
 
 // hidden says which events are about things that are only done on the computer itself. An
-// always-on Atrium connects its networks from elsewhere, so that one shows how it goes.
+// always-on Atrium connects its networks from elsewhere, so that one shows how it goes. Mail always
+// stays on the computer: there are no routes for it here, so what is in it may not come along with
+// the events either.
 func (h *Host) hidden(typ string) bool {
-	return typ == "agent.app" || typ == "agent.request" || typ == "login.updated" && !h.AlwaysOn
+	return typ == "agent.app" || typ == "agent.request" || typ == "login.updated" && !h.AlwaysOn || strings.HasPrefix(typ, "mail.")
 }
 
 // listen sends every change, the way GET /v1/stream of the local API does.

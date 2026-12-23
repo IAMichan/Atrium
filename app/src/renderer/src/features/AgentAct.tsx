@@ -25,7 +25,7 @@ export function ActQuestion({ request, act }: { request: AgentRequest; act: Agen
   }, [])
 
   const answer = (status: 'accepted' | 'declined') => (): void => {
-    if (calm) void run(() => answerAgent(request, status))
+    if (calm) void run(async () => void (await answerAgent(request, status)))
   }
 
   return (

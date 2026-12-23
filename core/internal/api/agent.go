@@ -27,6 +27,7 @@ func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	route("GET /v1/agent/status", s.agentStatus)
 	route("POST /v1/agent/requests", s.agentAsk)
 	route("GET /v1/agent/requests/{id}", s.agentCheck)
+	s.agentMailRoutes(route)
 	route("POST /v1/agent/files", s.agentFile)
 	mux.HandleFunc("POST /v1/agent/app", s.agentApp)
 	for _, call := range agentCalls {
@@ -40,13 +41,20 @@ func (s *Server) agentHandler(api *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The person sees other chats than the ones here, so an agent would read and send in
 		// accounts that are not on the screen.
-		if s.following() && r.URL.Path != "/v1/agent/status" {
+		if s.following() && !agentHere(r) {
 			writeError(w, http.StatusConflict, "elsewhere", "Atrium shows the chats of an always-on Atrium now, which AI agents "+
 				"cannot use. The user can change that in Atrium: Settings, Account and sync, Which chats this app shows")
 			return
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// agentHere says what agents can do while the chats come from elsewhere: the mail is still the one of
+// this computer.
+func agentHere(r *http.Request) bool {
+	path := r.URL.Path
+	return path == "/v1/agent/status" || strings.HasPrefix(path, "/v1/agent/mail/") || r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/agent/requests/")
 }
 
 // agentRoutes are for the app: the switch, and answering what an agent asked.
@@ -76,7 +84,7 @@ func (s *Server) agentStatus(w http.ResponseWriter, r *http.Request) (any, error
 
 func (s *Server) agentAccess(http.ResponseWriter, *http.Request) (any, error) {
 	return map[string]any{
-		"enabled": s.Agent.Enabled(), "level": s.Agent.Level(), "command": s.Agent.Command(), "args": []string{"mcp"},
+		"enabled": s.Agent.Enabled(), "level": s.Agent.Level(), "mail": s.Agent.ChosenMailLevel(), "command": s.Agent.Command(), "args": []string{"mcp"},
 	}, nil
 }
 
@@ -84,15 +92,30 @@ func (s *Server) setAgentAccess(w http.ResponseWriter, r *http.Request) (any, er
 	var in struct {
 		Enabled *bool       `json:"enabled"`
 		Level   agent.Level `json:"level"`
+		Mail    *string     `json:"mail"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.Enabled == nil {
+	if in.Enabled == nil && in.Mail == nil {
 		return nil, badRequest("Say whether access is enabled")
 	}
 	if in.Level != "" && !in.Level.Valid() {
 		return nil, badRequest("The level is accounts, read, ask or full")
+	}
+	if in.Mail != nil {
+		if !slices.Contains(agent.MailLevels, *in.Mail) {
+			return nil, badRequest("The level for mail is off, read, ask or full")
+		}
+		if err := s.Agent.SetMailLevel(*in.Mail); err != nil {
+			return nil, err
+		}
+		if *in.Mail == agent.MailOff || *in.Mail == agent.MailRead {
+			s.agentRequests.DeclineMail() // agents may not do those any more
+		}
+	}
+	if in.Enabled == nil {
+		return s.agentAccess(w, r)
 	}
 	if err := s.Agent.Set(*in.Enabled, in.Level); err != nil {
 		return nil, err
@@ -176,6 +199,9 @@ func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error
 		return nil, badRequest("The status is accepted, done or declined")
 	}
 	id := r.PathValue("id")
+	if ask, err := s.agentRequests.Get(id); err == nil && ask.IsMail() && in.Status == agent.StatusAccepted {
+		return s.acceptAgentMail(r.Context(), id)
+	}
 	if s.agentRequests.IsAct(id) && in.Status != agent.StatusDeclined {
 		return agentResult(s.doAct(r)) // the core does these itself
 	}

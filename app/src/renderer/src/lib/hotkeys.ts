@@ -16,6 +16,7 @@ export const HOTKEYS = [
   { id: 'nextUnread', label: 'Next unread chat', keys: 'mod+shift+u', group: 'Move around' },
   { id: 'back', label: 'Back', keys: 'alt+arrowleft', group: 'Move around' },
   { id: 'forward', label: 'Forward', keys: 'alt+arrowright', group: 'Move around' },
+  { id: 'mail', label: 'Mail', keys: 'mod+shift+m', group: 'Move around' },
   { id: 'newChat', label: 'New chat', keys: 'mod+n', group: 'Write' },
   { id: 'reply', label: 'Write a message', keys: 'r', group: 'Write' },
   { id: 'attach', label: 'Attach a file', keys: 'mod+o', group: 'Write' },

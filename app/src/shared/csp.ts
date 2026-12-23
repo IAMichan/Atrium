@@ -16,6 +16,8 @@ export function buildCsp(dev: boolean): string {
       LOCAL_WS,
       ...(dev ? ['ws://localhost:*', 'http://localhost:*'] : []),
     ],
+    // The HTML of a mail, from the core. Its own policy there allows no scripts.
+    'frame-src': [LOCAL],
     'object-src': ["'none'"],
     'base-uri': ["'none'"],
     'form-action': ["'none'"],

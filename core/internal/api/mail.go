@@ -1,0 +1,266 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/IAMichan/atrium/core/internal/mail"
+)
+
+// maxMailBody has room for 25 MB of files in base64.
+const maxMailBody = 40 << 20
+
+// mailMediaPath are the two mail routes that a frame or a picture loads, with the media token.
+var mailMediaPath = regexp.MustCompile(`^/v1/mail/messages/[A-Za-z0-9-]+/(frame|files/[0-9.]+)$`)
+
+// mailError turns the errors of the mail part into answers.
+func mailError(err error) error {
+	var wrong *mail.Invalid
+	switch {
+	case mail.MaybeSent(err):
+		return &apiError{http.StatusConflict, "maybe_sent", sentence(firstLine(err))}
+	case errors.As(err, &wrong):
+		return badRequest(sentence(wrong.Message))
+	case errors.Is(err, mail.ErrNotFound):
+		return &apiError{http.StatusNotFound, "not_found", "That is not there (any more)"}
+	case errors.Is(err, mail.ErrDuplicate), errors.Is(err, mail.ErrWeb):
+		return &apiError{http.StatusConflict, "conflict", sentence(firstLine(err))}
+	case errors.Is(err, mail.ErrOffline), errors.Is(err, mail.ErrNoApp):
+		return &apiError{http.StatusServiceUnavailable, "offline", sentence(firstLine(err))}
+	case errors.Is(err, mail.ErrPassword):
+		return &apiError{http.StatusUnprocessableEntity, "needs_password", sentence(firstLine(err))}
+	}
+	return err
+}
+
+func firstLine(err error) string { line, _, _ := strings.Cut(err.Error(), "\n"); return line }
+
+func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc)) {
+	if s.Mail == nil {
+		return
+	}
+	route("GET /v1/mail/mailboxes", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Mailboxes(r.Context()) })
+	route("POST /v1/mail/mailboxes", s.addMailbox)
+	route("PATCH /v1/mail/mailboxes/{id}", s.patchMailbox)
+	route("DELETE /v1/mail/mailboxes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return nil, s.Mail.Remove(r.Context(), r.PathValue("id"))
+	})
+	route("POST /v1/mail/mailboxes/{id}/reconnect", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Reconnect(r.Context(), r.PathValue("id"))
+	})
+	route("PUT /v1/mail/mailboxes/{id}/unread", s.webUnread)
+	route("GET /v1/mail/mailboxes/{id}/folders", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Folders(r.Context(), r.PathValue("id"))
+	})
+	route("GET /v1/mail/guess", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Mail.Guess(r.Context(), r.URL.Query().Get("email"))
+	})
+	route("GET /v1/mail/messages", s.listMail)
+	route("POST /v1/mail/refresh", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return nil, s.Mail.Refresh(r.Context(), mailQuery(r))
+	})
+	route("POST /v1/mail/older", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		n, err := s.Mail.Older(r.Context(), mailQuery(r))
+		return map[string]int{"added": n}, err
+	})
+	route("POST /v1/mail/search", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if err := s.Mail.SearchServer(r.Context(), mailQuery(r)); err != nil {
+			return nil, err
+		}
+		return s.Mail.List(r.Context(), mailQuery(r))
+	})
+	route("GET /v1/mail/messages/{id}", s.getMail)
+	mux.HandleFunc("GET /v1/mail/messages/{id}/frame", s.mailFrame)
+	mux.HandleFunc("GET /v1/mail/messages/{id}/files/{part}", s.mailFile)
+	route("POST /v1/mail/mark", s.markMail)
+	route("POST /v1/mail/move", s.moveMail)
+	route("POST /v1/mail/send", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		out, err := decodeMail(w, r)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.Mail.Send(r.Context(), out)
+	})
+	route("POST /v1/mail/drafts", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		out, err := decodeMail(w, r)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.Mail.SaveDraft(r.Context(), out)
+	})
+	route("POST /v1/mail/jobs/{id}", s.finishMailJob)
+	s.mailExtraRoutes(route)
+}
+
+func (s *Server) addMailbox(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in mail.New
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.Mail.Add(r.Context(), in)
+}
+
+func (s *Server) patchMailbox(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in mail.Patch
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.Mail.Update(r.Context(), r.PathValue("id"), in)
+}
+
+func (s *Server) webUnread(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Unread int `json:"unread"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.Mail.SetWebUnread(r.Context(), r.PathValue("id"), in.Unread)
+}
+
+func mailQuery(r *http.Request) mail.Query {
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	return mail.Query{
+		MailboxID: q.Get("mailbox"), FolderID: q.Get("folder"), Role: q.Get("role"), Text: q.Get("q"),
+		Unread: q.Get("unread") == "1", Starred: q.Get("starred") == "1", Before: before, BeforeID: q.Get("before_id"), Limit: limit,
+	}
+}
+
+func (s *Server) listMail(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.Mail.List(r.Context(), mailQuery(r))
+}
+
+func (s *Server) getMail(_ http.ResponseWriter, r *http.Request) (any, error) {
+	m, err := s.Mail.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	// The app loads the next mail ahead; that is not reading it.
+	if r.URL.Query().Get("peek") != "1" {
+		s.Mail.Opened(r.Context(), m.ID)
+	}
+	return struct {
+		*mail.Message
+		RemoteImages bool `json:"remote_images"`
+	}{m, m.HasRemote()}, nil
+}
+
+func (s *Server) markMail(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		IDs     []string `json:"ids"`
+		Unread  *bool    `json:"unread"`
+		Starred *bool    `json:"starred"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, s.Mail.Mark(r.Context(), in.IDs, in.Unread, in.Starred)
+}
+
+func (s *Server) moveMail(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		IDs      []string `json:"ids"`
+		Role     string   `json:"role"`
+		FolderID string   `json:"folder_id"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, s.Mail.Move(r.Context(), in.IDs, in.Role, in.FolderID)
+}
+
+func decodeMail(w http.ResponseWriter, r *http.Request) (mail.Outgoing, error) {
+	var out mail.Outgoing
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(&out); err != nil {
+		var large *http.MaxBytesError
+		if errors.As(err, &large) {
+			return out, badRequest("The files are larger than 25 MB together, which most mail servers refuse")
+		}
+		return out, badRequest("Invalid JSON body")
+	}
+	return out, nil
+}
+
+func (s *Server) finishMailJob(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Data  json.RawMessage `json:"data"`
+		Error string          `json:"error"`
+		// MaybeSent: Send was pressed, and the page did not show what came of it.
+		MaybeSent bool `json:"maybe_sent"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&in); err != nil {
+		return nil, badRequest("Invalid JSON body")
+	}
+	return nil, s.Mail.Jobs().Finish(r.PathValue("id"), in.Data, in.Error, in.MaybeSent)
+}
+
+// mailFrame is the page of one HTML mail, for a frame in the app. It is written by a stranger, so
+// the policy allows nothing: no scripts, no forms, no connections. Pictures from the internet tell
+// the sender that and where the mail was opened; they need images=1.
+func (s *Server) mailFrame(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	own := "http://" + r.Host
+	token := url.QueryEscape(r.URL.Query().Get("token"))
+	body, _, err := s.Mail.HTML(r.Context(), id, func(part string) string {
+		return fmt.Sprintf("%s/v1/mail/messages/%s/files/%s?token=%s", own, url.PathEscape(id), part, token)
+	})
+	if err != nil {
+		http.Error(w, "This mail could not be opened", http.StatusNotFound)
+		return
+	}
+	pictures := "data: " + own
+	if r.URL.Query().Get("images") == "1" {
+		pictures += " https: http:"
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src "+pictures+"; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors "+
+		strings.Join(s.AllowedOrigins, " ")+"; sandbox allow-popups allow-popups-to-escape-sandbox")
+	_, _ = fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html{background:#fff;color:#1a1a1a}body{margin:16px 20px;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%}pre{white-space:pre-wrap}</style>`, body)
+}
+
+// shown are the kinds of file a browser may show by itself. SVG is not one of them: it can hold scripts.
+var shown = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/bmp": true, "image/avif": true}
+
+func (s *Server) mailFile(w http.ResponseWriter, r *http.Request) {
+	a, raw, err := s.Mail.File(r.Context(), r.PathValue("id"), r.PathValue("part"))
+	if err != nil {
+		s.respond(w, r, func(http.ResponseWriter, *http.Request) (any, error) { return nil, err })
+		return
+	}
+	h := w.Header()
+	how, kind := "attachment", "application/octet-stream"
+	if shown[a.Type] {
+		how, kind = "inline", a.Type
+	}
+	h.Set("Content-Type", kind)
+	h.Set("Content-Disposition", mime.FormatMediaType(how, map[string]string{"filename": a.Name}))
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cache-Control", "private, max-age=600")
+	h.Set("Content-Length", strconv.Itoa(len(raw)))
+	_, _ = w.Write(raw)
+}
+
+// webJob does something in the page of a web mailbox and gives what the app found there.
+func (s *Server) webJob(ctx context.Context, j mail.Job) (map[string]any, error) {
+	raw, err := s.Mail.Jobs().Run(ctx, j)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out, nil
+}

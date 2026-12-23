@@ -6,8 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/mail"
 )
 
 // What an agent can ask for. The person answers in the app.
@@ -16,6 +19,14 @@ const (
 	ActionRemove = "remove"
 	ActionMove   = "move" // several accounts at once, from another app
 	ActionAct    = "act"  // something other people can notice, such as sending a message
+
+	ActionMailAdd    = "mail_add"
+	ActionMailRemove = "mail_remove"
+	ActionMailSend   = "mail_send"
+
+	ActionMailRule       = "mail_rule" // make or change a rule
+	ActionMailRuleRemove = "mail_rule_remove"
+	ActionMailLeave      = "mail_unsubscribe"
 )
 
 // The states of a Request.
@@ -54,10 +65,25 @@ type Request struct {
 	Source   string        `json:"source,omitempty"`
 	Accounts []MoveAccount `json:"accounts,omitempty"`
 	// Act is what will happen after a yes, for ActionAct.
-	Act       *Act   `json:"act,omitempty"`
-	Status    string `json:"status"`
-	CreatedAt int64  `json:"created_at"`
-	// Result is the answer of the API after ActionAct was done, Error why it failed.
+	Act *Act `json:"act,omitempty"`
+	// Mail is what the agent wants to send, Mailboxes what it wants to add, MailboxID which one it is about.
+	Mail      *mail.Outgoing `json:"mail,omitempty"`
+	Mailboxes []mail.New     `json:"mailboxes,omitempty"`
+	MailboxID string         `json:"mailbox_id,omitempty"`
+	// SendAt is when Mail goes out; 0 is right after the yes. OutboxID is the planned mail that gets
+	// this time, and OutboxRev the version of it that the person sees.
+	SendAt    int64  `json:"send_at,omitempty"`
+	OutboxID  string `json:"outbox_id,omitempty"`
+	OutboxRev int64  `json:"-"`
+	// Rule is what the agent wants to make, change or remove, RuleHits how much mail in the inbox it
+	// would hit now.
+	Rule     *mail.Rule `json:"rule,omitempty"`
+	RuleHits *int       `json:"rule_hits,omitempty"`
+	// Leave is the mailing list to unsubscribe from, and how.
+	Leave     *mail.Leaving `json:"unsubscribe,omitempty"`
+	Status    string        `json:"status"`
+	CreatedAt int64         `json:"created_at"`
+	// Result is the answer of the API after ActionAct was done, Error why something failed.
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
 }
@@ -87,6 +113,9 @@ type MoveAccount struct {
 	Network string `json:"network"`
 	Label   string `json:"label,omitempty"`
 }
+
+// IsMail says whether the core itself does what is asked once the person agrees.
+func (r Request) IsMail() bool { return strings.HasPrefix(r.Action, "mail_") }
 
 func (r Request) open() bool { return r.Status == StatusWaiting || r.Status == StatusAccepted }
 
@@ -124,7 +153,7 @@ func (q *Requests) add(r Request, run func(context.Context) (json.RawMessage, er
 		if !e.open() || (e.Action == ActionAct) != (r.Action == ActionAct) {
 			continue
 		}
-		if r.Action != ActionAct && e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
+		if r.Action != ActionAct && !r.IsMail() && e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
 			return e.Request, nil
 		}
 		open++
@@ -176,6 +205,46 @@ func (q *Requests) find(id string) *entry {
 		}
 	}
 	return nil
+}
+
+// Get gives an open request.
+func (q *Requests) Get(id string) (Request, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	e := q.find(id)
+	if e == nil {
+		return Request{}, ErrNoRequest
+	}
+	if !e.open() {
+		return e.Request, ErrFinished
+	}
+	return e.Request, nil
+}
+
+// Take marks a waiting request as accepted, for one caller only: a double click sends one mail.
+func (q *Requests) Take(id string) (Request, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	e := q.find(id)
+	if e == nil {
+		return Request{}, ErrNoRequest
+	}
+	if e.Status != StatusWaiting {
+		return e.Request, ErrFinished
+	}
+	e.Status = StatusAccepted
+	e.timer.Stop()
+	return e.Request, nil
+}
+
+// Fail closes a request that was accepted but did not work.
+func (q *Requests) Fail(id, problem string) (Request, error) {
+	q.mu.Lock()
+	if e := q.find(id); e != nil {
+		e.Error = problem
+	}
+	q.mu.Unlock()
+	return q.Set(id, StatusFailed, "")
 }
 
 // Set changes the status. accountID is the account that was added, if any.
@@ -248,6 +317,12 @@ func (q *Requests) DeclineAll() { q.decline(func(Request) bool { return true }) 
 // DeclineActs closes the actions that are open, for when agents may not do those any more.
 func (q *Requests) DeclineActs() {
 	q.decline(func(r Request) bool { return r.Action == ActionAct })
+}
+
+// DeclineMail does the same for what an agent wants to do with mail. Adding and removing a mailbox
+// always goes through the person, so those stay.
+func (q *Requests) DeclineMail() {
+	q.decline(func(r Request) bool { return r.IsMail() && r.Action != ActionMailAdd && r.Action != ActionMailRemove })
 }
 
 func (q *Requests) decline(which func(Request) bool) {

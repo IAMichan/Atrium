@@ -16,6 +16,8 @@ import type { DesktopSettingsStore } from './desktop'
 import { mt, setLanguage } from './lang'
 import { downloadGif, searchGifs } from './giphy'
 import { openLoginWindow } from './loginWindow'
+import type { Mailto } from './mailto'
+import type { MailWeb } from './mailWeb'
 import { openFile } from './reader'
 import { openEvent } from './calendar'
 import { saveMedia } from './saveMedia'
@@ -35,6 +37,8 @@ export interface IpcDeps {
   desktop: DesktopSettingsStore
   secrets: Secrets
   updates: Updates
+  mailWeb: MailWeb
+  mailto: Mailto
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
   origins: string[]
 }
@@ -82,7 +86,7 @@ function isInFront(win: BrowserWindow | null): boolean {
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  const { core, windows, desktop, secrets, updates, origins } = deps
+  const { core, windows, desktop, secrets, updates, mailWeb, mailto, origins } = deps
 
   function handle<A extends unknown[], R>(
     channel: string,
@@ -212,6 +216,29 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.checkForUpdate, () => updates.check())
   handle(IPC.installUpdate, () => updates.installNow())
   handle(IPC.openUpdateDownload, () => updates.openDownload())
+
+  // The mailboxes are part of the main window; MailWeb checks every argument itself.
+  const fromMain = (event: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+    event.sender === windows.mainWindow?.webContents
+  const handleMain = <A extends unknown[], R>(channel: string, fn: (...args: A) => R): void =>
+    handle(channel, (event, ...args: A) => {
+      if (!fromMain(event)) throw new Error('Untrusted sender')
+      return fn(...args)
+    })
+  const listenMain = <A extends unknown[]>(channel: string, fn: (...args: A) => void): void =>
+    listen(channel, (event, ...args: A) => {
+      if (fromMain(event)) fn(...args)
+    })
+  handleMain(IPC.mailWebSync, (boxes: unknown, settings: unknown) => mailWeb.sync(boxes, settings))
+  listenMain(IPC.mailWebShow, (id: unknown, bounds: unknown) => mailWeb.show(id, bounds))
+  listenMain(IPC.mailWebHide, () => mailWeb.hide())
+  listenMain(IPC.mailWebAction, (id: unknown, action: unknown) => mailWeb.action(id, action))
+  handleMain(IPC.mailWebSignOut, (id: unknown) => mailWeb.signOut(id))
+  handleMain(IPC.mailWebRun, (job: unknown) => mailWeb.run(job))
+  handleMain(IPC.mailtoDefault, (choose: unknown) => mailto.asDefault(choose === true))
+  listen(IPC.mailto, (event) => {
+    if (fromMain(event)) mailto.listens(event.sender)
+  })
 
   core.onStatus((status) => windows.broadcast(IPC.coreStatus, status))
   nativeTheme.on('updated', () => windows.updateChrome())

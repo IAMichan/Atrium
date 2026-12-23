@@ -72,9 +72,11 @@ them right after. Snapchat cannot run on a server, because it needs the app itse
 Networks that were already connected on a computer stay connected there. Sign them out there if you
 do not need them twice: some networks limit the number of devices.
 
-While an app shows the chats of an always-on Atrium, these still belong to the computer itself:
-backups, AI agents, the Atrium account and desktop settings. Without a connection to the server
-the app shows no chats. AI agents wait until the app shows the chats of the computer again.
+While an app shows the chats of an always-on Atrium, these still belong to the computer
+itself: your mail, backups, AI agents, the Atrium account and desktop settings. Without a
+connection to the server the app shows no chats, and tells about new mail only once it is
+back. AI agents can use your mail then, but no chats until the app shows those of the
+computer again.
 
 ## Stopping
 
