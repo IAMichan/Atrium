@@ -21,6 +21,8 @@ func TestSettingAllowedIsClosedByDefault(t *testing.T) {
 		"pref:language":     big,
 		"pref:inboxWidth":   `"wide"`,
 		"pref:hotkeys":      `{"a":{"b":1}}`,
+		"pref:rowActions":   `["read",{"a":1}]`,
+		"pref:hoverButtons": `["reply",null]`,
 		"snippet:a b":       `{"name":"n","text":"t"}`,
 		"snippet:ok":        `{"name":"n"}`,
 		"chatpref:c":        `{"proxy":"x"}`,
@@ -37,14 +39,16 @@ func TestSettingAllowedIsClosedByDefault(t *testing.T) {
 		}
 	}
 	good := map[string]string{
-		"pref:theme":     `"dark"`,
-		"pref:accent":    `"#E5382B"`,
-		"pref:compact":   `true`,
-		"pref:hotkeys":   `{"search":"mod+k"}`,
-		"snippet:s1":     `{"name":"hi","text":"hello","pos":0}`,
-		"chatpref:c":     `{"incognito":true,"sound":"pop"}`,
-		"draft:c":        `{"text":"hi","at":5}`,
-		"pref:theme\x00": ``,
+		"pref:theme":          `"dark"`,
+		"pref:accent":         `"#E5382B"`,
+		"pref:compact":        `true`,
+		"pref:hotkeys":        `{"search":"mod+k"}`,
+		"pref:quickReactions": `["👍","❤️"]`,
+		"pref:rowActions":     `[]`,
+		"snippet:s1":          `{"name":"hi","text":"hello","pos":0}`,
+		"chatpref:c":          `{"incognito":true,"sound":"pop"}`,
+		"draft:c":             `{"text":"hi","at":5}`,
+		"pref:theme\x00":      ``,
 	}
 	delete(good, "pref:theme\x00")
 	for k, v := range good {

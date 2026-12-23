@@ -1,0 +1,302 @@
+package mail
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// The newest mail of web mailboxes, so that they are in the one inbox, in a search and in the
+// overview with the others. The app reads who, what and when from the list in the page while that is
+// open, and when it looks whether there is new mail. What is in a mail stays in the page.
+
+const (
+	// WebPrefix marks the id of a message in a web mailbox: "web:<mailbox>:<key of the page>".
+	WebPrefix = "web:"
+
+	maxWebPage = 200
+	maxWebKept = 300 // of one mailbox
+	webKeep    = 3 * 24 * time.Hour
+	// tabFound is the tab of what only a search brought up. It is not in the inbox.
+	tabFound = "found"
+)
+
+// WebRow is a line of the list in the page.
+type WebRow struct {
+	Key     string `json:"key"`
+	From    string `json:"from"` // a name, "name <address>" or an address
+	Subject string `json:"subject"`
+	Snippet string `json:"snippet"`
+	Date    int64  `json:"date"` // 0 when the page has it in a way that nobody understood
+	Unread  bool   `json:"unread"`
+}
+
+// WebPage is the start of the inbox in the page, newest first.
+type WebPage struct {
+	// Tab is the part of the inbox: "focused" and "other" in Outlook, otherwise empty.
+	Tab string `json:"tab"`
+	// Complete says that this is all there is, and not only the start.
+	Complete bool     `json:"complete"`
+	Messages []WebRow `json:"messages"`
+	// Found is what somebody searched for, when that brought up these messages. The page also looks in
+	// the text of a mail, which is not here.
+	Found string `json:"-"`
+}
+
+// WebID makes the id of a message in a web mailbox.
+func WebID(mailboxID, key string) string { return WebPrefix + mailboxID + ":" + key }
+
+// SplitWebID takes it apart.
+func SplitWebID(id string) (mailboxID, key string, ok bool) {
+	rest, ok := strings.CutPrefix(id, WebPrefix)
+	if !ok {
+		return "", "", false
+	}
+	return strings.Cut(rest, ":")
+}
+
+// foundBy is how a search is remembered.
+func foundBy(text string) string { return strings.ToLower(strings.Join(strings.Fields(text), " ")) }
+
+func splitSender(from string) Address {
+	from = oneLine(from)
+	if i := strings.LastIndexByte(from, '<'); i >= 0 && strings.HasSuffix(from, ">") {
+		if email, err := cleanAddress(from[i+1 : len(from)-1]); err == nil {
+			return Address{clip(strings.Trim(from[:i], ` "`), 200), email}
+		}
+	}
+	if email, err := cleanAddress(from); err == nil {
+		return Address{Email: email}
+	}
+	return Address{Name: clip(from, 200)}
+}
+
+func (s *Service) webMailbox(ctx context.Context, id string) error {
+	m, err := s.db.mailbox(ctx, id)
+	if err == nil && m.Kind != KindWeb {
+		err = invalid("That is no web mailbox")
+	}
+	return err
+}
+
+// PutWeb takes over what the page shows. Mail that should be in it and is not was moved away there.
+func (s *Service) PutWeb(ctx context.Context, mailboxID string, p WebPage) error {
+	if err := s.webMailbox(ctx, mailboxID); err != nil {
+		return err
+	}
+	if len(p.Messages) > maxWebPage || !slices.Contains([]string{"", "focused", "other", tabFound}, p.Tab) {
+		return invalid("That is no list of messages")
+	}
+	type row struct {
+		tab, subject, snippet string
+		date                  int64
+		unread                bool
+	}
+	now := time.Now()
+	have := map[string]row{}
+	var fresh []Message
+	changed := false
+	err := s.db.tx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT key, tab, subject, snippet, date, unread FROM web_messages WHERE mailbox_id = ?`, mailboxID)
+		if err != nil {
+			return err
+		}
+		known := false // the inbox was read before, so what comes on top of it is new
+		var newest int64
+		for rows.Next() {
+			var key string
+			var r row
+			if err = rows.Scan(&key, &r.tab, &r.subject, &r.snippet, &r.date, &r.unread); err != nil {
+				break
+			}
+			have[key] = r
+			if r.tab == p.Tab {
+				known, newest = true, max(newest, r.date)
+			}
+		}
+		if err = cmp.Or(err, rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+		listed := map[string]bool{}
+		var oldest int64
+		above := true // nothing that was known came yet
+		for i, m := range p.Messages {
+			key := m.Key
+			if key == "" || len(key) > 2048 || strings.ContainsFunc(key, unicode.IsControl) || listed[key] {
+				continue
+			}
+			listed[key] = true
+			old, had := have[key]
+			above = above && !had
+			// Further down there can be mail that nobody scrolled to before; that is no news.
+			later := above
+			if m.Date <= 0 || m.Date > now.Add(24*time.Hour).UnixMilli() {
+				// Without a time that makes sense, the order of the page is what is left.
+				m.Date = cmp.Or(old.date, now.UnixMilli()-int64(i)*1000)
+			} else {
+				oldest, later = m.Date, m.Date >= newest
+			}
+			tab := p.Tab
+			if tab == tabFound && had {
+				tab = old.tab // still where it was
+			}
+			from := splitSender(m.From)
+			r := row{tab, clip(oneLine(m.Subject), 500), clip(oneLine(m.Snippet), 300), m.Date, m.Unread}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO web_messages (mailbox_id, key, tab, from_name, from_email, subject, snippet, date, unread, checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT (mailbox_id, key) DO UPDATE SET tab = excluded.tab, from_name = excluded.from_name, from_email = excluded.from_email, subject = excluded.subject,
+				snippet = excluded.snippet, date = excluded.date, unread = excluded.unread, checked = excluded.checked`,
+				mailboxID, key, r.tab, from.Name, from.Email, r.subject, r.snippet, r.date, r.unread, now.UnixMilli()); err != nil {
+				return err
+			}
+			if p.Found != "" {
+				if _, err = tx.ExecContext(ctx, `UPDATE web_messages SET found = ? WHERE mailbox_id = ? AND key = ?`, foundBy(p.Found), mailboxID, key); err != nil {
+					return err
+				}
+			}
+			changed = changed || !had || old != r
+			// A new mail in a conversation keeps its key, and has a later time.
+			if known && p.Tab != tabFound && m.Unread && later && (!had || old.tab == tabFound || m.Date > old.date) {
+				fresh = append(fresh, Message{ID: WebID(mailboxID, key), MailboxID: mailboxID, Web: true, Subject: r.subject, From: from, Date: r.date, Snippet: r.snippet, Unread: true})
+			}
+		}
+		if p.Tab == tabFound {
+			return nil
+		}
+		for key, r := range have {
+			if r.tab != p.Tab || listed[key] || !p.Complete && (oldest == 0 || r.date < oldest) {
+				continue
+			}
+			if _, err = tx.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ? AND key = ?`, mailboxID, key); err != nil {
+				return err
+			}
+			changed = true
+		}
+		// What nobody saw for days may be gone there, and this is no archive.
+		_, err = tx.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ? AND (checked < ? OR key NOT IN (SELECT key FROM web_messages WHERE mailbox_id = ? ORDER BY checked DESC, date DESC LIMIT ?))`,
+			mailboxID, now.Add(-webKeep).UnixMilli(), mailboxID, maxWebKept)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if changed {
+		s.webChanged(mailboxID)
+	}
+	slices.Reverse(fresh) // the newest last, like mail from a server
+	s.publishNew(ctx, mailboxID, fresh, nil)
+	return nil
+}
+
+func (s *Service) webChanged(mailboxID string) { s.publishChanged(mailboxID, WebPrefix+mailboxID) }
+
+// ForgetWeb removes what is known of the mail in a web mailbox, for when somebody signs out of it.
+func (s *Service) ForgetWeb(ctx context.Context, mailboxID string) error {
+	if err := s.webMailbox(ctx, mailboxID); err != nil {
+		return err
+	}
+	if _, err := s.db.w.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ?`, mailboxID); err != nil {
+		return err
+	}
+	s.webChanged(mailboxID)
+	return nil
+}
+
+// WebDone takes over what a job did to a message, before the page is looked at again.
+func (s *Service) WebDone(ctx context.Context, mailboxID, key, action string) error {
+	query, args := `UPDATE web_messages SET unread = ? WHERE mailbox_id = ? AND key = ?`, []any{action == JobUnread, mailboxID, key}
+	if action == JobArchive || action == JobTrash {
+		query, args = `DELETE FROM web_messages WHERE mailbox_id = ? AND key = ?`, args[1:]
+	}
+	_, err := s.db.w.ExecContext(ctx, query, args...)
+	s.webChanged(mailboxID)
+	return err
+}
+
+// WebSeen says when the inbox of each web mailbox was last read. One that is missing never was.
+func (s *Service) WebSeen(ctx context.Context) (map[string]int64, error) {
+	rows, err := s.db.r.QueryContext(ctx, `SELECT mailbox_id, MAX(checked) FROM web_messages WHERE tab != ? GROUP BY mailbox_id`, tabFound)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var id string
+		var at int64
+		if err = rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
+}
+
+var likeEscape = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// webList gives the part of a list that comes from web mailboxes, one more than the limit when there
+// is more. They have an inbox only, and no stars.
+func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
+	if q.FolderID != "" || q.Role != "" && q.Role != RoleInbox || q.Starred {
+		return nil, nil
+	}
+	where, args := []string{`1 = 1`}, []any{}
+	add := func(cond string, a ...any) { where, args = append(where, cond), append(args, a...) }
+	if q.MailboxID != "" {
+		add(`mailbox_id = ?`, q.MailboxID)
+	}
+	if q.Text == "" || q.Role != "" {
+		add(`tab != ?`, tabFound)
+	}
+	var words []string
+	var likes []any
+	for word := range strings.FieldsSeq(q.Text) {
+		like := "%" + likeEscape.Replace(word) + "%"
+		words = append(words, `(subject LIKE ? ESCAPE '\' OR from_name LIKE ? ESCAPE '\' OR from_email LIKE ? ESCAPE '\' OR snippet LIKE ? ESCAPE '\')`)
+		likes = append(likes, like, like, like, like)
+	}
+	if len(words) > 0 {
+		add(`(found = ? OR `+strings.Join(words, " AND ")+`)`, append([]any{foundBy(q.Text)}, likes...)...)
+	}
+	if q.Unread {
+		add(`unread = 1`)
+	}
+	if q.Before > 0 {
+		add(`(date, '`+WebPrefix+`' || mailbox_id || ':' || key) < (COALESCE((SELECT sort FROM messages WHERE id = ?), ?), ?)`, q.BeforeID, q.Before, q.BeforeID)
+	}
+	args = append(args, q.Limit+1)
+	rows, err := d.r.QueryContext(ctx, `SELECT mailbox_id, key, from_name, from_email, subject, snippet, date, unread FROM web_messages WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY date DESC, mailbox_id DESC, key DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		m := Message{Web: true}
+		var key string
+		if err = rows.Scan(&m.MailboxID, &key, &m.From.Name, &m.From.Email, &m.Subject, &m.Snippet, &m.Date, &m.Unread); err != nil {
+			return nil, err
+		}
+		m.ID, m.sort = WebID(m.MailboxID, key), m.Date
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// withWeb puts the messages of web mailboxes between the others.
+func withWeb(page *Page, web []Message, limit int) {
+	if len(web) == 0 {
+		return
+	}
+	page.Messages = append(page.Messages, web...)
+	slices.SortStableFunc(page.Messages, func(a, b Message) int {
+		return cmp.Or(cmp.Compare(b.sort, a.sort), strings.Compare(b.ID, a.ID))
+	})
+	if len(page.Messages) > limit {
+		page.Messages, page.More = page.Messages[:limit], true
+	}
+}

@@ -1,15 +1,16 @@
-import { useT3 } from '@/lib/t3'
-import { quickT3 } from './t3Actions'
-import { Ban, MessagesSquare, MoreHorizontal, Reply, SmilePlus, SquareTerminal } from 'lucide-react'
+import { t3Installed, useT3 } from '@/lib/t3'
+import { Ban, MessagesSquare, MoreHorizontal } from 'lucide-react'
 import { displayName } from '@/lib/files'
 import {
   memo,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type WheelEvent as ReactWheelEvent,
 } from 'react'
 import type { Message, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -17,15 +18,26 @@ import { translate } from '@/lib/ai'
 import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
 import { codeIn } from '@/lib/facts'
+import { keysOf, showCombo } from '@/lib/hotkeys'
+import { favourites } from '@/lib/prefs'
+import { createSwipe, known, MESSAGE_ACTIONS, SWIPE_AT, type MessageGesture } from '@/lib/quick'
 import { plainText, richText } from '@/lib/richtext'
 import { formatClock, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
+import {
+  allows,
+  isSettled,
+  MESSAGE_META,
+  ROW_EVENT,
+  runAction,
+  type RowRequest,
+} from './messageActions'
 import { Foldable } from './thread-parts/Foldable'
 import { Album, AttachmentList, LinkCard, LocationCard } from './thread-parts/Attachments'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
 import { fullDate } from './thread-parts/format'
 import { CodeButton, factsOf } from './thread-parts/Facts'
-import { isSettled, MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
+import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { PollView } from './thread-parts/PollView'
 import { ReactionList } from './thread-parts/ReactionList'
 import { FailedLine, MetaLine } from './thread-parts/Status'
@@ -60,6 +72,9 @@ export interface MessageRowProps {
 
 type Translation = { state: 'busy' | 'done' | 'error'; text: string }
 
+/** The empty space beside and around what a message says. */
+const BESIDE = '.msg, .msg-body, .msg-line, .msg-content, .msg-meta'
+
 export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const {
     message: m,
@@ -80,8 +95,10 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   // Memoised rows redraw when the 12/24-hour setting changes, so their times follow it.
   useStore((s) => s.prefs.clock)
   const inOpenThread = useStore((s) => s.side?.type === 'thread' && s.side.root.id === m.id)
+  const answering = useStore((s) => context === 'timeline' && s.replyTo?.id === m.id)
+  const bigEmoji = useStore((s) => s.prefs.bigEmoji)
+  const linkPreviews = useStore((s) => s.prefs.linkPreviews)
   const settled = isSettled(m)
-  const t3 = useT3()
   const row = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -95,7 +112,12 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     (!!m.location && (m.text === '' || m.text === m.location.name || /^https?:\/\//.test(m.text)))
   const showBubble = m.deleted || (m.text !== '' && !hideText)
   const big =
-    !m.deleted && !m.reply_to && m.attachments.length === 0 && !m.location && isBigEmoji(m.text)
+    bigEmoji &&
+    !m.deleted &&
+    !m.reply_to &&
+    m.attachments.length === 0 &&
+    !m.location &&
+    isBigEmoji(m.text)
   const content = useMemo(() => {
     const words = factsOf(m.text, m.timestamp, m.sender.name)
     return m.html ? richText(displayName(m.html), words) : plainText(displayName(m.text), words)
@@ -119,16 +141,6 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     event.preventDefault()
     event.stopPropagation()
     choose()
-  }
-  /** Twice in the empty space beside a message answers it; on the text it selects a word. */
-  const onDoubleClick = (event: ReactMouseEvent): void => {
-    const el = event.target as HTMLElement
-    if (selecting || !choosable || !row.current?.contains(el)) return
-    if (!el.matches('.msg, .msg-body, .msg-line, .msg-content, .msg-meta')) return
-    if (!useStore.getState().chats[m.chat_id]?.capabilities.reply) return
-    window.getSelection()?.removeAllRanges()
-    if (onReply) onReply(m)
-    else useStore.getState().setReplyTo(m)
   }
 
   const selectionText = (): string => {
@@ -156,22 +168,88 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     openMenu({ x: event.clientX, y: event.clientY }, 'menu', attachment)
   }
 
-  // The middle mouse button hands the message to T3 Code. On a link it keeps its own meaning.
-  const middle = (event: ReactMouseEvent): boolean =>
-    event.button === 1 &&
-    t3 &&
-    !m.deleted &&
-    settled &&
-    !isViewOnce(m) &&
-    !!row.current?.contains(event.target as Node) &&
-    !(event.target as HTMLElement).closest('a')
+  const canDo = (action: Exclude<MessageGesture, 'none'> | RowRequest['action']): boolean =>
+    !selecting &&
+    allows(
+      m,
+      action === 'like' ? 'react' : action,
+      useStore.getState().chats[m.chat_id]?.capabilities,
+      { panel: context === 'panel', t3: t3Installed() },
+    )
+  /** What a gesture or a key asks of this message. A picker opens at the mouse, or at the text. */
+  const act = ({ action, emoji = 0 }: RowRequest, at?: { x: number; y: number }): void => {
+    if (!canDo(action)) return
+    setMenu(null)
+    const s = useStore.getState()
+    if (action === 'like') {
+      const key = favourites(s.prefs.quickReactions)[emoji]
+      if (key) void s.toggleReaction(m, key)
+    } else if (action === 'react') {
+      const box = (bubble.current ?? row.current)?.getBoundingClientRect()
+      openMenu(at ?? { x: box?.left ?? 0, y: box?.bottom ?? 0 }, 'react')
+    } else if (action === 'select') choose()
+    else runAction(m, action, { onReply, selection: selectionText() })
+  }
+  const latestAct = useRef(act)
+  useEffect(() => {
+    latestAct.current = act
+  })
+  useEffect(() => {
+    const el = row.current
+    const onAct = (event: Event): void =>
+      latestAct.current((event as CustomEvent<RowRequest>).detail)
+    el?.addEventListener(ROW_EVENT, onAct)
+    return () => el?.removeEventListener(ROW_EVENT, onAct)
+  }, [])
+
+  const onDoubleClick = (event: ReactMouseEvent): void => {
+    const el = event.target as HTMLElement
+    if (!row.current?.contains(el) || el.closest('button, a, input')) return
+    const { doubleClick, doubleClickText } = useStore.getState().prefs
+    const gesture = el.matches(BESIDE)
+      ? doubleClick
+      : el.closest('.bubble')
+        ? doubleClickText
+        : 'none'
+    if (gesture === 'none' || !canDo(gesture)) return
+    // The browser has just selected a word, which is not what this click was about.
+    window.getSelection()?.removeAllRanges()
+    act({ action: gesture }, { x: event.clientX, y: event.clientY })
+  }
+
+  /** What the middle mouse button does here. On a link it keeps its own meaning. */
+  const middle = (event: ReactMouseEvent): Exclude<MessageGesture, 'none'> | null => {
+    const el = event.target as HTMLElement
+    const gesture = useStore.getState().prefs.middleClick
+    if (event.button !== 1 || gesture === 'none') return null
+    return row.current?.contains(el) && !el.closest('a') && canDo(gesture) ? gesture : null
+  }
   const onMouseDown = (event: ReactMouseEvent): void => {
     if (middle(event)) event.preventDefault() // no scrolling with the mouse
   }
   const onAuxClick = (event: ReactMouseEvent): void => {
-    if (!middle(event)) return
+    const gesture = middle(event)
+    if (!gesture) return
     event.preventDefault()
-    void quickT3(m, selectionText())
+    act({ action: gesture }, { x: event.clientX, y: event.clientY })
+  }
+
+  const swipe = useRef<ReturnType<typeof createSwipe> | null>(null)
+  useEffect(() => () => swipe.current?.stop(), [])
+  const onWheel = (event: ReactWheelEvent): void => {
+    if (event.shiftKey || event.ctrlKey || (event.target as HTMLElement).closest('pre')) return
+    if (!useStore.getState().prefs.swipeReply || !canDo('reply')) return
+    swipe.current ??= createSwipe(
+      (offset) => {
+        const el = row.current
+        if (!el) return
+        el.style.setProperty('--swipe', `${offset}px`)
+        if (offset === 0) delete el.dataset.swipe
+        else el.dataset.swipe = Math.abs(offset) >= SWIPE_AT ? 'ready' : 'on'
+      },
+      () => latestAct.current({ action: 'reply' }),
+    )
+    swipe.current.wheel(event.deltaX, event.deltaY)
   }
 
   const onKeyDown = (event: ReactKeyboardEvent): void => {
@@ -209,6 +287,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     menu && 'menu-open',
     selecting && 'selecting',
     chosen && 'chosen',
+    answering && 'answering',
   ]
   const who = me ? 'You' : m.sender.name
   const timeUnder = lastInGroup && timeBelow
@@ -227,6 +306,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
       onContextMenu={onContextMenu}
       onMouseDown={onMouseDown}
       onAuxClick={onAuxClick}
+      onWheel={onWheel}
       onKeyDown={onKeyDown}
     >
       {selecting && (
@@ -298,13 +378,16 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
             )}
             {code && <CodeButton code={code} />}
             {!m.deleted && m.reply_to && !showBubble && <Quote message={m} standalone />}
-            {!m.deleted && m.previews?.slice(0, 2).map((p) => <LinkCard key={p.url} preview={p} />)}
+            {!m.deleted &&
+              linkPreviews &&
+              m.previews?.slice(0, 2).map((p) => <LinkCard key={p.url} preview={p} />)}
           </div>
           {!m.deleted && (settled || m.status === 'failed') && (
             <Toolbar
               message={m}
               context={context}
               onReply={onReply}
+              onSelect={choose}
               onOpen={(el, mode) => openMenu({ el }, mode)}
             />
           )}
@@ -401,42 +484,59 @@ function Toolbar(props: {
   message: Message
   context: 'timeline' | 'panel'
   onReply?: (message: Message) => void
+  onSelect: () => void
   onOpen: (el: HTMLElement, mode: MenuMode) => void
 }) {
-  const { message, context, onReply, onOpen } = props
+  const { message, context, onReply, onSelect, onOpen } = props
   const caps = useStore((s) => s.chats[message.chat_id]?.capabilities)
-  const settled = isSettled(message)
+  const chosen = useStore((s) => s.prefs.hoverButtons)
+  const count = useStore((s) => s.prefs.hoverEmoji)
+  const quick = useStore((s) => s.prefs.quickReactions)
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
   const t3 = useT3()
-  const reply = (): void => (onReply ? onReply(message) : useStore.getState().setReplyTo(message))
+  const emoji = allows(message, 'react', caps) ? favourites(quick).slice(0, count) : []
+  const buttons = known(chosen, MESSAGE_ACTIONS).filter((action) =>
+    allows(message, action, caps, { panel: context === 'panel', t3 }),
+  )
   return (
-    <div className="msg-actions">
-      {settled && caps?.react && (
+    <div
+      className="msg-actions"
+      style={{ '--n': emoji.length + buttons.length + 1 } as CSSProperties}
+    >
+      {emoji.map((e) => (
         <button
+          key={e}
           type="button"
-          className="mini-btn"
-          aria-label="React"
-          title="React"
-          onClick={(e) => onOpen(e.currentTarget, 'react')}
+          className="mini-btn emoji"
+          aria-label={`React with ${e}`}
+          aria-pressed={message.reactions.some((r) => r.key === e && r.me)}
+          onClick={() => void useStore.getState().toggleReaction(message, e)}
         >
-          <SmilePlus size={15} />
+          {e}
         </button>
-      )}
-      {settled && caps?.reply && (
-        <button type="button" className="mini-btn" aria-label="Reply" title="Reply" onClick={reply}>
-          <Reply size={15} />
-        </button>
-      )}
-      {t3 && settled && !isViewOnce(message) && (
-        <button
-          type="button"
-          className="mini-btn"
-          aria-label="Send to T3 Code"
-          title="To the T3 Code thread you opened last (middle mouse button)"
-          onClick={() => void quickT3(message)}
-        >
-          <SquareTerminal size={15} />
-        </button>
-      )}
+      ))}
+      {buttons.map((action) => {
+        const { label, icon: Icon, hotkey } = MESSAGE_META[action]
+        const keys = hotkey ? showCombo(keysOf(hotkey, hotkeys)) : ''
+        const on = action === 'bookmark' && !!message.bookmarked_at
+        const name = on ? 'Remove bookmark' : label
+        return (
+          <button
+            key={action}
+            type="button"
+            className={`mini-btn ${on ? 'on' : ''}`}
+            aria-label={name}
+            title={keys ? `${name} (${keys})` : name}
+            onClick={(e) => {
+              if (action === 'react') onOpen(e.currentTarget, 'react')
+              else if (action === 'select') onSelect()
+              else runAction(message, action, { onReply })
+            }}
+          >
+            <Icon size={15} />
+          </button>
+        )
+      })}
       <button
         type="button"
         className="mini-btn"
@@ -454,6 +554,7 @@ function Toolbar(props: {
 
 function Reactions({ message }: { message: Message }) {
   const canReact = useStore((s) => s.chats[message.chat_id]?.capabilities.react ?? false)
+  const toggles = useStore((s) => s.prefs.reactionClick === 'toggle') && canReact
   const [open, setOpen] = useState<{ el: HTMLElement; key: string } | null>(null)
   return (
     <div className="reactions">
@@ -464,10 +565,19 @@ function Reactions({ message }: { message: Message }) {
             key={r.key}
             type="button"
             aria-pressed={r.me}
-            aria-haspopup="dialog"
+            aria-haspopup={toggles ? undefined : 'dialog'}
             title={who}
             aria-label={`${r.key}, ${r.count}${who ? `: ${who}` : ''}`}
-            onClick={(event) => setOpen({ el: event.currentTarget, key: r.key })}
+            onClick={(event) => {
+              if (toggles) void useStore.getState().toggleReaction(message, r.key)
+              else setOpen({ el: event.currentTarget, key: r.key })
+            }}
+            // Whatever a click does, the right mouse button tells who it was.
+            onContextMenu={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              setOpen({ el: event.currentTarget, key: r.key })
+            }}
           >
             {r.key}
             {r.count > 1 && <span>{r.count}</span>}

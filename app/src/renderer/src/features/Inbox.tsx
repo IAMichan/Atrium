@@ -42,6 +42,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type WheelEvent,
 } from 'react'
 import { VList, type VListHandle } from 'virtua'
 import type { Label } from '@/api/types'
@@ -55,14 +56,24 @@ import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
 import { healthLines } from '@/lib/health'
+import { keysOf, showCombo } from '@/lib/hotkeys'
 import { formatShortcut, hasMod } from '@/lib/keys'
 import { labelsOf } from '@/lib/labels'
 import type { Conversation, InboxTab } from '@/lib/merge'
 import { networkInfo } from '@/lib/networks'
+import {
+  CHAT_ACTIONS,
+  createSwipe,
+  known,
+  MAX_ROW_ACTIONS,
+  SWIPE_AT,
+  type ChatGesture,
+} from '@/lib/quick'
 import { isTouch } from '@/lib/screen'
 import { formatRelative, formatWake } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { chatActionLook, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
 
@@ -435,7 +446,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
         >
           {active ? (
             <>
-              <active.icon size={14} aria-hidden="true" /> {active.label}
+              <active.icon size={14} aria-hidden="true" /> <span>{active.label}</span>
             </>
           ) : (
             <ListFilter size={15} aria-hidden="true" />
@@ -612,10 +623,52 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   }
   const hasFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes('Files')
 
+  const gesture = (which: ChatGesture): void => {
+    if (which !== 'none') runChatAction(c, which)
+  }
+  const wrap = useRef<HTMLDivElement>(null)
+  const [swiped, setSwiped] = useState<'left' | 'right' | null>(null)
+  const latestGesture = useRef(gesture)
+  useEffect(() => {
+    latestGesture.current = gesture
+  })
+  const swipe = useRef<ReturnType<typeof createSwipe> | null>(null)
+  useEffect(() => () => swipe.current?.stop(), [])
+  const onWheel = (event: WheelEvent): void => {
+    const { rowSwipeLeft, rowSwipeRight } = useStore.getState().prefs
+    if (event.shiftKey || event.ctrlKey) return
+    if (rowSwipeLeft === 'none' && rowSwipeRight === 'none') return
+    const bound = (direction: 'left' | 'right'): ChatGesture => {
+      const { prefs } = useStore.getState()
+      return direction === 'left' ? prefs.rowSwipeLeft : prefs.rowSwipeRight
+    }
+    swipe.current ??= createSwipe(
+      (offset) => {
+        const direction = offset < 0 ? 'left' : 'right'
+        const on = offset !== 0 && bound(direction) !== 'none'
+        wrap.current?.style.setProperty('--swipe', on ? `${offset}px` : '0px')
+        wrap.current?.classList.toggle('swipe-ready', on && Math.abs(offset) >= SWIPE_AT)
+        setSwiped(on ? direction : null)
+      },
+      (direction) => latestGesture.current(bound(direction)),
+    )
+    swipe.current.wheel(event.deltaX, event.deltaY)
+  }
+  const middle = (event: MouseEvent): boolean =>
+    event.button === 1 && useStore.getState().prefs.rowMiddleClick !== 'none'
+
   return (
     <div
+      ref={wrap}
       className={`row-wrap ${compact ? 'compact' : ''} ${dropping ? 'dropping' : ''}`}
       onContextMenu={onContext}
+      onWheel={onWheel}
+      onMouseDown={(event) => {
+        if (middle(event)) event.preventDefault() // no scrolling with the mouse
+      }}
+      onAuxClick={(event) => {
+        if (middle(event)) gesture(useStore.getState().prefs.rowMiddleClick)
+      }}
       onDragOver={(event) => {
         if (!hasFiles(event)) return
         event.preventDefault()
@@ -632,6 +685,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
         useStore.getState().dropFiles(c.key, [...event.dataTransfer.files])
       }}
     >
+      {swiped && <SwipeHint c={c} direction={swiped} />}
       <button
         className={`row ${active ? 'active' : ''} ${cursor ? 'cursor' : ''} ${c.unread > 0 ? 'unread' : ''} ${selected ? 'selected' : ''}`}
         data-key={c.key}
@@ -644,6 +698,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
             useStore.getState().preloadTimeline(c.key)
         }}
         onClick={onClick}
+        onDoubleClick={() => gesture(useStore.getState().prefs.rowDoubleClick)}
         onKeyDown={onKeyDown}
       >
         {selected ? (
@@ -725,21 +780,64 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           )}
         </span>
       </button>
-      <button
-        className="icon-btn small row-more"
-        aria-label={`Actions for ${title}`}
-        aria-haspopup="menu"
-        tabIndex={-1}
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect()
-          openMenuAt(box.right - 4, box.bottom + 4)
-        }}
-      >
-        <MoreHorizontal size={16} />
-      </button>
+      <div className="row-tools">
+        <RowButtons c={c} />
+        <button
+          className="icon-btn small"
+          aria-label={`Actions for ${title}`}
+          title="More"
+          aria-haspopup="menu"
+          tabIndex={-1}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            openMenuAt(box.right - 4, box.bottom + 4)
+          }}
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      </div>
     </div>
   )
 })
+
+/** The buttons you chose for a chat in the list. The shortcuts do the same, so Tab skips them. */
+function RowButtons({ c }: { c: Conversation }) {
+  const chosen = useStore((s) => s.prefs.rowActions)
+  const hotkeys = useStore((s) => s.prefs.hotkeys)
+  return known(chosen, CHAT_ACTIONS)
+    .filter((action) => action !== 'window' || hasOwnWindow())
+    .slice(0, MAX_ROW_ACTIONS)
+    .map((action) => {
+      const { label, icon: Icon, hotkey } = chatActionLook(c, action)
+      const keys = hotkey ? showCombo(keysOf(hotkey, hotkeys)) : ''
+      return (
+        <button
+          key={action}
+          className="icon-btn small"
+          aria-label={label}
+          title={keys ? `${label} (${keys})` : label}
+          tabIndex={-1}
+          onClick={() => runChatAction(c, action)}
+        >
+          <Icon size={15} />
+        </button>
+      )
+    })
+}
+
+/** What lets go of a swipe will do, in the space the row leaves. */
+function SwipeHint({ c, direction }: { c: Conversation; direction: 'left' | 'right' }) {
+  const action = useStore((s) =>
+    direction === 'left' ? s.prefs.rowSwipeLeft : s.prefs.rowSwipeRight,
+  )
+  if (action === 'none') return null
+  const { icon: Icon } = chatActionLook(c, action)
+  return (
+    <span className={`swipe-hint ${direction}`} aria-hidden="true">
+      <Icon size={17} />
+    </span>
+  )
+}
 
 /** Labels as small coloured dots, so every row keeps the same height. The names are in the tooltip. */
 function LabelDots({ labels }: { labels: Label[] }) {

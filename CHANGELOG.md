@@ -8,8 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Quick actions on a message: point at it for your own reactions and buttons, double click beside it to reply, or swipe it sideways with two fingers on a trackpad. One key does it too: R replies, 1 to 8 react, C copies, F forwards, B bookmarks, and more.
+- Quick actions on a chat in the inbox: buttons when you point at it, and swipe it to archive it or mark it as read.
+- Settings, Quick actions: choose your reactions, the buttons, and what a double click, the middle mouse button, a click on a reaction and a swipe do.
+- More shortcuts: Alt with the arrow keys opens the next or previous chat, Alt+1 to Alt+4 switch between the filters, Ctrl with the arrow keys picks the message you answer, Ctrl+Z takes back the last action, and Ctrl+\ hides the inbox. Press ? for all of them.
+- Buttons for bold, italic, strikethrough and code when you select text in the message field. In Settings, Writing you can also send with Ctrl+Enter, turn smileys into emoji and switch off the spelling check.
+- Messages with only emoji are large, and previews of links can be switched off, in Settings, Appearance.
 - Mail, next to your chats: Gmail and any IMAP mailbox with one inbox for all of them, and Outlook on the web, outlook.com, Gmail on the web or your own Exchange web mail in a page of its own per mailbox, each with its own sign-in. The web pages need no app registration with your organisation ([docs/mail.md](docs/mail.md)).
 - More with mail: a start page for today, send later with an outbox, snooze, a reminder when nobody answers, newsletters with unsubscribe, rules with a preview and undo, all files on one page, signatures and templates, sign-in codes to copy, blocked trackers and warnings, and a panel with everything from the sender, also their chats. With your own AI service also summaries, translations and help with writing ([docs/mail.md](docs/mail.md)).
+- Mail does more with what is in it: PDF, Word, Excel, csv and text files open in Atrium, an invitation shows as a card that you answer with yes, maybe or no and put in your calendar, and a mail, a selection or a file goes to a chat, or a chat message to a mail. Gmail and IMAP only ([docs/mail.md](docs/mail.md)).
+- New mail in web mailboxes is in All inboxes, Today, search and notifications too, with who wrote and what about. A click opens it in its own page, and you can archive, trash and mark it from the list.
 - AI agents and the new command `atriumd mail` can manage mailboxes, and read, sort and send mail as far as you allow: nothing, read, ask me before sending, or everything. It is off until you choose.
 - Atrium in the browser: sign in on the address of your sync server and use your chats there, through your own computer and encrypted all the way. Off until you turn it on in Settings, Account and sync ([docs/web.md](docs/web.md)).
 - An always-on Atrium for a server of your own: networks are connected there once, also from the browser, and every computer and browser shows the same accounts and chats ([docs/always-on.md](docs/always-on.md)).
@@ -83,6 +91,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.
+- The same photo sent twice no longer confuses the photos in the details of a chat.
 - AI agents and the commands work on Windows again: since Signal came with the installer, the program they start missed a file.
 - Importing older messages no longer clears the unread count of a chat, and leaves no gap in a chat that is open.
 - Updating on Windows shows a window with its progress instead of nothing, and Atrium opens again by itself when it is done, also after an update that went in when you quit. It takes less than half as long, and an old version started in the meantime says so and steps aside instead of holding the update up for minutes.

@@ -1,6 +1,13 @@
 import type { ThemeMode } from '@shared/ipc'
 import { DEFAULT_ACCENT } from './palette'
 import type { UiLanguage } from './i18n'
+import {
+  cleanReactions,
+  type ChatAction,
+  type ChatGesture,
+  type MessageAction,
+  type MessageGesture,
+} from './quick'
 import type { SoundId } from './sound'
 
 export interface Snippet {
@@ -24,6 +31,12 @@ export const snippetName = (v: string): string =>
     .replace(/^-+|-+$/g, '')
 
 export const UNDO_SECONDS = [0, 5, 10, 20, 30] as const
+
+/** The emoji to react with in one click, never an empty list. */
+export function favourites(stored: readonly unknown[]): string[] {
+  const own = cleanReactions(stored)
+  return own.length > 0 ? own : defaultPrefs.quickReactions
+}
 
 export type TextSize = 'small' | 'normal' | 'large' | 'huge'
 export type MessageStyle = 'bubbles' | 'flat'
@@ -80,6 +93,37 @@ export interface Prefs {
   snippets: Snippet[]
   hotkeys: Record<string, string>
 
+  /** Emoji to react with in one click. The first is your favourite. */
+  quickReactions: string[]
+  /** How many of them show when you point at a message. */
+  hoverEmoji: number
+  /** The buttons that show when you point at a message. */
+  hoverButtons: MessageAction[]
+  /** Double click beside a message, and on its text. */
+  doubleClick: MessageGesture
+  doubleClickText: MessageGesture
+  middleClick: MessageGesture
+  /** A click on a reaction shows who gave it, or gives it yourself. */
+  reactionClick: 'who' | 'toggle'
+  /** Two fingers sideways over a message answers it. */
+  swipeReply: boolean
+  /** The buttons that show when you point at a chat in the inbox. */
+  rowActions: ChatAction[]
+  rowMiddleClick: ChatGesture
+  rowDoubleClick: ChatGesture
+  rowSwipeLeft: ChatGesture
+  rowSwipeRight: ChatGesture
+
+  /** Enter sends, or Ctrl/Cmd and Enter with Enter for a new line. */
+  enterSends: 'enter' | 'mod'
+  /** Buttons for bold and the like when text in the message field is selected. */
+  formatBar: boolean
+  spellcheck: boolean
+  /** ":)" becomes an emoji while typing. */
+  smileys: boolean
+  bigEmoji: boolean
+  linkPreviews: boolean
+
   aiUrl: string
   aiModel: string
   transcribeModel: string
@@ -127,6 +171,25 @@ export const defaultPrefs: Prefs = {
   undoSend: 0,
   snippets: [],
   hotkeys: {},
+  quickReactions: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+  hoverEmoji: 3,
+  hoverButtons: ['react', 'reply', 't3'],
+  doubleClick: 'reply',
+  doubleClickText: 'none',
+  middleClick: 't3',
+  reactionClick: 'who',
+  swipeReply: true,
+  rowActions: ['read', 'archive'],
+  rowMiddleClick: 'none',
+  rowDoubleClick: 'none',
+  rowSwipeLeft: 'none',
+  rowSwipeRight: 'none',
+  enterSends: 'enter',
+  formatBar: true,
+  spellcheck: true,
+  smileys: false,
+  bigEmoji: true,
+  linkPreviews: true,
   aiUrl: 'https://api.openai.com/v1',
   aiModel: 'gpt-4o-mini',
   transcribeModel: 'whisper-1',

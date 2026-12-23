@@ -281,7 +281,7 @@ function FileRow({ row, media }: { row: Row; media: MediaItem[] }) {
           const video = a.kind === 'video'
           return (
             <button
-              key={a.id}
+              key={`${item.message.id}:${index}`}
               aria-label={`Open ${video ? 'video' : 'photo'} from ${day.format(item.message.timestamp)}`}
               onClick={() => useStore.getState().setLightbox({ items: media, index })}
             >

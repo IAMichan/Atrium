@@ -2133,6 +2133,152 @@ button.mail-file:hover:not(:disabled) {
   display: inline-flex;
 }
 
+/* ---- An invitation in a mail ---- */
+.mail-invite {
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+  margin: 0 24px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-base);
+}
+
+.mail-invite-leaf {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 48px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  text-align: center;
+}
+
+.mail-invite-leaf span {
+  display: block;
+  padding: 2px 0;
+  background: var(--accent-soft);
+  color: var(--soft);
+  font-size: var(--fs-xs);
+  text-transform: capitalize;
+}
+
+.mail-invite-leaf b {
+  display: block;
+  padding: 4px 0 5px;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  line-height: 1.1;
+}
+
+.mail-invite-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mail-invite-kind {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.mail-invite-kind > i {
+  margin-left: 8px;
+  font-style: normal;
+}
+
+.mail-invite-kind > i::before {
+  margin-right: 8px;
+  content: '·';
+}
+
+.mail-invite h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  user-select: text;
+}
+
+.mail-invite p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--soft);
+  line-height: var(--lh-base);
+}
+
+.mail-invite p > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.mail-invite p > :is(span, a) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.mail-invite p > a {
+  color: var(--link);
+}
+
+.mail-invite p.mail-invite-when {
+  color: var(--text);
+}
+
+.mail-invite p.mail-invite-note {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.mail-invite p.mail-invite-warn > svg {
+  color: var(--warn);
+}
+
+.mail-invite.off :is(h3, .mail-invite-when) {
+  text-decoration: line-through;
+}
+
+.mail-invite.off .mail-invite-kind {
+  color: var(--danger);
+}
+
+.mail-invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mail-invite-main > .mail-invite-row {
+  gap: 8px 20px;
+  margin-top: 5px;
+}
+
+.mail-invite-main > .mail-invite-row:empty {
+  display: none;
+}
+
+.mail-share-text {
+  flex-shrink: 0;
+  width: auto;
+  height: 132px;
+  margin: 0 20px 8px;
+  resize: vertical;
+}
+
+@media (max-width: 1100px) {
+  .mail-invite {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+}
+
 /* ---- One thing at a time (PHONE_QUERY in lib/screen.ts): an open mail gets the whole width ---- */
 @media (max-width: 720px) {
   .mail.reading:not(.has-web) > .mail-boxes,

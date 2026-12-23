@@ -1,13 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtriumClient } from '@/api/http'
 import type { Mailbox, MailFolder, MailMessage, MailQuery } from '@/api/mail'
 import { setClient } from '@/api/session'
 
 vi.mock('@/lib/sound', () => ({ playSound: () => undefined, SOUNDS: [] }))
 const notify = vi.fn()
+const mailWebOpen = vi.fn()
 const mailWebRun = vi.fn(async (): Promise<unknown> => ({ messages: [] }))
 vi.stubGlobal('location', { search: '' })
-vi.stubGlobal('window', Object.assign(globalThis, { atrium: { notify, mailWebRun } }))
+vi.stubGlobal('window', Object.assign(globalThis, { atrium: { notify, mailWebRun, mailWebOpen } }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 let focused = false
 vi.stubGlobal('document', { hasFocus: () => focused })
@@ -327,25 +328,85 @@ describe('mail events', () => {
 describe('web mailboxes', () => {
   const state = (unread: number | null) => get().mailWebState({ id: 'w1', status: 'ready', unread })
 
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
   it('passes the count on, and only calls a rise news', () => {
     event('mail.mailbox', box('w1', { kind: 'web', state: 'web', name: 'Work' }))
     state(null)
     expect(api.setUnread).not.toHaveBeenCalled()
     state(57) // everything that was there when signing in
+    vi.runAllTimers()
     expect(notify).not.toHaveBeenCalled()
     state(58)
+    vi.runAllTimers()
     expect(notify).toHaveBeenCalledWith({
       title: 'Work',
       body: '1 new mail',
       chatId: 'mailbox:w1',
     })
     state(12)
+    vi.runAllTimers()
     expect(notify).toHaveBeenCalledOnce()
     expect(api.setUnread.mock.calls).toEqual([
       ['w1', 57],
       ['w1', 58],
       ['w1', 12],
     ])
+  })
+
+  const web = (key: string, patch: Partial<MailMessage> = {}): MailMessage =>
+    mail(1, { id: `web:w1:${key}`, mailbox_id: 'w1', folder_id: '', web: true, ...patch })
+
+  it('tells who wrote instead of the count, when the page says so', () => {
+    event('mail.mailbox', box('w1', { kind: 'web', state: 'web', name: 'Work', unread: 1 }))
+    state(2)
+    event('mail.new', { mailbox_id: 'w1', notify: true, messages: [web('a')] })
+    vi.runAllTimers()
+    expect(notify.mock.calls).toEqual([
+      [{ title: 'Noor · Work', body: 'Mail 1', chatId: 'mail:web:w1:a' }],
+    ])
+  })
+
+  it('opens a message in its own page', () => {
+    event('mail.mailbox', box('w1', { kind: 'web', state: 'web' }))
+    get().openMailPage('today')
+    get().openMessageMail('web:w1:a:b')
+    expect(mailWebOpen).toHaveBeenCalledWith('w1', 'a:b')
+    expect(get().mail).toMatchObject({ page: null, openId: null, view: { mailbox: 'w1' } })
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('is never opened by going through the list or by what happens to other mail', async () => {
+    vi.useRealTimers()
+    server = [mail(1), mail(3)]
+    api.list.mockResolvedValueOnce({
+      messages: [mail(1), web('a', { date: 9998 }), mail(3)],
+      more: false,
+    })
+    get().openMail({ mailbox: null, folder: null })
+    await vi.waitFor(() => expect(get().mail.lists[get().mail.showing]?.ids.length).toBe(3))
+    get().openMessageMail('m1')
+    get().moveMailCursor(1)
+    expect(get().mail).toMatchObject({ openId: 'm1', cursorId: 'web:w1:a' })
+    get().moveMailCursor(-1)
+    void get().moveMail(['m1'], { role: 'archive' })
+    expect(get().mail).toMatchObject({ openId: null, cursorId: 'web:w1:a' })
+    expect(mailWebOpen).not.toHaveBeenCalled()
+  })
+
+  it('archives together with other mail, and leaves alone what only the page can do', async () => {
+    vi.useRealTimers()
+    get().adoptMail([web('a'), web('b')])
+    await get().markMail(['web:w1:a', 'm1'], { starred: true })
+    expect(api.mark).toHaveBeenLastCalledWith(['m1'], { starred: true })
+    expect(get().mail.messages['web:w1:a']?.starred).toBe(false)
+    api.move.mockClear()
+    await get().moveMail(['web:w1:a'], { role: 'junk' })
+    expect(api.move).not.toHaveBeenCalled()
+    await get().moveMail(['web:w1:a', 'm1'], { role: 'archive' })
+    expect(api.move.mock.calls.map(([ids]) => ids)).toEqual([['m1'], ['web:w1:a']])
+    expect(get().toast?.undo).toBeUndefined()
   })
 })
 

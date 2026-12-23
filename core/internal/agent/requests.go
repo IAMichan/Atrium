@@ -27,6 +27,7 @@ const (
 	ActionMailRule       = "mail_rule" // make or change a rule
 	ActionMailRuleRemove = "mail_rule_remove"
 	ActionMailLeave      = "mail_unsubscribe"
+	ActionMailInvite     = "mail_invite" // answer an invitation
 )
 
 // The states of a Request.
@@ -80,9 +81,13 @@ type Request struct {
 	Rule     *mail.Rule `json:"rule,omitempty"`
 	RuleHits *int       `json:"rule_hits,omitempty"`
 	// Leave is the mailing list to unsubscribe from, and how.
-	Leave     *mail.Leaving `json:"unsubscribe,omitempty"`
-	Status    string        `json:"status"`
-	CreatedAt int64         `json:"created_at"`
+	Leave *mail.Leaving `json:"unsubscribe,omitempty"`
+	// Invite is the invitation to answer, Answer what the agent wants to say: yes, maybe or no.
+	Invite    *mail.Invite `json:"invite,omitempty"`
+	Answer    string       `json:"answer,omitempty"`
+	Lang      string       `json:"-"`
+	Status    string       `json:"status"`
+	CreatedAt int64        `json:"created_at"`
 	// Result is the answer of the API after ActionAct was done, Error why something failed.
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`

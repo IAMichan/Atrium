@@ -97,6 +97,9 @@
 }
 
 .inbox-head {
+  position: relative;
+  z-index: 2;
+  container: inbox-head / inline-size;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -144,6 +147,9 @@
 
 .inbox-search > span:first-of-type {
   flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .inbox-search:hover {
@@ -172,9 +178,17 @@
 }
 
 .inbox-list {
+  container: inbox-list / inline-size;
   flex: 1;
   min-height: 0;
   padding: 0 8px;
+}
+
+/* In a narrow list the name comes first; the badge on the avatar still says which account it is. */
+@container inbox-list (max-width: 270px) {
+  .row .account-tag {
+    display: none;
+  }
 }
 
 .row {
@@ -325,6 +339,11 @@
   border-top: 1px solid var(--border);
   color: var(--soft);
   font-size: var(--fs-sm);
+}
+
+.inbox-health button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .inbox-health:empty {
@@ -551,6 +570,47 @@
 
 .tabs {
   align-items: center;
+  min-width: 0;
+}
+
+.tabs > button {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrower list: the same tabs, closer together. */
+@container inbox-head (max-width: 310px) {
+  .tabs {
+    gap: 2px;
+  }
+
+  :root:root .inbox-head .tabs button {
+    padding-inline: 7px;
+  }
+}
+
+@container inbox-head (max-width: 268px) {
+  :root:root .inbox-head .tabs button {
+    padding-inline: 5px;
+    font-size: var(--fs-sm);
+  }
+
+  .tab-more span {
+    display: none;
+  }
+}
+
+@container inbox-head (max-width: 232px) {
+  .tabs {
+    gap: 0;
+    margin-inline: -8px;
+  }
+
+  :root:root .inbox-head .tabs button {
+    padding-inline: 4px;
+  }
 }
 
 .tab-more {
@@ -617,24 +677,8 @@
   text-align: left;
 }
 
-.row-more {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  margin: 0;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--border);
-  opacity: 0;
-}
-
-.row-wrap:hover .row-more,
-.row-wrap:focus-within .row-more,
-.row-more[aria-expanded='true'] {
-  opacity: 1;
-}
-
 .row-wrap:hover .row-time,
-.row-wrap:focus-within .row-time {
+.row-wrap:has(> .row:focus-visible) .row-time {
   visibility: hidden;
 }
 
@@ -732,12 +776,11 @@
   min-width: 0;
 }
 
-.row-wrap.compact .row-more {
-  top: 6px;
-}
-
 /* Conversation header */
 .chat-head {
+  position: relative;
+  z-index: 3;
+  container: chat-head / inline-size;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -745,6 +788,13 @@
   height: 64px;
   padding: 0 14px 0 20px;
   border-bottom: 1px solid var(--border);
+}
+
+/* Too narrow for every button: these two are in the menu as well. */
+@container chat-head (max-width: 480px) {
+  .chat-actions .tip:has(> .spare) {
+    display: none;
+  }
 }
 
 .chat-who {

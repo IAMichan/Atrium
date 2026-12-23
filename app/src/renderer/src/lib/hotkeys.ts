@@ -4,21 +4,50 @@ export interface HotkeyDef {
   id: string
   label: string
   keys: string
-  group: 'Move around' | 'Tidy up' | 'Write' | 'App'
+  group: 'Move around' | 'Tidy up' | 'Write' | 'On a message' | 'App'
 }
 
-/** Every shortcut the user can change. Single letters only work outside text fields. */
+/**
+ * Every shortcut the user can change. Single letters only work outside text fields. The ones on a
+ * message are for the message you point at or walked to. Empty keys: off until someone sets them.
+ */
 export const HOTKEYS = [
   { id: 'palette', label: 'Search or run a command', keys: 'mod+k', group: 'Move around' },
   { id: 'find', label: 'Search in this chat', keys: 'mod+f', group: 'Move around' },
   { id: 'next', label: 'Next chat', keys: 'j', group: 'Move around' },
   { id: 'previous', label: 'Previous chat', keys: 'k', group: 'Move around' },
   { id: 'nextUnread', label: 'Next unread chat', keys: 'mod+shift+u', group: 'Move around' },
+  { id: 'nextOpen', label: 'Open the next chat', keys: 'alt+arrowdown', group: 'Move around' },
+  {
+    id: 'previousOpen',
+    label: 'Open the previous chat',
+    keys: 'alt+arrowup',
+    group: 'Move around',
+  },
+  { id: 'showAll', label: 'Show all chats', keys: 'alt+1', group: 'Move around' },
+  { id: 'showUnread', label: 'Show unread chats', keys: 'alt+2', group: 'Move around' },
+  { id: 'showLater', label: 'Show chats for later', keys: 'alt+3', group: 'Move around' },
+  { id: 'showPeople', label: 'Show people', keys: 'alt+4', group: 'Move around' },
+  { id: 'messages', label: 'Go to the messages', keys: 'alt+shift+arrowup', group: 'Move around' },
+  {
+    id: 'latest',
+    label: 'Go to the latest message',
+    keys: 'alt+shift+arrowdown',
+    group: 'Move around',
+  },
+  { id: 'files', label: 'Photos, links and files', keys: 'mod+shift+f', group: 'Move around' },
   { id: 'back', label: 'Back', keys: 'alt+arrowleft', group: 'Move around' },
-  { id: 'forward', label: 'Forward', keys: 'alt+arrowright', group: 'Move around' },
+  { id: 'forward', label: 'Go forward', keys: 'alt+arrowright', group: 'Move around' },
   { id: 'mail', label: 'Mail', keys: 'mod+shift+m', group: 'Move around' },
   { id: 'newChat', label: 'New chat', keys: 'mod+n', group: 'Write' },
   { id: 'reply', label: 'Write a message', keys: 'r', group: 'Write' },
+  { id: 'replyUp', label: 'Answer an older message', keys: 'mod+arrowup', group: 'Write' },
+  { id: 'replyDown', label: 'Answer a newer message', keys: 'mod+arrowdown', group: 'Write' },
+  { id: 'reactLast', label: 'Like the last message', keys: 'mod+shift+l', group: 'Write' },
+  { id: 'copyLast', label: 'Copy the last message', keys: 'mod+shift+c', group: 'Write' },
+  { id: 'emoji', label: 'Emoji, GIFs and stickers', keys: 'mod+shift+e', group: 'Write' },
+  { id: 'sendLater', label: 'Send later', keys: 'mod+shift+enter', group: 'Write' },
+  { id: 'broadcast', label: 'Send to several chats', keys: '', group: 'Write' },
   { id: 'attach', label: 'Attach a file', keys: 'mod+o', group: 'Write' },
   { id: 'voice', label: 'Record a voice message', keys: 'mod+shift+r', group: 'Write' },
   { id: 'select', label: 'Select chat', keys: 'x', group: 'Tidy up' },
@@ -30,6 +59,21 @@ export const HOTKEYS = [
   { id: 'low', label: 'Low priority', keys: 'y', group: 'Tidy up' },
   { id: 'labels', label: 'Labels', keys: 'l', group: 'Tidy up' },
   { id: 'merge', label: 'Merge with another contact', keys: 'mod+m', group: 'Tidy up' },
+  { id: 'rename', label: 'Rename', keys: '', group: 'Tidy up' },
+  { id: 'archiveRead', label: 'Archive all read chats', keys: '', group: 'Tidy up' },
+  { id: 'readAll', label: 'Mark everything as read', keys: '', group: 'Tidy up' },
+  { id: 'undo', label: 'Undo the last action', keys: 'mod+z', group: 'Tidy up' },
+  { id: 'msgReact', label: 'Pick a reaction', keys: 'a', group: 'On a message' },
+  { id: 'msgCopy', label: 'Copy text', keys: 'c', group: 'On a message' },
+  { id: 'msgForward', label: 'Forward', keys: 'f', group: 'On a message' },
+  { id: 'msgBookmark', label: 'Bookmark', keys: 'b', group: 'On a message' },
+  { id: 'msgRemind', label: 'Remind me', keys: 'z', group: 'On a message' },
+  { id: 'msgThread', label: 'Reply in thread', keys: 't', group: 'On a message' },
+  { id: 'msgEdit', label: 'Edit', keys: 'i', group: 'On a message' },
+  { id: 'msgSelect', label: 'Select', keys: 's', group: 'On a message' },
+  { id: 'msgDelete', label: 'Delete', keys: 'delete', group: 'On a message' },
+  { id: 'focus', label: 'Hide or show the inbox', keys: 'mod+\\', group: 'App' },
+  { id: 'window', label: 'Open in own window', keys: '', group: 'App' },
   { id: 'incognito', label: 'Read privately', keys: 'mod+shift+i', group: 'App' },
   { id: 'panel', label: 'Show or hide details', keys: 'mod+i', group: 'App' },
   { id: 'bookmarks', label: 'Saved messages', keys: 'mod+shift+b', group: 'Move around' },
@@ -45,7 +89,9 @@ export type HotkeyId = (typeof HOTKEYS)[number]['id']
 
 /** "mod+shift+k" for a key press, or null for a modifier on its own. */
 export function comboOf(event: KeyboardEvent): string | null {
-  const key = event.key.toLowerCase()
+  // Option on a Mac writes another character (Option+1 is ¡), so there the key itself counts.
+  const plain = isMac && event.altKey ? /^(?:Digit|Key)(\w)$/.exec(event.code ?? '')?.[1] : null
+  const key = (plain ?? event.key).toLowerCase()
   if (['control', 'shift', 'alt', 'meta', 'dead', 'process'].includes(key)) return null
   const parts = [
     hasMod(event) && 'mod',
@@ -63,6 +109,7 @@ export function keysOf(id: HotkeyId, custom: Record<string, string>): string {
 }
 
 export function findHotkey(combo: string, custom: Record<string, string>): HotkeyId | null {
+  if (!combo) return null
   return HOTKEYS.find((h) => keysOf(h.id, custom) === combo)?.id ?? null
 }
 
@@ -75,6 +122,7 @@ const NAMES: Record<string, string> = {
   plus: '+',
   enter: 'Enter',
   escape: 'Esc',
+  delete: 'Del',
 }
 
 export function showCombo(combo: string): string {

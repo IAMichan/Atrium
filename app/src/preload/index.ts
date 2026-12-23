@@ -4,6 +4,7 @@ import {
   type AtriumBridge,
   type CoreStatus,
   type LoginWindowParams,
+  type MailWebRecent,
   type MailWebState,
   type NotifyPayload,
   type ThemeMode,
@@ -58,6 +59,9 @@ const bridge: AtriumBridge = {
   mailWebAction: (id, action) => ipcRenderer.send(IPC.mailWebAction, id, action),
   mailWebSignOut: (id) => ipcRenderer.invoke(IPC.mailWebSignOut, id),
   mailWebRun: (job) => ipcRenderer.invoke(IPC.mailWebRun, job),
+  mailWebOpen: (id, key) => ipcRenderer.send(IPC.mailWebOpen, id, key),
+  mailWebCheck: () => ipcRenderer.send(IPC.mailWebCheck),
+  onMailWebRecent: (listener) => subscribe<MailWebRecent>(IPC.mailWebRecent, listener),
   onMailWebState: (listener) => subscribe<MailWebState>(IPC.mailWebState, listener),
   onMailto: (listener) => {
     const stop = subscribe<string>(IPC.mailto, listener)

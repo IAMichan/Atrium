@@ -3,14 +3,61 @@ import { useState } from 'react'
 import { newTxnId } from '@/lib/id'
 import { UNDO_SECONDS, snippetName, type Snippet } from '@/lib/prefs'
 import { useStore } from '@/store'
-import { Group, Problem, Row, Segmented } from './kit'
+import { showCombo } from '@/lib/hotkeys'
+import { Group, Problem, Row, Segmented, Switch } from './kit'
 
 const UNDO = UNDO_SECONDS.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
 
 export function WritingSettings() {
   const undoSend: number = useStore((s) => s.prefs.undoSend)
+  const enterSends = useStore((s) => s.prefs.enterSends)
+  const formatBar = useStore((s) => s.prefs.formatBar)
+  const spellcheck = useStore((s) => s.prefs.spellcheck)
+  const smileys = useStore((s) => s.prefs.smileys)
+  const { setPref } = useStore.getState()
   return (
     <>
+      <Group title="Message field">
+        <Row
+          id="enter-sends"
+          title="Send with"
+          hint={
+            enterSends === 'enter'
+              ? 'Shift and Enter starts a new line.'
+              : 'Enter starts a new line.'
+          }
+        >
+          <Segmented
+            label="Send with"
+            value={enterSends}
+            options={[
+              { value: 'enter', label: showCombo('enter') },
+              { value: 'mod', label: showCombo('mod+enter') },
+            ]}
+            onChange={(v) => setPref('enterSends', v)}
+          />
+        </Row>
+        <Switch
+          id="format-bar"
+          title="Formatting buttons"
+          hint="Bold, italic and more appear when you select text in the message field."
+          checked={formatBar}
+          onChange={(v) => setPref('formatBar', v)}
+        />
+        <Switch
+          id="spellcheck"
+          title="Check spelling"
+          checked={spellcheck}
+          onChange={(v) => setPref('spellcheck', v)}
+        />
+        <Switch
+          id="smileys"
+          title="Turn smileys into emoji"
+          hint="Type :) and a space for 🙂."
+          checked={smileys}
+          onChange={(v) => setPref('smileys', v)}
+        />
+      </Group>
       <Group>
         <Row
           id="undo-send"

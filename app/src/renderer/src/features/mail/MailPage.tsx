@@ -1,5 +1,5 @@
 import { Mail, PenLine } from 'lucide-react'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { useStore } from '@/store'
 import type { MailPageId } from '@/store/mail'
 import { Composer } from './Composer'
@@ -27,18 +27,9 @@ export function MailPage() {
     const box = s.mail.boxes.find((b) => b.id === s.mail.view.mailbox)
     return box?.kind === 'web' ? box : null
   })
-  const onlyWeb = useStore((s) => s.mail.boxes.every((b) => b.kind === 'web'))
   const page = useStore((s) => s.mail.page)
   const openId = useStore((s) => s.mail.openId)
   const composing = useStore((s) => s.mail.composing)
-
-  // With web mailboxes only there are no messages here to put together.
-  useEffect(() => {
-    const { mail, openMail } = useStore.getState()
-    const first = mail.boxes[0]
-    if (loaded && onlyWeb && first && !page && !mail.view.mailbox)
-      openMail({ mailbox: first.id, folder: null })
-  }, [loaded, onlyWeb, page])
 
   if (loaded && none) return <Welcome />
   if (page) {

@@ -1,6 +1,6 @@
 # Mail API
 
-The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address.
+The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address, and the newest lines of their inbox. Those are in the lists, the overview and `mail.new` as messages with `web: true` and an id like `web:<mailbox>:<key>`. They have no text, folder or star. `mark` (only `unread`) and `move` (only to the archive or the trash, at most 25 at a time) do it in the page, so that the app has to be open.
 
 A route that changes something and has nothing to give back answers `204`, or `{"ok": true}` for the routes from [Overview](#overview) on.
 
@@ -22,6 +22,8 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `DELETE /v1/mail/mailboxes/{id}` | | Forgets the mailbox here, with its planned mail, rules and snoozes. On the server nothing changes. |
 | `POST /v1/mail/mailboxes/{id}/reconnect` | | `Mailbox` |
 | `PUT /v1/mail/mailboxes/{id}/unread` | `{unread}` | Only for a web mailbox: the count that its page shows |
+| `PUT /v1/mail/mailboxes/{id}/recent` | `{tab, complete, messages: [{key, from, subject, snippet, date, unread}]}` | Only for a web mailbox: the start of the inbox as its page shows it, newest first, at most 200. `tab` is `focused` or `other` when Outlook splits the inbox. `complete` says that there is no more, so what is missing is gone. |
+| `DELETE /v1/mail/mailboxes/{id}/recent` | | Forgets that, for when somebody signs out |
 | `GET /v1/mail/mailboxes/{id}/folders` | | A list of `{id, mailbox_id, name, role?, unread, total}` |
 | `GET /v1/mail/guess` | `email` | The provider and servers for an address |
 
@@ -197,6 +199,34 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 `GET /v1/mail/messages/{id}/conversation` gives all messages of the conversation, oldest first, over the inbox, sent mail, archive and other folders. They are messages without text, with `role` (of the folder) and `mine`. With `server=1` it first gets missing parts from the server; that can take a few seconds.
 
+## Invitations
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/mail/messages/{id}/invite` | | `Invite`. It changes nothing and asks nobody. `404` when there is no calendar file in the message, `400` when it cannot be read. |
+| `POST /v1/mail/messages/{id}/invite` | `{answer, lang?, again?}` | `Invite`. Sends the answer `yes`, `maybe` or `no` to the organiser. |
+
+```json
+{
+  "message_id": "e1", "mailbox_id": "m1", "part": "2", "kind": "invitation",
+  "title": "Planning", "place": "Room 3", "start": 1798534800000, "end": 1798540200000,
+  "repeats": {"every": "week", "interval": 1, "days": ["TU"], "until": "2027-03-30"},
+  "organizer": {"name": "Noor", "email": "noor@example.com"}, "guests": 4,
+  "link": "https://meet.example.com/x", "host": "meet.example.com",
+  "can_answer": true, "from": "me@example.com",
+  "answer": {"said": "yes", "at": 1798000000000, "state": "sent"}
+}
+```
+
+- Everything in it was written by the sender. The file is at most 512 kB.
+- `kind` is `invitation`, `change`, `cancelled`, `answer` or `proposal` (of a guest: see `who` and `said`), or `event` when nobody asks anything.
+- An event of whole days has `day` and `last_day` (`"2026-12-24"`, both included) in place of `start` and `end`. `floating` is a time without a time zone; `unknown_zone` is the name of a zone that Atrium does not know. Both are read as the time of this computer.
+- `repeats.every` is `day`, `week`, `month`, `year` or `other`. For a month, `nth` with `days` is "the first Tuesday" (-1 is the last), `month_day` a day. `except` counts the times that are left out. `one_of_series` says that it is about one time of an event that repeats.
+- `link` is always https, and `host` what it really opens.
+- `warning` is there when the organiser is not the sender of the mail. `why_not` says why an answer is not possible.
+- An answer is a mail with an iTIP `REPLY` (RFC 5546, 6047), with the own guest only. Only call the `POST` when the person asks for it. The same answer to the same version goes out once; asking again gives the `Invite` and sends nothing. `lang` (`nl` or `en`) is for the words in that mail.
+- `answer.state` is `sending`, `sent` or `unsure`: the connection or the program stopped while it was being sent, and the `POST` said `409 maybe_sent`. It is never sent again by itself; `again: true` does it, for a person who looked in the sent mail. `older` says that the event changed after the answer.
+
 ## People and files
 
 | Route | Query | Answer |
@@ -244,9 +274,9 @@ An agent uses the same functions under `/v1/agent/mail`, with its own key; see [
 | Level | Routes |
 | --- | --- |
 | Any, also off | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}`, `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`) |
-| `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
+| `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
 | `ask` | `POST /change` (`{ids, change, folder_id?}`), `/drafts`, `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `PUT /mailboxes/{id}/signature`; `DELETE /outbox/{id}` (always keeps it with the drafts) |
-| `ask`, with a question | `POST /send`, `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now). At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks. |
+| `ask`, with a question | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now). At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks. |
 | `ask`, always with a question | `POST /rules`, `DELETE /rules/{id}`, `POST /messages/{id}/unsubscribe` |
 
 A question is an `agent.request`. The person answers with `POST /v1/agent-requests/{id}`, and `accepted` makes the core do exactly what it stored:
@@ -257,6 +287,7 @@ A question is an `agent.request`. The person answers with `POST /v1/agent-reques
 | `mail_rule` | `rule` (with an `id`: a change) and `rule_hits`, how much mail in the inbox it would hit now |
 | `mail_rule_remove` | `rule` |
 | `mail_unsubscribe` | `unsubscribe`: a `Leaving`. Only the `way` that was shown is used. When the way is `web` there is no question: the agent gets the `url` for the person. |
+| `mail_invite` | `invite` and `answer`. It goes to `invite.organizer`. |
 | `mail_add`, `mail_remove` | `mailboxes` or `mailbox_id` |
 
 An agent cannot attach files. Ids of web mailboxes look like `web:<mailbox>:<key>` and work in the list, reading, and `change`; not in the functions from [Overview](#overview) on.

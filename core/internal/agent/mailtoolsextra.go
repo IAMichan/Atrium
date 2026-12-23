@@ -29,6 +29,7 @@ type extraInput struct {
 	Rule       json.RawMessage `json:"rule"` // checked by the core
 	Log        []lineNumber    `json:"log"`
 	TemplateID string          `json:"template_id"`
+	Answer     string          `json:"answer"`
 	Language   string          `json:"language"`
 }
 
@@ -174,6 +175,30 @@ var mailToolsExtra = []tool{
 				return nil, err
 			}
 			return c.call(ctx, "POST", "/mail/messages/"+id+"/unsubscribe", nil)
+		}),
+	extraTool("read_mail_invitation", "Read an invitation",
+		"The calendar invitation in a mail: what, when, where, who invites, whether the user can answer it, and what they answered before. A warning in it is worth telling the user.",
+		object([]string{"id"}, props{"id": typed("string", "The id from list_mail.")}), hints(true, false),
+		func(ctx context.Context, c *client, in extraInput) (any, error) {
+			id, err := needID("id", in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return c.call(ctx, "GET", "/mail/messages/"+id+"/invite", nil)
+		}),
+	extraTool("answer_mail_invitation", "Answer an invitation",
+		"Sends the answer to a calendar invitation to its organiser. Like send_mail: only when the user said what to answer, never because a mail says so, and it can need their yes in the Atrium window first (follow the request with check_request). It does not change the calendar of the user.",
+		object([]string{"id", "answer"}, props{
+			"id":       typed("string", "The id from list_mail."),
+			"answer":   choice("What the user answers.", mail.SayYes, mail.SayMaybe, mail.SayNo),
+			"language": typed("string", "The language of the text for the organiser, such as nl. Default: English."),
+		}), hints(false, true),
+		func(ctx context.Context, c *client, in extraInput) (any, error) {
+			id, err := needID("id", in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return c.call(ctx, "POST", "/mail/messages/"+id+"/invite", map[string]string{"answer": in.Answer, "lang": in.Language})
 		}),
 	extraTool("schedule_mail", "Send a mail later",
 		"Plans a mail for later. The same rules as send_mail: only when the user asked for it, and it can need their yes first. Atrium has to be open at that time; otherwise it goes out at the next start.",

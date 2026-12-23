@@ -77,6 +77,13 @@ export const appearanceEntries: SettingEntry[] = [
     words: 'pattern dots lines wallpaper',
   },
   { id: 'avatars', section: 'appearance', title: 'Pictures in chats', words: 'avatars photos' },
+  { id: 'big-emoji', section: 'appearance', title: 'Large emoji', words: 'jumbo only emoji' },
+  {
+    id: 'link-previews',
+    section: 'appearance',
+    title: 'Previews of links',
+    words: 'card url website picture',
+  },
   { id: 'corners', section: 'appearance', title: 'Corners', words: 'round square soft radius' },
   {
     id: 'font',
@@ -545,6 +552,8 @@ export function AppearanceSettings() {
   const bubbleWidth = usePref('bubbleWidth')
   const background = usePref('chatBackground')
   const avatars = usePref('showAvatars')
+  const bigEmoji = usePref('bigEmoji')
+  const linkPreviews = usePref('linkPreviews')
   const corners = usePref('corners')
   const font = usePref('font')
   const logos = usePref('logoSize')
@@ -674,6 +683,20 @@ export function AppearanceSettings() {
               hint="Next to messages from other people. The inbox always shows them."
               checked={avatars}
               onChange={set('showAvatars')}
+            />
+            <Switch
+              id="big-emoji"
+              title="Large emoji"
+              hint="A message with only emoji shows them big."
+              checked={bigEmoji}
+              onChange={set('bigEmoji')}
+            />
+            <Switch
+              id="link-previews"
+              title="Previews of links"
+              hint="A card with the title and picture under a message with a link."
+              checked={linkPreviews}
+              onChange={set('linkPreviews')}
             />
           </Group>
 

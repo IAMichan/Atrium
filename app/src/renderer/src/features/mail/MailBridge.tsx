@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { MailWebBox } from '@shared/ipc'
+import { getClient } from '@/api/session'
 import { flushMailDrafts } from '@/lib/mailDrafts'
 import { loadMailFiles } from '@/lib/mailFiles'
 import { useStore } from '@/store'
@@ -34,6 +35,17 @@ export function MailBridge(): null {
 
   useEffect(
     () => window.atrium?.onMailWebState?.((state) => useStore.getState().mailWebState(state)),
+    [],
+  )
+
+  useEffect(
+    () =>
+      window.atrium?.onMailWebRecent?.(({ id, ...recent }) => {
+        // An older core has no place for it, and then the page is the only place to see it.
+        getClient()
+          .mail.putRecent(id, recent)
+          .catch(() => undefined)
+      }),
     [],
   )
 

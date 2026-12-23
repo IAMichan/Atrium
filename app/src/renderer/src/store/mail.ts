@@ -23,6 +23,7 @@ import {
   sortBoxes,
   viewKey,
   viewQuery,
+  webMailOf,
   type MailFilter,
   type MailPlace,
   type MailView,
@@ -196,6 +197,29 @@ export function initialMail(): MailState {
 
 const NONE: readonly string[] = []
 
+/** What the core does with mail in web mailboxes in one go; each takes seconds in the page. */
+const MAX_WEB = 25
+/** The list of a page comes after its count, and says more. */
+const COUNT_MS = 30_000
+export const IN_PAGE = 'For mail in a web mailbox that only works in its own page'
+
+/** The parts in which the core gets a change. Web mailboxes are slow, so they go last. */
+function batches(ids: readonly string[]): string[][] {
+  const out: string[][] = []
+  const cut = (list: string[], size: number): void => {
+    for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
+  }
+  cut(
+    ids.filter((id) => !webMailOf(id)),
+    MAX_BULK,
+  )
+  cut(
+    ids.filter((id) => webMailOf(id)),
+    MAX_WEB,
+  )
+  return out
+}
+
 function groupBy<T>(list: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const out = new Map<string, T[]>()
   for (const item of list) {
@@ -241,6 +265,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   const jobs = new Set<string>()
   /** Web mailboxes whose page told a number since Atrium started. */
   const counted = new Set<string>()
+  /** Counts that are told if the mail itself does not come. */
+  const counting = new Map<string, ReturnType<typeof setTimeout>>()
   let settle: ReturnType<typeof setTimeout> | undefined
   let preload: ReturnType<typeof setTimeout> | undefined
   let more: ReturnType<typeof setTimeout> | undefined
@@ -265,7 +291,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         old.folder_id === m.folder_id &&
         old.returned_at === m.returned_at &&
         old.snoozed_until === m.snoozed_until &&
-        old.snippet === m.snippet
+        old.snippet === m.snippet &&
+        old.subject === m.subject &&
+        old.date === m.date
       )
         continue
       if (out === known) out = { ...known }
@@ -327,7 +355,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   /** Looks for a sign-in code in the newest mail, so that it can be copied from the list. */
   function findCodes(list: readonly MailMessage[]): void {
     const fresh = list.filter(
-      (m) => Date.now() - m.date < CODE_MS && !(m.id in mail().codes) && mayHaveCode(m),
+      (m) => !m.web && Date.now() - m.date < CODE_MS && !(m.id in mail().codes) && mayHaveCode(m),
     )
     for (const m of fresh.slice(0, 3)) void codeIn(m.id)
   }
@@ -445,7 +473,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
               preview ? first.subject || first.snippet || 'No subject' : 'New mail',
               `mail:${first.id}`,
             )
-      if (preview && mayHaveCode(first)) void codeIn(first.id).then(tell)
+      if (preview && !first.web && mayHaveCode(first)) void codeIn(first.id).then(tell)
       else tell('')
       return
     }
@@ -497,7 +525,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       cursorId: next,
       openId: wasOpen ? null : m.openId,
     }))
-    if (wasOpen && next && !start.composing) get().openMessageMail(next)
+    // Mail of a web mailbox opens in another place, and is read there: only after a click.
+    if (wasOpen && next && !webMailOf(next) && !start.composing) get().openMessageMail(next)
   }
 
   function outAgain(ids: ReadonlySet<string>, now = false): void {
@@ -626,7 +655,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       const { view, folders } = mail()
       if (view.mailbox && !boxes.some((b) => b.id === view.mailbox)) {
         show({ ...ALL_INBOXES, filter: 'all', search: '' })
-      } else if (!isWeb(view) && boxes.some((b) => b.kind === 'imap')) void read(view)
+      } else if (!isWeb(view) && boxes.length > 0) void read(view)
       for (const id of Object.keys(folders)) void get().loadMailFolders(id)
     },
 
@@ -652,6 +681,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
             notify: boolean
             messages: MailMessage[] | null
           }
+          clearTimeout(counting.get(data.mailbox_id))
           if (data.notify) notifyNew(data.mailbox_id, data.messages ?? [])
           break
         }
@@ -751,6 +781,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       const { view } = mail()
       if (isWeb(view)) return
       refresh(view)
+      if (!view.mailbox) window.atrium?.mailWebCheck?.()
       await read(view)
     },
 
@@ -828,6 +859,16 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     },
 
     openMessageMail(id) {
+      const web = webMailOf(id)
+      if (web) {
+        // First the message, so that a page that still has to load starts there.
+        window.atrium?.mailWebOpen?.(web.mailbox, web.key)
+        if (mail().composing) get().closeComposer()
+        get().openMail({ mailbox: web.mailbox, folder: null })
+        // The place can be the same as behind the page that was open.
+        patch({ page: null })
+        return
+      }
       const m = mail()
       if (m.composing) get().closeComposer()
       patch({ openId: id, cursorId: id, selected: NONE })
@@ -848,6 +889,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     closeMessageMail: () => patch({ openId: null }),
 
     loadMailBody(id, looking = false) {
+      if (webMailOf(id)) return Promise.resolve(null)
       const client = getClient().mail
       const have = mail().bodies[id]
       const running = have ? Promise.resolve(have) : opening.get(id)
@@ -896,7 +938,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (!id) return
       if (more && next > ids.length - 10) void get().loadMoreMail()
       // With a mail open the keys go from mail to mail; otherwise only the mark moves.
-      if (m.openId && !m.composing) {
+      if (m.openId && !m.composing && !webMailOf(id)) {
         if (id !== m.openId) get().openMessageMail(id)
       } else patch({ cursorId: id })
     },
@@ -925,8 +967,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       const keys = Object.keys(change) as (keyof typeof change)[]
       const ids = all.filter((id) => {
         const m = mail().messages[id]
-        return m && keys.some((k) => m[k] !== change[k])
+        return m && keys.some((k) => m[k] !== change[k]) && !(m.web && 'starred' in change)
       })
+      if ('starred' in change && all.some(webMailOf)) get().showToast(IN_PAGE, { tone: 'error' })
       if (ids.length === 0) return
       for (const id of ids) marking.set(id, { ...marking.get(id), ...change })
       patch((m) => {
@@ -938,9 +981,10 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         return { messages }
       })
       let problem: unknown = null
-      for (let i = 0; i < ids.length && !problem; i += MAX_BULK) {
+      for (const part of batches(ids)) {
+        if (problem) break
         await getClient()
-          .mail.mark(ids.slice(i, i + MAX_BULK), change)
+          .mail.mark(part, change)
           .catch((e: unknown) => (problem = e ?? new Error('')))
       }
       for (const id of ids) {
@@ -970,9 +1014,11 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         'folder' in to
           ? m.folder_id === to.folder.id
           : start.folders[m.mailbox_id]?.find((f) => f.id === m.folder_id)?.role === to.role
+      const inPage = !('role' in to) || (to.role !== 'archive' && to.role !== 'trash')
+      if (inPage && all.some(webMailOf)) get().showToast(IN_PAGE, { tone: 'error' })
       const list = all.flatMap((id) => {
         const m = start.messages[id]
-        return m && !inTarget(m) ? [m] : []
+        return m && !inTarget(m) && !(inPage && m.web) ? [m] : []
       })
       if (list.length === 0) return
       const ids = new Set(list.map((m) => m.id))
@@ -980,20 +1026,21 @@ export function createMailActions(set: SetState, get: Get): MailActions {
 
       const work = (async () => {
         const target = 'role' in to ? { role: to.role } : { folder_id: to.folder.id }
-        const every = [...ids]
-        for (let i = 0; i < every.length; i += MAX_BULK)
-          await getClient().mail.move(every.slice(i, i + MAX_BULK), target)
+        for (const part of batches([...ids])) await getClient().mail.move(part, target)
       })()
       const [one, many] = role ? DONE[role] : DONE.sent
-      get().showToast(list.length === 1 ? one : many(list.length), {
-        undo: () =>
-          void work
-            .then(() => moveBack(list, to))
-            .then(() => get().showToast('Put back'))
-            .catch((e: unknown) =>
-              get().showToast(reason(e, 'Could not put it back'), { tone: 'error' }),
-            ),
-      })
+      const undo = (): void =>
+        void work
+          .then(() => moveBack(list, to))
+          .then(() => get().showToast('Put back'))
+          .catch((e: unknown) =>
+            get().showToast(reason(e, 'Could not put it back'), { tone: 'error' }),
+          )
+      // Nothing here can find mail again that left the inbox of a page.
+      get().showToast(
+        list.length === 1 ? one : many(list.length),
+        list.some((m) => m.web) ? {} : { undo },
+      )
       try {
         await work
       } catch (error) {
@@ -1076,9 +1123,18 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (state.unread === box.unread) return
       const { unread } = state
       // The first number after signing in is all that was there, not news.
-      if (unread > box.unread && known && box.notify && mayNotify()) {
-        const fresh = unread - box.unread
-        notify(box.name, fresh === 1 ? '1 new mail' : `${fresh} new mails`, `mailbox:${box.id}`)
+      if (unread > box.unread && known && box.notify) {
+        const before = box.unread
+        clearTimeout(counting.get(box.id))
+        counting.set(
+          box.id,
+          setTimeout(() => {
+            const now = mail().boxes.find((b) => b.id === box.id)
+            const fresh = (now?.unread ?? 0) - before
+            if (!now?.notify || fresh <= 0 || !mayNotify()) return
+            notify(now.name, fresh === 1 ? '1 new mail' : `${fresh} new mails`, `mailbox:${now.id}`)
+          }, COUNT_MS),
+        )
       }
       putBox({ ...box, unread })
       getClient()

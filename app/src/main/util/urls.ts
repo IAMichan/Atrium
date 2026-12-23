@@ -61,15 +61,26 @@ export function parseAiBase(value: unknown): AiBase | { error: string } {
 
 const CORE_MEDIA_PATH = /^\/v1\/media\/[0-9a-f]{64}$/
 
-/** A media object of our own core: same origin and a content hash path, nothing else. */
-export function isCoreMediaUrl(value: unknown, coreBaseUrl: string): boolean {
+/** One file of one message: its id, and its place in the message such as "2" or "1.3". */
+const CORE_MAIL_FILE_PATH =
+  /^\/v1\/mail\/messages\/[A-Za-z0-9-]{1,100}\/files\/\d{1,4}(?:\.\d{1,4}){0,20}$/
+
+function isOnCore(value: unknown, coreBaseUrl: string, path: RegExp): boolean {
   if (typeof value !== 'string') return false
   const url = parse(value)
   const core = parse(coreBaseUrl)
   if (!url || !core || url.origin !== core.origin) return false
   if (url.username || url.password) return false
-  return CORE_MEDIA_PATH.test(url.pathname)
+  return path.test(url.pathname)
 }
+
+/** A media object of our own core: same origin and a content hash path, nothing else. */
+export const isCoreMediaUrl = (value: unknown, coreBaseUrl: string): boolean =>
+  isOnCore(value, coreBaseUrl, CORE_MEDIA_PATH)
+
+/** A file in a mail, from our own core and with the same rules. */
+export const isCoreMailFileUrl = (value: unknown, coreBaseUrl: string): boolean =>
+  isOnCore(value, coreBaseUrl, CORE_MAIL_FILE_PATH)
 
 /** The same media URL without the token query; the main process sends a header instead. */
 export function bareCoreMediaUrl(value: string): string {

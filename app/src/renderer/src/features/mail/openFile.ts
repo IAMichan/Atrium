@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
-import { downloadBlob } from '@/lib/files'
+import { bridgeError } from '@/lib/ai'
+import { downloadBlob, readerName } from '@/lib/files'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 
@@ -22,14 +23,25 @@ export async function saveMailFile(message: string, f: File): Promise<void> {
   }
 }
 
-/** Shows a picture; anything else is downloaded. */
-export function openMailFile(message: string, f: File): Promise<void> {
-  if (!PREVIEW.test(f.type)) return saveMailFile(message, f)
-  useStore.getState().openDialog({
-    type: 'mail-picture',
-    url: getClient().mail.fileUrl(message, f.part),
-    name: f.name || 'Picture',
-    save: () => void saveMailFile(message, f),
-  })
-  return Promise.resolve()
+/** Whether a click shows a file in Atrium. Otherwise it is downloaded. */
+export const canShow = (f: File): boolean =>
+  PREVIEW.test(f.type) || (!!window.atrium?.openFile && !!readerName(f.name, f.name, f.type))
+
+/** Shows a picture here and a document in the reader window; anything else is downloaded. */
+export async function openMailFile(message: string, f: File): Promise<void> {
+  const { openDialog, showToast } = useStore.getState()
+  const url = getClient().mail.fileUrl(message, f.part)
+  const save = (): void => void saveMailFile(message, f)
+  if (PREVIEW.test(f.type))
+    return openDialog({ type: 'mail-picture', url, name: f.name || 'Picture', save })
+  const name = readerName(f.name || 'file', f.name, f.type)
+  if (!name || !window.atrium?.openFile) return saveMailFile(message, f)
+  try {
+    await window.atrium.openFile({ url, name })
+  } catch (error) {
+    showToast(bridgeError(error, 'Could not open this file'), {
+      tone: 'error',
+      action: { label: 'Download', run: save },
+    })
+  }
 }

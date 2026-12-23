@@ -7,6 +7,7 @@ import (
 	"image"
 	pixel "image/color"
 	"image/png"
+	"path"
 	"strings"
 	"time"
 )
@@ -40,12 +41,12 @@ var (
 )
 
 func demoFiles(names ...string) []Attachment {
-	kinds := map[string]string{"png": "image/png", "pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+	kinds := map[string]string{"ics": "text/calendar", "png": "image/png", "pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 	out := []Attachment{}
 	for i, n := range names {
 		a := Attachment{Part: fmt.Sprint(i + 2), Name: n, Type: kinds[n[strings.LastIndexByte(n, '.')+1:]]}
 		a.Size = int64(len(demoFile(a)))
-		if a.Type != "image/png" {
+		if a.Type != "image/png" && a.Type != "text/calendar" {
 			a.Size += int64(40_000 + 17_000*len(n))
 		}
 		out = append(out, a)
@@ -55,8 +56,19 @@ func demoFiles(names ...string) []Attachment {
 
 // demoFile makes the content of a file: a picture with a gradient, or a line of text.
 func demoFile(a Attachment) []byte {
+	about := "This is a file of the Atrium demo: " + a.Name
+	switch path.Ext(a.Name) {
+	case ".ics":
+		return demoInvite(a.Name)
+	case ".pdf":
+		return demoPDF(about)
+	case ".docx":
+		return demoWord(about)
+	case ".xlsx":
+		return demoSheet([]string{"What", "Who"}, []string{"Big cooler", "Alex"}, []string{"Tent", "Sanne"}, []string{"Soup", "Grandma"})
+	}
 	if a.Type != "image/png" {
-		return []byte("This is a file of the Atrium demo: " + a.Name + "\n")
+		return []byte(about + "\n")
 	}
 	img := image.NewRGBA(image.Rect(0, 0, 640, 420))
 	seed := 0
@@ -79,6 +91,21 @@ func demoFile(a Attachment) []byte {
 	return out.Bytes()
 }
 
+// demoInvite is an invitation for next week, or the news that a meeting is off.
+func demoInvite(name string) []byte {
+	y, m, d := time.Now().Date()
+	at := func(days, hour, minute int) string {
+		return time.Date(y, m, d+days, hour, minute, 0, 0, time.Local).UTC().Format("20060102T150405Z")
+	}
+	lines := []string{"METHOD:REQUEST", "BEGIN:VEVENT", "UID:launch@halden.example", "SEQUENCE:0", "SUMMARY:Planning of the launch", "LOCATION:Studio Halden\\, second floor", "URL:https://meet.example.com/launch",
+		"DTSTART:" + at(6, 10, 0), "DTEND:" + at(6, 11, 30), "RRULE:FREQ=WEEKLY;COUNT=6", "ORGANIZER;CN=Jonas Peters:mailto:jonas@example.com",
+		"ATTENDEE;CN=Alex Morgan;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:alex@studio.example", "ATTENDEE;CN=Noor Visser:mailto:noor@example.com"}
+	if name == "cancelled.ics" {
+		lines = []string{"METHOD:CANCEL", "BEGIN:VEVENT", "UID:photos@halden.example", "SEQUENCE:1", "STATUS:CANCELLED", "SUMMARY:Photo day", "DTSTART;VALUE=DATE:" + time.Date(y, m, d+3, 0, 0, 0, 0, time.UTC).Format("20060102"), "ORGANIZER;CN=Noor Visser:mailto:noor@example.com"}
+	}
+	return []byte("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + strings.Join(lines, "\r\n") + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+}
+
 func demoLetter(title, text string) string {
 	return `<div style="font-family:sans-serif;max-width:560px"><h2>` + title + `</h2><p>` + text + `</p><p><a href="https://example.com/read">Read more</a></p>` + demoTracker + `</div>`
 }
@@ -97,6 +124,8 @@ func (s *Service) seedMore(ctx context.Context) error {
 		{demoWork, RoleSent, 9 * demoDay, Message{Subject: "Question about the invoice of November", To: []Address{{"Bram Dekker", "bram@dekker.example"}}, Text: "Hi Bram,\n\nInvoice 2026-097 is still open. Can you have a look?\n\nAlex"}, "open-1", ""},
 		{demoWork, RoleSent, 28 * time.Hour, Message{Subject: "Date for the workshop", To: []Address{demoJonas, {"Ravi Patel", "ravi@example.com"}}, Text: "Hi both,\n\nDoes the 21st work for you?\n\nAlex"}, "open-2", ""},
 		{demoWork, RoleArchive, 20 * time.Hour, Message{Subject: "Receipt of your train ticket", From: Address{"Nordic Rail", "tickets@nordicrail.example"}, Text: "Thank you for travelling with us. Your receipt is attached.", Attachments: demoFiles("receipt-1183.pdf")}, "receipt", ""},
+		{demoWork, RoleInbox, 55 * time.Minute, Message{Subject: "Invitation: Planning of the launch", From: demoJonas, Text: "Hi Alex,\n\nShall we plan the launch together, every week from next week on?\n\nJonas", Attachments: demoFiles("invite.ics")}, "invite", ""},
+		{demoWork, RoleInbox, 27 * time.Hour, Message{Subject: "Cancelled: Photo day", From: demoNoor, Text: "Hi Alex,\n\nThe light will be bad that day. I will find another one.\n\nNoor", Attachments: demoFiles("cancelled.ics")}, "cancelled", ""},
 		{demoHome, RoleInbox, 150 * time.Minute, Message{Subject: "Lake house weekend", From: demoSanne, Unread: true, Text: "Hey!\n\nThe list and the route for the weekend. Can you bring the big cooler?\n\nSanne", Attachments: demoFiles("route.pdf", "packing-list.xlsx", "lake.png")}, "lake", ""},
 		{demoHome, RoleSent, 3 * demoDay, Message{Subject: "Lake house", To: []Address{demoSanne}, Text: "Hi Sanne,\n\nShall I book the train for Friday?\n\nAlex"}, "lake-0", ""},
 	}

@@ -14,7 +14,10 @@ import { isMac } from '@/lib/keys'
 import { useStore } from '@/store'
 import { Group, Problem, hasBridge } from './kit'
 
-const GROUPS = ['Move around', 'Write', 'Tidy up', 'App'] as const
+const GROUPS = ['On a message', 'Write', 'Move around', 'Tidy up', 'App'] as const
+const GROUP_HINTS: Partial<Record<(typeof GROUPS)[number], string>> = {
+  'On a message': 'For the message you point at, or walked to with the arrow keys.',
+}
 const FORBIDDEN = new Set(['enter', 'tab', 'escape', 'backspace', 'delete'])
 
 /** Catches the next key combination, before anything else in the app sees it. */
@@ -83,7 +86,7 @@ export function ShortcutSettings() {
     <>
       <GlobalHotkey />
       {GROUPS.map((group) => (
-        <Group key={group} title={group}>
+        <Group key={group} title={group} hint={GROUP_HINTS[group]}>
           {HOTKEYS.filter((h) => h.group === group).map((h) => {
             const keys = keysOf(h.id, custom)
             const changed = h.id in custom

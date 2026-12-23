@@ -39,6 +39,7 @@ export const useStore = create<AppState>()((set, get) => {
     selected: [],
     dropped: null,
     panelOpen: prefs.panelOpen,
+    inboxHidden: false,
     paletteOpen: false,
     dialog: null,
     side: null,

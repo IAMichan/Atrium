@@ -21,6 +21,7 @@ import type {
 import type { MailRule, MailTemplate, NewMailRule } from '@/api/mail'
 import type { InboxTab } from '@/lib/merge'
 import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
+import type { MailShare } from '@/lib/share'
 import type { MailActions, MailState } from './mail'
 import type { DataState } from './reducers'
 
@@ -34,6 +35,7 @@ export type SettingsSection =
   | 'privacy'
   | 'notifications'
   | 'writing'
+  | 'actions'
   | 'labels'
   | 'shortcuts'
   | 'extras'
@@ -93,6 +95,7 @@ export type DialogState =
   | { type: 'add-member'; chatId: string }
   | { type: 'bookmarks' }
   | { type: 'reminders' }
+  | { type: 'shortcuts' }
   | { type: 'spaces'; accountId: string }
   | { type: 'summary'; key: string }
   /** With `ask` it is an AI agent that wants this mailbox. */
@@ -108,6 +111,7 @@ export type DialogState =
     }
   | { type: 'mail-rule'; rule: MailRule | NewMailRule }
   | { type: 'mail-template'; start: Partial<MailTemplate> }
+  | { type: 'mail-share'; share: MailShare }
   | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {
       type: 'confirm'
@@ -150,9 +154,14 @@ export interface UiState {
   cursorKey: string | null
   /** Chats picked in the inbox to change together. */
   selected: readonly string[]
-  /** Files dropped on a chat in the inbox, until its message field takes them. */
-  dropped: { key: string; files: File[] } | null
+  /**
+   * Files dropped on a chat in the inbox, until its message field takes them. `chatId` is the one
+   * to write in when a conversation has several.
+   */
+  dropped: { key: string; files: File[]; chatId?: string } | null
   panelOpen: boolean
+  /** The open chat has the room of the inbox too, until the inbox is shown again. */
+  inboxHidden: boolean
   paletteOpen: boolean
   dialog: DialogState | null
   side: SidePanel | null
@@ -215,6 +224,9 @@ export interface Actions {
   setEditing(message: Message | null): void
   showToast(text: string, options?: Partial<Pick<Toast, 'tone' | 'undo' | 'action'>>): void
   dismissToast(): void
+  /** Takes back the last thing that offered Undo, also when its message is gone. */
+  undoLast(): void
+  setInboxHidden(hidden: boolean): void
   setCursor(key: string | null): void
   moveCursor(delta: 1 | -1): void
   openCursor(): void
@@ -222,7 +234,7 @@ export interface Actions {
   select(key: string, range?: boolean): void
   clearSelection(): void
   /** Opens a chat with these files in its message field. Nothing is sent. */
-  dropFiles(key: string, files: File[]): void
+  dropFiles(key: string, files: File[], chatId?: string): void
   goBack(): void
   goForward(): void
   openNextUnread(): void

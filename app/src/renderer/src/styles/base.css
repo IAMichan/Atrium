@@ -25,8 +25,8 @@ body {
 
 /* The standard scrollbar properties bring back the arrow buttons on Windows. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar);
+  height: var(--scrollbar);
 }
 
 ::-webkit-scrollbar-thumb {

@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import type { AgentRequest } from '@/api/types'
-import type { MailRule } from '@/api/mail'
+import type { MailAnswer, MailInvite, MailRule } from '@/api/mail'
 import { td } from '@/lib/i18n'
+import { ANSWERS, answerLabel, repeatText, whenText } from '@/lib/invite'
 import { formatAddress, personName } from '@/lib/mail'
 import { thenLines, whenLines } from '@/lib/mailRules'
 import { useStore } from '@/store'
@@ -26,6 +27,7 @@ export function mailQuestionTitle(request: AgentRequest): string {
     return request.unsubscribe
       ? `Unsubscribe from ${personName(request.unsubscribe.from)}?`
       : 'Unsubscribe from a newsletter?'
+  if (request.action === 'mail_invite') return 'Answer this invitation?'
   if (request.action === 'mail_remove') return 'Remove a mailbox?'
   if (request.action !== 'mail_add') return 'Your AI agent asks something new'
   return count > 1 ? `Add ${count} mailboxes?` : 'Add a mailbox?'
@@ -44,6 +46,8 @@ function isComplete(r: AgentRequest): boolean {
       return !!r.rule
     case 'mail_unsubscribe':
       return !!r.unsubscribe
+    case 'mail_invite':
+      return !!r.invite?.organizer && ANSWERS.some((a) => a.said === r.answer)
     default:
       return false
   }
@@ -55,6 +59,7 @@ const YES: Record<string, string> = {
   mail_rule: 'Make rule',
   mail_rule_remove: 'Remove rule',
   mail_unsubscribe: 'Unsubscribe',
+  mail_invite: 'Send answer',
 }
 const DONE: Record<string, string> = {
   mail_add: 'Added',
@@ -62,6 +67,7 @@ const DONE: Record<string, string> = {
   mail_rule: 'Rule saved',
   mail_rule_remove: 'Rule removed',
   mail_unsubscribe: 'Unsubscribed',
+  mail_invite: 'Your answer was sent',
 }
 
 /** What an AI agent wants with mail. Everything but adding a mailbox has the focus on "No". */
@@ -106,6 +112,8 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
     text = 'Your AI agent asks to remove this rule. New mail is left alone from then on.'
   else if (request.action === 'mail_unsubscribe')
     text = `Your AI agent asks for this. ${request.unsubscribe ? leavingText(request.unsubscribe) : ''}`
+  else if (request.action === 'mail_invite')
+    text = 'Your AI agent asks to send this answer. It is a mail to the organiser of the event.'
   else if (send)
     text = `Your AI agent wrote this and wants to send it from ${box ? `${box.name} (${box.email})` : 'your mailbox'}. Read it first: after sending it cannot be taken back.`
   else if (add)
@@ -242,6 +250,8 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
             </>
           )}
         </dl>
+      ) : request.invite && request.answer ? (
+        <InviteShown invite={request.invite} answer={request.answer} />
       ) : add && wanted.length > 0 ? (
         <ul className="mail-ask-list">
           {wanted.map((m) => (
@@ -250,6 +260,32 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
         </ul>
       ) : null}
     </Modal>
+  )
+}
+
+function InviteShown({ invite: i, answer }: { invite: MailInvite; answer: MailAnswer }) {
+  return (
+    <dl className="mail-people mail-ask-facts">
+      <dt>Answer</dt>
+      <dd>{answerLabel(answer)}</dd>
+      <dt>Event</dt>
+      <dd dir="auto">{i.title || 'Without a title'}</dd>
+      <dt>When</dt>
+      <dd>
+        <div>{whenText(i)}</div>
+        {i.repeats && <div>{repeatText(i.repeats)}</div>}
+      </dd>
+      <dt>To</dt>
+      <dd>{i.organizer ? formatAddress(i.organizer) : ''}</dd>
+      <dt>From</dt>
+      <dd>{i.from}</dd>
+      {i.warning && (
+        <>
+          <dt>Note</dt>
+          <dd>{td(i.warning)}</dd>
+        </>
+      )}
+    </dl>
   )
 }
 

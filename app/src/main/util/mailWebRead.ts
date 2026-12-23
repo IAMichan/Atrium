@@ -6,6 +6,7 @@
  * there is always another way to tell when none of them fits.
  */
 import type { MailWebBox, MailWebJob, MailWebState } from '../../shared/ipc'
+import { parseMailDate } from './mailWebDate'
 import { onProvider } from './mailWebUrls'
 
 export interface FolderFact {
@@ -24,6 +25,10 @@ export interface PageFacts {
   asksSignIn: boolean
   /** The mail itself is there: folders or messages. */
   app: boolean
+  lang: string
+  /** There is something in the search field, so the list is no folder. */
+  searching: boolean
+  tabs: { name: string; selected: boolean }[]
   /** Someone is writing a mail. */
   composing: boolean
   folders: FolderFact[]
@@ -55,6 +60,8 @@ export interface MailRow {
   subject: string
   snippet: string
   date_text: string
+  /** 0 when nothing could be made of the text. */
+  date: number
   unread: boolean
 }
 
@@ -167,6 +174,46 @@ function inboxOf(folders: FolderFact[], url: string): FolderFact | undefined {
   )
 }
 
+const FOCUSED =
+  /^(focused|prioriteit|met prioriteit|relevant|prioritaires?|prioritarios?|evidenza|posta in evidenza|destaques?|fokus(erad|erede|eret)?)$/i
+const OTHER =
+  /^(other|overige?|andere|sonstige|autres?|otros|altr[oai]|altra posta|outr[oa]s?|andet|övrigt|annet)$/i
+
+export type InboxTab = 'focused' | 'other' | ''
+
+/** Outlook can split the inbox in two. Each part is a list of its own; null when there is one list. */
+export function inboxTabs(
+  facts: PageFacts,
+): { focused: string; other: string; selected: InboxTab } | null {
+  const bare = (name: string): string => tidy(name.replace(/[\d.,()+]+/g, ' '))
+  const focused = facts.tabs.find((tab) => FOCUSED.test(bare(tab.name)))
+  const other = facts.tabs.find((tab) => OTHER.test(bare(tab.name)))
+  if (!focused || !other) return null
+  const selected = other.selected ? 'other' : focused.selected ? 'focused' : ''
+  return { focused: focused.name, other: other.name, selected }
+}
+
+/** The tabs that are selected, without counts. The same names give the same `all`. */
+export function tabsOf(facts: PageFacts): { all: string; selected: string } {
+  const names = (tabs: PageFacts['tabs']): string =>
+    JSON.stringify(tabs.map((tab) => tidy(tab.name.replace(/[\d.,()+]+/g, ' '))))
+  return { all: names(facts.tabs), selected: names(facts.tabs.filter((tab) => tab.selected)) }
+}
+
+/** Whether the list in the page is the inbox, and not another folder or what a search found. */
+export function showsInbox(box: Pick<MailWebBox, 'provider'>, facts: PageFacts): boolean {
+  if (facts.searching) return false
+  if (box.provider === 'gmail-web') {
+    // Promotions and the like are tabs of the inbox. The first is what Gmail itself calls new mail.
+    const at = facts.tabs.findIndex((tab) => tab.selected)
+    return at <= 0 && /^(#inbox)?$/.test(hashOf(facts.url))
+  }
+  const inbox = inboxOf(facts.folders, facts.url)
+  return !!inbox && facts.folders.some((f) => f.selected) && inbox.selected
+}
+
+const hashOf = (url: string): string => (url.includes('#') ? url.slice(url.indexOf('#')) : '')
+
 export function unreadIn(facts: PageFacts): number | null {
   const inbox = inboxOf(facts.folders, facts.url)
   if (inbox) return countIn(inbox)
@@ -195,7 +242,7 @@ const isDate = (leaf: Leaf): boolean =>
   (leaf.text.length <= 24 && (TIME.test(leaf.text) || DAY.test(leaf.text)) && !/@/.test(leaf.text))
 
 /** A row in the order sender, subject, date and first words, wherever the date is. */
-export function parseRow(raw: RawRow): MailRow {
+export function parseRow(raw: RawRow, lang = '', now = Date.now()): MailRow {
   // Only a title with a time is sure to be the date; a subject can look like one.
   const date =
     raw.leaves.find((l) => TIME.test(l.title)) ?? raw.leaves.slice(1).find((l) => isDate(l))
@@ -213,12 +260,14 @@ export function parseRow(raw: RawRow): MailRow {
     const states = at > 0 ? raw.label.slice(0, at) : raw.label.slice(0, 24)
     unread = new RegExp(`(^|\\s)(${UNREAD})(\\s|,|$)`, 'i').test(states) || !!subject?.bold
   }
+  const dateText = tidy(raw.date ?? (date ? date.title || date.text : ''))
   return {
     key: raw.key,
     from: tidy(raw.from ?? shownFrom),
     subject: tidy(raw.subject ?? subject?.text ?? ''),
     snippet: tidy(raw.snippet ?? rest.map((leaf) => leaf.text).join(' ')).slice(0, 500),
-    date_text: tidy(raw.date ?? (date ? date.title || date.text : '')),
+    date_text: dateText,
+    date: parseMailDate(dateText, lang, now),
     unread,
   }
 }

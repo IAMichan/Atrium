@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { later } from '@/lib/later'
+import { usePhone } from '@/hooks/useNarrow'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { Conversation } from './Conversation'
@@ -37,6 +38,9 @@ export function Shell() {
   // In the browser, networks can be connected on an always-on Atrium only.
   const elsewhere = useStore((s) => isWebVersion && !s.health?.always_on)
   const finding = useStore((s) => s.side?.type === 'find')
+  const phone = usePhone()
+  // On a phone the list waits behind the chat, so there is nothing to hide.
+  const wide = useStore((s) => s.inboxHidden && s.activeKey !== null) && !phone
   const chatOpen = useStore((s) => s.view === 'inbox' && !!s.activeKey)
   const firstRun = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
   const classes = [
@@ -71,7 +75,7 @@ export function Shell() {
           <StatsPage />
         ) : (
           <>
-            <Inbox />
+            {!wide && <Inbox />}
             <Conversation />
           </>
         )}

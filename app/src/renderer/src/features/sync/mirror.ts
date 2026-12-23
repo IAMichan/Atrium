@@ -49,6 +49,10 @@ function plausible(name: string, value: unknown): boolean {
     if (value.length > 2000) return false
     if (name === 'accent') return /^(#[0-9a-fA-F]{6}|[a-z][a-z0-9-]{0,30})$/.test(value)
   }
+  // The other lists have keys of their own. What is in these is checked again where it is used.
+  if (Array.isArray(value)) {
+    return value.length <= 20 && value.every((v) => typeof v === 'string' && v.length <= 40)
+  }
   if (name === 'hotkeys') {
     return (
       typeof value === 'object' &&

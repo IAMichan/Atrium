@@ -33,9 +33,8 @@
   --r-lg: 8px;
 }
 
-:root[data-variant='zinc'] ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+:root[data-variant='zinc'] {
+  --scrollbar: 6px;
 }
 
 :root[data-variant='zinc'] ::-webkit-scrollbar-thumb,
@@ -234,10 +233,6 @@
 
 :root[data-variant='zinc'] .row-preview.typing {
   color: var(--link);
-}
-
-:root[data-variant='zinc'] .row-more {
-  background: var(--rail-active);
 }
 
 :root[data-variant='zinc'] .count:not(.quiet) {

@@ -25,6 +25,12 @@ export interface MailView extends MailPlace {
   search: string
 }
 
+/** Mail in a web mailbox: its text and most of what can be done with it are in the page. */
+export function webMailOf(id: string): { mailbox: string; key: string } | null {
+  const [, mailbox, key] = /^web:([^:]+):([^]+)$/.exec(id) ?? []
+  return mailbox && key ? { mailbox, key } : null
+}
+
 export const viewKey = (v: MailView): string =>
   [v.mailbox ?? '', v.folder ?? '', v.filter, v.search.trim()].join('\n')
 

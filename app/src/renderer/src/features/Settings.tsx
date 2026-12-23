@@ -12,6 +12,7 @@ import { HOTKEYS, comboOf, showCombo } from '@/lib/hotkeys'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
 import { AboutSettings } from './settings-parts/About'
+import { ActionSettings } from './settings-parts/Actions'
 import { AccountsSettings } from './settings-parts/Accounts'
 import { appearanceEntries } from './customize/AppearanceSettings'
 import { AppearanceSettings } from './settings-parts/Appearance'
@@ -38,6 +39,7 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   privacy: () => <PrivacySettings />,
   notifications: () => <NotificationSettings />,
   writing: () => <WritingSettings />,
+  actions: () => <ActionSettings />,
   labels: () => <LabelSettings />,
   shortcuts: () => <ShortcutSettings />,
   extras: () => <ExtrasSettings />,
@@ -47,7 +49,7 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
 
 const MENU: { title: string; sections: SettingsSection[] }[] = [
   { title: 'Connections', sections: ['accounts', 'sync'] },
-  { title: 'Chats', sections: ['notifications', 'privacy', 'writing', 'labels'] },
+  { title: 'Chats', sections: ['notifications', 'privacy', 'writing', 'actions', 'labels'] },
   { title: 'App', sections: ['appearance', 'shortcuts', 'extras', 'system', 'about'] },
 ]
 
@@ -158,7 +160,98 @@ const INDEX: SettingEntry[] = [
     title: 'Pause notifications',
     words: 'pause quiet silence mute focus',
   },
+  {
+    id: 'enter-sends',
+    section: 'writing',
+    title: 'Send with Enter or Ctrl and Enter',
+    words: 'new line return key cmd',
+  },
+  {
+    id: 'format-bar',
+    section: 'writing',
+    title: 'Formatting buttons',
+    words: 'bold italic strikethrough code toolbar selection',
+  },
+  { id: 'spellcheck', section: 'writing', title: 'Check spelling', words: 'spell typo red line' },
+  {
+    id: 'smileys',
+    section: 'writing',
+    title: 'Turn smileys into emoji',
+    words: 'emoticon convert automatic',
+  },
   { id: 'undo-send', section: 'writing', title: 'Undo send', words: 'take back delay' },
+  {
+    id: 'quick-reactions',
+    section: 'actions',
+    title: 'Your reactions',
+    words: 'emoji favourite like heart thumb quick',
+  },
+  {
+    id: 'reaction-click',
+    section: 'actions',
+    title: 'Click on a reaction',
+    words: 'emoji who toggle',
+  },
+  {
+    id: 'hover-emoji',
+    section: 'actions',
+    title: 'Reactions when you point at a message',
+    words: 'hover emoji toolbar',
+  },
+  {
+    id: 'hover-buttons',
+    section: 'actions',
+    title: 'Buttons when you point at a message',
+    words: 'hover toolbar reply forward copy bookmark',
+  },
+  {
+    id: 'double-click',
+    section: 'actions',
+    title: 'Double click beside a message',
+    words: 'reply mouse gesture',
+  },
+  {
+    id: 'double-click-text',
+    section: 'actions',
+    title: 'Double click on the text of a message',
+    words: 'like mouse gesture word',
+  },
+  {
+    id: 'middle-click',
+    section: 'actions',
+    title: 'Middle mouse button on a message',
+    words: 'wheel click gesture',
+  },
+  {
+    id: 'swipe-reply',
+    section: 'actions',
+    title: 'Swipe to answer',
+    words: 'trackpad reply gesture two fingers',
+  },
+  {
+    id: 'row-actions',
+    section: 'actions',
+    title: 'Buttons when you point at a chat',
+    words: 'hover inbox archive read pin mute',
+  },
+  {
+    id: 'row-double-click',
+    section: 'actions',
+    title: 'Double click on a chat',
+    words: 'inbox mouse window gesture',
+  },
+  {
+    id: 'row-middle-click',
+    section: 'actions',
+    title: 'Middle mouse button on a chat',
+    words: 'inbox wheel gesture',
+  },
+  {
+    id: 'row-swipe-left',
+    section: 'actions',
+    title: 'Swipe a chat to the left or right',
+    words: 'inbox trackpad archive gesture',
+  },
   {
     id: 'snippets',
     section: 'writing',

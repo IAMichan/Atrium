@@ -213,21 +213,6 @@
     padding: 6px 14px;
   }
 
-  /* Above the message and inside the window, whatever its width. */
-  .msg .msg-actions {
-    top: -32px;
-  }
-
-  .msg.them .msg-actions {
-    right: auto;
-    left: 0;
-  }
-
-  .msg.me .msg-actions {
-    right: 0;
-    left: auto;
-  }
-
   /* ---- Panels fill the window ---- */
   .sheet-scrim {
     display: none;
@@ -534,13 +519,14 @@
     opacity: 1;
   }
 
-  /* The menu of a chat is under a long press. */
-  .row-wrap .row-more {
+  /* The buttons of a chat are in its menu, under a long press. */
+  .row-wrap .row-tools {
     display: none;
   }
 
   /* Inherit, not visible: behind an open chat the whole list is hidden. */
-  .row-wrap .row-time {
+  .row-wrap .row-time,
+  .row-wrap:hover .row-time {
     visibility: inherit;
   }
 
@@ -612,8 +598,8 @@
     height: 36px;
   }
 
-  .msg .msg-actions {
-    top: -42px;
+  .msg-actions {
+    --size: calc(var(--n, 4) * 38px + 4px);
   }
 
   /* The menu that a long press opens has the same in it. */

@@ -63,6 +63,21 @@ CREATE TABLE IF NOT EXISTS outbox_files (
 	data BLOB NOT NULL,
 	PRIMARY KEY (outbox_id, n)
 );
+CREATE TABLE IF NOT EXISTS web_messages (
+	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+	key TEXT NOT NULL,
+	tab TEXT NOT NULL,
+	from_name TEXT NOT NULL,
+	from_email TEXT NOT NULL,
+	subject TEXT NOT NULL,
+	snippet TEXT NOT NULL,
+	date INTEGER NOT NULL,
+	unread INTEGER NOT NULL,
+	checked INTEGER NOT NULL,
+	found TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (mailbox_id, key)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS web_messages_date ON web_messages (date DESC);
 CREATE TABLE IF NOT EXISTS sent_copies (
 	id TEXT PRIMARY KEY,
 	mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,

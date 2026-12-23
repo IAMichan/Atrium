@@ -4,11 +4,13 @@ import {
   COMMANDS,
   bodyHas,
   countIn,
+  inboxTabs,
   notAsAsked,
   parseRow,
   readFacts,
   saysSaved,
   saysSent,
+  showsInbox,
   unreadIn,
   type ComposeFacts,
   type FolderFact,
@@ -25,6 +27,7 @@ const folder = (more: Partial<FolderFact>): FolderFact => ({
 })
 const facts = (more: Partial<PageFacts>): PageFacts => ({
   ...{ url: box.url, title: 'Mail', asksSignIn: false, app: true, composing: false, folders: [] },
+  ...{ lang: 'en', searching: false, tabs: [] },
   ...more,
 })
 
@@ -66,6 +69,44 @@ describe('readFacts', () => {
   })
 })
 
+describe('the inbox', () => {
+  const tab = (name: string, selected = false) => ({ name, selected })
+  it('knows the two parts that Outlook makes of it, and no other tabs', () => {
+    const tabs = [tab('Prioriteit 3', true), tab('Overige')]
+    expect(inboxTabs(facts({ tabs }))).toEqual({
+      ...{ focused: 'Prioriteit 3', other: 'Overige', selected: 'focused' },
+    })
+    const german = [tab('Relevant'), tab('Sonstige (12)', true)]
+    expect(inboxTabs(facts({ tabs: german }))?.selected).toBe('other')
+    expect(inboxTabs(facts({ tabs: [tab('Home', true), tab('View')] }))).toBeNull()
+    expect(inboxTabs(facts({}))).toBeNull()
+  })
+  it('is not on the screen in another folder or in a search', () => {
+    const inbox = folder({ name: 'inbox', text: 'Inbox', selected: true })
+    const sent = folder({ name: 'sent items', text: 'Sent Items' })
+    const shows = (more: Partial<PageFacts>) => showsInbox(box, facts(more))
+    expect(shows({ folders: [inbox, sent] })).toBe(true)
+    expect(shows({ folders: [inbox, sent], searching: true })).toBe(false)
+    const other = [
+      { ...inbox, selected: false },
+      { ...sent, selected: true },
+    ]
+    expect(shows({ folders: other })).toBe(false)
+    expect(shows({ folders: [] })).toBe(false)
+    const gmail = (hash: string) =>
+      showsInbox(
+        { provider: 'gmail-web' },
+        facts({ url: `https://mail.google.com/mail/u/0/${hash}` }),
+      )
+    const promotions = [tab('Primair'), tab('Reclame 3 nieuw', true)]
+    const url = 'https://mail.google.com/mail/u/0/#inbox'
+    expect(showsInbox({ provider: 'gmail-web' }, facts({ url, tabs: promotions }))).toBe(false)
+    expect([gmail('#inbox'), gmail(''), gmail('#sent'), gmail('#inbox/abc')]).toEqual([
+      ...[true, true, false, false],
+    ])
+  })
+})
+
 describe('parseRow', () => {
   const leaf = (text: string, title = '', bold = false) => ({ text, title, bold })
   const raw = { key: 'k', selected: false }
@@ -73,6 +114,7 @@ describe('parseRow', () => {
     const want = {
       ...{ key: 'k', from: 'Sanne <sanne@example.com>', subject: 'Meeting 10.30' },
       ...{ snippet: 'See you there', date_text: 'Tue 12/22/2026 10:33', unread: true },
+      date: new Date(2026, 11, 22, 10, 33).getTime(),
     }
     const [from, subject, date, words] = [
       leaf('Sanne', 'sanne@example.com'),

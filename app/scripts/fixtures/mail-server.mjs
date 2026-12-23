@@ -25,6 +25,9 @@ function mailbox(name, count) {
     snippet: `First words of mail ${i}`,
     body: `Hello,\n\nThis is the text of mail ${i} for ${name}.`,
     unread: i < 3,
+    // Every third is in the other part of the inbox, for a page that has two.
+    other: i % 3 === 2,
+    at: `Tue 12/22/2026 ${String(23 - Math.floor(i / 60)).padStart(2, '0')}:${String(59 - (i % 60)).padStart(2, '0')}`,
   }))
   const old = (key) => [{ ...inbox[0], key: `${key}0000000000000000`, unread: false }]
   return {
