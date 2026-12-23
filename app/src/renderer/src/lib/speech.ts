@@ -10,10 +10,12 @@ export function afterName(text: string): string | null {
 }
 
 /** What speech models make of a door, a car or silence. They learned from films with subtitles. */
-const NOISE =
-  /^\W*(?:(?:ondertite(?:ld|ling|ls)|subtitles?|transcri(?:bed|ption)|vertaald)\b.*|.*amara\.org.*|(?:thanks|thank you|bedankt|dank u) (?:for|voor) (?:watching|het kijken|listening|het luisteren).*|tv gelderland.*|muziek|music|applaus|applause|\p{P}|\s)*$/iu
+const CREDITS =
+  /^\W*(?:(?:ondertite(?:ld|ling|ls)|subtitles?|transcri(?:bed|ption)|vertaald)\b|(?:thanks|thank you|bedankt|dank u) (?:for|voor) (?:watching|het kijken|listening|het luisteren)|tv gelderland)|amara\.org/iu
+const SOUNDS = /muziek|music|applause|applaus|\p{P}|\s/giu
 
-export const isNoise = (text: string): boolean => NOISE.test(text)
+export const isNoise = (text: string): boolean =>
+  CREDITS.test(text) || text.replace(SOUNDS, '') === ''
 
 /**
  * Decides from loudness alone when someone starts and stops talking. It keeps learning how loud the

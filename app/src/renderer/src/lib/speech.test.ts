@@ -43,8 +43,21 @@ describe('hearing', () => {
   it('ignores what models make of silence, and keeps short answers', () => {
     for (const text of ['Ondertiteld door Amara.org', 'Thanks for watching!', '...', '[Muziek]'])
       expect(isNoise(text), text).toBe(true)
-    for (const text of ['ja', 'Bedankt', 'Nee, morgen', 'stuur dit naar T3 Code'])
+    for (const text of [
+      'ja',
+      'Bedankt',
+      'Nee, morgen',
+      'zet de muziek aan',
+      'stuur dit naar T3 Code',
+    ])
       expect(isNoise(text), text).toBe(false)
+  })
+
+  it('stays fast on a long text that repeats itself', () => {
+    const from = performance.now()
+    isNoise('amara.org'.repeat(400) + '\nx')
+    isNoise('muziek '.repeat(4000) + 'x')
+    expect(performance.now() - from).toBeLessThan(500)
   })
 })
 
