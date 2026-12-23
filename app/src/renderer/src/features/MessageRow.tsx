@@ -3,6 +3,7 @@ import { Ban, MessagesSquare, MoreHorizontal } from 'lucide-react'
 import { displayName } from '@/lib/files'
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -10,6 +11,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
 import type { Message, Receipt } from '@/api/types'
@@ -103,6 +105,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const bubble = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [translation, setTranslation] = useState<Translation | null>(null)
+  const [reacted, setReacted] = useReacted(row)
 
   const hasPoll = !!m.poll
   const hideText =
@@ -183,7 +186,10 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     const s = useStore.getState()
     if (action === 'like') {
       const key = favourites(s.prefs.quickReactions)[emoji]
-      if (key) void s.toggleReaction(m, key)
+      if (key) {
+        setReacted()
+        void s.toggleReaction(m, key)
+      }
     } else if (action === 'react') {
       const box = (bubble.current ?? row.current)?.getBoundingClientRect()
       openMenu(at ?? { x: box?.left ?? 0, y: box?.bottom ?? 0 }, 'react')
@@ -285,6 +291,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     highlighted && 'highlighted',
     m.status === 'pending' && 'pending',
     menu && 'menu-open',
+    reacted && 'reacted',
     selecting && 'selecting',
     chosen && 'chosen',
     answering && 'answering',
@@ -388,6 +395,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
               context={context}
               onReply={onReply}
               onSelect={choose}
+              onReact={setReacted}
               onOpen={(el, mode) => openMenu({ el }, mode)}
             />
           )}
@@ -428,6 +436,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
           onReply={onReply}
           onTranslate={startTranslation}
           onSelect={choose}
+          onReact={setReacted}
           onMode={(mode) => setMenu({ ...menu, mode })}
           onClose={() => setMenu(null)}
         />
@@ -435,6 +444,32 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     </div>
   )
 })
+
+/**
+ * True from a reaction until you point at the message anew, or move on with the keyboard: the
+ * buttons have done their work, and the mouse or the focus is often still on the message.
+ */
+function useReacted(row: RefObject<HTMLElement | null>): [boolean, () => void] {
+  const [reacted, setReacted] = useState(false)
+  useEffect(() => {
+    if (!reacted) return
+    let left = false
+    const onPointer = (event: PointerEvent): void => {
+      if (!row.current?.contains(event.target as Node)) left = true
+      else if (left) setReacted(false)
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (['Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) setReacted(false)
+    }
+    document.addEventListener('pointerover', onPointer)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerover', onPointer)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [reacted, row])
+  return [reacted, useCallback(() => setReacted(true), [])]
+}
 
 function Quote({ message, standalone = false }: { message: Message; standalone?: boolean }) {
   const quoted = message.reply_to
@@ -485,9 +520,10 @@ function Toolbar(props: {
   context: 'timeline' | 'panel'
   onReply?: (message: Message) => void
   onSelect: () => void
+  onReact: () => void
   onOpen: (el: HTMLElement, mode: MenuMode) => void
 }) {
-  const { message, context, onReply, onSelect, onOpen } = props
+  const { message, context, onReply, onSelect, onReact, onOpen } = props
   const caps = useStore((s) => s.chats[message.chat_id]?.capabilities)
   const chosen = useStore((s) => s.prefs.hoverButtons)
   const count = useStore((s) => s.prefs.hoverEmoji)
@@ -510,7 +546,10 @@ function Toolbar(props: {
           className="mini-btn emoji"
           aria-label={`React with ${e}`}
           aria-pressed={message.reactions.some((r) => r.key === e && r.me)}
-          onClick={() => void useStore.getState().toggleReaction(message, e)}
+          onClick={() => {
+            onReact()
+            void useStore.getState().toggleReaction(message, e)
+          }}
         >
           {e}
         </button>

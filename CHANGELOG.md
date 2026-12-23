@@ -103,6 +103,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The buttons on a message go away once you have reacted with an emoji. They come back when you point at the message again.
 - Messages go out at once. A message no longer waits until the network has heard that you were typing, or that you read the chat, which took a round trip to Signal or Telegram first. Photos show the moment you press Enter, and several photos, or a photo and the text after it, arrive in the order you sent them.
 - Microsoft Teams shows its current logo in the official colours, instead of a white mark on an old purple.
 - The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.

@@ -52,6 +52,8 @@ interface Props {
   onReply?: (message: Message) => void
   onTranslate: () => void
   onSelect: () => void
+  /** A reaction was picked here. */
+  onReact: () => void
   onMode: (mode: MenuMode) => void
   onClose: () => void
 }
@@ -64,6 +66,7 @@ export function MessageMenu({
   onReply,
   onTranslate,
   onSelect,
+  onReact,
   onMode,
   onClose,
 }: Props) {
@@ -91,6 +94,7 @@ export function MessageMenu({
           quick
           onPick={(emoji) => {
             onClose()
+            onReact()
             void toggleReaction(message, emoji)
           }}
         />
@@ -266,7 +270,10 @@ export function MessageMenu({
                 key={e}
                 aria-label={`React with ${e}`}
                 aria-pressed={mine}
-                onClick={run(() => void toggleReaction(message, e))}
+                onClick={run(() => {
+                  onReact()
+                  void toggleReaction(message, e)
+                })}
               >
                 {e}
               </button>

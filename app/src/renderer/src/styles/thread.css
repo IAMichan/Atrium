@@ -500,6 +500,12 @@
   visibility: visible;
 }
 
+/* After a reaction they are in the way, until you point at the message again. */
+.msg.reacted:not(.menu-open) .msg-actions {
+  opacity: 0;
+  visibility: hidden;
+}
+
 .mini-btn {
   display: inline-flex;
   flex-shrink: 0;
