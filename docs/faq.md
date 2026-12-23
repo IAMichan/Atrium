@@ -77,7 +77,7 @@ Yes, over MCP or from the command line, once you turn on **Let AI agents use Atr
 
 ## Is there a phone app?
 
-No. See the [roadmap](../ROADMAP.md).
+No. See the [roadmap](../ROADMAP.md). You can already hear and answer your messages by voice on the way, with Siri on an iPhone or Apple Watch or a page on Android, while your computer is on. See [hands-free.md](hands-free.md).
 
 ## How do I run the core without the app?
 

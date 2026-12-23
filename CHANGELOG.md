@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Hands-free: hear new messages and read, answer, send, edit, delete, forward and react by voice, in Dutch and English. At your computer with Ctrl or Cmd+Shift+Space, and on the way through Siri on AirPods, Apple Watch and iPhone or a page for Android. Say "send this to T3 Code" to give a message to a coding agent, answer its questions, hear when it is done and send its answer back. Off by default ([docs/hands-free.md](docs/hands-free.md)). Not yet tested on real phones and watches.
 - Copy image and Save image, in the menu of a photo or sticker. The full-window viewer can copy a photo too.
 - Select several chats and mark them as read, mute or archive them at once: Ctrl or Cmd click, Shift click for a range, X, or Select in the menu of a chat. Esc ends the selection.
 - Hold Ctrl or Cmd to see which number opens which of the first nine chats.

@@ -9,6 +9,7 @@ import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
+import { Handsfree } from './features/Handsfree'
 import { Overlays } from './features/Overlays'
 import { SyncBridge } from './features/sync'
 import { Shell, TitleBar } from './features/Shell'
@@ -37,6 +38,7 @@ export function App() {
       )}
       {!solo && <UpdateNotice />}
       {!solo && <AgentRequests />}
+      {!solo && <Handsfree />}
       <Overlays />
       <SyncBridge />
       <SystemHooks />
@@ -110,7 +112,11 @@ function SystemHooks(): null {
   }, [unread, solo])
 
   useEffect(
-    () => window.atrium?.onNotificationClick((chatId) => useStore.getState().openChat(chatId)),
+    () =>
+      window.atrium?.onNotificationClick((chatId) => {
+        // Work of an agent does not always belong to a chat.
+        if (chatId) useStore.getState().openChat(chatId)
+      }),
     [],
   )
 

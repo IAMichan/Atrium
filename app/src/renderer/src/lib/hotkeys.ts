@@ -29,6 +29,7 @@ export const HOTKEYS = [
   { id: 'low', label: 'Low priority', keys: 'y', group: 'Tidy up' },
   { id: 'labels', label: 'Labels', keys: 'l', group: 'Tidy up' },
   { id: 'merge', label: 'Merge with another contact', keys: 'mod+m', group: 'Tidy up' },
+  { id: 'handsfree', label: 'Talk to Atrium', keys: 'mod+shift+space', group: 'App' },
   { id: 'incognito', label: 'Read privately', keys: 'mod+shift+i', group: 'App' },
   { id: 'panel', label: 'Show or hide details', keys: 'mod+i', group: 'App' },
   { id: 'bookmarks', label: 'Saved messages', keys: 'mod+shift+b', group: 'Move around' },

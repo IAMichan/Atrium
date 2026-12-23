@@ -1,0 +1,203 @@
+/* Hands-free: a small panel over the bottom corner, for a glance and not to look at. */
+.hands {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 330px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 150px);
+  padding: var(--space-3) 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-base);
+}
+
+.hands p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hands-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hands-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hands-you {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.hands-orb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.hands-orb > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.28;
+  transform: scale(calc(1 + var(--level) * 0.5));
+  transition: transform 90ms ease-out;
+}
+
+.hands-orb > svg {
+  position: relative;
+}
+
+.hands[data-phase='ready'] .hands-orb {
+  background: var(--field);
+  color: var(--soft);
+}
+
+.hands[data-phase='thinking'] .hands-orb > span,
+.hands[data-phase='speaking'] .hands-orb > span {
+  animation: hands-breathe 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hands-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hands-orb > span {
+    animation: none !important;
+    transition: none;
+  }
+}
+
+.hands-say {
+  max-height: 160px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.hands-problem {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.hands-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.hands-actions .btn {
+  max-width: 100%;
+}
+
+.hands-type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.hands-type .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hands-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.hands-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hands-jobs > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-radius: var(--r-lg);
+  background: var(--field);
+}
+
+.hands-jobs > li > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hands-jobs span {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.hands-jobs [data-state='waiting'] span {
+  color: var(--warn);
+}
+
+.hands-jobs p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.hands-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hands-options .btn {
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: start;
+}
+
+.hands-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.hands-link .qr {
+  width: 200px;
+  border-radius: var(--r-md);
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#071514">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Atrium</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="off">
+<header>
+  <span id="link" class="link" role="status"></span>
+  <button id="open-setup" class="quiet" type="button" data-t="setup"></button>
+</header>
+<main>
+  <button id="orb" type="button"><span class="ring"></span><span class="ring two"></span><span class="core"></span></button>
+  <p id="state" class="state" aria-live="polite"></p>
+  <p id="you" class="you"></p>
+  <p id="say" class="say"></p>
+</main>
+<footer>
+  <div id="chips" class="chips"></div>
+  <form id="type">
+    <input id="text" autocomplete="off" enterkeyhint="send" maxlength="2000">
+    <button type="submit" data-t="send"></button>
+  </form>
+  <div class="row">
+    <label><input id="wake" type="checkbox"><span data-t="wake"></span></label>
+    <button id="pocket" class="quiet" type="button" data-t="pocket"></button>
+  </div>
+</footer>
+<div id="dark" hidden><p data-t="pocketOff"></p></div>
+<dialog id="setup">
+  <form method="dialog"><button class="quiet" data-t="close"></button></form>
+  <h1 data-t="siriTitle"></h1>
+  <p data-t="siriIntro"></p>
+  <ol id="steps"></ol>
+  <p data-t="siriAgent"></p>
+  <h1 data-t="androidTitle"></h1>
+  <p data-t="androidIntro"></p>
+  <h1 data-t="forgetTitle"></h1>
+  <p data-t="forgetIntro"></p>
+  <button id="forget" type="button" data-t="forget"></button>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

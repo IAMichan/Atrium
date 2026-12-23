@@ -40,7 +40,7 @@ function lifetime(network: string, first: boolean): number {
   return 30
 }
 
-function QrImage({ data }: { data: string }) {
+export function QrImage({ data }: { data: string }) {
   const { size, path } = useMemo(() => {
     const { modules } = QRCode.create(data, { errorCorrectionLevel: 'L' })
     let d = ''

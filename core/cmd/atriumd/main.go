@@ -30,6 +30,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/demo"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/handsfree"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/schedule"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -206,8 +207,12 @@ func run(o options) error {
 		return err
 	}
 	agents := agent.NewAccess(filepath.Join(o.dataDir, "agent"), exe)
+	voice, err := handsfree.New(handsfree.Options{Log: log, Store: st, Media: md, Hub: hub, Coder: coder(o.demo), Dir: filepath.Join(o.dataDir, "handsfree")})
+	if err != nil {
+		return fmt.Errorf("open the hands-free settings: %w", err)
+	}
 	srv, err := api.New(api.Options{
-		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Token: token, Demo: o.demo, DataDir: o.dataDir,
+		Log: log, Store: st, Media: md, Hub: hub, Backend: backend, Scheduler: sched, Sync: syncer, Agent: agents, Handsfree: voice, Token: token, Demo: o.demo, DataDir: o.dataDir,
 		WebHost:        bridges.WebHost,
 		AllowedOrigins: strings.FieldsFunc(o.allowOrigins, func(r rune) bool { return r == ',' }),
 	})
@@ -222,8 +227,10 @@ func run(o options) error {
 	if err = agents.Start("http://" + ln.Addr().String()); err != nil {
 		log.Warn().Err(err).Msg("AI agents cannot connect")
 	}
+	handler := srv.Handler()
+	voice.Start(ctx)
 	hs := &http.Server{
-		Handler:           srv.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
@@ -250,6 +257,16 @@ func run(o options) error {
 	defer cancel()
 	_ = hs.Shutdown(sctx)
 	return nil
+}
+
+// coder is T3 Code on this computer. The demo never starts a real agent; ATRIUM_T3_CLI gives it, or a
+// developer, another program that answers like `t3`.
+func coder(demo bool) handsfree.Coder {
+	cli := os.Getenv("ATRIUM_T3_CLI")
+	if demo && cli == "" {
+		return nil
+	}
+	return &handsfree.T3{CLI: cli}
 }
 
 func requireLoopback(addr string) error {

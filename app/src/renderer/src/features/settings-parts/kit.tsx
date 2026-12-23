@@ -1,5 +1,6 @@
 import { td } from '@/lib/i18n'
 import {
+  AudioLines,
   Bell,
   CircleAlert,
   Info,
@@ -34,6 +35,7 @@ export const SECTION_TITLES: Record<SettingsSection, string> = {
   writing: 'Writing',
   labels: 'Labels',
   shortcuts: 'Shortcuts',
+  handsfree: 'Hands-free',
   extras: 'Extras',
   system: 'System',
   about: 'About',
@@ -48,6 +50,7 @@ export const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   writing: PenLine,
   labels: Tag,
   shortcuts: Keyboard,
+  handsfree: AudioLines,
   extras: Sparkles,
   system: Monitor,
   about: Info,
@@ -63,6 +66,8 @@ export const SECTION_HINTS: Partial<Record<SettingsSection, string>> = {
   writing: 'Take a message back, and insert text you use often.',
   labels: 'Group chats from every network, such as Work or Family.',
   shortcuts: 'Click a shortcut to change it. Single letters only work when you are not typing.',
+  handsfree:
+    'Do everything by voice: at your computer, on your phone, and with Siri on AirPods and Apple Watch.',
   extras:
     'AI and GIFs. Optional and off by default: nothing leaves your computer until you add a key.',
   system: 'Startup, language, backups and storage.',

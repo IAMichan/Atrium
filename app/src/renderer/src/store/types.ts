@@ -32,6 +32,7 @@ export type SettingsSection =
   | 'writing'
   | 'labels'
   | 'shortcuts'
+  | 'handsfree'
   | 'extras'
   | 'system'
   | 'about'

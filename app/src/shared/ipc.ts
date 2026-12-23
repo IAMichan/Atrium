@@ -82,6 +82,14 @@ export interface AiTranscribeParams {
   mediaUrl: string
 }
 
+/** Something that was just said, to turn into text. */
+export interface AiHearParams {
+  baseUrl: string
+  model: string
+  audio: ArrayBuffer
+  language: 'en' | 'nl'
+}
+
 export interface Gif {
   id: string
   title: string
@@ -145,6 +153,12 @@ export interface AtriumBridge {
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
   aiChat(params: AiChatParams): Promise<string>
   aiTranscribe(params: AiTranscribeParams): Promise<string>
+  /** Turns something that was said into text. */
+  aiHear(params: AiHearParams): Promise<string>
+  /** Keeps this window awake for hands-free. False when another app has the key to talk. */
+  setHandsfree(on: boolean): Promise<boolean>
+  /** The key to talk was pressed, in any app. */
+  onTalk(listener: () => void): () => void
   /** Trending GIFs for an empty query. */
   searchGifs(query: string): Promise<Gif[]>
   downloadGif(id: string): Promise<ArrayBuffer>
@@ -193,6 +207,9 @@ export const IPC = {
   setSecret: 'atrium:set-secret',
   aiChat: 'atrium:ai-chat',
   aiTranscribe: 'atrium:ai-transcribe',
+  aiHear: 'atrium:ai-hear',
+  setHandsfree: 'atrium:set-handsfree',
+  talk: 'atrium:talk',
   searchGifs: 'atrium:search-gifs',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',

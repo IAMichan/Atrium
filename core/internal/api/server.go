@@ -19,6 +19,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/beeper"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/handsfree"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -107,7 +108,9 @@ type Options struct {
 	// Sync is the optional account and sync engine; nil when not available.
 	Sync *sync.Engine
 	// Agent is the switch for AI agents; nil when not available.
-	Agent          *agent.Access
+	Agent *agent.Access
+	// Handsfree is the voice control; nil when not available.
+	Handsfree      *handsfree.Service
 	Token          string
 	AllowedOrigins []string
 	Demo           bool
@@ -239,6 +242,7 @@ func (s *Server) Handler() http.Handler {
 	s.webHostRoutes(route)
 	s.agentRoutes(route)
 	s.importRoutes(route)
+	s.handsfreeRoutes(mux, route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)
 	return s.guard(mux)

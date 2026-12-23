@@ -1,6 +1,7 @@
 import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
+import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { markKeyboardNav } from '@/lib/navIntent'
@@ -110,6 +111,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     const key = targetKey(s)
     if (key?.startsWith('c:')) s.openDialog({ type: 'merge' })
   },
+  handsfree: () => useHands.getState().talk(),
   incognito: (s) => s.toggleIncognito(),
   panel: (s) => s.setPanelOpen(!(s.panelOpen && !s.side)),
   theme: (s) => s.toggleTheme(),

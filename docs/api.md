@@ -133,6 +133,31 @@ The agent key opens only these, and `403` for everything else. The API token doe
 | `POST /v1/agent/requests` | `{action: "add", network, flow_id?}` `{action: "remove", account_id}` or `{action: "move", source?: "beeper", accounts?: [{network, label?}]}` (1 to 50 accounts, unless there is a source) | The request, `waiting`. The same question twice gives the open request. At most 10 open, each waits 15 minutes for a first answer. |
 | `GET /v1/agent/requests/{id}` | | The request, when it is finished or after 25 seconds. |
 
+### Hands-free
+
+How people use this is in [hands-free.md](hands-free.md). The app uses these routes:
+
+| Route | What it does |
+| --- | --- |
+| `GET /v1/handsfree` | The settings: `{lang, confirm, messages, ai, agents, project, phone, port, address, push, push_server, push_topic, push_messages, push_text, key, listening, problem, t3}`. `lang` is empty to follow the app. `t3` says whether T3 Code is on this computer. |
+| `PATCH /v1/handsfree` | Change any of the settings above, up to `push_text`. `app_lang` tells which language the app has. Returns them all. |
+| `POST /v1/handsfree/key` | A new key for the phone. The old one stops working. Returns the settings. |
+| `POST /v1/handsfree/turn` | One turn of a conversation: `{text, client, heard?, job?}` gives `{say, end, ask, chat_id}`. `client` keeps conversations apart. `heard` is the `id` of the last `handsfree.say` that was said out loud, so that "this" is about it, and `job` makes an agent's work the subject. An empty `text` tells the news. `ask` is `yes` for a yes or no, `text` for words, or empty. |
+| `GET /v1/handsfree/projects` | `{projects: [{id, title}]}` of T3 Code |
+| `GET /v1/handsfree/jobs` | `{jobs}`: the work that agents got by voice. A job that is `waiting` has `questions: [{text, options?: [{label, about?}], many?, strict?}]` when the agent asks something. |
+| `DELETE /v1/handsfree/jobs/{id}` | Take one off the list. The agent itself goes on. |
+| `POST /v1/handsfree/check` | Look whether `address` leads to this Atrium |
+| `POST /v1/handsfree/push` | Send a test notification |
+
+**For a phone** the core opens a second listener when `phone` is on: `127.0.0.1`, on `port`, for a tunnel of your own. It knows none of the routes in this document, only these:
+
+| Route | What it does |
+| --- | --- |
+| `GET /` | The hands-free page |
+| `GET /api/hello` | `{app: "atrium", id}`, without a key. `id` is new on every start. |
+| `POST /api/turn` | A turn as above, with `Authorization: Bearer <key>`. The answer also has `next`: `listen` or `end`. An error has a sentence in `say` too, so a shortcut can always speak it. |
+| `GET /api/news?after=<id>` | Waits up to 25 seconds for news: `{last, news: [{id, kind, say, chat_id?, job_id?, at}], lang}` |
+
 ### Accounts from another app
 
 | Route | Body | Answer |
@@ -345,6 +370,8 @@ The first frame is always `hello`:
 | `reminder.fired` | the `Reminder`. Time to remind the user. |
 | `scheduled.updated` | the `Scheduled` |
 | `scheduled.removed` | `{id}` |
+| `handsfree.say` | `{id, kind, say, chat_id?, job_id?, at, ask?}`: something to say out loud. `kind` is `message`, `agent` or `reminder`. `ask` is `text` when it is a question: what is said next, with this `id` as `heard`, is the answer. |
+| `handsfree.job` | the work of an agent that was started by voice, on every change |
 | `agent.request` | an agent request, on every change |
 | `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
 | `login.updated` | the `LoginStep` of a running login |

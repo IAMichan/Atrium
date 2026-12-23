@@ -6,6 +6,7 @@ import { getClient, setClient } from '@/api/session'
 import type {
   AgentAppCall,
   AgentRequest,
+  Announcement,
   Chat,
   ChatFilter,
   HistoryImport,
@@ -13,6 +14,7 @@ import type {
   Message,
   Reminder,
   StreamEvent,
+  VoiceJob,
 } from '@/api/types'
 import { shouldNotify } from '@/lib/chats'
 import { isQuiet } from '@/lib/prefs'
@@ -20,6 +22,7 @@ import { playSound } from '@/lib/sound'
 import { applyEvent, applyEvents, indexById } from './reducers'
 import { conversationKeyOfChat } from './selectors'
 import { answerAgentApp } from './agentApp'
+import { useHands } from '@/lib/handsfree'
 import type { Get, Set } from './slice'
 import type { Actions } from './types'
 
@@ -247,7 +250,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     async loadAll() {
       const client = getClient()
       loadsInFlight += 1
-      if (!get().soloKey) void get().loadAgentRequests()
+      if (!get().soloKey) {
+        void get().loadAgentRequests()
+        void useHands.getState().connected()
+      }
       try {
         if (!get().loaded) {
           await firstLoad(client)
@@ -314,6 +320,14 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'agent.request') {
         if (!state.soloKey) state.agentRequestChanged(event.data as AgentRequest)
+        return
+      }
+      if (event.type === 'handsfree.say') {
+        if (!state.soloKey) useHands.getState().announced(event.data as Announcement)
+        return
+      }
+      if (event.type === 'handsfree.job') {
+        useHands.getState().jobChanged(event.data as VoiceJob)
         return
       }
       if (event.type === 'agent.app') {

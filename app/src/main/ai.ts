@@ -1,4 +1,4 @@
-import type { AiChatParams, AiTranscribeParams, CoreConnection } from '../shared/ipc'
+import type { AiChatParams, AiHearParams, AiTranscribeParams, CoreConnection } from '../shared/ipc'
 import { HttpError, httpRequest, type HttpResult } from './http'
 import type { Secrets } from './secrets'
 import { decideKey } from './util/keyOrigin'
@@ -7,6 +7,8 @@ import { scrub, truncate } from './util/text'
 
 const CHAT_TIMEOUT_MS = 90_000
 const TRANSCRIBE_TIMEOUT_MS = 180_000
+const HEAR_TIMEOUT_MS = 20_000
+const HEAR_LIMIT = 8 * 1024 * 1024
 const REPLY_LIMIT = 4 * 1024 * 1024
 const AUDIO_LIMIT = 25 * 1024 * 1024
 const MAX_MESSAGES = 200
@@ -200,9 +202,39 @@ export async function aiTranscribe(
   if (audio.status !== 200) throw new Error('Could not read this voice message. Try again.')
 
   const type = (audio.headers['content-type'] ?? 'audio/ogg').split(';')[0]?.trim() || 'audio/ogg'
+  return toText(base, key, TRANSCRIBE_TIMEOUT_MS, { model: params.model }, type, audio.body)
+}
+
+/** Hands-free: what was just said. Shorter patience, because someone waits for an answer. */
+export async function aiHear(secrets: Secrets, params: AiHearParams): Promise<string> {
+  if (!params || typeof params.model !== 'string' || !params.model || params.model.length > 200) {
+    throw new Error('Choose a transcription model in Settings.')
+  }
+  const { audio, language } = params
+  if (!(audio instanceof ArrayBuffer) || audio.byteLength === 0 || audio.byteLength > HEAR_LIMIT) {
+    throw new Error('That recording is too long.')
+  }
+  const { base, key } = await target(secrets, params.baseUrl)
+  const fields = {
+    model: params.model,
+    language: language === 'nl' ? 'nl' : 'en',
+    // Names that a dictionary does not have.
+    prompt: 'Atrium, T3 Code, appje, WhatsApp.',
+  }
+  return toText(base, key, HEAR_TIMEOUT_MS, fields, 'audio/webm', Buffer.from(audio))
+}
+
+async function toText(
+  base: string,
+  key: string | null,
+  timeoutMs: number,
+  fields: Record<string, string>,
+  type: string,
+  data: Buffer,
+): Promise<string> {
   const upload = multipart(
-    { model: params.model, response_format: 'json' },
-    { name: `voice.${EXTENSIONS[type] ?? 'ogg'}`, type, data: audio.body },
+    { ...fields, response_format: 'json' },
+    { name: `voice.${EXTENSIONS[type] ?? 'ogg'}`, type, data },
   )
   let result: HttpResult
   try {
@@ -215,7 +247,7 @@ export async function aiTranscribe(
         ...authHeaders(key),
       },
       body: upload.body,
-      timeoutMs: TRANSCRIBE_TIMEOUT_MS,
+      timeoutMs,
       maxBytes: REPLY_LIMIT,
     })
   } catch (error) {

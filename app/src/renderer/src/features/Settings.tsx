@@ -15,6 +15,7 @@ import { AccountsSettings } from './settings-parts/Accounts'
 import { appearanceEntries } from './customize/AppearanceSettings'
 import { AppearanceSettings } from './settings-parts/Appearance'
 import { ExtrasSettings } from './settings-parts/Extras'
+import { HandsfreeSettings } from './settings-parts/Handsfree'
 import { LabelSettings } from './settings-parts/LabelSettings'
 import { NotificationSettings } from './settings-parts/Notifications'
 import { PrivacySettings } from './settings-parts/Privacy'
@@ -39,6 +40,7 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
   writing: () => <WritingSettings />,
   labels: () => <LabelSettings />,
   shortcuts: () => <ShortcutSettings />,
+  handsfree: () => <HandsfreeSettings />,
   extras: () => <ExtrasSettings />,
   system: () => <SystemSettings />,
   about: () => <AboutSettings />,
@@ -46,7 +48,7 @@ const PAGES: Partial<Record<SettingsSection, () => ReactNode>> = {
 
 const MENU: { title: string; sections: SettingsSection[] }[] = [
   { title: 'Connections', sections: ['accounts', 'sync'] },
-  { title: 'Chats', sections: ['notifications', 'privacy', 'writing', 'labels'] },
+  { title: 'Chats', sections: ['notifications', 'handsfree', 'privacy', 'writing', 'labels'] },
   { title: 'App', sections: ['appearance', 'shortcuts', 'extras', 'system', 'about'] },
 ]
 
@@ -150,6 +152,27 @@ const INDEX: SettingEntry[] = [
   },
   { id: 'ai-language', section: 'extras', title: 'AI language', words: 'translate summary' },
   { id: 'ai-key', section: 'extras', title: 'AI key', words: 'api secret token' },
+  {
+    id: 'hf-on',
+    section: 'handsfree',
+    title: 'Hands-free',
+    words: 'voice talk speak listen microphone airpods speakers stem praten',
+  },
+  { id: 'hf-wake', section: 'handsfree', title: 'Listen for “Atrium”', words: 'wake word always' },
+  { id: 'hf-voice', section: 'handsfree', title: 'Voice', words: 'speech speed language' },
+  {
+    id: 'hf-agents',
+    section: 'handsfree',
+    title: 'Start agents in T3 Code by voice',
+    words: 'coding agent project',
+  },
+  {
+    id: 'hf-phone',
+    section: 'handsfree',
+    title: 'Use your phone, watch and AirPods',
+    words: 'siri shortcuts android iphone apple watch homepod tunnel tailscale cloudflare',
+  },
+  { id: 'hf-push', section: 'handsfree', title: 'Notify my phone', words: 'ntfy push agent done' },
   { id: 'giphy-key', section: 'extras', title: 'Giphy key', words: 'gif api' },
   { id: 'tray', section: 'system', title: 'Keep running in the tray', words: 'background close' },
   { id: 'login', section: 'system', title: 'Open at login', words: 'startup autostart boot' },
