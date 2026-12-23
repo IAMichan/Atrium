@@ -427,11 +427,13 @@ try {
 
   await step('the same tools work as commands', async () => {
     const { command } = agent.setup
-    const out = execFileSync(command, ['cli', 'list-chats', '--limit', '3', '--compact'], {
-      encoding: 'utf8',
-      timeout: 30_000,
-    })
+    const run = (...args) => execFileSync(command, args, { encoding: 'utf8', timeout: 30_000 })
+    const out = run('cli', 'list-chats', '--limit', '3', '--compact')
     assert(JSON.parse(out).chats.length === 3, out.slice(0, 200))
+    const found = run('mail', 'search', '--folder', 'inbox', 'Invitation: Planning')
+    const id = /^[* ] (\S+)/m.exec(found)?.[1] ?? ''
+    const invite = run('mail', 'invite', id)
+    assert(/When +20\d\d-/.test(invite) && /Jonas/.test(invite), `${found}\n${invite}`)
   })
   agent?.stop()
 
