@@ -6,6 +6,7 @@ package bridges
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -100,7 +101,9 @@ type Manager struct {
 	nets   map[string]*netBridge
 	logins map[string]*loginSession
 	held   map[string]bool // networks that stay off, see move.go
-	ctx    context.Context
+	// closing has the databases of held networks that may still have a connection open.
+	closing map[string][]*sql.DB
+	ctx     context.Context
 
 	// accountMu keeps a late connection state from bringing back an account that
 	// is being removed, see SendBridgeStatus.
@@ -127,6 +130,8 @@ type Manager struct {
 	lines lineStates
 	// viewers holds the open chat of each account, see viewing.go.
 	viewers viewers
+	// own lets what the user sends go before the import, see ownfirst.go.
+	own ownFirst
 }
 
 func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir string) *Manager {

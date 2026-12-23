@@ -150,6 +150,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Moving your accounts to another Atrium could damage the sign-in of a network that was still finishing something. Atrium now waits until it is done.
 - Searching in the first moments after an update no longer fails with "database schema has changed".
 - On Linux, Atrium could take 20 seconds to open after a restart of the computer, and then closed a Chrome tab or another program built on Chrome. It took that program for an Atrium that was still running. It now opens right away and leaves other programs alone.
 - Atrium finds updates again. The project on GitHub got a capital letter in its name, and Atrium then took every release for one of another project and said that you had the newest version. If yours still says so, download the newest version once from GitHub.
@@ -181,6 +182,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The buttons on a message go away once you have reacted with an emoji. They come back when you point at the message again.
 - Messages go out at once. A message no longer waits until the network has heard that you were typing, or that you read the chat, which took a round trip to Signal or Telegram first. Photos show the moment you press Enter, and several photos, or a photo and the text after it, arrive in the order you sent them.
 - Microsoft Teams shows your own profile photo on the button of an account in the side bar, instead of only a letter.
+- WhatsApp: your own messages go before the import of older messages. While you type or send, the import waits, instead of making your message wait for it.
 - Microsoft Teams shows its current logo in the official colours, instead of a white mark on an old purple.
 - The messages, the message field and the selection bar line up in one column, and names, tabs and buttons no longer get cut off in a narrow window or inbox, also in Dutch.
 - The same photo sent twice no longer confuses the photos in the details of a chat.
