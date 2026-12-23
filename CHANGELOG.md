@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Signatures with a logo or photo, one for each mailbox, in Mail, Signatures and templates. Drafts and mail that an AI agent writes get it too, also in Outlook on the web, where many mailboxes have no signature of their own.
+- Folders inside folders in Outlook on the web: an arrow shows what is in a folder, a field finds one by its name, and AI agents and `atriumd mail list --folder` can open each of them.
 - Atrium on a phone is made for a thumb: the pages have names in the bar along the bottom, all networks are in a row above the chats, menus and dialogs come up from the bottom, and the message field takes one line. Swipe a chat to archive it or mark it as read, and a message to answer it. In the browser you can put Atrium on your home screen and open it like an app ([docs/web.md](docs/web.md#on-a-phone)).
 - Search all your mail at once: Atrium makes every Microsoft, Gmail and IMAP mailbox searchable on your computer, with the archive and all other folders, so that a search takes milliseconds and works offline. Use from:, to:, subject:, after:, before:, has:file and "exact words", also in web mailboxes. You see it when a mailbox could not be searched. AI agents search the same way, and leave drafts that are ready to send, with your signature and the mail they answer, and can change them. Switch it off in Settings, Accounts ([docs/mail.md](docs/mail.md#search)).
 - Point at a reaction, or at the faces of who has read your message, and a card shows names, photos and times. The full list can be searched and stays fast in groups with thousands of people, and message info tells how many of the group have read it.
@@ -133,6 +135,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A web mailbox of Microsoft no longer says "Sign in again" while you are still signed in: Atrium answers the question which account it is, also when signing in with 1Password.
+- The letters of a mailbox come from its address, one of the person and one of the domain, so mailboxes of the same person differ.
+- Pressing a folder in Outlook on the web opens that folder, and never another one whose name starts the same.
+- After you or an agent removed a mail in Outlook on the web, reading the next one no longer gives the text of the removed one, and a draft that is open can be removed.
+- When the 1Password app is closed or locked, Atrium says that, and not that a setting is off.
 - Signing in to Discord works again. Discord turned away the connection that Atrium made after you scanned the QR code. Atrium also blamed your internet connection for it; it now shows what Discord says, and tells you when the code ran out. The code stays on screen for four minutes instead of half a minute, because Discord accepts it that long.
 - Old WhatsApp photos come in much sooner. Files your phone had to send held up all others when it was slow to answer; now they wait on their own, and what you look at goes first.
 - Signing in to a web mailbox of Microsoft no longer gets stuck on “The endpoint only accepts POST requests”: Atrium starts the sign-in again by itself. Reload and back do that too on a sign-in page, where reload did nothing and back could end in an error.
