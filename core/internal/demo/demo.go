@@ -250,6 +250,8 @@ type Sim struct {
 	// history counts per chat ID how often older messages were asked for.
 	history sync.Map
 	spaces  *demoSpaces
+	// Faster makes people answer this many times faster, for tests. Zero is the normal pace.
+	Faster int
 }
 
 func accountID(network string) string { return "a-demo-" + network }
@@ -477,11 +479,20 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 
 // crowdAnswers lets most of the big group read the last message and some react, to try long lists.
 func (s *Sim) crowdAnswers(ctx context.Context, chatID, messageID string, at time.Time) error {
+	if err := s.store.FollowDeliveries(ctx, accountID("whatsapp"), 0, 1); err != nil {
+		return err
+	}
 	keys := []string{"❤️", "👍", "❤️", "😂", "❤️", "🙌"}
 	for i, p := range crowd {
 		if _, err := s.store.UpsertIdentity(ctx, store.IdentityInput{
 			Network: "whatsapp", RemoteID: p.id, AccountID: accountID("whatsapp"), Name: p.name, Handle: p.handle,
 		}); err != nil {
+			return err
+		}
+		if i%16 == 15 {
+			continue // not delivered yet
+		}
+		if err := s.store.SetDelivered(ctx, messageID, p.id, at.Add(time.Duration(i+1)*time.Second).UnixMilli()); err != nil {
 			return err
 		}
 		if i%8 == 7 {
@@ -502,9 +513,11 @@ func (s *Sim) crowdAnswers(ctx context.Context, chatID, messageID string, at tim
 
 func (s *Sim) nextID() string { return fmt.Sprintf("mdemo%d", s.seq.Add(1)) }
 
-// photo draws a small lake landscape, so no image files need to be shipped.
-func (s *Sim) photo(ctx context.Context) ([]model.Attachment, error) {
-	const w, h = 960, 600
+const lakeWidth, lakeHeight = 960, 600
+
+// lake draws a small landscape, so no image files need to be shipped.
+func lake() ([]byte, error) {
+	const w, h = lakeWidth, lakeHeight
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	mix := func(a, b color.RGBA, t float64) color.RGBA {
 		f := func(x, y uint8) uint8 { return uint8(float64(x) + (float64(y)-float64(x))*t) }
@@ -541,17 +554,24 @@ func (s *Sim) photo(ctx context.Context) ([]model.Attachment, error) {
 		}
 	}
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 88}); err != nil {
+	err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 88})
+	return buf.Bytes(), err
+}
+
+// photo stores the landscape as a photo of a message.
+func (s *Sim) photo(ctx context.Context) ([]model.Attachment, error) {
+	buf, err := drawn("lake.jpg", lake)
+	if err != nil {
 		return nil, err
 	}
-	id, size, err := s.media.Put(&buf)
+	id, size, err := s.media.Put(buf)
 	if err != nil {
 		return nil, err
 	}
 	if err = s.store.PutMediaMeta(ctx, store.MediaMeta{ID: id, Mime: "image/jpeg", Name: "lake.jpg", Size: size}); err != nil {
 		return nil, err
 	}
-	return []model.Attachment{{ID: id, Kind: "image", Mime: "image/jpeg", Name: "lake.jpg", Size: size, Width: w, Height: h}}, nil
+	return []model.Attachment{{ID: id, Kind: "image", Mime: "image/jpeg", Name: "lake.jpg", Size: size, Width: lakeWidth, Height: lakeHeight}}, nil
 }
 
 // --- backend --------------------------------------------------------------
@@ -587,7 +607,7 @@ func (s *Sim) WaitLogin(context.Context, string, string) (*model.LoginStep, erro
 func (s *Sim) CancelLogin(string) {}
 
 func (s *Sim) after(d time.Duration, fn func(ctx context.Context)) {
-	time.AfterFunc(d, func() {
+	time.AfterFunc(d/time.Duration(max(s.Faster, 1)), func() {
 		if s.ctx.Err() == nil {
 			fn(s.ctx)
 		}
@@ -629,6 +649,13 @@ func (s *Sim) send(ctx context.Context, ch *model.Chat, out model.Outgoing, n st
 	for i, st := range []string{model.StatusSent, model.StatusDelivered, model.StatusRead} {
 		s.after(time.Duration(300+900*i)*time.Millisecond, func(ctx context.Context) {
 			_, _ = s.store.SetMessageStatus(ctx, n.ID, st, "")
+			if st == model.StatusDelivered && ch.Kind == "group" && ch.Network == "whatsapp" {
+				for j, p := range s.members(ch) {
+					if j%3 != 2 {
+						_ = s.store.SetDelivered(ctx, n.ID, p.id, time.Now().UnixMilli())
+					}
+				}
+			}
 			if st == model.StatusRead && ch.Kind == "dm" {
 				_ = s.store.SetReceipt(ctx, ch.ID, ch.OtherRemoteID, msg.Timestamp, time.Now().UnixMilli())
 			}

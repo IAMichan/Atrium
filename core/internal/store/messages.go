@@ -21,7 +21,8 @@ SELECT m.id, m.chat_id, c.account_id, c.network, m.sender_id,
 	m.edited_at, m.deleted, m.status, m.error, m.client_txn_id,
 	COALESCE(NULLIF(c.custom_title, ''), NULLIF(c.title, ''), o.name, ''),
 	m.extra, m.thread_root, m.bookmarked_at,
-	(SELECT COUNT(*) FROM messages t WHERE t.thread_root <> '' AND t.thread_root = m.id AND t.deleted = 0)
+	(SELECT COUNT(*) FROM messages t WHERE t.thread_root <> '' AND t.thread_root = m.id AND t.deleted = 0),
+	CASE WHEN m.deleted = 1 OR m.kind = 'view_once' THEN EXISTS (SELECT 1 FROM deleted_messages d WHERE d.message_id = m.id) ELSE 0 END
 FROM messages m
 JOIN chats c ON c.id = m.chat_id
 LEFT JOIN identities i ON i.network = c.network AND i.remote_id = m.sender_id
@@ -37,7 +38,7 @@ func scanMessage(sc interface{ Scan(...any) error }) (*model.Message, error) {
 		&m.Timestamp, &m.Kind, &m.Text, &m.HTML, &att, &replyID,
 		&replySender, &replyText, &replyMe,
 		&m.EditedAt, &deleted, &m.Status, &m.Error, &m.ClientTxnID, &chatTitle,
-		&extra, &m.ThreadRoot, &m.BookmarkedAt, &m.ThreadCount)
+		&extra, &m.ThreadRoot, &m.BookmarkedAt, &m.ThreadCount, &m.Kept)
 	if err != nil {
 		return nil, err
 	}
@@ -47,35 +48,50 @@ func scanMessage(sc interface{ Scan(...any) error }) (*model.Message, error) {
 	}
 	m.Sender.AvatarURL = model.MediaURL(avatar)
 	m.Deleted = deleted == 1
-	m.ChatTitle = chatTitle
-	m.Attachments = []model.Attachment{}
-	if att != "" && att != "[]" {
-		_ = json.Unmarshal([]byte(att), &m.Attachments)
-		for i := range m.Attachments {
-			m.Attachments[i].URL = model.MediaURL(m.Attachments[i].ID)
-		}
+	if m.Text, m.Agent = model.CutAgentMark(m.Text); m.Agent {
+		m.HTML = model.CutAgentMarkHTML(m.HTML)
 	}
+	m.ChatTitle = chatTitle
+	m.Attachments = readAttachments(att)
 	if replyID != "" {
 		if replyMe == 1 {
 			replySender = "You"
 		}
+		replyText, _ = model.CutAgentMark(replyText)
 		m.ReplyTo = &model.ReplyRef{ID: replyID, SenderName: replySender, Text: truncate(replyText, 200)}
 	}
-	if extra != "" && !m.Deleted {
-		var x messageExtra
-		if json.Unmarshal([]byte(extra), &x) == nil {
-			m.Poll, m.Location, m.Previews = x.Poll, x.Location, x.Previews
-			m.Forwarded, m.Contacts = x.Forwarded, x.Contacts
-			if avatar == "" {
-				m.Sender.AvatarURL = model.MediaURL(x.Avatar)
-			}
-		}
+	if !m.Deleted {
+		setExtra(&m, extra)
 	}
 	if m.Deleted {
 		m.Text, m.HTML, m.Attachments = "", "", []model.Attachment{}
 	}
 	m.Reactions = []model.Reaction{}
 	return &m, nil
+}
+
+func readAttachments(raw string) []model.Attachment {
+	out := []model.Attachment{}
+	if raw != "" && raw != "[]" {
+		_ = json.Unmarshal([]byte(raw), &out)
+		for i := range out {
+			out[i].URL = model.MediaURL(out[i].ID)
+		}
+	}
+	return out
+}
+
+// setExtra fills in the parts of a message that are in its extra column.
+func setExtra(m *model.Message, raw string) {
+	var x messageExtra
+	if raw == "" || json.Unmarshal([]byte(raw), &x) != nil {
+		return
+	}
+	m.Poll, m.Location, m.Previews = x.Poll, x.Location, x.Previews
+	m.Forwarded, m.Contacts = x.Forwarded, x.Contacts
+	if m.Sender.AvatarURL == "" {
+		m.Sender.AvatarURL = model.MediaURL(x.Avatar)
+	}
 }
 
 // messageExtra holds the parts few messages have, as one JSON column.
@@ -359,14 +375,20 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 			return nil, err
 		}
 	}
-	m, err := s.emitMessage(ctx, n.ID)
+	alert := s.judgeMessage(ctx, n)
+	m, err := s.getMessage(ctx, s.w, n.ID)
 	if err != nil {
 		return nil, err
 	}
+	m.Alert = alert
+	s.emit("message.upserted", m)
 	if n.ThreadRoot != "" {
 		_, _ = s.emitMessage(ctx, n.ThreadRoot) // its reply count changed
 	}
-	_, _ = s.emitChat(ctx, n.ChatID)
+	chat, err := s.emitChat(ctx, n.ChatID)
+	if err == nil && s.OnIncoming != nil && n.CountUnread && !n.IsMe {
+		s.OnIncoming(m, chat)
+	}
 	return m, nil
 }
 
@@ -404,31 +426,11 @@ func (s *Store) EditMessage(ctx context.Context, id, text, html string, ts int64
 	return m, err
 }
 
-// MarkMessageDeleted tombstones a message (the row stays so replies keep
-// their context and the timeline shows "Message deleted").
-func (s *Store) MarkMessageDeleted(ctx context.Context, id string) (*model.Message, error) {
-	res, err := s.w.ExecContext(ctx, `UPDATE messages SET deleted = 1, text = '', html = '', attachments = '[]', extra = '', bookmarked_at = 0 WHERE id = ?`, id)
-	if err != nil {
-		return nil, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, ErrNotFound
-	}
-	for _, table := range []string{"reactions", "message_edits", "poll_votes", "transcripts"} {
-		if _, err = s.w.ExecContext(ctx, `DELETE FROM `+table+` WHERE message_id = ?`, id); err != nil {
-			return nil, err
-		}
-	}
-	m, err := s.emitMessage(ctx, id)
-	if err == nil {
-		_, _ = s.emitChat(ctx, m.ChatID)
-	}
-	return m, err
-}
-
-// SetMessageStatus updates the delivery state of an outgoing message.
+// SetMessageStatus updates the delivery state of an outgoing message. What arrived does not go back
+// to sent: the receipt of the other side can be here before the answer of the network.
 func (s *Store) SetMessageStatus(ctx context.Context, id, status, errMsg string) (*model.Message, error) {
-	res, err := s.w.ExecContext(ctx, `UPDATE messages SET status = ?, error = ? WHERE id = ? AND status <> 'read'`, status, errMsg, id)
+	res, err := s.w.ExecContext(ctx, `UPDATE messages SET status = ?1, error = ?2 WHERE id = ?3 AND status <> 'read'
+		AND NOT (status = 'delivered' AND ?1 IN ('sent','delivered'))`, status, errMsg, id)
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +475,8 @@ func (s *Store) FailPending(ctx context.Context, before int64, reason string) (i
 // isPending is written like this in the index messages_pending too, or SQLite does not use it.
 const isPending = `status = 'pending'`
 
-// MarkOutgoingRead marks the user's messages up to ts as read by the other side.
+// MarkOutgoingRead marks the user's messages up to ts as read by the other side. In a group that is
+// everyone, see ReadByAll.
 func (s *Store) MarkOutgoingRead(ctx context.Context, chatID string, ts int64) error {
 	rows, err := s.w.QueryContext(ctx, `SELECT id FROM messages WHERE chat_id = ? AND is_me = 1 AND ts <= ? AND status IN ('sent','delivered') ORDER BY ts DESC LIMIT 50`, chatID, ts)
 	if err != nil {
@@ -495,6 +498,18 @@ func (s *Store) MarkOutgoingRead(ctx context.Context, chatID string, ts int64) e
 	}
 	if len(ids) > 0 {
 		_, _ = s.emitChat(ctx, chatID) // the inbox shows how far the last message got
+	}
+	return nil
+}
+
+// UnmarkOutgoingRead takes back that the user's messages after ts were read.
+func (s *Store) UnmarkOutgoingRead(ctx context.Context, chatID string, ts int64) error {
+	res, err := s.w.ExecContext(ctx, `UPDATE messages SET status = 'sent' WHERE chat_id = ? AND is_me = 1 AND ts > ? AND status = 'read'`, chatID, ts)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		_, _ = s.emitChat(ctx, chatID)
 	}
 	return nil
 }

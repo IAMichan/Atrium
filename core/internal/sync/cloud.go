@@ -5,9 +5,9 @@ import (
 	"errors"
 	"os"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Atrium in the cloud (docs/cloud.md): the owner of the sync server can offer an always-on Atrium
@@ -241,11 +241,10 @@ func CheckProof(ctx context.Context, server, token string, p *proto.Proof) (user
 
 // SaveLogin signs the folder of an always-on Atrium in, while nothing runs in it. It returns the
 // sign-in it replaces, if any.
-func SaveLogin(dir string, c *Credentials, v *vault.Vault) (old *WebLogin, err error) {
-	k := newKeeper(dir, false)
-	k.vault = v
+func SaveLogin(dir string, c *Credentials, v *atrest.Vault) (old *WebLogin, err error) {
+	k := &keeper{dir: dir, vault: v}
 	was, err := k.load()
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrLocked) { // one that cannot be read any more is replaced
 		return nil, err
 	}
 	if was != nil {
@@ -255,12 +254,12 @@ func SaveLogin(dir string, c *Credentials, v *vault.Vault) (old *WebLogin, err e
 }
 
 // SealLogin seals the sign-in in a folder that was kept as it is until now.
-func SealLogin(dir string, v *vault.Vault) error {
+func SealLogin(dir string, v *atrest.Vault) error {
 	b, err := os.ReadFile(credPath(dir))
-	if errors.Is(err, os.ErrNotExist) || err == nil && vault.IsSealed(b) {
+	if errors.Is(err, os.ErrNotExist) || err == nil && atrest.IsSealed(b) {
 		return nil
 	}
-	k := newKeeper(dir, false)
+	k := &keeper{dir: dir, vault: v}
 	c, err := k.load()
 	if err != nil {
 		return err
@@ -268,14 +267,13 @@ func SealLogin(dir string, v *vault.Vault) error {
 	if c == nil {
 		return os.Remove(credPath(dir)) // damaged: it is of no use, and may still have the key in it
 	}
-	k.vault = v
 	return k.save(c)
 }
 
 // PlainLogin is the sign-in in a folder that is not sealed yet, or nil.
 func PlainLogin(dir string) (*Credentials, error) {
-	if b, err := os.ReadFile(credPath(dir)); err == nil && vault.IsSealed(b) {
+	if b, err := os.ReadFile(credPath(dir)); err == nil && atrest.IsSealed(b) {
 		return nil, nil
 	}
-	return newKeeper(dir, false).load()
+	return loadCreds(dir)
 }

@@ -18,13 +18,13 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // An always-on Atrium runs on a server without a screen. The networks are connected there, and
@@ -90,6 +90,9 @@ func runAlwaysOn(name string, args []string) error {
 	}
 	if f.NArg() > 0 {
 		return fmt.Errorf("unexpected %q", f.Arg(0))
+	}
+	if err := keyFromEnv(); err != nil {
+		return err
 	}
 	if o.dataDir == "" {
 		return errors.New("say where the data is with -data-dir or ATRIUM_DATA")
@@ -166,6 +169,9 @@ func signedOut(e *sync.Engine) bool {
 // nobody can say that the account does not want this server any more.
 func checkSignedIn(ctx context.Context, e *sync.Engine, dir string) error {
 	l := e.WebLogin()
+	if l == nil && e.Status(ctx).Locked {
+		return sync.ErrLocked // not signed out: with the right key it goes on
+	}
 	if l == nil {
 		return errNoLogin
 	}
@@ -199,7 +205,7 @@ func watchSignedIn(ctx context.Context, e *sync.Engine, stop context.CancelCause
 	}
 }
 
-func openStore(ctx context.Context, dir string, v *vault.Vault) (*store.Store, *events.Hub, error) {
+func openStore(ctx context.Context, dir string, v *atrest.Vault) (*store.Store, *events.Hub, error) {
 	hub := events.NewHub()
 	st, err := store.OpenSealed(ctx, filepath.Join(dir, "atrium.db"), hub, v)
 	if err != nil {
@@ -216,7 +222,7 @@ func login(ctx context.Context, o options, c console) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub, nil, false, nil)
+	e, err := openSync(o.dataDir, c.name, zerolog.Nop(), st, hub, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -377,7 +383,7 @@ func connectedAccounts(ctx context.Context, st *store.Store) ([]*model.Account, 
 	}
 }
 
-func signOutEverywhere(ctx context.Context, dir string, v *vault.Vault, c console) error {
+func signOutEverywhere(ctx context.Context, dir string, v *atrest.Vault, c console) error {
 	log := zerolog.Nop()
 	st, hub, err := openStore(ctx, dir, v)
 	if err != nil {
@@ -410,7 +416,7 @@ func signOutEverywhere(ctx context.Context, dir string, v *vault.Vault, c consol
 			c.say("Could not sign out of %s (%s). Remove this device in the app of the network itself.", a.Network, err)
 		}
 	}
-	e, err := openSync(dir, "", log, st, hub, nil, false, v)
+	e, err := openSync(dir, "", log, st, hub, nil, v)
 	if err != nil {
 		return err
 	}

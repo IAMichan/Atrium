@@ -46,6 +46,7 @@ func find(t *testing.T, msgs []model.Message, what string, ok func(m model.Messa
 }
 
 func TestDemoShowsEveryKindOfMessage(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	football := messages(t, ts, chatNamed(t, ts, "Sunday football").ID)
 	poll := find(t, football, "a poll", func(m model.Message) bool { return m.Poll != nil })
@@ -82,7 +83,42 @@ func TestDemoShowsEveryKindOfMessage(t *testing.T) {
 	}
 }
 
+func TestDeletedMessage(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	mine := find(t, messages(t, ts, chatNamed(t, ts, "Emma Clarke").ID), "an own message", func(m model.Message) bool { return m.Sender.IsMe && m.Text != "" })
+	path := "/v1/messages/" + mine.ID
+	if code := call(t, ts, "GET", path+"/deleted", nil, nil); code != 404 {
+		t.Errorf("a message that is still there: %d", code)
+	}
+	call(t, ts, "DELETE", path, nil, nil)
+	var now, was model.Message
+	call(t, ts, "GET", path, nil, &now)
+	call(t, ts, "GET", path+"/deleted", nil, &was)
+	if !now.Deleted || !now.Kept || now.Text != "" || was.Text != mine.Text || was.DeletedAt == 0 {
+		t.Errorf("unexpected messages: %+v %+v", now, was)
+	}
+	call(t, ts, "DELETE", path+"/deleted", nil, nil)
+	if code := call(t, ts, "GET", path+"/deleted", nil, nil); code != 404 {
+		t.Errorf("it is still kept: %d", code)
+	}
+}
+
+func TestKeepSetting(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	var got struct{ Vanishing bool }
+	if call(t, ts, "GET", "/v1/keep", nil, &got); got.Vanishing {
+		t.Error("it is on before anybody asked for it")
+	}
+	call(t, ts, "PUT", "/v1/keep", map[string]bool{"vanishing": true}, nil)
+	if call(t, ts, "GET", "/v1/keep", nil, &got); !got.Vanishing {
+		t.Error("it did not stay on")
+	}
+}
+
 func TestTranscripts(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	hasVoice := func(m model.Message) bool { return len(m.Attachments) > 0 && m.Attachments[0].Voice }
 	voice := find(t, messages(t, ts, chatNamed(t, ts, "Emma Clarke").ID), "a voice message", hasVoice)
@@ -99,6 +135,7 @@ func TestTranscripts(t *testing.T) {
 }
 
 func TestPolls(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := chatNamed(t, ts, "Sunday football")
 	path := "/v1/chats/" + chat.ID + "/polls"
@@ -136,6 +173,7 @@ func TestPolls(t *testing.T) {
 }
 
 func TestLocationAsLinkWithoutLocations(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	var msg model.Message
 	code := call(t, ts, "POST", "/v1/chats/"+chatNamed(t, ts, "design-review").ID+"/location",
@@ -146,6 +184,7 @@ func TestLocationAsLinkWithoutLocations(t *testing.T) {
 }
 
 func TestLabelsAndReminders(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := firstChat(t, ts)
 	good := map[string]any{"name": "Family", "color": "#AA3366", "icon": "heart",
@@ -186,6 +225,7 @@ func TestLabelsAndReminders(t *testing.T) {
 }
 
 func TestGroupsAndRequests(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	const base = "/v1/accounts/a-demo-whatsapp/groups"
 	if code := call(t, ts, "POST", base, map[string]any{"type": "group", "name": " ", "people": []string{"wa-tom"}}, nil); code != 400 {
@@ -228,6 +268,7 @@ func TestGroupsAndRequests(t *testing.T) {
 }
 
 func TestForwardAndExport(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	from := chatNamed(t, ts, "Emma Clarke")
 	to := chatNamed(t, ts, "design-review")
@@ -257,6 +298,7 @@ func TestForwardAndExport(t *testing.T) {
 }
 
 func TestUploadFields(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	upload := func(chat model.Chat, fields map[string]string) (int, model.Message) {
 		var body bytes.Buffer
@@ -290,6 +332,7 @@ func TestUploadFields(t *testing.T) {
 }
 
 func TestContactNameAndStorage(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := chatNamed(t, ts, "Emma Clarke")
 	var c model.Contact
@@ -313,6 +356,7 @@ func TestContactNameAndStorage(t *testing.T) {
 }
 
 func TestPrepareAndRetryAreHarmlessWithoutANetwork(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := chatNamed(t, ts, "Emma Clarke")
 	call(t, ts, "POST", "/v1/chats/"+chat.ID+"/prepare", nil, nil)
@@ -325,6 +369,7 @@ func TestPrepareAndRetryAreHarmlessWithoutANetwork(t *testing.T) {
 }
 
 func TestViewing(t *testing.T) {
+	t.Parallel()
 	ts := serve(t)
 	chat := chatNamed(t, ts, "Emma Clarke")
 	for _, viewing := range []bool{true, false} {

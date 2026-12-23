@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -103,8 +104,9 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 	base, _, _ := mime.ParseMediaType(meta.Mime)
 	// ?w=N asks for a thumbnail of a photo: made once, cached on disk. Anything
 	// that cannot be thumbnailed gets the original.
-	var f *media.File
+	var f io.ReadSeekCloser
 	var thumbType string
+	cache := "private, max-age=31536000, immutable"
 	etag := `"` + id + `"`
 	if want, _ := strconv.Atoi(r.URL.Query().Get("w")); want > 0 && (base == "image/jpeg" || base == "image/png") {
 		if tf, ct, terr := s.Media.OpenThumb(id, want); terr == nil {
@@ -114,9 +116,13 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	if f == nil {
 		var err error
-		if f, err = s.Media.Open(id); err != nil {
+		var sealed bool
+		if f, _, sealed, err = s.Media.Reader(id); err != nil {
 			writeError(w, http.StatusNotFound, "not_found", "Not found")
 			return
+		}
+		if sealed {
+			cache = "no-store" // the cache of a browser is a file that is not encrypted
 		}
 	}
 	defer f.Close()
@@ -131,6 +137,6 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": model.CleanFileName(meta.Name)}))
 	}
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=31536000, immutable")
+	h.Set("Cache-Control", cache)
 	http.ServeContent(w, r, "", time.Time{}, f)
 }

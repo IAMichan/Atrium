@@ -30,7 +30,25 @@ These only work in the app on the computer, and the computer refuses them when a
 - AI agents, backups and cleaning up files
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 
-There are no notifications in the browser, and an account is made in the app, not here.
+An account is made in the app, not here.
+
+## Notifications
+
+Settings, Notifications, **Notifications on this device** turns them on for the browser or phone
+you are using, also while Atrium is not open in it. Sign in with **Stay signed in** first. On an
+iPhone or iPad they only work from the home screen: Share, **Add to Home Screen**, and sign in there.
+
+- The Atrium you are connected to sends them, so that one has to be on. With an always-on Atrium or
+  Atrium in the cloud your computers can be off.
+- Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
+  that always notify do so here too. What you read elsewhere within a few seconds does not come.
+- **Do not disturb** in the app is about that computer. Use the one of your phone here.
+- They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
+  sealed for your browser, so that service cannot read it. It does see that something came, when,
+  how large it is and from which address. Without **Show message text** the text is not sent at all.
+- Signing the browser out ends them. When you do that from another computer it can take five minutes.
+
+The code: `core/internal/push`, `app/src/renderer/src/web/push.ts` and `sw.js`.
 
 ## On your other computers
 
@@ -49,9 +67,18 @@ itself. Mail and AI agents stay with each computer.
 ## On a phone
 
 It is the same interface as the desktop app, and both adapt to the width they get. On a phone, or
-in a narrow window, you see one thing at a time: the list, one chat, or a page. The networks are in
-a bar along the bottom. The Back button or gesture of the phone goes back a step inside Atrium. Hold
-a chat or message for its menu. Enter starts a new line there; the button sends.
+in a narrow window, you see one thing at a time: the list, one chat, or a page. The pages are
+in a bar along the bottom, and the networks and labels in a row above the chats. The Back button or
+gesture of the phone goes back a step inside Atrium. Enter starts a new line; the button sends.
+
+- Hold a chat or message for its menu. It comes up from the bottom; pull it down to close it.
+- Swipe a chat to the left to archive it and to the right to mark it as read. Settings, Quick
+  actions has other choices.
+- Swipe a message to the right to answer it.
+
+Put Atrium on your home screen to open it like an app, without the bars of the browser: **Share, Add
+to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked
+there, because without it closing the app would sign you out.
 
 An [always-on Atrium](always-on.md) on a server of your own, or
 [Atrium in the cloud](cloud.md) where the sync server offers it, replaces the computer: then nothing

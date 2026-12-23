@@ -22,10 +22,10 @@ import (
 	"github.com/rs/zerolog"
 	"golang.org/x/time/rate"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Atrium in the cloud (docs/cloud.md): one service that runs an always-on Atrium for every account
@@ -249,7 +249,7 @@ func (c *cloudServer) sealStopped(id string, a *cloudAccount) error {
 		c.log.Warn().Str("account", id).Msg("A stopped folder of an older version cannot be sealed without a device of the person. It is removed 30 days after it stopped")
 		return nil
 	}
-	v, err := vault.New(*a.key.Load())
+	v, err := atrest.New(*a.key.Load())
 	a.forget()
 	if err != nil {
 		return err
@@ -258,7 +258,7 @@ func (c *cloudServer) sealStopped(id string, a *cloudAccount) error {
 }
 
 func (c *cloudServer) newKey(id string, a *cloudAccount, device string, cloudKey []byte) error {
-	key := vault.NewKey()
+	key := atrest.NewKey()
 	f := folderKey{Device: device, Sealed: sealKey(id, cloudKey, key)}
 	if err := f.write(c.keyFile(id)); err != nil {
 		return err
@@ -647,7 +647,7 @@ func (c *cloudServer) turnOn(r *http.Request, token string) (proto.CloudStatus, 
 		}
 		a.keep(key)
 	}
-	v, err := vault.New(*a.key.Load())
+	v, err := atrest.New(*a.key.Load())
 	if err != nil {
 		return none, err
 	}
@@ -681,7 +681,7 @@ func (c *cloudServer) hold(user string) (id string, a *cloudAccount, free func()
 func (c *cloudServer) unlock(r *http.Request, token string) (proto.CloudStatus, error) {
 	var in proto.CloudUnlockRequest
 	none := proto.CloudStatus{}
-	if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Key) != vault.KeySize {
+	if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Key) != atrest.KeySize {
 		return none, badCloudRequest()
 	}
 	user, err := sync.CheckLogin(r.Context(), c.server, token, nil)
@@ -753,7 +753,7 @@ func (c *cloudServer) lock(r *http.Request, token string) (proto.CloudStatus, er
 func (c *cloudServer) replaceKey(r *http.Request, token string) (proto.CloudStatus, error) {
 	var in proto.CloudKeyRequest
 	none := proto.CloudStatus{}
-	if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Old) != vault.KeySize || len(in.New) != vault.KeySize {
+	if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Old) != atrest.KeySize || len(in.New) != atrest.KeySize {
 		return none, badCloudRequest()
 	}
 	user, err := sync.CheckLogin(r.Context(), c.server, token, nil)
@@ -782,7 +782,7 @@ func (c *cloudServer) replaceKey(r *http.Request, token string) (proto.CloudStat
 	return c.report(id)
 }
 
-func signInFolder(dir string, login *sync.Credentials, v *vault.Vault) (*sync.WebLogin, error) {
+func signInFolder(dir string, login *sync.Credentials, v *atrest.Vault) (*sync.WebLogin, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "sync"), 0o700); err != nil {
 		return nil, err
 	}

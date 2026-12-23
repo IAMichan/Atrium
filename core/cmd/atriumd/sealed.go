@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -38,7 +39,7 @@ func sealKey(id string, cloudKey, key []byte) []byte {
 // open gives the key of the folder, with the first of the given keys that fits.
 func (f *folderKey) open(id string, with ...[]byte) []byte {
 	for _, k := range with {
-		if len(k) != vault.KeySize {
+		if len(k) != atrest.KeySize {
 			continue
 		}
 		if key, err := crypt.OpenLocal(k, "cloud-folder|"+id, f.Sealed); err == nil {
@@ -80,7 +81,7 @@ func (f *folderKey) write(path string) error {
 
 func keyLine(key []byte) string { return base64.StdEncoding.EncodeToString(key) + "\n" }
 
-func readKey(in *bufio.Reader) (*vault.Vault, error) {
+func readKey(in *bufio.Reader) (*atrest.Vault, error) {
 	line, err := in.ReadString('\n')
 	if err != nil {
 		return nil, errors.New("there is no key on stdin")
@@ -89,7 +90,7 @@ func readKey(in *bufio.Reader) (*vault.Vault, error) {
 	if err != nil {
 		return nil, errors.New("the key on stdin is not one")
 	}
-	return vault.New(key)
+	return atrest.New(key)
 }
 
 // sealedFile is in a folder in which nothing is left as an older version stored it.
@@ -103,7 +104,7 @@ func isSealed(dir string) bool {
 // sealFolder seals what an older version stored as it is, before anything opens it. Nothing is left
 // to do the second time, and it can be done again when it was interrupted. The sign-in is the last
 // one: as long as that is there as it was, the service can go on without a device of the person.
-func sealFolder(ctx context.Context, dir string, v *vault.Vault) error {
+func sealFolder(ctx context.Context, dir string, v *atrest.Vault) error {
 	dbs := map[string]string{filepath.Join(dir, "atrium.db"): store.DBName, filepath.Join(dir, "sync", "sync.db"): sync.VaultDB}
 	files := []string{}
 	for _, in := range []string{filepath.Join(dir, "bridges"), filepath.Join(dir, "move-in", "*", "data")} {
@@ -123,6 +124,7 @@ func sealFolder(ctx context.Context, dir string, v *vault.Vault) error {
 		}
 		files = append(files, keys...)
 	}
+	files = append(files, filepath.Join(dir, vault.FileName))
 	for path, name := range dbs {
 		if err := v.SealDB(ctx, name, path); err != nil {
 			return err
@@ -137,6 +139,7 @@ func sealFolder(ctx context.Context, dir string, v *vault.Vault) error {
 	if err != nil {
 		return err
 	}
+	md.SetVault(vault.In(dir, v))
 	if err = md.SealAll(ctx); err != nil {
 		return err
 	}

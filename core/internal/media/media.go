@@ -13,8 +13,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
@@ -28,7 +30,8 @@ type Store struct {
 	maxFile int64
 	minFree uint64
 	freeFn  func(dir string) (uint64, bool) // replaced in tests
-	v       *vault.Vault                    // nil: files are stored as they are
+	v       *atrest.Vault                   // seals every file; nil: they are stored as they are
+	vault   *vault.Vault                    // see sealed.go
 }
 
 func New(dir string) (*Store, error) {
@@ -41,7 +44,7 @@ func New(dir string) (*Store, error) {
 // NewSealed is New for files that are sealed on the disk. Only one program may use the folder. The
 // connectors need a real file while they fetch or send one, so for that moment it is in tmp as it
 // is; what a program that was killed left there is removed here.
-func NewSealed(dir string, v *vault.Vault) (*Store, error) {
+func NewSealed(dir string, v *atrest.Vault) (*Store, error) {
 	if v != nil {
 		if err := os.RemoveAll(filepath.Join(dir, "tmp")); err != nil {
 			return nil, err
@@ -94,10 +97,11 @@ func (s *Store) SealAll(ctx context.Context) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if !validID.MatchString(f.Name()) {
+			id, kept := strings.CutSuffix(f.Name(), sealedExt)
+			if !validID.MatchString(id) {
 				continue
 			}
-			if err = s.sealOne(filepath.Join(from, f.Name()), f.Name()); err != nil {
+			if err = s.sealOne(filepath.Join(from, f.Name()), id, kept); err != nil {
 				return err
 			}
 		}
@@ -106,8 +110,18 @@ func (s *Store) SealAll(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) sealOne(path, id string) error {
-	from, err := os.Open(path) // #nosec G304 -- listed above
+// sealOne seals one file. A kept one was encrypted with a key of its own, see sealed.go.
+func (s *Store) sealOne(path, id string, kept bool) error {
+	var from io.ReadCloser
+	var err error
+	if kept {
+		if s.vault == nil {
+			return errors.New("there is no key for the kept files")
+		}
+		from, err = s.vault.OpenFile(path, id)
+	} else {
+		from, err = os.Open(path) // #nosec G304 -- listed above
+	}
 	if err != nil {
 		return err
 	}
@@ -129,6 +143,9 @@ func (s *Store) sealOne(path, id string) error {
 	to, err := s.Path(id)
 	if err != nil {
 		return err
+	}
+	if kept {
+		to += sealedExt
 	}
 	if err = os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return err
@@ -247,7 +264,7 @@ func (s *Store) Lost(id string) bool {
 		return false
 	}
 	_, err = os.Stat(p)
-	return errors.Is(err, os.ErrNotExist)
+	return errors.Is(err, os.ErrNotExist) && !s.Sealed(id)
 }
 
 // Remove deletes a stored file; one that is already gone is fine.
@@ -257,10 +274,12 @@ func (s *Store) Remove(id string) error {
 		return err
 	}
 	s.removeThumbs(id)
-	if err = os.Remove(p); errors.Is(err, os.ErrNotExist) {
-		return nil
+	for _, name := range []string{p, p + sealedExt} {
+		if err = os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
-	return err
+	return nil
 }
 
 // PutFile moves or copies an existing file into the store.

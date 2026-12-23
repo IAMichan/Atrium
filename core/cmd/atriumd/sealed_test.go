@@ -16,6 +16,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/IAMichan/atrium/core/internal/api"
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -23,7 +24,6 @@ import (
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
-	"github.com/IAMichan/atrium/core/internal/vault"
 	"github.com/IAMichan/atrium/core/internal/webaccess"
 )
 
@@ -61,13 +61,13 @@ func noPlain(t *testing.T, dir string, e *sync.Engine, also ...string) {
 	}
 }
 
-func folderVault(t *testing.T, r *cloudRig, id string, e *sync.Engine) *vault.Vault {
+func folderVault(t *testing.T, r *cloudRig, id string, e *sync.Engine) *atrest.Vault {
 	t.Helper()
 	f, err := readFolderKey(filepath.Join(r.dir, id+".key"))
 	if err != nil || f == nil {
 		t.Fatal(f, err)
 	}
-	v, err := vault.New(f.open(id, crypt.CloudKey(e.WebLogin().DataKey)))
+	v, err := atrest.New(f.open(id, crypt.CloudKey(e.WebLogin().DataKey)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,68 +121,26 @@ func TestCloudLock(t *testing.T) {
 	}
 }
 
-// A new computer shows what the others show as soon as the person signs in. One that has accounts of
-// its own, or where the person chose otherwise, is left alone.
-func TestNewComputerShowsTheCloud(t *testing.T) {
+// An app that is open unlocks the cloud by itself when the service started again.
+func TestOpenAppUnlocksTheCloud(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	r, ts := newCloudRig(t)
-	first := desk(t, r.sync, "alex")
-	if err := first.CloudOn(ctx); err != nil {
+	e := desk(t, r.sync, "alex")
+	if err := e.CloudOn(ctx); err != nil {
 		t.Fatal(err)
 	}
-	cloud := cloudState(t, first).DeviceID
-	// The service started again, and the new computer is the first that is there.
-	until(t, "the cloud is there", func() bool {
-		found, _ := (&webaccess.Client{Engine: first}).Sources(ctx)
-		return len(found) == 1
-	})
 	r.restart(t, ts)
-
-	computer := func(prepare func(*store.Store, *sync.Engine)) *sync.Engine {
-		st, hub, err := openStore(ctx, t.TempDir(), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = st.Close() })
-		kdf := crypt.TestKDF()
-		e, err := sync.New(sync.Options{Log: zerolog.Nop(), Store: st, Hub: hub, Dir: t.TempDir(), DeviceName: "New", KDF: &kdf})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = e.Close() })
-		if err = e.SignIn(ctx, r.sync, "alex", password, ""); err != nil {
-			t.Fatal(err)
-		}
-		prepare(st, e)
-		srv, err := api.New(api.Options{Log: zerolog.Nop(), Store: st, Hub: hub, Sync: e, Token: strings.Repeat("t", 32), Source: &webaccess.Client{Engine: e}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		done := make(chan struct{})
-		go func() { defer close(done); srv.KeepCloud(ctx) }()
-		t.Cleanup(func() { cancel(); <-done })
-		return e
+	if s := cloudState(t, e); s.State != proto.CloudLocked {
+		t.Fatalf("%+v", s)
 	}
-	owner := computer(func(st *store.Store, _ *sync.Engine) {
-		if _, err := st.UpsertAccount(ctx, "a1", store.AccountPatch{Network: "whatsapp", DisplayName: "Alex", State: "connected"}); err != nil {
-			t.Fatal(err)
-		}
-	})
-	chose := computer(func(_ *store.Store, e *sync.Engine) {
-		if err := e.SetFollow(nil); err != nil {
-			t.Fatal(err)
-		}
-	})
-	fresh := computer(func(*store.Store, *sync.Engine) {})
-	until(t, "the new computer shows the chats of the cloud", func() bool {
-		f := fresh.Following()
-		return f != nil && f.ID == cloud && f.Name == sync.CloudName
-	})
-	time.Sleep(3 * time.Second) // the others looked as well by now
-	if owner.Following() != nil || chose.Following() != nil {
-		t.Fatal("it hid what somebody has on their own computer")
+	srv, err := api.New(api.Options{Log: zerolog.Nop(), Sync: e, Token: strings.Repeat("t", 32)})
+	if err != nil {
+		t.Fatal(err)
 	}
+	done := make(chan struct{})
+	go func() { defer close(done); srv.KeepCloud(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	until(t, "it is unlocked", func() bool { return cloudState(t, e).State == proto.CloudOn })
 }
 
 // The person replaces the key of the account. The chats in the cloud stay theirs.
@@ -226,7 +184,7 @@ func TestCloudNewKey(t *testing.T) {
 
 	// Somebody without the old key is told, and nothing is removed.
 	f, _ = readFolderKey(r.c.keyFile(id))
-	f.Sealed = sealKey(id, crypt.NewDataKey(), vault.NewKey())
+	f.Sealed = sealKey(id, crypt.NewDataKey(), atrest.NewKey())
 	if err = f.write(r.c.keyFile(id)); err != nil {
 		t.Fatal(err)
 	}

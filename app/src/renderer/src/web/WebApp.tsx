@@ -23,6 +23,7 @@ import {
 } from './account'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
+import { followNotifications } from './push'
 import { sessionEnded, signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -34,6 +35,7 @@ import {
   type WebSession,
 } from './session'
 import { Tunnel } from './tunnel'
+import { followTheme, isInstalled } from './installed'
 import { followKeyboard } from './viewport'
 
 /** Atrium in the browser: sign in, reach one of your computers, and then the app itself. */
@@ -41,7 +43,9 @@ export function WebApp() {
   const [session, setSession] = useState(loadSession)
   const [ready, setReady] = useState(false)
   useEffect(followKeyboard, [])
+  useEffect(followTheme, [])
   useEffect(() => (ready ? followBackButton() : undefined), [ready])
+  useEffect(() => (ready ? followNotifications() : undefined), [ready])
   if (ready) return <App />
   return (
     <div className="app">
@@ -61,7 +65,8 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
   const [info, setInfo] = useState<AuthInfo | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [password, setPassword] = useState(false)
-  const [stay, setStay] = useState(false)
+  // An icon on the home screen is there to stay; without this, closing it would sign you out.
+  const [stay, setStay] = useState(isInstalled)
   const keep = useRef(stay)
   useEffect(() => {
     keep.current = stay

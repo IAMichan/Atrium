@@ -4,143 +4,111 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"strings"
 	"testing"
-
-	"github.com/rs/zerolog"
-	"github.com/zalando/go-keyring"
 )
 
-func testLogin() *Credentials {
-	return &Credentials{Server: "https://sync.example", User: "alex", UserID: "u1", Token: "tok-123", DataKey: bytes.Repeat([]byte{7}, 32), DeviceID: "d1"}
-}
-
-func onDisk(t *testing.T, dir string) string {
-	t.Helper()
+func TestCredentialsRoundTripAndAreNotPlainOnWindows(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	key := bytes.Repeat([]byte{7}, 32)
+	in := &Credentials{Server: "https://sync.example", User: "alex", Token: "tok-123", DataKey: key, DeviceID: "d1"}
+	if err := saveCreds(dir, in); err != nil {
+		t.Fatal(err)
+	}
 	raw, err := os.ReadFile(credPath(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(raw)
-}
-
-// keychainKeeper works like on macOS and Linux, whatever this test runs on.
-func keychainKeeper(dir string) *keeper {
-	return &keeper{dir: dir, keychain: true, wait: keychainWait}
-}
-
-func mustLoad(t *testing.T, k *keeper) *Credentials {
-	t.Helper()
-	c, err := k.load()
-	if err != nil || c == nil || c.Token != "tok-123" || !bytes.Equal(c.DataKey, testLogin().DataKey) {
-		t.Fatalf("round trip: %+v %v", c, err)
-	}
-	return c
-}
-
-func TestCredentialsRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	if err := newKeeper(dir, false).save(testLogin()); err != nil {
-		t.Fatal(err)
-	}
-	if hasDPAPI && strings.Contains(onDisk(t, dir), "tok-123") {
+	if CredentialProtection() == "windows-dpapi" && (bytes.Contains(raw, []byte("tok-123")) || bytes.Contains(raw, key)) {
 		t.Error("credentials are readable in the file")
 	}
-	mustLoad(t, newKeeper(dir, false))
+	out, err := loadCreds(dir)
+	if err != nil || out == nil || out.Token != "tok-123" || !bytes.Equal(out.DataKey, key) {
+		t.Fatalf("round trip: %+v %v", out, err)
+	}
 	// Damaged or foreign sealed data is treated as signed out, never a crash.
-	for _, damaged := range []string{dpapiPrefix + "AAAA", keychainPrefix, keychainPrefix + "x", keychainPrefix + "x:%%", "{"} {
-		if err := os.WriteFile(credPath(dir), []byte(damaged), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if c, err := newKeeper(dir, false).load(); c != nil || err != nil {
-			t.Errorf("%q: %+v %v", damaged, c, err)
-		}
+	if err = os.WriteFile(credPath(dir), []byte(sealedPrefix+"AAAA"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := loadCreds(dir); c != nil || err != nil {
+		t.Errorf("damaged file: %+v %v", c, err)
 	}
 }
 
 func TestPlainCredentialsAreSealedOnNextLoad(t *testing.T) {
-	if !hasDPAPI {
-		t.Skip("only on Windows")
+	t.Parallel()
+	if CredentialProtection() != "windows-dpapi" {
+		t.Skip("only Windows seals the file")
 	}
 	dir := t.TempDir()
-	if err := (&keeper{dir: dir}).save(testLogin()); err != nil {
+	plain := `{"server":"x","user":"a","token":"tok-9","data_key":"` +
+		"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=" + `"}`
+	if err := os.WriteFile(credPath(dir), []byte(plain), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(onDisk(t, dir), "tok-123") {
-		t.Fatal("this test needs a plain file")
+	if c, _ := loadCreds(dir); c == nil || c.Token != "tok-9" {
+		t.Fatal("plain file not read")
 	}
-	mustLoad(t, newKeeper(dir, false))
-	if strings.Contains(onDisk(t, dir), "tok-123") {
+	raw, _ := os.ReadFile(credPath(dir))
+	if bytes.Contains(raw, []byte("tok-9")) {
 		t.Error("plain file was not sealed")
 	}
 }
 
-func TestCredentialsAreSealedWithTheKeychain(t *testing.T) {
-	keyring.MockInit()
-	dir := t.TempDir()
-	// The file of an older version is readable, until the first start of this one.
-	if err := (&keeper{dir: dir}).save(testLogin()); err != nil {
+func withFileKey(t *testing.T, key []byte) {
+	t.Helper()
+	if err := SetFileKey(key); err != nil {
 		t.Fatal(err)
 	}
-	k := keychainKeeper(dir)
-	mustLoad(t, k)
-	sealed := onDisk(t, dir)
-	if !strings.HasPrefix(sealed, keychainPrefix) || strings.Contains(sealed, "tok-123") || strings.Contains(sealed, "data_key") {
-		t.Fatal("not sealed")
-	}
-	mustLoad(t, keychainKeeper(dir)) // after a restart
-
-	// Signing out takes the key along, so an old copy of the file stays closed.
-	k.forget()
-	if err := os.WriteFile(credPath(dir), []byte(sealed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if c, err := keychainKeeper(dir).load(); c != nil || err != nil {
-		t.Errorf("a copy opened after signing out: %+v %v", c, err)
-	}
+	t.Cleanup(func() { fileKey = nil })
 }
 
-func TestCredentialsWithoutAKeychain(t *testing.T) {
-	keyring.MockInitWithError(errors.New("no keychain"))
-	t.Cleanup(keyring.MockInit)
-	dir := t.TempDir()
-	if err := keychainKeeper(dir).save(testLogin()); err != nil {
+func TestCredentialsSealedWithAKey(t *testing.T) {
+	if protectedBy == "windows-dpapi" {
+		t.Skip("Windows has a way of its own")
+	}
+	dir, key := t.TempDir(), bytes.Repeat([]byte{7}, 32)
+	in := &Credentials{Server: "https://sync.example", User: "alex", Token: "tok-123", DataKey: key, DeviceID: "d1"}
+	if err := saveCreds(dir, in); err != nil {
 		t.Fatal(err)
 	}
-	mustLoad(t, keychainKeeper(dir))
-}
 
-// A keychain that is locked at the start costs nobody their sign-in.
-func TestALockedKeychainIsNotSignedOut(t *testing.T) {
-	keyring.MockInit()
-	dir := t.TempDir()
-	k := keychainKeeper(dir)
-	if err := k.save(testLogin()); err != nil {
-		t.Fatal(err)
+	// One from before is sealed as soon as there is a key.
+	withFileKey(t, bytes.Repeat([]byte{1}, 32))
+	for range 2 {
+		out, err := loadCreds(dir)
+		if err != nil || out == nil || out.Token != "tok-123" || !bytes.Equal(out.DataKey, key) {
+			t.Fatalf("%+v %v", out, err)
+		}
+		raw, _ := os.ReadFile(credPath(dir))
+		if !bytes.HasPrefix(raw, []byte(keyedPrefix)) || bytes.Contains(raw, []byte("tok-123")) || bytes.Contains(raw, []byte("alex")) {
+			t.Fatalf("not sealed: %s", raw)
+		}
 	}
-	name, sealed := k.name, onDisk(t, dir)
-	value, err := keyring.Get(keychainService, name)
-	if err != nil {
-		t.Fatal(err)
+	sealed, _ := os.ReadFile(credPath(dir))
+
+	// Without that key it is locked, and stays as it was for when the key is back.
+	for _, k := range [][]byte{nil, bytes.Repeat([]byte{2}, 32)} {
+		withFileKey(t, k)
+		if c, err := loadCreds(dir); c != nil || !errors.Is(err, ErrLocked) {
+			t.Fatalf("%+v %v", c, err)
+		}
+		if _, err := PlainLogin(dir); !errors.Is(err, ErrLocked) {
+			t.Fatal(err)
+		}
 	}
-	keyring.MockInitWithError(errors.New("locked"))
-	t.Cleanup(keyring.MockInit)
-	e, err := New(Options{Log: zerolog.Nop(), Dir: dir})
-	if err != nil {
-		t.Fatal(err)
+	if now, _ := os.ReadFile(credPath(dir)); !bytes.Equal(now, sealed) {
+		t.Fatal("a locked sign-in was changed")
 	}
-	defer func() { _ = e.Close() }()
-	if e.creds != nil || !e.locked || e.unlock() {
-		t.Fatal("opened without the keychain")
+
+	// Signing in again takes its place.
+	if old, err := SaveLogin(dir, in, nil); err != nil || old != nil {
+		t.Fatal(old, err)
 	}
-	if onDisk(t, dir) != sealed {
-		t.Fatal("the file changed")
+	if c, err := loadCreds(dir); err != nil || c == nil {
+		t.Fatal(c, err)
 	}
-	keyring.MockInit()
-	if err = keyring.Set(keychainService, name, value); err != nil {
-		t.Fatal(err)
-	}
-	if !e.unlock() || e.creds == nil || e.creds.Token != "tok-123" || e.WebLogin() == nil {
-		t.Fatal("not signed in after the keychain opened")
+	if _, err := ParseFileKey("c2hvcnQ="); err == nil {
+		t.Error("took a short key")
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 // On Windows the credentials are sealed with DPAPI: only this Windows user on
 // this computer can open them, so a copy of the data folder is no use.
-const hasDPAPI = true
+const protectedBy = "windows-dpapi"
 
 var dpapiEntropy = []byte("atrium sync credentials v1")
 

@@ -15,10 +15,10 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/store"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // What a move is to the receiver. A move that it does not know is gone for good: what was sent of
@@ -79,8 +79,8 @@ type Receiver struct {
 	Media *media.Store
 	Hub   *events.Hub
 	Nets  Networks
-	Dir   string       // the data folder
-	Vault *vault.Vault // seals what is on the disk; nil: it is stored as it is
+	Dir   string        // the data folder
+	Vault *atrest.Vault // seals what is on the disk; nil: it is stored as it is
 	// Context ends when the program does.
 	Context context.Context //nolint:containedctx // the work goes on after the request
 
@@ -358,7 +358,7 @@ func (r *Receiver) take(cur *incoming, in Commit) error {
 
 // partReader reads the parts in order and adds up their hash.
 type partReader struct {
-	v     *vault.Vault
+	v     *atrest.Vault
 	dir   string
 	parts int
 	next  int
@@ -417,7 +417,10 @@ func (p *partReader) Close() error {
 func (r *Receiver) Missing(ids []string) []string {
 	out := []string{}
 	for _, id := range ids {
-		if r.Media.Lost(id) {
+		if _, err := r.Media.Path(id); err != nil {
+			continue
+		}
+		if !r.Media.Has(id) {
 			out = append(out, id)
 		}
 	}

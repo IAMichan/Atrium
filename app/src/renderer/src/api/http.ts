@@ -7,10 +7,15 @@ import type {
   AgentAccess,
   AgentLevel,
   AgentRequest,
+  AgentTrigger,
   Chat,
   ChatFilter,
   ChatPatch,
+  ChatRule,
+  ChatRuleLog,
+  ChatRuleTrial,
   Contact,
+  Deliveries,
   Edit,
   FileOptions,
   GroupSpec,
@@ -18,6 +23,7 @@ import type {
   HandsfreePatch,
   HandsfreeStatus,
   HistoryImport,
+  Keeping,
   ImportedAccount,
   Label,
   LoginStep,
@@ -26,6 +32,7 @@ import type {
   Message,
   MessageRead,
   Network,
+  NewChatRule,
   Outgoing,
   Person,
   Receipt,
@@ -33,6 +40,7 @@ import type {
   Scheduled,
   SearchResult,
   SendMessageBody,
+  SharedQuery,
   Space,
   Stats,
   Storage,
@@ -166,6 +174,9 @@ export function createHttpClient(
     health: () => get<Health>('/v1/health'),
     networks: () => get<Network[]>('/v1/networks'),
     storage: () => get<Storage>('/v1/storage'),
+    /** What is kept besides deleted messages. */
+    keeping: () => get<Keeping>('/v1/keep'),
+    setKeeping: (body: Keeping) => put<Keeping>('/v1/keep', body),
     cleanStorage: () => post<{ freed_bytes: number }>('/v1/storage/clean'),
 
     accounts: () => get<Account[]>('/v1/accounts'),
@@ -221,6 +232,13 @@ export function createHttpClient(
     removeVoiceJob: (id: string) => del(`/v1/handsfree/jobs/${enc(id)}`),
     checkHandsfreeAddress: () => post<void>('/v1/handsfree/check'),
     testHandsfreePush: () => post<void>('/v1/handsfree/push'),
+
+    agentTriggers: () => get<{ triggers: AgentTrigger[] }>('/v1/triggers'),
+    saveAgentTrigger: (
+      chatId: string,
+      body: { thread?: string; project?: string; task?: string },
+    ) => put<AgentTrigger>(`/v1/chats/${enc(chatId)}/trigger`, body),
+    removeAgentTrigger: (chatId: string) => del(`/v1/chats/${enc(chatId)}/trigger`),
 
     agentAccess: () => get<AgentAccess>('/v1/agent-access'),
     setAgentAccess: (change: { enabled?: boolean; level?: AgentLevel; mail?: MailLevel }) =>
@@ -286,7 +304,12 @@ export function createHttpClient(
     message: (id: string) => get<Message>(message(id)),
     thread: (id: string) => get<Message[]>(message(id, '/thread')),
     edits: (id: string) => get<Edit[]>(message(id, '/edits')),
+    /** What a deleted or view-once message said. */
+    deletedMessage: (id: string) => get<Message>(message(id, '/deleted')),
+    /** Removes what is kept of such a message. */
+    forgetDeleted: (id: string) => del(message(id, '/deleted')),
     reads: (id: string) => get<MessageRead[]>(message(id, '/reads')),
+    deliveries: (id: string) => get<Deliveries>(message(id, '/deliveries')),
     sendMessage: (chatId: string, body: SendMessageBody) =>
       post<Message>(chat(chatId, '/messages'), body),
     sendFile: (
@@ -335,6 +358,28 @@ export function createHttpClient(
     chatStats: (ids: string[]) =>
       get<Stats>(`/v1/stats/chats?${new URLSearchParams(ids.map((id) => ['chat_id', id]))}`),
     yearStats: (year: number) => get<YearStats>(`/v1/stats/years/${year}`),
+    rules: () => get<ChatRule[]>('/v1/rules'),
+    /** Adds a rule, or changes the one with its id. */
+    saveRule: (rule: ChatRule | NewChatRule) => post<ChatRule>('/v1/rules', rule),
+    removeRule: (id: string) => del<void>(`/v1/rules/${enc(id)}`),
+    orderRules: (ids: string[]) => post<void>('/v1/rules/order', { ids }),
+    /** Says what a rule would have done; changes nothing. */
+    tryRule: (rule: NewChatRule) => post<ChatRuleTrial>('/v1/rules/try', rule),
+    ruleLog: () => get<ChatRuleLog[]>('/v1/rules/log'),
+    undoRule: (n: number) => post<Chat>(`/v1/rules/log/${n}/undo`),
+    alertWords: () => get<{ words: string[] }>('/v1/alert-words').then((r) => r.words),
+    setAlertWords: (words: string[]) =>
+      put<{ words: string[] }>('/v1/alert-words', { words }).then((r) => r.words),
+    /** Photos and videos, files or links of all chats, newest first. */
+    shared: (query: SharedQuery) =>
+      get<{ messages: Message[]; next_cursor: string }>('/v1/shared', { ...query }),
+    pushKey: () => get<{ key: string }>('/v1/push').then((r) => r.key),
+    pushDevice: (endpoint: string) =>
+      post<{ on: boolean; preview: boolean }>('/v1/push/devices/find', { endpoint }),
+    setPushDevice: (device: PushSubscriptionJSON & { session: string; preview: boolean }) =>
+      put<void>('/v1/push/devices', device),
+    removePushDevice: (endpoint: string) => post<void>('/v1/push/devices/remove', { endpoint }),
+    testPush: (endpoint: string) => post<void>('/v1/push/test', { endpoint }),
     bookmarks: () => get<Message[]>('/v1/bookmarks'),
 
     scheduled: () => get<Scheduled[]>('/v1/scheduled'),

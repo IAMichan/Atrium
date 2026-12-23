@@ -99,6 +99,7 @@ func (e *Engine) signUp(ctx context.Context, srv *server, user, email, password 
 	if err != nil {
 		return "", err
 	}
+	e.keyShown.Store(time.Now().UnixMilli())
 	if err = e.signedIn(srv.base, user, email, deviceName, sess, dataKey, kdf); err != nil {
 		return "", err
 	}
@@ -176,7 +177,6 @@ func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Sessi
 	if err := e.keep.save(c); err != nil {
 		return err
 	}
-	e.locked = false
 	if !sameAccount {
 		// A different account: nothing of the old one carries over.
 		if err := e.st.reset(); err != nil {
@@ -189,6 +189,7 @@ func (e *Engine) signedIn(base, user, email, deviceName string, sess proto.Sessi
 		e.foreignMu.Unlock()
 		e.setCursor(0, "")
 	}
+	e.locked.Store(false)
 	e.attach(c)
 	e.setState(StateOffline, "")
 	e.Kick()
@@ -421,6 +422,7 @@ func (e *Engine) rekeyLocked(ctx context.Context, password string, oldAuth []byt
 	if err := e.srv.do(ctx, "POST", "/v1/rekey/commit", req, &out); err != nil {
 		return "", err
 	}
+	e.keyShown.Store(time.Now().UnixMilli())
 	next.Epoch, next.KDF = out.Epoch, maxKDF(c.KDF, kdf)
 	if next.OldCloudKey == nil {
 		next.OldCloudKey = crypt.CloudKey(c.DataKey)
@@ -480,6 +482,7 @@ func (e *Engine) ConfirmRecoveryKey(ctx context.Context) error {
 	e.smu.Lock()
 	e.status.RecoveryConfirmed = true
 	e.smu.Unlock()
+	e.keyShown.Store(0)
 	e.publishStatus()
 	return nil
 }
@@ -516,6 +519,7 @@ func (e *Engine) RecoverWithKey(ctx context.Context, serverURL, user, recoveryKe
 	if err = srv.do(ctx, "POST", "/v1/recover/reset", req, nil); err != nil {
 		return "", err
 	}
+	e.keyShown.Store(time.Now().UnixMilli())
 	if err = e.SignIn(ctx, base, user, newPassword, deviceName); err != nil {
 		return "", err
 	}

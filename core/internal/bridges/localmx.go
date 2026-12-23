@@ -284,6 +284,7 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 		mx.resolveOwnPhoto(st.RemoteID)
 		mx.restorePhotos(st.RemoteID)
 		mx.addJoinedGroups(st.RemoteID)
+		go mx.retryFailed()
 	}
 	accountID := AccountID(mx.network, st.RemoteID)
 	mx.m.accountMu.Lock()
@@ -390,7 +391,10 @@ func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageSt
 	var err error
 	switch st.Status {
 	case event.MessageStatusSuccess:
-		if isMessage(info.EventType) {
+		// A delivery receipt does not say what type of event it is about.
+		if len(st.DeliveredTo) > 0 {
+			_, err = mx.m.store.SetMessageStatus(ctx, MessageIDFromEvent(info.SourceEventID), model.StatusDelivered, "")
+		} else if isMessage(info.EventType) {
 			_, err = mx.m.store.SetMessageStatus(ctx, MessageIDFromEvent(info.SourceEventID), model.StatusSent, "")
 		}
 	case event.MessageStatusPending:

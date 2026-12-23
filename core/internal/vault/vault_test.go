@@ -2,189 +2,137 @@ package vault
 
 import (
 	"bytes"
-	"context"
-	"database/sql"
 	"errors"
 	"io"
-	"math/rand/v2"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/IAMichan/atrium/core/internal/sync/crypt"
+	"github.com/zalando/go-keyring"
 )
 
-func made(t *testing.T) *Vault {
+func sealed(t *testing.T, v *Vault, text string) []byte {
 	t.Helper()
-	v, err := New(NewKey())
+	out, err := v.Seal([]byte(text), "m1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v
+	return out
 }
 
-func open(t *testing.T, v *Vault, name, path string) *sql.DB {
-	t.Helper()
-	dsn, err := v.DSN(name, path, url.Values{"_pragma": {"journal_mode(WAL)", "foreign_keys(1)", "mmap_size(1000000)"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+func opens(v *Vault, raw []byte, want string) bool {
+	got, err := v.Open(raw, "m1")
+	return err == nil && string(got) == want
 }
 
-func count(db *sql.DB) (n int, err error) {
-	return n, db.QueryRow(`SELECT count(*) FROM m WHERE text LIKE 'secret words%'`).Scan(&n)
+func TestKeyIsInTheKeychain(t *testing.T) {
+	keyring.MockInit()
+	dir := t.TempDir()
+	raw := sealed(t, New(dir), "secret")
+	if bytes.Contains(raw, []byte("secret")) {
+		t.Error("it is not encrypted")
+	}
+	if f, _ := os.ReadFile(filepath.Join(dir, FileName)); len(f) == 0 || bytes.Contains(f, []byte(`"key"`)) {
+		t.Errorf("unexpected file: %s", f)
+	}
+	if !opens(New(dir), raw, "secret") {
+		t.Error("it does not open after a restart")
+	}
+	if _, err := New(dir).Open(raw, "m2"); !errors.Is(err, ErrOpen) {
+		t.Errorf("it opens as another message: %v", err)
+	}
+
+	// A keychain that is locked must not lead to a new key.
+	keyring.MockInitWithError(errors.New("locked"))
+	if _, err := New(dir).Seal(nil, ""); err == nil {
+		t.Error("sealed without the key")
+	}
+	// The data folder on another computer: the old is lost, the new works.
+	keyring.MockInit()
+	other := New(dir)
+	if opens(other, raw, "secret") || !opens(other, sealed(t, other, "new"), "new") {
+		t.Error("unexpected result with another keychain")
+	}
 }
 
-// A database of before, with its write-ahead log still there, comes out sealed and complete. This
-// also holds CreateDB against the format of the package that reads it.
-func TestSealDB(t *testing.T) {
-	ctx, v := context.Background(), made(t)
-	path := filepath.Join(t.TempDir(), "a.db")
-	db := open(t, nil, "", path)
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`PRAGMA wal_autocheckpoint = 0; CREATE TABLE m (id INTEGER PRIMARY KEY, text TEXT);
-		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
-		INSERT INTO m SELECT i, 'secret words ' || i || hex(randomblob(40)) FROM n; DELETE FROM m WHERE id % 7 = 0`); err != nil {
+func TestWithoutAKeychain(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no keychain"))
+	t.Cleanup(keyring.MockInit)
+	dir := t.TempDir()
+	raw := sealed(t, New(dir), "secret")
+	if !opens(New(dir), raw, "secret") {
+		t.Error("it does not open after a restart")
+	}
+	// Once there is a keychain, the key moves into it.
+	keyring.MockInit()
+	if !opens(New(dir), raw, "secret") {
+		t.Error("it does not open with a keychain")
+	}
+	if f, _ := os.ReadFile(filepath.Join(dir, FileName)); bytes.Contains(f, []byte(`"key"`)) {
+		t.Error("the key is still in the file")
+	}
+}
+
+func TestBackupTakesTheKeyAlong(t *testing.T) {
+	keyring.MockInit()
+	from, to := t.TempDir(), t.TempDir()
+	if err := New(from).Snapshot(t.Context(), to); err != nil {
 		t.Fatal(err)
 	}
-	want, err := count(db)
-	if err != nil {
+	if _, err := os.Stat(filepath.Join(to, FileName)); err == nil {
+		t.Error("a key that was never used is in the backup")
+	}
+	raw := sealed(t, New(from), "secret")
+	if err := New(from).Snapshot(t.Context(), to); err != nil {
 		t.Fatal(err)
 	}
-	// What a program that was killed leaves: the log was never put into the file.
-	killed := filepath.Join(t.TempDir(), "a.db")
-	for _, end := range []string{"", "-wal"} {
-		raw, err := os.ReadFile(path + end)
-		if err != nil || len(raw) == 0 {
-			t.Fatal(end, len(raw), err)
+	keyring.MockInit() // another computer
+	if !opens(New(to), raw, "secret") {
+		t.Error("it does not open on another computer")
+	}
+}
+
+func TestFiles(t *testing.T) {
+	v := InMemory()
+	dir := t.TempDir()
+	for _, size := range []int{0, 1, pieceSize - 1, pieceSize, pieceSize + 1, 3*pieceSize + 7} {
+		data := make([]byte, size)
+		for i := range data {
+			data[i] = byte(i / 251)
 		}
-		if err = os.WriteFile(killed+end, raw, 0o600); err != nil {
+		var buf bytes.Buffer
+		if err := v.SealStream(&buf, bytes.NewReader(data), "x"); err != nil {
 			t.Fatal(err)
 		}
-	}
-	for range 2 { // the second time there is nothing to do
-		if err = v.SealDB(ctx, "a", killed); err != nil {
-			t.Fatal(err)
+		path := filepath.Join(dir, "f")
+		write := func(raw []byte) {
+			if err := os.WriteFile(path, raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	files, _ := filepath.Glob(killed + "*")
-	if len(files) != 1 {
-		t.Fatal(files)
-	}
-	raw, _ := os.ReadFile(killed)
-	if bytes.Contains(raw, []byte("secret")) || bytes.Contains(raw, []byte("SQLite")) {
-		t.Fatal("it can be read on the disk")
-	}
-	sealed := open(t, v, "a", killed)
-	if got, err := count(sealed); err != nil || got != want {
-		t.Fatal(got, want, err)
-	}
-	if _, err = sealed.Exec(`INSERT INTO m (text) VALUES ('secret words, new')`); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := count(sealed); err != nil || got != want+1 {
-		t.Fatal(got, err)
-	}
-	for name, other := range map[string]*sql.DB{"another key": open(t, made(t), "a", killed), "another name": open(t, v, "b", killed), "no key": open(t, nil, "", killed)} {
-		if _, err = count(other); err == nil {
-			t.Error("opened with " + name)
-		}
-	}
-}
-
-func TestStream(t *testing.T) {
-	v := made(t)
-	for _, size := range []int{0, 1, pieceSize - 1, pieceSize, pieceSize + 1, 3 * pieceSize, 3*pieceSize + 77} {
-		plain := crypt.Random(size)
-		var out bytes.Buffer
-		w, err := v.NewWriter(&out)
+		write(buf.Bytes())
+		f, err := v.OpenFile(path, "x")
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("%d bytes: %v", size, err)
 		}
-		for rest := plain; len(rest) > 0; {
-			n := min(len(rest), 1+rand.IntN(100_000))
-			if _, err = w.Write(rest[:n]); err != nil {
-				t.Fatal(err)
-			}
-			rest = rest[n:]
+		if got, err := io.ReadAll(f); err != nil || !bytes.Equal(got, data) || f.Size() != int64(size) {
+			t.Errorf("%d bytes: got %d, %v", size, len(got), err)
 		}
-		if err = w.Close(); err != nil {
-			t.Fatal(err)
-		}
-		sealed := out.Bytes()
-		r, err := v.NewReader(bytes.NewReader(sealed), int64(len(sealed)))
-		if err != nil || r.Size() != int64(size) {
-			t.Fatal(size, err)
-		}
-		if got, err := io.ReadAll(r); err != nil || !bytes.Equal(got, plain) {
-			t.Fatal(size, "came back otherwise", err)
-		}
-		for range 20 {
-			at := rand.IntN(size + 1)
-			if _, err = r.Seek(int64(at-size), io.SeekEnd); err != nil {
-				t.Fatal(err)
-			}
-			part := make([]byte, min(size-at, 70_000))
-			if _, err = io.ReadFull(r, part); err != nil || !bytes.Equal(part, plain[at:at+len(part)]) {
-				t.Fatal(size, at, err)
+		if size > 10 {
+			_, _ = f.Seek(-5, io.SeekEnd)
+			if got, _ := io.ReadAll(f); !bytes.Equal(got, data[size-5:]) {
+				t.Errorf("%d bytes: wrong end", size)
 			}
 		}
-		read := func(what string, v *Vault, b []byte) {
-			t.Helper()
-			r, err := v.NewReader(bytes.NewReader(b), int64(len(b)))
-			if err == nil {
-				_, err = io.ReadAll(r)
-			}
-			if !errors.Is(err, ErrDamaged) {
-				t.Errorf("%d bytes, %s: %v", size, what, err)
-			}
+		_ = f.Close()
+		if _, err = v.OpenFile(path, "y"); !errors.Is(err, ErrOpen) {
+			t.Errorf("%d bytes: opens as another file: %v", size, err)
 		}
-		read("another key", made(t), sealed)
-		changed := bytes.Clone(sealed)
-		changed[headSize+int64(rand.IntN(len(sealed)-int(headSize)))] ^= 1
-		read("changed", v, changed)
-		read("cut", v, sealed[:len(sealed)-1])
 		if size > pieceSize {
-			read("a piece short", v, sealed[:headSize+sealedSize])
+			write(buf.Bytes()[:headerSize+pieceSize+overhead])
+			if _, err = v.OpenFile(path, "x"); !errors.Is(err, ErrOpen) {
+				t.Errorf("%d bytes: a file that was cut short opens: %v", size, err)
+			}
 		}
-	}
-}
-
-func TestSmallFiles(t *testing.T) {
-	v, dir := made(t), t.TempDir()
-	path := filepath.Join(dir, "keys.json")
-	if err := os.WriteFile(path, []byte("the keys"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := v.SealFile(path); err != nil {
-			t.Fatal(err)
-		}
-	}
-	raw, _ := os.ReadFile(path)
-	if !IsSealed(raw) || strings.Contains(string(raw), "the keys") {
-		t.Fatal("not sealed")
-	}
-	if b, err := v.ReadFile(path); err != nil || string(b) != "the keys" {
-		t.Fatal(string(b), err)
-	}
-	other := filepath.Join(dir, "other.json")
-	_ = os.WriteFile(other, raw, 0o600)
-	if _, err := v.ReadFile(other); !errors.Is(err, ErrDamaged) {
-		t.Fatal("one file passes for another", err)
-	}
-	if _, err := made(t).ReadFile(path); !errors.Is(err, ErrDamaged) {
-		t.Fatal(err)
-	}
-	if v.Name("a") == "a" || v.Name("a") == made(t).Name("a") || (*Vault)(nil).Name("a") != "a" {
-		t.Fatal("names")
 	}
 }

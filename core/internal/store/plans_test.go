@@ -143,6 +143,9 @@ func TestQueryPlans(t *testing.T) {
 		{"search filters only", func() error { _, e := s.SearchMessages(ctx, ParseSearch("from:me before:2030-01-01")); return e }},
 		{"search chats by title", func() error { _, e := s.SearchChats(ctx, "Person", 20); return e }},
 		{"contacts", func() error { _, e := s.ListContacts(ctx, "Per", 50); return e }},
+		{"failed files", func() error { _, e := s.RetryFailedMedia(ctx, "whatsapp"); return e }},
+		{"photos of all chats", func() error { _, _, e := s.Shared(ctx, SharedQuery{Kind: SharedMedia}); return e }},
+		{"links of all chats", func() error { _, _, e := s.Shared(ctx, SharedQuery{Kind: SharedLinks}); return e }},
 		{"get a chat", func() error { _, e := s.GetChat(ctx, chats[0]); return e }},
 	}
 
@@ -152,7 +155,8 @@ func TestQueryPlans(t *testing.T) {
 	bad := regexp.MustCompile(`(?m)\bSCAN (messages|m|chats|c|contacts|identities|i|o)( AS \w+)?\s*$`)
 	badIdx := regexp.MustCompile(`(?m)\bSCAN (messages|m|chats|c)( AS \w+)? USING (COVERING )?INDEX (\w+)`)
 	// Walking the newest rows along an index is how big searches stay fast; they stop at the limit.
-	allowedWalk := map[string]bool{"messages_ts": true, "chats_order": true, "messages_chat_ts": true}
+	// messages_failed only has the few messages with a file that failed.
+	allowedWalk := map[string]bool{"messages_failed": true, "messages_ts": true, "chats_order": true, "messages_chat_ts": true}
 
 	for _, o := range ops {
 		spy.mu.Lock()

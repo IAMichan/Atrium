@@ -24,8 +24,11 @@ import (
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/move"
+	"github.com/IAMichan/atrium/core/internal/push"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/sync"
+	"github.com/IAMichan/atrium/core/internal/triggers"
+	"github.com/IAMichan/atrium/core/internal/vault"
 	"github.com/IAMichan/atrium/core/internal/version"
 	"github.com/IAMichan/atrium/core/internal/webhost"
 )
@@ -101,9 +104,11 @@ type Scheduler interface {
 
 // Options configures a Server.
 type Options struct {
-	Log       zerolog.Logger
-	Store     *store.Store
-	Media     *media.Store
+	Log   zerolog.Logger
+	Store *store.Store
+	Media *media.Store
+	// Vault has the key of kept messages, for a backup; nil when not available.
+	Vault     *vault.Vault
 	Hub       *events.Hub
 	Backend   Backend
 	Scheduler Scheduler
@@ -115,6 +120,10 @@ type Options struct {
 	Agent *agent.Access
 	// Handsfree is the voice control; nil when not available.
 	Handsfree *handsfree.Service
+	// Push sends notifications to browsers; nil when not available.
+	Push *push.Service
+	// Triggers start agents on this computer for messages of other agents; nil when not available.
+	Triggers *triggers.Service
 	// Mail is the part for mailboxes; nil when not available.
 	Mail           *mail.Service
 	Token          string
@@ -125,6 +134,8 @@ type Options struct {
 	AlwaysOn bool
 	// Source is the other Atrium this computer can follow; nil when not available.
 	Source Source
+	// SourcePace makes KeepSource faster in tests; 0 is the normal pace.
+	SourcePace time.Duration
 	// Move takes accounts from this computer to an always-on Atrium; nil when not available.
 	Move *move.Sender
 	// MoveIn takes them in, on an always-on Atrium.
@@ -141,7 +152,6 @@ type Server struct {
 
 	agentRequests *agent.Requests
 	appCalls      appCallbox
-	cloudKick     chan struct{} // see KeepCloud
 	beeper        *beeper.Importer
 	mailSent      sendLimit
 	webPlaces     webPlaces
@@ -154,7 +164,7 @@ func New(o Options) (*Server, error) {
 		return nil, errors.New("api: token is too short")
 	}
 	o.AllowedOrigins = append([]string{AppOrigin}, o.AllowedOrigins...)
-	s := &Server{Options: o, started: time.Now(), beeper: beeper.New(), cloudKick: make(chan struct{}, 1)}
+	s := &Server{Options: o, started: time.Now(), beeper: beeper.New()}
 	s.agentRequests = agent.NewRequests(func(r agent.Request) { o.Hub.Publish("agent.request", r) })
 	return s, nil
 }
@@ -230,7 +240,10 @@ func (s *Server) routes() *http.ServeMux {
 	route("PATCH /v1/messages/{id}", s.editMessage)
 	route("GET /v1/messages/{id}/thread", s.thread)
 	route("GET /v1/messages/{id}/edits", s.edits)
+	route("GET /v1/messages/{id}/deleted", s.deletedMessage)
+	route("DELETE /v1/messages/{id}/deleted", s.forgetDeleted)
 	route("GET /v1/messages/{id}/reads", s.reads)
+	route("GET /v1/messages/{id}/deliveries", s.deliveries)
 	route("POST /v1/messages/{id}/vote", s.vote)
 	route("POST /v1/messages/{id}/refresh", s.refreshPoll)
 	route("POST /v1/messages/{id}/retry", s.retry)
@@ -255,11 +268,23 @@ func (s *Server) routes() *http.ServeMux {
 	route("GET /v1/labels", s.listLabels)
 	route("PUT /v1/labels/{id}", s.putLabel)
 	route("DELETE /v1/labels/{id}", s.deleteLabel)
+	route("GET /v1/rules", s.listRules)
+	route("POST /v1/rules", s.saveRule)
+	route("DELETE /v1/rules/{id}", s.deleteRule)
+	route("POST /v1/rules/order", s.orderRules)
+	route("POST /v1/rules/try", s.tryRule)
+	route("GET /v1/rules/log", s.ruleLog)
+	route("POST /v1/rules/log/{n}/undo", s.undoRule)
+	route("GET /v1/alert-words", s.alertWords)
+	route("PUT /v1/alert-words", s.setAlertWords)
+	route("GET /v1/shared", s.shared)
 	route("GET /v1/reminders", s.listReminders)
 	route("PUT /v1/reminders/{id}", s.putReminder)
 	route("DELETE /v1/reminders/{id}", s.deleteReminder)
 	route("GET /v1/accounts/{id}/groups", s.groupSpecs)
 	route("POST /v1/accounts/{id}/groups", s.createGroup)
+	route("GET /v1/keep", s.keeping)
+	route("PUT /v1/keep", s.setKeeping)
 	route("GET /v1/storage", s.storage)
 	route("POST /v1/storage/clean", s.cleanStorage)
 	mux.HandleFunc("POST /v1/backup", s.makeBackup)
@@ -271,7 +296,9 @@ func (s *Server) routes() *http.ServeMux {
 	s.agentRoutes(route)
 	s.importRoutes(route)
 	s.handsfreeRoutes(mux, route)
+	s.triggerRoutes(route)
 	s.mailRoutes(mux, route)
+	s.pushRoutes(route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	mux.HandleFunc("GET /v1/stream", s.stream)
 	return mux

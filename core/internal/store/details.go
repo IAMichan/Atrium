@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
+	"strconv"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -137,19 +139,34 @@ func (s *Store) UpdatePoll(ctx context.Context, messageID string, fn func(p *mod
 	return s.emitMessage(ctx, messageID)
 }
 
-// Edits returns earlier versions of a message, oldest first.
+// Edits returns earlier versions of a message, oldest first. Those of a deleted one are encrypted
+// with the rest of it.
 func (s *Store) Edits(ctx context.Context, messageID string) ([]model.Edit, error) {
+	if has, err := s.isKept(ctx, messageID); err != nil {
+		return nil, err
+	} else if has {
+		k, _, err := s.readKept(ctx, messageID)
+		if err != nil {
+			return nil, err
+		}
+		return append([]model.Edit{}, k.Edits...), nil
+	}
 	rows, err := s.r.QueryContext(ctx, `SELECT text, replaced_at FROM message_edits WHERE message_id = ? ORDER BY replaced_at, rowid`, messageID)
 	if err != nil {
 		return nil, err
 	}
+	return scanEdits(rows)
+}
+
+func scanEdits(rows *sql.Rows) ([]model.Edit, error) {
 	defer rows.Close()
 	out := []model.Edit{}
 	for rows.Next() {
 		var e model.Edit
-		if err = rows.Scan(&e.Text, &e.ReplacedAt); err != nil {
+		if err := rows.Scan(&e.Text, &e.ReplacedAt); err != nil {
 			return nil, err
 		}
+		e.Text, _ = model.CutAgentMark(e.Text)
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -274,6 +291,69 @@ func (s *Store) Receipts(ctx context.Context, chatID string) ([]model.Receipt, e
 	return out, rows.Err()
 }
 
+// ReadByAll is the time of the last message that all these people have read, 0 when someone has read
+// nothing as far as is known. WhatsApp can know a member by their number and their receipt by a
+// hidden ID, so the same number is the same person.
+func (s *Store) ReadByAll(ctx context.Context, chatID, network string, people []string) (int64, error) {
+	if len(people) == 0 {
+		return 0, nil
+	}
+	rows, err := s.w.QueryContext(ctx, `
+		SELECT r.person_id, COALESCE(i.handle, ''), r.ts FROM receipts r
+		LEFT JOIN identities i ON i.network = ? AND i.remote_id = r.person_id
+		WHERE r.chat_id = ?`, network, chatID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	byID, byHandle := map[string]int64{}, map[string]int64{}
+	for rows.Next() {
+		var person, handle string
+		var ts int64
+		if err = rows.Scan(&person, &handle, &ts); err != nil {
+			return 0, err
+		}
+		byID[person] = ts
+		if handle != "" {
+			byHandle[handle] = max(byHandle[handle], ts)
+		}
+	}
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return 0, err
+	}
+	members, err := s.People(ctx, network, people)
+	if err != nil {
+		return 0, err
+	}
+	all := int64(math.MaxInt64)
+	for _, p := range members {
+		ts := byID[p.ID]
+		if p.Handle != "" {
+			ts = max(ts, byHandle[p.Handle])
+		}
+		all = min(all, ts)
+	}
+	return all, nil
+}
+
+// GroupRooms lists the rooms of the groups of a network.
+func (s *Store) GroupRooms(ctx context.Context, network string) ([]string, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT room_id FROM chats WHERE network = ? AND kind = 'group'`, network)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var room string
+		if err = rows.Scan(&room); err != nil {
+			return nil, err
+		}
+		out = append(out, room)
+	}
+	return out, rows.Err()
+}
+
 // MessageReads lists who has read a message and when, latest first.
 func (s *Store) MessageReads(ctx context.Context, messageID string) ([]model.MessageRead, error) {
 	rows, err := s.r.QueryContext(ctx, `
@@ -300,19 +380,121 @@ func (s *Store) MessageReads(ctx context.Context, messageID string) ([]model.Mes
 	return out, rows.Err()
 }
 
+// --- deliveries --------------------------------------------------------------
+
+func deliveriesKey(accountID string) string { return "deliveries:" + accountID }
+
+// FollowDeliveries notes that from now on the network tells who gets the messages of an account.
+// The first time counts, unless the account was linked again (linked, 0 when not known) after it:
+// what happened in between was not heard.
+func (s *Store) FollowDeliveries(ctx context.Context, accountID string, linked, now int64) error {
+	old, err := s.CoreState(ctx, deliveriesKey(accountID))
+	if err != nil {
+		return err
+	}
+	since, _ := strconv.ParseInt(old, 10, 64)
+	if since == 0 {
+		since = now
+	}
+	value := strconv.FormatInt(max(since, linked), 10)
+	if value == old {
+		return nil
+	}
+	return s.SetCoreState(ctx, deliveriesKey(accountID), value)
+}
+
+// SetDelivered records when a message of the user reached someone. The first time counts: every
+// device of a person tells it.
+func (s *Store) SetDelivered(ctx context.Context, messageID, personID string, at int64) error {
+	_, err := s.w.ExecContext(ctx, `
+		INSERT OR IGNORE INTO deliveries (message_id, person_id, delivered_at)
+		SELECT id, ?, ? FROM messages WHERE id = ? AND is_me = 1`, personID, at, messageID)
+	return err
+}
+
+// MessageDeliveries lists who got a message of the user and when, latest first.
+func (s *Store) MessageDeliveries(ctx context.Context, messageID string) (*model.Deliveries, error) {
+	var account, txn, status string
+	var ts int64
+	var isMe bool
+	err := s.r.QueryRowContext(ctx, `
+		SELECT c.account_id, m.client_txn_id, m.status, m.ts, m.is_me FROM messages m
+		JOIN chats c ON c.id = m.chat_id WHERE m.id = ?`, messageID).Scan(&account, &txn, &status, &ts, &isMe)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	} else if err != nil {
+		return nil, err
+	}
+	rows, err := s.r.QueryContext(ctx, `
+		SELECT d.person_id, COALESCE(i.name, ''), COALESCE(i.avatar, ''), d.delivered_at FROM deliveries d
+		JOIN messages m ON m.id = d.message_id
+		JOIN chats c ON c.id = m.chat_id
+		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = d.person_id
+		WHERE d.message_id = ? ORDER BY 4 DESC, 2`, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := &model.Deliveries{People: []model.MessageDelivery{}}
+	for rows.Next() {
+		var d model.MessageDelivery
+		var avatar string
+		if err = rows.Scan(&d.PersonID, &d.Name, &avatar, &d.DeliveredAt); err != nil {
+			return nil, err
+		}
+		d.AvatarURL = model.MediaURL(avatar)
+		out.People = append(out.People, d)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	since, err := s.CoreState(ctx, deliveriesKey(account))
+	if err != nil {
+		return nil, err
+	}
+	from, _ := strconv.ParseInt(since, 10, 64)
+	// Of a message sent on the phone that nobody seems to have, it is not sure that Atrium would
+	// have been told.
+	heard := txn != "" || len(out.People) > 0
+	out.Complete = isMe && heard && from > 0 && ts >= from && status != model.StatusPending && status != model.StatusFailed
+	return out, nil
+}
+
 // --- unused media ------------------------------------------------------------
 
 // UnusedMedia lists stored files that no message, person, chat or account
 // shows any more, such as the photos of deleted messages.
 func (s *Store) UnusedMedia(ctx context.Context) ([]MediaMeta, error) {
+	used, err := s.shownMedia(ctx, `SELECT f.value FROM deleted_messages d, json_each(d.media) f`)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.r.QueryContext(ctx, `SELECT id, mime, name, size FROM media`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MediaMeta
+	for rows.Next() {
+		var m MediaMeta
+		if err = rows.Scan(&m.ID, &m.Mime, &m.Name, &m.Size); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return slices.DeleteFunc(out, func(m MediaMeta) bool { return used[m.ID] }), rows.Err()
+}
+
+// shownMedia is every file that something still shows, and what the extra queries find.
+func (s *Store) shownMedia(ctx context.Context, extra ...string) (map[string]bool, error) {
 	used := map[string]bool{}
-	for _, q := range []string{
+	for _, q := range append([]string{
 		`SELECT avatar FROM accounts`, `SELECT avatar FROM contacts`, `SELECT avatar FROM identities`, `SELECT avatar FROM chats`,
 		`SELECT json_extract(a.value, '$.id') FROM messages, json_each(messages.attachments) a WHERE messages.attachments <> '[]'`,
 		`SELECT replace(json_extract(p.value, '$.image_url'), '/v1/media/', '') FROM messages, json_each(messages.extra, '$.previews') p
 			WHERE messages.extra LIKE '%image_url%'`,
 		`SELECT json_extract(extra, '$.sender_avatar') FROM messages WHERE extra LIKE '%sender_avatar%'`,
-	} {
+	}, extra...) {
 		rows, err := s.r.QueryContext(ctx, q)
 		if err != nil {
 			return nil, err
@@ -329,20 +511,7 @@ func (s *Store) UnusedMedia(ctx context.Context) ([]MediaMeta, error) {
 			return nil, err
 		}
 	}
-	rows, err := s.r.QueryContext(ctx, `SELECT id, mime, name, size FROM media`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []MediaMeta
-	for rows.Next() {
-		var m MediaMeta
-		if err = rows.Scan(&m.ID, &m.Mime, &m.Name, &m.Size); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return slices.DeleteFunc(out, func(m MediaMeta) bool { return used[m.ID] }), rows.Err()
+	return used, nil
 }
 
 // DeleteMediaMeta forgets a stored file.

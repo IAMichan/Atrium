@@ -20,17 +20,19 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	whatsapp "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/util/dbutil"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/bridgeconfig"
 	"maunium.net/go/mautrix/bridgev2/commands"
 	"maunium.net/go/mautrix/bridgev2/networkid"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
+	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Connector describes a compiled-in network connector.
@@ -46,6 +48,9 @@ type Connector struct {
 	// MarksViewOnce is set for a connector that has no way to leave view-once media out. It then
 	// marks them, and localMX keeps only a card.
 	MarksViewOnce bool
+	// CanMarkViewOnce is set for a connector that leaves view-once media out, but can also mark them.
+	// It does when the person wants to keep them, see keep.go.
+	CanMarkViewOnce bool
 	// Later is set for a connector that can fetch files after the message came in, see later.go.
 	Later bool
 	// Renew is set for a connector whose clients stay off once they were disconnected. A
@@ -62,9 +67,9 @@ type Connector struct {
 // Setup asks the user for values a connector needs once, such as API keys.
 type Setup interface {
 	// Load applies saved values and reports whether the connector is ready.
-	Load(nc bridgev2.NetworkConnector, dir string, v *vault.Vault) bool
+	Load(nc bridgev2.NetworkConnector, dir string, v *atrest.Vault) bool
 	Step() *model.LoginStep
-	Save(nc bridgev2.NetworkConnector, dir string, v *vault.Vault, fields map[string]string) error
+	Save(nc bridgev2.NetworkConnector, dir string, v *atrest.Vault, fields map[string]string) error
 }
 
 var registry []Connector
@@ -82,12 +87,13 @@ type netBridge struct {
 	db      *dbutil.Database
 	phone   phone              // only set by tests, see phoneOf
 	cancel  context.CancelFunc // ends what goes on next to the bridge
+	unwatch func()             // see dbidle
 }
 
 // Manager owns all bridges and implements the API backend.
 type Manager struct {
 	// Vault seals the databases and keys on the disk of a server; nil on a computer. Set it before Start.
-	Vault *vault.Vault
+	Vault *atrest.Vault
 
 	log     zerolog.Logger
 	store   *store.Store
@@ -147,7 +153,7 @@ func AccountID(network string, loginID networkid.UserLoginID) string {
 	return "a" + hex.EncodeToString(h[:9])
 }
 
-func bridgeDSN(v *vault.Vault, network, path string) (string, error) {
+func bridgeDSN(v *atrest.Vault, network, path string) (string, error) {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
@@ -242,6 +248,10 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	if err != nil {
 		return err
 	}
+	if wa, ok := nc.(*whatsapp.WhatsAppConnector); ok {
+		nc = &waConnector{WhatsAppConnector: wa, m: m}
+	}
+	marks := c.MarksViewOnce || m.marksViewOnce(ctx, c, nc)
 	dsn, err := bridgeDSN(m.Vault, c.Network, filepath.Join(dir, c.Network+".db"))
 	if err != nil {
 		return err
@@ -256,14 +266,14 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	ctx, cancel := context.WithCancel(ctx)
 	mx := newLocalMX(m, c.Network)
 	cfg := bridgeConfig()
-	cfg.ViewLimitedMedia = c.MarksViewOnce
+	cfg.ViewLimitedMedia = marks
 	br := bridgev2.NewBridge(networkid.BridgeID(c.Network), db, log, cfg, mx, nc, func(br *bridgev2.Bridge) bridgev2.CommandProcessor {
 		return commands.NewProcessor(br)
 	})
 	if dl, ok := nc.(bridgev2.DirectMediableNetwork); ok && c.Later {
 		dl.SetUseDirectMedia()
 	}
-	nb := &netBridge{network: c.Network, conn: c, dir: dir, br: br, mx: mx, db: db, cancel: cancel}
+	nb := &netBridge{network: c.Network, conn: c, dir: dir, br: br, mx: mx, db: db, cancel: cancel, unwatch: dbidle.Watch(db.RawDB)}
 	nb.ready.Store(c.Setup == nil || c.Setup.Load(nc, dir, m.Vault))
 	m.mu.Lock()
 	m.nets[c.Network] = nb
@@ -272,12 +282,14 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 		m.mu.Lock()
 		delete(m.nets, c.Network)
 		m.mu.Unlock()
+		nb.unwatch()
 		cancel()
 		_ = db.Close()
 		return err
 	}
 	m.log.Info().Str("network", c.Network).Msg("Network started")
 	go m.restoreMedia(ctx, nb)
+	go m.repairGroupReads(ctx, nb)
 	if c.Later {
 		go m.fetchLater(ctx, nb)
 	}

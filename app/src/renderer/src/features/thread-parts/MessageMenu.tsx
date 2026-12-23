@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Forward,
+  History,
   Image as ImageIcon,
   Info,
   Languages,
@@ -136,7 +137,7 @@ export function MessageMenu({
         onClick={run(action)}
       >
         {icon} <span className="truncate">{label}</span>
-        {keys && <span className="hint">{keys}</span>}
+        {keys && <span className="hint keys">{keys}</span>}
       </button>,
     )
   }
@@ -243,6 +244,11 @@ export function MessageMenu({
     )
   }
 
+  if (live && message.edited_at) {
+    add('versions', <History size={15} />, 'Earlier versions', () =>
+      openDialog({ type: 'edits', message }),
+    )
+  }
   if (live && settled) {
     add('info', <Info size={15} />, 'Info', () => openDialog({ type: 'message-info', message }))
   }

@@ -20,9 +20,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/bridges"
 	"github.com/IAMichan/atrium/core/internal/store"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 const (
@@ -80,7 +80,7 @@ var errDamaged = errors.New("the copy arrived damaged")
 const maxKeys = 1 << 20
 
 // create makes a file of a bundle. With a vault it is sealed under the name it gets here.
-func create(v *vault.Vault, path string) (io.WriteCloser, error) {
+func create(v *atrest.Vault, path string) (io.WriteCloser, error) {
 	name := filepath.Base(path)
 	if network, isDB := strings.CutSuffix(name, ".db"); v != nil && isDB {
 		if name == dataFile {
@@ -96,7 +96,7 @@ func create(v *vault.Vault, path string) (io.WriteCloser, error) {
 
 type smallFile struct {
 	bytes.Buffer
-	v    *vault.Vault
+	v    *atrest.Vault
 	path string
 }
 
@@ -110,7 +110,7 @@ func (f *smallFile) Write(p []byte) (int, error) {
 func (f *smallFile) Close() error { return f.v.WriteFile(f.path, f.Bytes()) }
 
 // unpack writes a bundle into dir. room is asked before every file.
-func unpack(r io.Reader, dir string, v *vault.Vault, room func(size int64) error) error {
+func unpack(r io.Reader, dir string, v *atrest.Vault, room func(size int64) error) error {
 	zipped, err := gzip.NewReader(r)
 	if err != nil {
 		return errDamaged

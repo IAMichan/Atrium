@@ -6,6 +6,7 @@ import { getClient, setClient } from '@/api/session'
 import type {
   AgentAppCall,
   AgentRequest,
+  AgentTrigger,
   Announcement,
   Chat,
   ChatFilter,
@@ -19,17 +20,20 @@ import type {
 } from '@/api/types'
 import { codeToCopy, shouldNotify } from '@/lib/chats'
 import { notificationText, reactionText } from '@/lib/notification'
+import { announceMessage } from '@/lib/arrivals'
 import { isQuiet } from '@/lib/prefs'
+import { td } from '@/lib/i18n'
 import { loadLater } from '@/lib/later'
 import { playSound } from '@/lib/sound'
 import { applyEvent, applyEvents, indexById } from './reducers'
-import { conversationKeyOfChat } from './selectors'
+import { chatKey } from './conversations'
+import { conversationByKey, conversationKeyOfChat } from './selectors'
 import { answerAgentApp } from './agentApp'
 import { useHands } from '@/lib/handsfree'
 import { autoText } from '@/lib/voiceText'
 import { isWebVersion } from '@/lib/web'
 import type { Get, Set } from './slice'
-import type { Actions } from './types'
+import type { Actions, AppState } from './types'
 
 type ConnectionActions = Pick<Actions, 'connect' | 'retryCore' | 'loadAll' | 'handleEvent'>
 
@@ -62,6 +66,24 @@ const OLDER_PAGE = 500
 const FIRST_SCREEN = 100
 /** Enough to fill the inbox at once; the rest follows without holding up the window. */
 const FIRST_PAGES = 3
+
+/**
+ * A message from before what is loaded of its chat, such as an old photo that came in. Added on its
+ * own it would leave a gap: older messages load from the oldest one that is there.
+ */
+export function isBeyond(state: AppState, event: StreamEvent): boolean {
+  if (event.type !== 'message.upserted') return false
+  const message = event.data as Message
+  const list = state.messages[message.chat_id]
+  if (list?.some((m) => m.id === message.id)) return false
+  const key = conversationKeyOfChat(state, message.chat_id)
+  const line = key ? state.timelines[key] : undefined
+  const own = state.timelines[chatKey(message.chat_id)] // this account shown on its own
+  // All of it is there.
+  if ([line, own].some((t) => t?.status === 'ready' && !t.hasMore)) return false
+  const from = list?.[0]?.timestamp ?? state.chats[message.chat_id]?.last_message?.timestamp
+  return from !== undefined && message.timestamp < from
+}
 
 interface ChatSnapshot {
   chats: Chat[]
@@ -105,7 +127,12 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     const batch = queue
     queue = []
     queuedIds = new Set()
-    set((s) => applyEvents(s, batch))
+    set((s) =>
+      applyEvents(
+        s,
+        batch.filter((e) => !isBeyond(s, e)),
+      ),
+    )
   }
 
   function enqueue(event: StreamEvent): void {
@@ -185,6 +212,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           set({ history: event.data as HistoryImport })
           return
         }
+        if (event.type === 'rules.updated') {
+          set((s) => ({ rulesVersion: s.rulesVersion + 1 }))
+          return
+        }
         if (event.type === 'hello') {
           // Also when loading failed: what could not be reached then can be now.
           if ((event.data as { resync?: boolean }).resync || get().loadError) void get().loadAll()
@@ -222,10 +253,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     // With two accounts on one network, the title says which one the message came in on.
     const account = state.accounts[chat.account_id]
     window.atrium?.notify({
-      title:
-        account && sharesNetwork(state.accounts, account)
-          ? `${chat.title} · ${accountLabel(account)}`
-          : chat.title,
+      title: [
+        chat.title,
+        account && sharesNetwork(state.accounts, account) && accountLabel(account),
+        state.prefs.notificationPreview && message.alert?.word,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       body: body(),
       chatId: chat.id,
     })
@@ -342,7 +376,12 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         })
         set((s) => applyEvents(s, duringLoad))
         const key = get().activeKey ?? get().soloKey
-        if (key) void get().loadTimeline(key)
+        if (key) {
+          void get().loadTimeline(key)
+          // And of each account that was shown on its own.
+          for (const id of conversationByKey(get(), key, Date.now())?.chatIds ?? [])
+            if (get().timelines[chatKey(id)]) void get().loadTimeline(chatKey(id))
+        }
       } catch (error) {
         set({ loadError: error instanceof Error ? error.message : 'Could not load your data' })
       } finally {
@@ -371,6 +410,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'agent.request') {
         if (!state.soloKey) state.agentRequestChanged(event.data as AgentRequest)
+        return
+      }
+      if (event.type === 'agent.trigger') {
+        const { problem, paused, chat } = event.data as AgentTrigger
+        // What waits goes by itself later; only what needs the person is worth a word.
+        if (problem && !problem.startsWith('Waits') && !state.soloKey)
+          state.showToast(`${chat}: ${td(problem)}`, { tone: paused ? 'error' : undefined })
         return
       }
       if (event.type === 'handsfree.say') {
@@ -412,7 +458,9 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           )
         const chat = state.chats[message.chat_id]
         const { notificationPreview } = state.prefs
-        if (chat)
+        const key = message.agent ? conversationKeyOfChat(state, message.chat_id) : null
+        const folded = !!key && !!state.prefs.chats[key]?.hideAgents
+        if (chat && !folded)
           notify(message, chat, !known, () => notificationText(message, chat, notificationPreview))
         const code =
           state.prefs.copyCodes && !known && chat && codeToCopy(message, chat, Date.now())
@@ -421,6 +469,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           if (window.atrium) state.showToast('Code copied')
         }
       }
+      if (event.type === 'message.upserted') announceMessage(event.data as Message)
       if (event.type === 'message.upserted') autoText(event.data as Message)
       if (event.type === 'reaction.added') {
         const reaction = event.data as NewReaction

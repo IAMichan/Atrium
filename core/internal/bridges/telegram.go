@@ -12,8 +12,8 @@ import (
 	"go.mau.fi/mautrix-telegram/pkg/connector"
 	"maunium.net/go/mautrix/bridgev2"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/model"
-	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 // Telegram gives every app its own API keys. A build can bring its own with
@@ -61,7 +61,7 @@ type telegramSetup struct{}
 
 func telegramKeyFile(dir string) string { return filepath.Join(dir, "telegram-app.json") }
 
-func (telegramSetup) Load(nc bridgev2.NetworkConnector, dir string, v *vault.Vault) bool {
+func (telegramSetup) Load(nc bridgev2.NetworkConnector, dir string, v *atrest.Vault) bool {
 	tc := nc.(*connector.TelegramConnector)
 	keys, err := parseTelegramKeys(TelegramAPIID, TelegramAPIHash)
 	if raw, rerr := v.ReadFile(telegramKeyFile(dir)); rerr == nil {
@@ -91,7 +91,7 @@ func (telegramSetup) Step() *model.LoginStep {
 	}
 }
 
-func (s telegramSetup) Save(nc bridgev2.NetworkConnector, dir string, v *vault.Vault, fields map[string]string) error {
+func (s telegramSetup) Save(nc bridgev2.NetworkConnector, dir string, v *atrest.Vault, fields map[string]string) error {
 	keys, err := parseTelegramKeys(fields["api_id"], fields["api_hash"])
 	if err != nil {
 		return err

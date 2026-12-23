@@ -19,6 +19,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/triggers"
 )
 
 // actTimeout is how long an action may take after the person said yes.
@@ -29,7 +30,7 @@ type agentCall struct {
 	pattern string
 	level   agent.Level
 	// notice names an action that other people can notice, or that cannot be undone on a network.
-	// The person says yes to it first, unless agents have full access.
+	// The person says yes to it first, unless agents have full access. alwaysAsk has no such exception.
 	notice string
 }
 
@@ -52,6 +53,7 @@ var agentCalls = []agentCall{
 	{"GET /v1/messages/{id}/thread", agent.LevelRead, ""},
 	{"GET /v1/messages/{id}/edits", agent.LevelRead, ""},
 	{"GET /v1/messages/{id}/reads", agent.LevelRead, ""},
+	{"GET /v1/messages/{id}/deliveries", agent.LevelRead, ""},
 	{"POST /v1/messages/{id}/refresh", agent.LevelRead, ""},
 	{"POST /v1/messages/{id}/retry-media", agent.LevelRead, ""},
 	{"POST /v1/statuses/refresh", agent.LevelRead, ""},
@@ -69,6 +71,7 @@ var agentCalls = []agentCall{
 	{"GET /v1/labels", agent.LevelRead, ""},
 	{"GET /v1/reminders", agent.LevelRead, ""},
 	{"GET /v1/scheduled", agent.LevelRead, ""},
+	{"GET /v1/triggers", agent.LevelRead, ""},
 	{"GET /v1/storage", agent.LevelRead, ""},
 	{"GET /v1/sync/status", agent.LevelRead, ""},
 
@@ -87,6 +90,8 @@ var agentCalls = []agentCall{
 	{"PUT /v1/reminders/{id}", agent.LevelAsk, ""},
 	{"DELETE /v1/reminders/{id}", agent.LevelAsk, ""},
 	{"DELETE /v1/scheduled/{id}", agent.LevelAsk, ""},
+	{"DELETE /v1/chats/{id}/trigger", agent.LevelAsk, ""},
+	{"PUT /v1/chats/{id}/trigger", agent.LevelAsk, alwaysAsk},
 	{"PUT /v1/accounts/{id}/spaces/{space}", agent.LevelAsk, ""},
 	{"POST /v1/storage/clean", agent.LevelAsk, ""},
 	{"POST /v1/sync/now", agent.LevelAsk, ""},
@@ -128,7 +133,7 @@ func levelError(have, need agent.Level) error {
 		want = `"Ask me first" or "Everything"`
 	}
 	return &apiError{http.StatusForbidden, "not_allowed", "The user has not allowed AI agents to do this. " +
-		"They can change it in Atrium: Settings, Accounts, What agents may do: " + want}
+		"They can change it in Atrium: Settings, AI and speech, What agents may do: " + want}
 }
 
 // agentServe passes a call of an agent on to the API, or asks the person first.
@@ -168,7 +173,7 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		fail(&apiError{http.StatusNotFound, "not_found", "Not found"})
 		return
 	}
-	if call.notice == "" || level != agent.LevelAsk || quietRead(call, body) {
+	if call.notice != alwaysAsk && (call.notice == "" || level != agent.LevelAsk || quietRead(call, body)) {
 		api.ServeHTTP(w, inner)
 		return
 	}
@@ -345,7 +350,14 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		return act, nil
 	}
 
+	act.AsAgent = in.Agent && (call.notice == "send" || call.notice == "schedule")
 	switch call.notice {
+	case alwaysAsk:
+		t, err := s.checkTrigger(ctx, id, body)
+		if err != nil {
+			return act, err
+		}
+		act.Name, act.Text = t.Target, cmp.Or(t.Task, triggers.DefaultTask)
 	case "send":
 		act.Text = text()
 		if in.MediaID != "" {

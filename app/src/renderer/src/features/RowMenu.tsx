@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   BellOff,
+  Bot,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   LogOut,
   Mail,
   MailOpen,
+  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
@@ -35,8 +37,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { BottomSheet } from '@/components/BottomSheet'
 import { T3Icon } from '@/components/T3Icon'
 import { useDismiss } from '@/hooks/useDismiss'
+import { usePhone } from '@/hooks/useNarrow'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
@@ -44,6 +48,7 @@ import { snoozePresets } from '@/lib/time'
 import { useStore } from '@/store'
 import {
   acceptRequest,
+  askAbout,
   can,
   confirmBlock,
   confirmDelete,
@@ -59,7 +64,7 @@ import {
   useAiReady,
 } from './chatActions'
 
-type View = 'main' | 'mute' | 'later' | 'export'
+type View = 'main' | 'mute' | 'later' | 'more' | 'export'
 
 interface ItemProps {
   icon: LucideIcon
@@ -123,8 +128,8 @@ export function ChatMenu({
       root.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
   }, [view])
 
-  const back = (title: string) => (
-    <button type="button" className="menu-item menu-back" onClick={() => setView('main')}>
+  const back = (title: string, to: View = 'main') => (
+    <button type="button" className="menu-item menu-back" onClick={() => setView(to)}>
       <ChevronLeft size={15} aria-hidden="true" />
       <span>{title}</span>
     </button>
@@ -183,7 +188,7 @@ export function ChatMenu({
   if (view === 'export') {
     return (
       <div ref={root}>
-        {back('Export chat')}
+        {back('Export chat', 'more')}
         <Item
           icon={Download}
           label="As text (.txt)"
@@ -199,21 +204,76 @@ export function ChatMenu({
   }
 
   const dm = c.kind === 'dm'
+  const blocked = c.chats.some((chat) => chat.blocked)
+  if (view === 'more') {
+    return (
+      <div ref={root}>
+        {back('More')}
+        {inList && (
+          <Item
+            icon={ListChecks}
+            label="Select"
+            hotkey="select"
+            onClick={done(() => s.select(c.key))}
+          />
+        )}
+        {hasOwnWindow() && (
+          <Item
+            icon={AppWindow}
+            label="Open in own window"
+            onClick={done(() => openOwnWindow(c))}
+          />
+        )}
+        <Item
+          icon={ArrowDownToLine}
+          label={c.lowPriority ? 'Back to the inbox' : 'Low priority'}
+          hotkey="low"
+          onClick={done(() => s.toggleLowPriority(c.key))}
+        />
+        <Item
+          icon={Pencil}
+          label="Rename…"
+          onClick={done(() => s.openDialog({ type: 'rename', key: c.key }))}
+        />
+        {ai && (
+          <Item
+            icon={Sparkles}
+            label="Summarize"
+            onClick={done(() => s.openDialog({ type: 'summary', key: c.key }))}
+          />
+        )}
+        {ai && (
+          <Item icon={Sparkles} label="Ask about this chat…" onClick={done(() => askAbout(c))} />
+        )}
+        {t3 && (
+          <Item
+            icon={T3Icon}
+            label="Send to T3 Code…"
+            onClick={done(() => s.openDialog({ type: 't3', key: c.key }))}
+          />
+        )}
+        <Item
+          icon={Bot}
+          label="Agent messages…"
+          onClick={done(() => s.openDialog({ type: 'agents', key: c.key }))}
+        />
+        <Item icon={Download} label="Export chat" more onClick={() => setView('export')} />
+        {dm && !blocked && can(c, 'report') && (
+          <Item
+            icon={ShieldAlert}
+            label="Report and block"
+            danger
+            onClick={done(() => confirmBlock(c, true))}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div ref={root}>
       {c.request && (
         <Item icon={UserCheck} label="Accept request" onClick={done(() => acceptRequest(c))} />
-      )}
-      {inList && (
-        <Item
-          icon={ListChecks}
-          label="Select"
-          hotkey="select"
-          onClick={done(() => s.select(c.key))}
-        />
-      )}
-      {hasOwnWindow() && (
-        <Item icon={AppWindow} label="Open in own window" onClick={done(() => openOwnWindow(c))} />
       )}
       <Item
         icon={c.unread > 0 ? MailOpen : Mail}
@@ -248,13 +308,6 @@ export function ChatMenu({
         hotkey="labels"
         onClick={done(() => s.openDialog({ type: 'labels', key: c.key }))}
       />
-      <Separator />
-      <Item
-        icon={ArrowDownToLine}
-        label={c.lowPriority ? 'Back to the inbox' : 'Low priority'}
-        hotkey="low"
-        onClick={done(() => s.toggleLowPriority(c.key))}
-      />
       <Item
         icon={c.archived ? ArchiveRestore : Archive}
         label={c.archived ? 'Move to inbox' : 'Archive'}
@@ -262,42 +315,15 @@ export function ChatMenu({
         onClick={done(() => (c.archived ? s.unarchive(c.key) : s.archive(c.key)))}
       />
       <Separator />
-      <Item
-        icon={Pencil}
-        label="Rename…"
-        onClick={done(() => s.openDialog({ type: 'rename', key: c.key }))}
-      />
-      {ai && (
-        <Item
-          icon={Sparkles}
-          label="Summarize"
-          onClick={done(() => s.openDialog({ type: 'summary', key: c.key }))}
-        />
-      )}
-      {t3 && (
-        <Item
-          icon={T3Icon}
-          label="Send to T3 Code…"
-          onClick={done(() => s.openDialog({ type: 't3', key: c.key }))}
-        />
-      )}
-      <Item icon={Download} label="Export chat" more onClick={() => setView('export')} />
-      {(can(c, 'leave') || can(c, 'block') || can(c, 'report') || can(c, 'delete_chat')) && (
-        <Separator />
-      )}
+      <Item icon={MoreHorizontal} label="More" more onClick={() => setView('more')} />
+      {((!dm && can(c, 'leave')) ||
+        (dm && !blocked && can(c, 'block')) ||
+        can(c, 'delete_chat')) && <Separator />}
       {!dm && can(c, 'leave') && (
         <Item icon={LogOut} label="Leave group" danger onClick={done(() => confirmLeave(c))} />
       )}
-      {dm && can(c, 'block') && (
+      {dm && !blocked && can(c, 'block') && (
         <Item icon={UserX} label="Block" danger onClick={done(() => confirmBlock(c, false))} />
-      )}
-      {dm && can(c, 'report') && (
-        <Item
-          icon={ShieldAlert}
-          label="Report and block"
-          danger
-          onClick={done(() => confirmBlock(c, true))}
-        />
       )}
       {can(c, 'delete_chat') && (
         <Item icon={Trash2} label="Delete chat" danger onClick={done(() => confirmDelete(c))} />
@@ -315,7 +341,17 @@ interface ContextProps {
 }
 
 /** A menu at the pointer, kept inside the window. Arrow keys move, Escape gives focus back. */
-export function ContextMenu({ x, y, label, onClose, children }: ContextProps) {
+export function ContextMenu(props: ContextProps) {
+  if (usePhone())
+    return (
+      <BottomSheet label={props.label} onClose={props.onClose}>
+        {props.children}
+      </BottomSheet>
+    )
+  return <MenuAtMouse {...props} />
+}
+
+function MenuAtMouse({ x, y, label, onClose, children }: ContextProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x, top: y })
   useDismiss(ref, true, onClose)

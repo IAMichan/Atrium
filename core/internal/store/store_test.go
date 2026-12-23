@@ -10,6 +10,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/events"
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
 func open(t *testing.T) *Store {
@@ -19,6 +20,7 @@ func open(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+	s.SetKeep(Keep{Vault: vault.InMemory()})
 	return s
 }
 
@@ -150,6 +152,27 @@ func TestSameNumberIsOneIdentity(t *testing.T) {
 	}
 	if _, _, err = s.UnmergeIdentity(ctx, split.ID, wa.Network, wa.RemoteID); err == nil {
 		t.Error("one account under two IDs cannot be split")
+	}
+}
+
+// Two accounts on one network can know one person by different IDs.
+func TestSuggestsAcrossAccountsOfOneNetwork(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	person := func(account, remote, name, handle string) string {
+		must[*model.Account](t)(s.UpsertAccount(ctx, account, AccountPatch{Network: "teams", State: model.StateConnected}))
+		must[string](t)(s.UpsertIdentity(ctx, IdentityInput{Network: "teams", RemoteID: remote, AccountID: account, Name: name, Handle: handle}))
+		return must[*model.Chat](t)(s.ResolveChat(ctx, "!"+remote+":x", ChatMeta{AccountID: account, Network: "teams", Kind: "dm", OtherRemoteID: remote})).ContactID
+	}
+	one, two := person("work", "bob-1", "Bob Jones", ""), person("home", "bob-2", "Bob Jones", "")
+	// Two people with one name on the same account are two people.
+	person("work", "eve-1", "Eve Smith", "")
+	person("work", "eve-2", "Eve Smith", "")
+	got := must[[]model.MergeSuggestion](t)(s.Suggestions(ctx))
+	if len(got) != 1 {
+		t.Fatalf("got %d suggestions, want 1: %+v", len(got), got)
+	}
+	if ids := got[0].ContactIDs; ids != [2]string{one, two} && ids != [2]string{two, one} {
+		t.Errorf("suggested %v", ids)
 	}
 }
 

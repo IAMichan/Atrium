@@ -32,9 +32,10 @@ server of your own.
 
 - **In the app**: Settings, Account and sync, **Atrium in the cloud**. Then choose it under **Which
   chats this app shows** and connect your networks.
-- **On another device**: sign in to the same account. The app on a computer without accounts of its own
-  shows the chats and networks of the cloud by itself, and so does the browser. On a computer that has
-  its own accounts you choose it under **Which chats this app shows**.
+- **On another device**: sign in to the same account. When your accounts are in the cloud, the app shows
+  those chats by itself, and so does the browser. The app does not when networks are connected on that
+  computer, when you chose This computer before, or when you have more than one always-on Atrium: choose
+  it then under **Which chats this app shows**.
 - **In the browser**: sign in. When none of your computers can be reached, the page offers it. It is
   also in Settings, Account and sync.
 
@@ -46,8 +47,10 @@ or goes out until you press **Unlock** on one of your devices. No device unlocks
 
 **Turning it off** signs out of the networks there and removes everything from the server. When you
 sign it out under **Your computers**, or replace the key of your account, it stops and keeps the
-chats for 30 days, so you can turn it on again. After that they are removed. Deleting your account
-turns it off as well. Backups of the server can keep the sealed copy for some days longer.
+chats for 30 days, so you can turn it on again. After that they are removed. Your computers follow by
+themselves: they show the cloud again when you turned it on again, and their own chats when you turned
+it off. Deleting your account turns it off as well. Backups of the server can keep the sealed copy for
+some days longer.
 
 ### Moving the accounts of a computer
 
@@ -65,6 +68,7 @@ chats, messages and planned messages go along, so you connect nothing again.
   again there.
 - Photos and other files follow afterwards while Atrium is open, the small ones first. Files over
   256 MB stay behind.
+- Your rules for chats and the words that always notify do not go along. Set them again there.
 - A network goes as a whole, and only when it is not connected there yet. Signal, Snapchat and mail
   stay on the computer.
 - There is no button to move them back. Turning the cloud off signs the networks out; connect them on
@@ -88,6 +92,7 @@ of the service. That is what makes the choice show up in the app and the browser
 | `ATRIUM_CLOUD_SYNC`                        | Address of the sync server. Only its accounts are accepted. Required.                      |
 | `ATRIUM_CLOUD_MAX`                         | Most accounts (default 25). When it is full, nobody new can turn it on.                    |
 | `ATRIUM_DATA`                              | The data folder.                                                                           |
+| `ATRIUM_CREDENTIALS_KEY` | Only when an older version of the service had it: it opens the sign-ins that were sealed with it. Remove it when every account has started once. |
 | `ATRIUM_MAX_FILE_MB`, `ATRIUM_MIN_FREE_MB` | Largest file that is kept, and the free space below which nothing is downloaded by itself. |
 | `GOMEMLIMIT`                               | Memory aimed for by each account and by the service itself, such as `200MiB`.              |
 | `PORT`                                     | Default 8080.                                                                              |
@@ -134,7 +139,7 @@ of the service. That is what makes the choice show up in the app and the browser
   this keeps mistakes apart, not somebody who takes over the server.
 - Only the page of the sync server may call it from a browser.
 
-The code: `core/cmd/atriumd/cloud.go` and `sealed.go` (service), `core/internal/vault` (what is stored),
+The code: `core/cmd/atriumd/cloud.go` and `sealed.go` (service), `core/internal/atrest` (what is stored),
 `core/internal/sync/cloud.go` (app),
 `core/internal/move` (moving accounts, both sides) and
 `app/src/renderer/src/web/account.ts` (browser).
