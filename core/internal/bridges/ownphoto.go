@@ -40,17 +40,19 @@ func (mx *localMX) resolveOwnPhoto(receiver networkid.UserLoginID) {
 	if ul == nil {
 		return
 	}
+	// Not in the background: it only takes the database, which can be closed by the time that would run.
+	if err := mx.useKnownPhoto(mx.log.WithContext(mx.m.ctx), ul); err != nil && mx.m.ctx.Err() == nil {
+		mx.log.Warn().Err(err).Msg("Could not look for the profile photo of an account")
+	}
 	src := ownPhotoFrom(ul.Client)
+	if src == nil {
+		return
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(mx.log.WithContext(mx.m.ctx), ownPhotoTimeout)
 		defer cancel()
-		if src != nil {
-			if err := mx.saveOwnPhoto(ctx, receiver, src); err != nil && mx.m.ctx.Err() == nil {
-				mx.log.Warn().Err(err).Msg("Could not get the profile photo of an account")
-			}
-		}
-		if err := mx.useKnownPhoto(mx.log.WithContext(mx.m.ctx), ul); err != nil && mx.m.ctx.Err() == nil {
-			mx.log.Warn().Err(err).Msg("Could not look for the profile photo of an account")
+		if err := mx.saveOwnPhoto(ctx, receiver, src); err != nil && mx.m.ctx.Err() == nil {
+			mx.log.Warn().Err(err).Msg("Could not get the profile photo of an account")
 		}
 	}()
 }
