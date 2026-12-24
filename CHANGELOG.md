@@ -215,6 +215,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A setting under Privacy said “Could not read this setting” when your chats come from an Atrium with an older version, such as one in the cloud. It now says that this Atrium has to be updated first.
 - A mail from Outlook on the web with a logo in the signature could stay with the drafts instead of going out, when it was sent from All inboxes or by an AI agent. Outlook closes its window before the mail is really sent; Atrium now keeps it open until then, and looks in the sent mail more than once before it says that it is not sure.
 - Ctrl+M merges the chat that is marked in the list. It took the open chat, which could be somebody else.
 - A chat stays open when you merge it into another one, and the text you were writing comes along.

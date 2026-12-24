@@ -5,6 +5,7 @@ import { useAllConversations } from '@/hooks/useConversations'
 import { useStore } from '@/store'
 import { privateByDefault } from '@/lib/prefs'
 import { joinNames, networkInfo } from '@/lib/networks'
+import { readProblem } from '@/lib/readProblem'
 import { Group, Problem, Row, Switch } from './kit'
 
 /** Names of the networks where no chat has the feature, so the setting changes nothing there. */
@@ -36,7 +37,7 @@ function useKept<T>(kept: Kept<T>) {
     kept
       .read()
       .then((v) => live && setValue(v))
-      .catch(() => live && setError('Could not read this setting.'))
+      .catch((e: unknown) => live && setError(readProblem(e)))
     return () => {
       live = false
     }

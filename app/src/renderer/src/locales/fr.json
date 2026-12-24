@@ -529,6 +529,7 @@
   "Could not read the accounts. Try again.": "Impossible de lire les comptes. Réessayez.",
   "Could not read the storage use.": "Impossible de lire l’espace utilisé.",
   "Could not read this setting.": "Impossible de lire ce réglage.",
+  "Your chats come from an Atrium with an older version, which does not have this setting yet. Update that one first.": "Vos discussions viennent d’un Atrium dont la version, plus ancienne, n’a pas encore ce réglage. Mettez-le d’abord à jour.",
   "Could not read this voice message. Try again.": "Impossible de lire ce message vocal. Réessayez.",
   "Could not reconnect": "Reconnexion impossible",
   "Could not reconnect. Try again.": "Reconnexion impossible. Réessayez.",

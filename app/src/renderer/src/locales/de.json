@@ -531,6 +531,7 @@
   "Could not read the accounts. Try again.": "Die Konten konnten nicht gelesen werden. Versuch es noch einmal.",
   "Could not read the storage use.": "Speicherplatz konnte nicht gelesen werden.",
   "Could not read this setting.": "Diese Einstellung konnte nicht gelesen werden.",
+  "Your chats come from an Atrium with an older version, which does not have this setting yet. Update that one first.": "Deine Chats kommen von einem Atrium mit einer älteren Version, die diese Einstellung noch nicht hat. Aktualisiere zuerst dieses.",
   "Could not read this voice message. Try again.": "Diese Sprachnachricht konnte nicht gelesen werden. Versuch es noch einmal.",
   "Could not reconnect": "Neu verbinden hat nicht geklappt",
   "Could not reconnect. Try again.": "Keine neue Verbindung. Versuch es noch einmal.",

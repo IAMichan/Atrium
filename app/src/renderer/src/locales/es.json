@@ -529,6 +529,7 @@
   "Could not read the accounts. Try again.": "No se pudieron leer las cuentas. Vuelve a intentarlo.",
   "Could not read the storage use.": "No se pudo leer el uso del almacenamiento.",
   "Could not read this setting.": "No se pudo leer este ajuste.",
+  "Your chats come from an Atrium with an older version, which does not have this setting yet. Update that one first.": "Tus chats vienen de un Atrium con una versión anterior que aún no tiene este ajuste. Actualiza primero ese.",
   "Could not read this voice message. Try again.": "No se pudo leer este mensaje de voz. Vuelve a intentarlo.",
   "Could not reconnect": "No se pudo volver a conectar",
   "Could not reconnect. Try again.": "No se pudo volver a conectar. Vuelve a intentarlo.",
