@@ -1013,7 +1013,7 @@ var appTools = []tool{
 		group: "App", name: "set_chat_options", title: "Set options of a chat", level: LevelAsk,
 		help: "Sets how Atrium treats one chat.",
 		params: []param{
-			chatID, yesNo("read_privately", "The other side does not see that the user reads and types."),
+			chatID, yesNo("read_privately", "The other side does not see that the user reads. Typing is hidden too, unless every chat is read privately and the settings show typing."),
 			oneOf(text("sound", "The sound of new messages. \"usual\" follows the general setting."), "usual", "soft", "pop", "bell", "none"),
 		},
 		run: app("chat.set", "chat_id", "read_privately", "sound"),
