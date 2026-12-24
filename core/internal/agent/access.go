@@ -53,6 +53,7 @@ type Access struct {
 	url   string
 	token string
 	level Level
+	mail  string
 }
 
 type accessData struct {
@@ -66,9 +67,11 @@ type accessData struct {
 func NewAccess(dir, core string) *Access {
 	small := filepath.Join(filepath.Dir(core), smallProgram+filepath.Ext(core))
 	if _, err := os.Stat(small); err == nil {
-		return &Access{dir: dir, exe: small}
+		core = small
 	}
-	return &Access{dir: dir, exe: core}
+	// The choice is read once: a program that writes in this folder, such as an agent, does not get
+	// more while Atrium runs.
+	return &Access{dir: dir, exe: core, mail: mailLevelIn(dir)}
 }
 
 // WarmUp starts the program once. The first start of a new program can take longer than an agent
@@ -152,7 +155,9 @@ func (a *Access) MailLevel() string {
 
 // ChosenMailLevel is the choice, also while access is off.
 func (a *Access) ChosenMailLevel() string {
-	return mailLevelIn(a.dir)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.mail
 }
 
 // SetMailLevel stores the choice.
@@ -163,7 +168,16 @@ func (a *Access) SetMailLevel(level string) error {
 	if err := os.MkdirAll(a.dir, 0o700); err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(a.dir, levelFile), []byte(level))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if mailIncludes(a.mail, level) {
+		a.mail = level // less counts right away, also when it cannot be written
+	}
+	if err := writeFile(filepath.Join(a.dir, levelFile), []byte(level)); err != nil {
+		return err
+	}
+	a.mail = level
+	return nil
 }
 
 func (a *Access) enable(level Level) error {

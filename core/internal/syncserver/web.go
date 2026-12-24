@@ -79,6 +79,15 @@ func accepts(r *http.Request, coding string) bool {
 	return false
 }
 
+// onlyHTTPS keeps a browser that was here over https from ever coming back without it: people type a
+// password here. A browser ignores this over plain http. It counts for all ports of a name, so an
+// address with a port of its own, on a computer that may have other services, does not get it.
+func onlyHTTPS(h http.Header, r *http.Request) {
+	if u, err := url.Parse("//" + r.Host); err == nil && u.Port() == "" {
+		h.Set("Strict-Transport-Security", "max-age=31536000")
+	}
+}
+
 func (s *Server) webRoutes(mux *http.ServeMux) {
 	files := os.DirFS(s.cfg.WebDir)
 	policy := webPolicy(s.cfg.AuthURL, s.cfg.CloudURL)
@@ -96,6 +105,7 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		onlyHTTPS(h, r)
 		if servePacked(w, r, files, name) {
 			return
 		}
@@ -120,6 +130,7 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		onlyHTTPS(h, r)
 		_, _ = w.Write(page)
 	})
 	mux.HandleFunc("GET /frame", serveFrame)

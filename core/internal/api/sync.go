@@ -43,6 +43,7 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/sync/rekey", s.syncRekey)
 	route("POST /v1/sync/pair", s.syncPairStart)
 	route("GET /v1/sync/pair", s.syncPairStatus)
+	route("POST /v1/sync/pair/confirm", s.syncPairConfirm)
 	route("GET /v1/sync/approvals", s.syncApprovals)
 	route("POST /v1/sync/approvals/{id}/approve", s.syncApprove)
 	route("DELETE /v1/sync/approvals/{id}", s.syncDeny)
@@ -361,6 +362,16 @@ func (s *Server) syncPairStatus(_ http.ResponseWriter, r *http.Request) (any, er
 	return st, syncErr(err)
 }
 
+func (s *Server) syncPairConfirm(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Yes bool `json:"yes"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, syncErr(s.Sync.PairConfirm(r.Context(), in.Yes))
+}
+
 func (s *Server) syncApprovals(_ http.ResponseWriter, r *http.Request) (any, error) {
 	list, err := s.Sync.PendingApprovals(r.Context(), r.URL.Query().Get("take"))
 	return list, syncErr(err)
@@ -437,6 +448,9 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 			if err := s.Sync.SetWebMail(false); err != nil {
 				return nil, err
 			}
+			if err := s.forgetPush(r.Context(), false); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if in.WebMail != nil {
@@ -446,8 +460,20 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		if err := s.Sync.SetWebMail(*in.WebMail); err != nil {
 			return nil, err
 		}
+		if !*in.WebMail {
+			if err := s.forgetPush(r.Context(), true); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return s.Sync.Status(r.Context()), nil
+}
+
+func (s *Server) forgetPush(ctx context.Context, mailOnly bool) error {
+	if s.Push == nil {
+		return nil
+	}
+	return s.Push.Forget(ctx, mailOnly)
 }
 
 func (s *Server) syncChatKeys(_ http.ResponseWriter, r *http.Request) (any, error) {

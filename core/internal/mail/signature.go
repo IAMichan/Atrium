@@ -121,6 +121,15 @@ func (s *Service) Signature(ctx context.Context, mailboxID string) (Signature, e
 	return out, err
 }
 
+// CheckSignature gives the text as it is stored.
+func CheckSignature(text string) (string, error) {
+	text = clean(text)
+	if utf8.RuneCountInString(text) > maxSignature {
+		return "", invalid("Use a signature of at most %d characters", maxSignature)
+	}
+	return text, nil
+}
+
 // SetSignature stores the text of it. The picture stays; formatting belongs to the text it had, so
 // with another text that goes.
 func (s *Service) SetSignature(ctx context.Context, mailboxID, text string) error {
@@ -128,9 +137,8 @@ func (s *Service) SetSignature(ctx context.Context, mailboxID, text string) erro
 	if err != nil {
 		return err
 	}
-	text = clean(text)
-	if utf8.RuneCountInString(text) > maxSignature {
-		return invalid("Use a signature of at most %d characters", maxSignature)
+	if text, err = CheckSignature(text); err != nil {
+		return err
 	}
 	if text != old.Text {
 		if err = s.PlainSignature(ctx, mailboxID); err != nil {

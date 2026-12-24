@@ -33,7 +33,7 @@ type cleaner struct {
 
 // cleanHTML gives the part that goes in the body of the frame.
 func cleanHTML(source string, inline func(cid string) string) (out string, remote bool) {
-	doc, err := html.Parse(strings.NewReader(source))
+	doc, err := parseHTML(source)
 	if err != nil {
 		// Nested too deep to be safe, by mistake or on purpose. The words are still worth reading.
 		return "<pre>" + html.EscapeString(htmlText(source)) + "</pre>", false
@@ -119,6 +119,9 @@ func (c *cleaner) picture(raw string) string {
 	case strings.HasPrefix(low, "data:image/"):
 		return v
 	case remoteURL.MatchString(v):
+		if insideURL(v) {
+			return "" // opening a mail must not make this computer ask things of the router or a printer
+		}
 		c.remote = true
 		return v
 	}

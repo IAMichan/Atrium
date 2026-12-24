@@ -313,8 +313,14 @@ func waitApproved(ctx context.Context, e *sync.Engine, c console) error {
 		case st.State == "compare" && !shown:
 			shown = true
 			c.say("\n    %s\n\nType this code on your computer. Does it ask for one that you did not start? Press Deny there.", st.Code)
-		case st.State == "approved":
-			return nil
+		case st.State == "confirm":
+			// Only the person can see that it was their own computer that said yes.
+			typed, err := c.ask("\nDid your computer say that the code is right? Type yes to go on:")
+			yes := err == nil && strings.EqualFold(typed, "yes")
+			if failed := e.PairConfirm(ctx, yes); yes {
+				return failed
+			}
+			return errors.Join(errors.New("nothing was signed in. Run this again to ask once more"), err)
 		case st.State == "denied":
 			return errors.New("the request was denied or ran out. Run this again to ask once more")
 		}

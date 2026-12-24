@@ -28,6 +28,7 @@ export function mailQuestionTitle(request: AgentRequest): string {
       ? `Unsubscribe from ${personName(request.unsubscribe.from)}?`
       : 'Unsubscribe from a newsletter?'
   if (request.action === 'mail_invite') return 'Answer this invitation?'
+  if (request.action === 'mail_signature') return 'Change the signature of a mailbox?'
   if (request.action === 'mail_remove') return 'Remove a mailbox?'
   if (request.action !== 'mail_add') return 'Your AI agent asks something new'
   return count > 1 ? `Add ${count} mailboxes?` : 'Add a mailbox?'
@@ -41,6 +42,8 @@ function isComplete(r: AgentRequest): boolean {
       return true
     case 'mail_send':
       return !!r.mail
+    case 'mail_signature':
+      return !!r.signature
     case 'mail_rule':
     case 'mail_rule_remove':
       return !!r.rule
@@ -60,6 +63,7 @@ const YES: Record<string, string> = {
   mail_rule_remove: 'Remove rule',
   mail_unsubscribe: 'Unsubscribe',
   mail_invite: 'Send answer',
+  mail_signature: 'Change signature',
 }
 const DONE: Record<string, string> = {
   mail_add: 'Added',
@@ -68,6 +72,7 @@ const DONE: Record<string, string> = {
   mail_rule_remove: 'Rule removed',
   mail_unsubscribe: 'Unsubscribed',
   mail_invite: 'Your answer was sent',
+  mail_signature: 'Signature changed',
 }
 
 /** What an AI agent wants with mail. Everything but adding a mailbox has the focus on "No". */
@@ -117,6 +122,8 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
     text = `Your AI agent asks for this. ${request.unsubscribe ? leavingText(request.unsubscribe) : ''}`
   else if (request.action === 'mail_invite')
     text = 'Your AI agent asks to send this answer. It is a mail to the organiser of the event.'
+  else if (request.action === 'mail_signature')
+    text = `Your AI agent asks for this. It comes under every mail that you send from ${box ? `${box.name} (${box.email})` : 'this mailbox'}.`
   else if (send)
     text = `Your AI agent wrote this and wants to send it from ${box ? `${box.name} (${box.email})` : 'your mailbox'}. Read it first: after sending it cannot be taken back.`
   else if (add)
@@ -233,7 +240,17 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
             <p className="dlg-note">{`You get a reminder when nobody answers in ${mail.remind_days} days.`}</p>
           )}
           <pre className="mail-ask-text">{mail.text}</pre>
+          {request.signed && (
+            <>
+              <p className="dlg-note">
+                Your signature comes below it. That is the one of the web page, or else this one:
+              </p>
+              <pre className="mail-ask-text">{request.signed}</pre>
+            </>
+          )}
         </div>
+      ) : request.signature ? (
+        <SignatureShown signature={request.signature} />
       ) : request.rule ? (
         <RuleShown request={request} rule={request.rule} />
       ) : request.unsubscribe ? (
@@ -298,6 +315,26 @@ function InviteShown({ invite: i, answer }: { invite: MailInvite; answer: MailAn
         </>
       )}
     </dl>
+  )
+}
+
+function SignatureShown({ signature: s }: { signature: NonNullable<AgentRequest['signature']> }) {
+  return (
+    <div className="mail-ask">
+      <p className="dlg-note">New signature</p>
+      <pre className="mail-ask-text">{s.text || 'No signature'}</pre>
+      {!!s.pictures && (
+        <p className="dlg-note">
+          {s.pictures === 1 ? 'With 1 picture.' : `With ${s.pictures} pictures.`}
+        </p>
+      )}
+      {s.was && (
+        <>
+          <p className="dlg-note">Now</p>
+          <pre className="mail-ask-text">{s.was}</pre>
+        </>
+      )}
+    </div>
   )
 }
 

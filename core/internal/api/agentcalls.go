@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/agent"
+	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 	"github.com/IAMichan/atrium/core/internal/triggers"
@@ -24,6 +26,9 @@ import (
 
 // actTimeout is how long an action may take after the person said yes.
 const actTimeout = 2 * time.Minute
+
+// maxPreview is the largest photo that is shown in a question. Of others there is the name and size.
+const maxPreview = 32 << 20
 
 // agentCall is a route of the API that agents may use, as /v1/agent/... instead of /v1/... .
 type agentCall struct {
@@ -171,6 +176,16 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 	forward := func(ctx context.Context) (*http.Request, error) {
 		return http.NewRequestWithContext(ctx, r.Method, target, bytes.NewReader(body))
 	}
+	if call.notice != "group_photo" && len(body) > 0 {
+		// The checks here and the route have to read the same thing.
+		if !json.Valid(body) {
+			fail(badRequest("Invalid JSON body"))
+			return
+		}
+		if level == agent.LevelAsk {
+			body = ownTxn(body)
+		}
+	}
 	inner, err := forward(r.Context())
 	if err != nil {
 		fail(badRequest("Invalid address"))
@@ -203,12 +218,52 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		if s.shown() != from {
 			return nil, errors.New("Atrium shows other chats now, so nothing was done") //nolint:revive,staticcheck // a sentence for people
 		}
+		if call.notice != alwaysAsk {
+			if now, err := s.describe(r.WithContext(ctx), call, body); err != nil {
+				return nil, err
+			} else if !sameAct(act, now) {
+				return nil, errors.New("It changed after you were asked, so nothing was done") //nolint:revive,staticcheck // a sentence for people
+			}
+		}
 		rec, err := record(to, req)
 		if err != nil {
 			return nil, err
 		}
 		return rec.result()
 	})
+}
+
+// sameAct says whether an action is still what the person saw. The message that something answers may
+// change; one that is forwarded, changed or deleted may not.
+func sameAct(shown, now agent.Act) bool {
+	answers := shown.Kind == "send" || shown.Kind == "schedule"
+	return shown.Kind == now.Kind && shown.Text == now.Text && shown.File == now.File && shown.Size == now.Size &&
+		shown.At == now.At && shown.Network == now.Network && (answers || shown.Was == now.Was)
+}
+
+// ownTxn gives what an agent sends a new client_txn_id. With that of an earlier message the network
+// would send that one again, and not what the person was asked about.
+func ownTxn(body []byte) []byte {
+	var in map[string]json.RawMessage
+	if json.Unmarshal(body, &in) != nil {
+		return body
+	}
+	had := false
+	for key := range in {
+		if strings.EqualFold(key, "client_txn_id") {
+			delete(in, key)
+			had = true
+		}
+	}
+	if !had {
+		return body
+	}
+	in["client_txn_id"], _ = json.Marshal("agent-" + strings.ToLower(rand.Text()))
+	out, err := json.Marshal(in)
+	if err != nil {
+		return body
+	}
+	return out
 }
 
 // checkMark keeps the mark of an agent out of chats where the user did not turn it on: someone who
@@ -349,6 +404,7 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		Report   bool     `json:"report"`
 		Seconds  int64    `json:"seconds"`
 		Note     string   `json:"note"`
+		ViewOnce bool     `json:"view_once"`
 	}
 	if len(body) > 0 && call.notice != "group_photo" {
 		if err := json.Unmarshal(body, &in); err != nil {
@@ -418,6 +474,13 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		return act, nil
 	}
 
+	if len(in.Mentions) > 0 && chat != nil {
+		ids := make([]string, 0, len(in.Mentions))
+		for _, m := range in.Mentions {
+			ids = append(ids, m.PersonID)
+		}
+		act.Mentions = s.names(ctx, chat.AccountID, chat, ids...)
+	}
 	act.AsAgent = in.Agent && (call.notice == "send" || call.notice == "schedule")
 	switch call.notice {
 	case alwaysAsk:
@@ -440,11 +503,12 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 	case "send":
 		act.Text = text()
 		if in.MediaID != "" {
-			name, err := s.shownFile(ctx, in.MediaID)
+			file, err := s.shownFile(ctx, in.MediaID)
 			if err != nil {
 				return act, badRequest("That file is not in Atrium")
 			}
-			act.File = cmp.Or(name, "file")
+			act.File, act.Size, act.ViewOnce = cmp.Or(file.Name, "file"), file.Size, in.ViewOnce
+			act.Picture = s.preview(file)
 		}
 	case "schedule":
 		act.Text = text()
@@ -481,6 +545,10 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		act.People = s.names(ctx, id, nil, in.PersonID)
 	case "create_group":
 		act.Name, act.People = in.Name, s.names(ctx, id, nil, in.People...)
+	case "group_photo":
+		if act.Picture = media.Preview(body); act.Picture == "" {
+			return act, badRequest("Choose a PNG, JPEG, GIF or WebP photo")
+		}
 	case "rename_group":
 		act.Name = in.Name
 	case "add_member":
@@ -496,6 +564,23 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		act.Seconds = in.Seconds
 	}
 	return act, nil
+}
+
+// preview is a small version of a photo that is stored here, for the question about it.
+func (s *Server) preview(file store.MediaMeta) string {
+	if !strings.HasPrefix(file.Mime, "image/") || file.Size > maxPreview {
+		return ""
+	}
+	f, err := s.Media.Open(file.ID)
+	if err != nil {
+		return "" // it is in the Atrium that is followed
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxPreview+1))
+	if err != nil {
+		return ""
+	}
+	return media.Preview(data)
 }
 
 // messageText is a message in one line or more, also when it has no text of its own.

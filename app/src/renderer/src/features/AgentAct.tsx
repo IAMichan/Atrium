@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AgentAct, AgentRequest } from '@/api/types'
 import { TRIGGER_WARNING, actCopy, nameList } from '@/lib/agentAct'
 import { networkInfo } from '@/lib/networks'
-import { formatSpan } from '@/lib/time'
+import { formatFileSize, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
 import { Modal, useAction } from './dialogs/kit'
 import { describeWhen } from './dialogs/When'
@@ -91,7 +91,14 @@ function ActDetails({ act }: { act: AgentAct }) {
       {act.was && <Part label={wasLabel ?? 'Message'} text={act.was} quiet />}
       {act.as_agent && <Part label="Shown as" text="🤖 Agent" />}
       {act.kind === 'trigger' && act.name && <Part label="T3 Code" text={act.name} />}
-      {act.file && <Part label="File" text={act.file} />}
+      {act.file && (
+        <Part
+          label="File"
+          text={act.size ? `${act.file} (${formatFileSize(act.size)})` : act.file}
+        />
+      )}
+      {act.view_once && <Part label="View once" text="They can open it one time" />}
+      {act.picture && <img className="agent-picture" src={act.picture} alt="" />}
       {act.kind === 'location' && act.name && <Part label="Place" text={act.name} />}
       {act.text && !inTitle && (
         <Part
@@ -105,6 +112,7 @@ function ActDetails({ act }: { act: AgentAct }) {
           text={act.text}
         />
       )}
+      {act.mentions && <Part label="Mentions" text={nameList(act.mentions)} />}
       {act.kind === 'trigger' && <p className="dlg-note">{TRIGGER_WARNING}</p>}
       {act.at ? <Part label="When" text={describeWhen(act.at, Date.now())} /> : null}
       {act.kind === 'create_group' && act.people && (

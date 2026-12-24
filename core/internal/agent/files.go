@@ -11,9 +11,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/tempdir"
 )
 
 // Files are read and written by the program that the agent started, with the paths of the agent.
@@ -30,8 +32,54 @@ func (p picture) content() map[string]string {
 	return map[string]string{"type": "image", "mimeType": p.mime, "data": base64.StdEncoding.EncodeToString(p.data)}
 }
 
-func openFile(path string) (*os.File, int64, error) {
-	f, err := os.Open(path) // #nosec G304 -- the agent names a file that it can read itself
+// secretPlaces hold keys and passwords, from the home folder of the person. There is no good reason to
+// send something from there, and an agent can be talked into it by a message that it reads.
+var secretPlaces = []string{
+	".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", ".netrc", "_netrc", ".git-credentials", ".npmrc", ".pypirc",
+	".config/gcloud", ".config/gh", ".local/share/keyrings", ".local/share/kwalletd",
+	".mozilla", ".config/google-chrome", ".config/chromium", ".config/BraveSoftware", ".config/microsoft-edge",
+	"Library/Keychains", "Library/Cookies", "Library/Application Support/Google/Chrome", "Library/Application Support/Firefox",
+	"AppData/Roaming/Microsoft/Credentials", "AppData/Local/Microsoft/Credentials", "AppData/Roaming/Microsoft/Protect",
+	"AppData/Local/Google/Chrome/User Data", "AppData/Local/Microsoft/Edge/User Data", "AppData/Roaming/Mozilla/Firefox",
+}
+
+// within says whether a file is a folder or in it. Upper and lower case are the same, as they are on
+// most Macs and Windows computers.
+func within(file, folder string) bool {
+	if folder == "" {
+		return false
+	}
+	if real, err := filepath.EvalSymlinks(folder); err == nil {
+		folder = real
+	}
+	file, folder = strings.ToLower(filepath.Clean(file)), strings.ToLower(filepath.Clean(folder))
+	return file == folder || strings.HasPrefix(file, strings.TrimSuffix(folder, string(filepath.Separator))+string(filepath.Separator))
+}
+
+// isSecret says whether a file belongs to Atrium itself or holds keys. file has no links in it.
+func isSecret(file, dir string) bool {
+	if filepath.Base(dir) == "agent" {
+		dir = filepath.Dir(dir) // it is in the folder with everything of Atrium
+	}
+	if within(file, dir) || within(file, "/proc") || within(file, "/sys") {
+		return true
+	}
+	home, err := os.UserHomeDir()
+	return err == nil && slices.ContainsFunc(secretPlaces, func(p string) bool { return within(file, filepath.Join(home, filepath.FromSlash(p))) })
+}
+
+func (c *client) openFile(path string) (*os.File, int64, error) {
+	full, err := filepath.Abs(path)
+	if err == nil {
+		full, err = filepath.EvalSymlinks(full)
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("cannot read %s", path)
+	}
+	if isSecret(full, c.dir) {
+		return nil, 0, fmt.Errorf("%s is in a place for keys and passwords, or belongs to Atrium itself, so it is not sent. The user can add it in Atrium by hand", path)
+	}
+	f, err := os.Open(full) // #nosec G304 -- the agent names a file that it can read itself
 	if err != nil {
 		return nil, 0, fmt.Errorf("cannot read %s", path)
 	}
@@ -45,7 +93,7 @@ func openFile(path string) (*os.File, int64, error) {
 
 // uploadFile puts a file in Atrium, ready to be sent, and gives its id.
 func uploadFile(ctx context.Context, c *client, path string) (string, error) {
-	f, size, err := openFile(path)
+	f, size, err := c.openFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -67,7 +115,7 @@ func setGroupPhoto(ctx context.Context, c *client, a args) (any, error) {
 	if a.flag("remove") {
 		return c.call(ctx, "DELETE", route, nil)
 	}
-	f, size, err := openFile(a.str("path"))
+	f, size, err := c.openFile(a.str("path"))
 	if err != nil {
 		return nil, err
 	}
@@ -187,8 +235,8 @@ func safeName(name string) string {
 // save writes a new file. It never replaces one, and leaves nothing behind when it fails.
 func save(from io.Reader, folder, name string) (any, error) {
 	if folder == "" {
-		folder = filepath.Join(os.TempDir(), "atrium-agent")
-		if err := os.MkdirAll(folder, 0o700); err != nil {
+		var err error
+		if folder, err = tempdir.Private("atrium-agent"); err != nil {
 			return nil, err
 		}
 	} else if info, err := os.Stat(folder); err != nil || !info.IsDir() {

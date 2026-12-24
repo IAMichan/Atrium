@@ -372,7 +372,7 @@ var mailTools = []tool{
 			}
 			p := mail.Patch{Name: in.Name, Sender: in.Sender, Color: in.Color, Position: in.Position, Notify: in.Notify}
 			if in.Logo != nil {
-				data, err := readLogo(*in.Logo)
+				data, err := readLogo(c, *in.Logo)
 				if err != nil {
 					return nil, err
 				}
@@ -408,11 +408,11 @@ func serverSchema(side string) map[string]any {
 const maxLogo = 5 << 20
 
 // readLogo reads the picture for a mailbox; no path is no logo.
-func readLogo(path string) ([]byte, error) {
+func readLogo(c *client, path string) ([]byte, error) {
 	if path == "" {
 		return []byte{}, nil
 	}
-	f, size, err := openFile(path)
+	f, size, err := c.openFile(path)
 	if err != nil {
 		return nil, err
 	}

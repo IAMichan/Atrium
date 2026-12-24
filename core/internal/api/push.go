@@ -34,6 +34,7 @@ func (s *Server) putPushDevice(w http.ResponseWriter, r *http.Request) (any, err
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
+	in.Mail = in.Mail && s.webMail() // who may not read the mail there hears nothing of it either
 	err := s.Push.Add(r.Context(), in)
 	if errors.Is(err, push.ErrDevice) {
 		return nil, badRequest(err.Error())
@@ -64,9 +65,9 @@ func (s *Server) pushRoutes(route func(string, handlerFunc)) {
 	route("POST /v1/push/devices/find", s.aboutDevice(func(ctx context.Context, e string) (any, error) {
 		d, err := s.Push.Has(ctx, e)
 		if d == nil {
-			return map[string]any{"on": false, "preview": false, "lang": "", "mail": false, "has_mail": s.Mail != nil}, err
+			return map[string]any{"on": false, "preview": false, "lang": "", "mail": false, "has_mail": s.webMail()}, err
 		}
-		return map[string]any{"on": true, "preview": d.Preview, "lang": d.Lang, "mail": d.Mail, "has_mail": s.Mail != nil}, err
+		return map[string]any{"on": true, "preview": d.Preview, "lang": d.Lang, "mail": d.Mail, "has_mail": s.webMail()}, err
 	}))
 	route("POST /v1/push/devices/remove", s.aboutDevice(func(ctx context.Context, e string) (any, error) {
 		return nil, s.Push.Remove(ctx, e)

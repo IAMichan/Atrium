@@ -11,6 +11,8 @@ import (
 	"net/textproto"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -167,28 +169,32 @@ func (s *Server) shownPeople(ctx context.Context, accountID string, chat *model.
 
 // shownFile gives the name of a file that an agent wants to send: one it just gave to Atrium, which
 // is on this computer, or one of a message.
-func (s *Server) shownFile(ctx context.Context, id string) (string, error) {
+func (s *Server) shownFile(ctx context.Context, id string) (store.MediaMeta, error) {
 	meta, err := s.Store.GetMediaMeta(ctx, id)
 	if err == nil {
-		return meta.Name, nil
+		return meta, nil
 	}
 	if !s.following() {
-		return "", err
+		return store.MediaMeta{}, err
 	}
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "/v1/media/"+url.PathEscape(id), nil)
 	if err != nil {
-		return "", err
+		return store.MediaMeta{}, err
 	}
 	r.Header.Set("Range", "bytes=0-0") // only what it is called
 	rec, err := record(http.HandlerFunc(s.passOn), r)
 	if err != nil {
-		return "", err
+		return store.MediaMeta{}, err
 	}
 	if rec.status >= 300 {
-		return "", store.ErrNotFound
+		return store.MediaMeta{}, store.ErrNotFound
 	}
 	_, params, _ := mime.ParseMediaType(rec.Header().Get("Content-Disposition"))
-	return params["filename"], nil
+	file := store.MediaMeta{ID: id, Name: params["filename"]}
+	if _, size, ok := strings.Cut(rec.Header().Get("Content-Range"), "/"); ok {
+		file.Size, _ = strconv.ParseInt(size, 10, 64)
+	}
+	return file, nil
 }
 
 // canConnectThere refuses to ask the person for something that the followed Atrium does not do:

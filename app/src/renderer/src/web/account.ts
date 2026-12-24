@@ -260,6 +260,8 @@ interface Pairing {
   secret: string
   keys: PairKeys
   session?: PairSession
+  /** The sign-in that came in, while the person did not confirm it yet. */
+  ready?: WebSession
 }
 
 /** Everything on the way in. Lives until there is a session. */
@@ -334,6 +336,7 @@ export class SignIn {
   async pairStatus(): Promise<SyncPairStatus> {
     const p = this.pairing
     if (!p) return { state: 'denied' }
+    if (p.ready) return { state: 'confirm', code: p.session?.code }
     const path = `/v1/pair/${encodeURIComponent(p.id)}`
     const headers = { 'X-Pair-Secret': p.secret }
     let st: PairState
@@ -367,14 +370,27 @@ export class SignIn {
     })
     if (info.user_id !== payload.u || !verifyKeyCheck(dataKey, fromBase64(info.key_check)))
       throw new Error('The key from the other computer did not match this account')
-    this.finish({
+    p.ready = {
       token: payload.t,
       deviceId: payload.d,
       userId: payload.u,
       name: this.identity().name,
       dataKey,
-    })
-    return { state: 'approved' }
+    }
+    return { state: 'confirm', code: p.session.code }
+  }
+
+  /**
+   * The code shows the other computer that it talks to this browser, but nothing shows this browser
+   * that the answer came from that computer: a server that lies could have made it, with a key of its
+   * own. So nothing is kept before the person says that the other computer took the code.
+   */
+  async pairConfirm(yes: boolean): Promise<void> {
+    const ready = this.pairing?.ready
+    if (!ready) throw new Error('There is no approval to confirm. Ask the other computer again')
+    if (yes) return this.finish(ready)
+    this.pairing = null
+    await call('POST', '/v1/logout', { token: ready.token }).catch(() => undefined)
   }
 }
 

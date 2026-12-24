@@ -118,6 +118,7 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
       syncEmailUnlock: (key: string) => signIn.withRecoveryKey(key),
       syncPairStart: () => signIn.askComputer(),
       syncPairStatus: () => signIn.pairStatus(),
+      syncPairConfirm: (yes: boolean) => signIn.pairConfirm(yes),
       syncStatus: () => Promise.reject(new Error('Not connected to a computer yet')),
     } as unknown as AtriumClient)
     authInfo().then(setInfo, (e: unknown) => setProblem(syncError(e)))

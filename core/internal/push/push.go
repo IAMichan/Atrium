@@ -105,6 +105,8 @@ type Service struct {
 	On func() bool
 	// Sessions lists the sign-ins of the account, so a browser that was signed out hears nothing.
 	Sessions func(ctx context.Context) ([]string, error)
+	// MailOn says whether browsers may use the mailboxes too; nil is yes.
+	MailOn func() bool
 	// Unread says whether a mail is still there and unread; nil without mail here.
 	Unread func(ctx context.Context, id string) bool
 	// HTTP is a variable for the tests.
@@ -200,6 +202,27 @@ func (s *Service) Add(ctx context.Context, d Device) error {
 // Remove turns them off for a browser.
 func (s *Service) Remove(ctx context.Context, endpoint string) error {
 	return s.Store.DeletePushDevice(ctx, endpoint)
+}
+
+// Forget turns them off for all browsers, for when those may no longer use this Atrium. With mailOnly
+// they still hear of messages.
+func (s *Service) Forget(ctx context.Context, mailOnly bool) error {
+	list, err := s.devices(ctx)
+	if err != nil {
+		return err
+	}
+	for _, d := range list {
+		if !mailOnly {
+			err = s.Remove(ctx, d.Endpoint)
+		} else if d.Mail {
+			d.Mail = false
+			err = s.Add(ctx, d)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Has says whether a browser gets notifications.

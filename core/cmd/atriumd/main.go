@@ -247,11 +247,14 @@ func run(o options) error {
 
 	// Notifications for browsers that asked for them. It sends nothing until one did.
 	pusher := &push.Service{Log: log.With().Str("component", "push").Logger(), Store: st,
-		On: func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
+		On:     func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
+		MailOn: syncer.WebMail,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
 			list, err := syncer.Devices(ctx)
 			for _, d := range list {
-				ids = append(ids, d.ID)
+				if !d.Current { // a browser that gives this name would never be signed out
+					ids = append(ids, d.ID)
+				}
 			}
 			return ids, err
 		}}

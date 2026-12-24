@@ -129,7 +129,7 @@ func TestPairingServerCannotSwapTheNewDevicesKey(t *testing.T) {
 	if ready, _ := walk(t, a, c); ready {
 		t.Fatal("the approver must not be offered a request whose key was swapped")
 	}
-	if st, _ := c.eng.PairStatus(ctx); st.State == "approved" || c.eng.Status(ctx).SignedIn {
+	if st, _ := c.eng.PairStatus(ctx); st.State == "confirm" || c.eng.Status(ctx).SignedIn {
 		t.Fatal("the new device must not get in")
 	}
 }
@@ -176,7 +176,7 @@ func TestApprovalNeedsTheCodeAndThreeWrongOnesCancel(t *testing.T) {
 	if err := a.eng.Approve(ctx, mustApproval(t, a).ID, strings.ReplaceAll(code, " ", "")); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := d.eng.PairStatus(ctx); err != nil || st.State != "approved" {
+	if st, err := d.eng.PairStatus(ctx); err != nil || st.State != "confirm" {
 		t.Fatalf("%+v %v", st, err)
 	}
 }

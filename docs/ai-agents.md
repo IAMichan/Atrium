@@ -147,7 +147,7 @@ Mail has a level of its own, so an agent that may read your chats does not get y
 | --- | --- |
 | Nothing (default) | See which mailboxes there are, rename them, and ask you to add or remove one |
 | Read | Also list, search and read mail, and download its files |
-| Ask me before sending | Also archive, move, mark and make drafts. Every mail waits for your yes, with the full text shown |
+| Ask me before sending | Also archive, move, mark and make drafts. Every mail, and every change of a signature, waits for your yes, with the full text shown |
 | Everything | Also send without asking, at most 30 mails an hour. Rules, unsubscribing, and adding or removing a mailbox still ask you |
 
 The core checks the level for every call. It sends exactly what it showed you, an agent cannot attach files, and adding or removing a mailbox always needs your yes. Passwords are typed in Atrium only.
@@ -175,6 +175,8 @@ The text you copied starts `atriumd mcp`, a small MCP server that talks to the r
 The core checks the level and asks for your yes, not the MCP server. After your yes, the core does what it showed you.
 
 The program is a small one that comes with Atrium (`core/cmd/atrium-agent`), copied to that folder because an update cannot replace a program that an agent is using. It has nothing of the networks in it, so it starts fast. A core that you build without it copies itself instead, which works the same but starts slower.
+
+An agent cannot send files from places for keys and passwords, such as `.ssh` and the profiles of browsers, or from the data folder of Atrium. The question shows the name and size of a file, and a photo itself. This helps against an agent that is misled by a message; a program that can copy your files can get around it.
 
 Files that an agent downloads go to the folder it names, or to `atrium-agent` in the temporary files. They are not removed by Atrium.
 

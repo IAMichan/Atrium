@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, nativeTheme, session } from 'electron'
@@ -8,6 +8,7 @@ import { documentPage, kindOf } from '../shared/office/page'
 import { checkFiles, saveInto } from './saveMedia'
 import { openExternalSafely } from './security'
 import { isCoreMailFileUrl, isCoreMediaUrl } from './util/urls'
+import { privateTemp } from './util/tempDir'
 import { readZip } from './util/zip'
 
 const MAX_OFFICE = 60 * 1024 * 1024
@@ -24,8 +25,7 @@ export async function openFile(file: unknown, core: CoreConnection | null): Prom
     (url, base) => isCoreMediaUrl(url, base) || isCoreMailFileUrl(url, base),
   )
   if (!core) return
-  const root = join(app.getPath('temp'), 'atrium-reader')
-  await mkdir(root, { recursive: true, mode: 0o700 })
+  const root = await privateTemp(app.getPath('temp'), 'atrium-reader')
   if (windows.size === 0) {
     // What a crash or a power cut left behind.
     for (const name of await readdir(root)) {
@@ -89,6 +89,8 @@ const windows = new Set<BrowserWindow>()
 async function pageOf(path: string, name: string): Promise<string | null> {
   const kind = kindOf(name)
   if (!kind) {
+    // The window takes a file for what its name says, and only that of a PDF may run anything.
+    if (!/\.pdf$/i.test(path)) return null
     // Some programs write a few bytes before the header; readers accept it within the first 1 kB.
     return (await readFile(path)).subarray(0, 1024).includes('%PDF-') ? path : null
   }

@@ -10,7 +10,6 @@ const FAMILIES = [
     'office365.com',
     'outlook.com',
     'microsoft365.com',
-    'windows.net',
     'cloud.microsoft',
   ],
   ['google.com', 'gmail.com', 'googlemail.com'],
@@ -37,6 +36,10 @@ export function siteOf(host: string): string {
 
 const isAddress = (host: string): boolean => /^[\d.]+$/.test(host) || host.includes(':')
 
+/** An old sign-in page of Microsoft. The rest of windows.net is of customers: anybody can put a page there. */
+const siteFor = (host: string): string =>
+  host.toLowerCase() === 'login.windows.net' ? 'microsoftonline.com' : siteOf(host)
+
 const family = (site: string): string => {
   const i = FAMILIES.findIndex((f) => f.includes(site))
   return i < 0 ? site : `family:${i}`
@@ -48,7 +51,7 @@ export function sameSite(pageUrl: string, savedUrl: string): boolean {
   const saved = parse(savedUrl)
   if (!page || !saved || page.protocol !== 'https:' || page.username || page.password) return false
   if (isAddress(page.hostname) || isAddress(saved.hostname)) return page.hostname === saved.hostname
-  return family(siteOf(page.hostname)) === family(siteOf(saved.hostname))
+  return family(siteFor(page.hostname)) === family(siteFor(saved.hostname))
 }
 
 const ID = /^[A-Za-z0-9]{20,40}$/

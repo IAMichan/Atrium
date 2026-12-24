@@ -93,6 +93,7 @@ export function AddMailbox({ ask, insteadId }: { ask?: AgentRequest; insteadId?:
   const [imap, setImap] = useState(asked?.imap ?? IMAP)
   const [smtp, setSmtp] = useState(asked?.smtp ?? SMTP)
   const [appPassword, setAppPassword] = useState('')
+  const [elsewhere, setElsewhere] = useState('')
   const [url, setUrl] = useState('')
   const [choosing, setChoosing] = useState(false)
   const [shared, setShared] = useState(asked?.session_of ?? '')
@@ -127,6 +128,7 @@ export function AddMailbox({ ask, insteadId }: { ask?: AgentRequest; insteadId?:
           if (stale) return
           setGuessed(g.provider)
           setAppPassword(g.app_password ?? '')
+          setElsewhere(g.elsewhere ?? '')
           if (g.imap) setImap(g.imap)
           if (g.smtp) setSmtp(g.smtp)
         })
@@ -397,6 +399,11 @@ export function AddMailbox({ ask, insteadId }: { ask?: AgentRequest; insteadId?:
               </span>
             )}
           </label>
+          {elsewhere && [imap.host, smtp.host].some((h) => h.toLowerCase() === elsewhere) && (
+            <p className="dlg-note">
+              {`${elsewhere} is not of the same domain as this address, and it gets your password. Go on only if you know that your mail is there.`}
+            </p>
+          )}
           {server('Incoming mail (IMAP)', imap, setImap, 'imap.example.com')}
           {server('Outgoing mail (SMTP)', smtp, setSmtp, 'smtp.example.com')}
           <label className="mail-form-field">

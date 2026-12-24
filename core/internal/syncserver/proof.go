@@ -16,12 +16,13 @@ import (
 )
 
 const (
-	challengeTTL      = 2 * time.Minute
-	maxChallengesUser = 8
+	challengeTTL  = 2 * time.Minute
+	maxChallenges = 8 // open at the same time, for one device
 )
 
 type challenge struct {
 	user    string
+	session string
 	nonce   []byte
 	expires time.Time
 }
@@ -35,16 +36,16 @@ func (s *Server) challenge(u *user, _ http.ResponseWriter, _ *http.Request) (any
 	for id, c := range s.chal {
 		if now.After(c.expires) {
 			delete(s.chal, id)
-		} else if c.user == u.ID {
+		} else if c.session == u.SessionID {
 			n++
 		}
 	}
-	if n >= maxChallengesUser {
+	if n >= maxChallenges {
 		return nil, tooMany()
 	}
 	id := base64.RawURLEncoding.EncodeToString(crypt.Random(12))
 	nonce := crypt.Random(32)
-	s.chal[id] = challenge{user: u.ID, nonce: nonce, expires: now.Add(challengeTTL)}
+	s.chal[id] = challenge{user: u.ID, session: u.SessionID, nonce: nonce, expires: now.Add(challengeTTL)}
 	return proto.ChallengeResponse{ID: id, Challenge: nonce}, nil
 }
 
@@ -64,9 +65,11 @@ func (s *Server) takeChallenge(userID, id string) ([]byte, bool) {
 }
 
 // proven checks either the password or a signature of the data key over a
-// fresh challenge, for one action and the data of the request.
+// fresh challenge, for one action and the data of the request. Wrong tries count for the device that
+// made them: somebody with a stolen session may not keep the owner from signing that session out.
 func (s *Server) proven(ctx context.Context, u *user, action string, bind, authKey []byte, p *proto.Proof) error {
-	if s.throttle("proof|" + u.ID) {
+	tries := "proof|" + u.SessionID
+	if s.throttle(tries) {
 		return tooMany()
 	}
 	var authHash, pub []byte
@@ -81,10 +84,10 @@ func (s *Server) proven(ctx context.Context, u *user, action string, bind, authK
 		}
 	}
 	if !okA && !okP {
-		s.failed("proof|" + u.ID)
+		s.failed(tries)
 		return &apiErr{403, "forbidden", "That is not the right password"}
 	}
-	s.succeeded("proof|" + u.ID)
+	s.succeeded(tries)
 	return nil
 }
 

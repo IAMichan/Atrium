@@ -310,7 +310,7 @@ func (s *Server) relayWho(r *http.Request, conn *websocket.Conn) (*relayHost, *u
 		return nil, nil, nil, err
 	}
 	const limit = "GET /v1/relay/client"
-	if !s.rl.allow("u:"+u.ID+":"+limit, authedLimit(limit)) {
+	if !s.rl.allow("s:"+u.SessionID+":"+limit, sessionLimit(limit)) || !s.rl.allow("u:"+u.ID+":"+limit, authedLimit(limit)) {
 		return nil, nil, nil, tooMany()
 	}
 	if err = u.isCurrent(); err != nil {

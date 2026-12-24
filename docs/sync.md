@@ -199,7 +199,10 @@ an account with a password" on the first step leads to that form.
   approving device pins that commitment before it offers its own key, and only
   then does the new device open it. A server in the middle cannot pick a key that
   gives a matching code, because it would have to know the approver's key in
-  advance (tested with a server that swaps the key at that point). The data key,
+  advance (tested with a server that swaps the key at that point). That protects the approving side.
+  The new device cannot tell by itself who answered: a hostile server could answer in the place of your computer, with a
+  data key of its own that it can read everything with. So the new device asks whether your other
+  computer said that the code is right, and keeps nothing before you say yes. The data key,
   the session token and the account's password cost travel sealed with the agreed
   key; the server keeps only a hash of the new device's token. (A server that wanted a session could make its own, so this limits what a copy of the database gives, not what a hostile running server can do.)
 - **On the device**: the session token and the data key are kept in

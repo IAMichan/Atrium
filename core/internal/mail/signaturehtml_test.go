@@ -94,9 +94,9 @@ func TestPicturesFromTheInternetComeAlong(t *testing.T) {
 			t.Errorf("%s is not on the internet", address)
 		}
 	}
-	// What cannot be fetched stays as it was.
-	page := s.signatureOf(t.Context(), &Message{html: `<div class="gmail_signature">Alex<img src="https://10.0.0.1/x.png"></div>`})
-	if page != `Alex<img src="https://10.0.0.1/x.png"/>` {
+	// What cannot be fetched stays as it was, but nothing from the own network goes along.
+	page := s.signatureOf(t.Context(), &Message{html: `<div class="gmail_signature">Alex<img src="http://example.com/x.png"><img src="https://10.0.0.1/x.png"></div>`})
+	if page != `Alex<img src="http://example.com/x.png"/>` {
 		t.Errorf("%s", page)
 	}
 }

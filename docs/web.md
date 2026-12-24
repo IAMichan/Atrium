@@ -117,6 +117,8 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, so that service cannot read it. It does see that something came, when,
   how large it is and from which address. Without **Show message text** the text is not sent at all.
+- Turning off **Open this computer elsewhere** ends them for every browser, and without mail in the browser there
+  are none for mail. Turn them on again in the browser when you want them back.
 - Signing the browser out ends them. When you do that from another computer it can take five minutes.
 
 The code: `core/internal/push`, `app/src/renderer/src/web/push.ts` and `sw.js`.

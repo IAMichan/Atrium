@@ -327,17 +327,18 @@ An agent uses the same functions under `/v1/agent/mail`, with its own key; see [
 
 | Level | Routes |
 | --- | --- |
-| Any, also off | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}`, `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`) |
+| Any, also off | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}` (`sender` from `ask`), `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`) |
 | `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/messages/{id}/file` (`name=`), `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
-| `ask` | `POST /change` (`{ids, change, folder_id?}`), `/drafts`, `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `PUT /mailboxes/{id}/signature`; `DELETE /outbox/{id}` (always keeps it with the drafts) |
-| `ask`, with a question | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now). At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks. |
+| `ask` | `POST /change` (`{ids, change, folder_id?}`), `/drafts`, `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `DELETE /outbox/{id}` (always keeps it with the drafts) |
+| `ask`, with a question | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now), `PUT /mailboxes/{id}/signature`. At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks. |
 | `ask`, always with a question | `POST /rules`, `DELETE /rules/{id}`, `POST /messages/{id}/unsubscribe` |
 
 A question is an `agent.request`. The person answers with `POST /v1/agent-requests/{id}`, and `accepted` makes the core do exactly what it stored:
 
 | `action` | What to show |
 | --- | --- |
-| `mail_send` | `mail`; `send_at` when it is for later; `outbox_id` when it changes a planned mail. The files of a planned mail are in `mail.files`, without data. When that mail changed in the meantime the request fails. |
+| `mail_signature` | `signature`: `{text, was?, pictures?}`. At `ask` only; what is stored is what was shown. |
+| `mail_send` | `mail`; `signed` is the signature that a web mailbox can still put under it; `send_at` when it is for later; `outbox_id` when it changes a planned mail. The files of a planned mail are in `mail.files`, without data. When that mail changed in the meantime the request fails. |
 | `mail_rule` | `rule` (with an `id`: a change) and `rule_hits`, how much mail in the inbox it would hit now |
 | `mail_rule_remove` | `rule` |
 | `mail_unsubscribe` | `unsubscribe`: a `Leaving`. Only the `way` that was shown is used. When the way is `web` there is no question: the agent gets the `url` for the person. |

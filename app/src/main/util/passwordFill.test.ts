@@ -36,6 +36,11 @@ describe('sameSite', () => {
     expect(sameSite('https://evil.co.uk/', 'https://good.co.uk')).toBe(false)
     expect(sameSite('https://a.example.co.uk/', 'https://example.co.uk')).toBe(true)
   })
+  it('knows a sign-in page from what customers of Microsoft put online', () => {
+    expect(sameSite('https://login.windows.net/x', 'https://login.live.com')).toBe(true)
+    for (const host of ['evil.blob.core.windows.net', 'evil.z6.web.core.windows.net'])
+      expect(sameSite(`https://${host}/`, 'https://login.microsoftonline.com')).toBe(false)
+  })
   it('never types into an insecure page or a bare address that merely ends alike', () => {
     expect(sameSite('http://login.live.com/', 'https://login.live.com')).toBe(false)
     expect(sameSite('https://user:pw@login.live.com/', 'https://login.live.com')).toBe(false)

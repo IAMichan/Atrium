@@ -28,6 +28,7 @@ const (
 	ActionMailRuleRemove = "mail_rule_remove"
 	ActionMailLeave      = "mail_unsubscribe"
 	ActionMailInvite     = "mail_invite" // answer an invitation
+	ActionMailSignature  = "mail_signature"
 )
 
 // The states of a Request.
@@ -83,14 +84,30 @@ type Request struct {
 	// Leave is the mailing list to unsubscribe from, and how.
 	Leave *mail.Leaving `json:"unsubscribe,omitempty"`
 	// Invite is the invitation to answer, Answer what the agent wants to say: yes, maybe or no.
-	Invite    *mail.Invite `json:"invite,omitempty"`
-	Answer    string       `json:"answer,omitempty"`
-	Lang      string       `json:"-"`
-	Status    string       `json:"status"`
-	CreatedAt int64        `json:"created_at"`
+	Invite *mail.Invite `json:"invite,omitempty"`
+	Answer string       `json:"answer,omitempty"`
+	Lang   string       `json:"-"`
+	// Signature is what the agent wants under every mail of the mailbox.
+	Signature *Signature `json:"signature,omitempty"`
+	// Signed is the signature that a web mailbox can put under Mail, which is not in its text yet.
+	Signed    string `json:"signed,omitempty"`
+	Status    string `json:"status"`
+	CreatedAt int64  `json:"created_at"`
 	// Result is the answer of the API after ActionAct was done, Error why something failed.
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
+}
+
+// Signature is another signature for a mailbox, for the person to agree to.
+type Signature struct {
+	Text string `json:"text"`
+	Was  string `json:"was,omitempty"`
+	// Pictures is how many pictures are in it, which are not in the text.
+	Pictures int `json:"pictures,omitempty"`
+	// HTML is the same with formatting; empty is none. With Keep only the text changes, and what was
+	// formatted stays when that is the same text.
+	HTML string `json:"-"`
+	Keep bool   `json:"-"`
 }
 
 // Act describes an action for the person. The core fills it in from the call that it will make, so
@@ -102,12 +119,19 @@ type Act struct {
 	Chat string `json:"chat,omitempty"`
 	From string `json:"from,omitempty"`
 	// Text is what will be sent, Was the message that it changes, removes or answers.
-	Text   string   `json:"text,omitempty"`
-	Was    string   `json:"was,omitempty"`
-	File   string   `json:"file,omitempty"`
-	Name   string   `json:"name,omitempty"`
-	People []string `json:"people,omitempty"`
-	At     int64    `json:"at,omitempty"`
+	Text string `json:"text,omitempty"`
+	Was  string `json:"was,omitempty"`
+	File string `json:"file,omitempty"`
+	// Size is that of the file in bytes, Picture a small version of it as a data address.
+	Size    int64  `json:"size,omitempty"`
+	Picture string `json:"picture,omitempty"`
+	// Mentions are the people who get a notification because the text names them.
+	Mentions []string `json:"mentions,omitempty"`
+	// ViewOnce says that the other side can open the file once.
+	ViewOnce bool     `json:"view_once,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	People   []string `json:"people,omitempty"`
+	At       int64    `json:"at,omitempty"`
 	// Seconds is a time for disappearing messages; 0 turns them off.
 	Seconds int64 `json:"seconds,omitempty"`
 	Report  bool  `json:"report,omitempty"`

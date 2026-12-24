@@ -33,7 +33,7 @@ func (s *Service) EditHTML(ctx context.Context, id string) (string, error) {
 	if err != nil || strings.TrimSpace(m.html) == "" {
 		return "", err
 	}
-	doc, err := html.Parse(strings.NewReader(m.html))
+	doc, err := parseHTML(m.html)
 	if err != nil {
 		return "", nil // nested too deep; the plain text is there
 	}
@@ -78,7 +78,7 @@ func (s *Service) EditHTML(ctx context.Context, id string) (string, error) {
 
 // writtenHTML makes what somebody wrote in the editor ready to send, with its pictures apart.
 func writtenHTML(source, domain string) (string, []inlinePicture, error) {
-	doc, err := html.Parse(strings.NewReader(source))
+	doc, err := parseHTML(source)
 	if err != nil {
 		return "", nil, invalid("The formatting of this mail could not be read")
 	}

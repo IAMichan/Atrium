@@ -24,47 +24,64 @@ import (
 // SignatureFromMail takes over the signature of a mail that was sent from here, with its formatting and
 // pictures. start is how its first line starts; without it the mail has to say where the signature is.
 func (s *Service) SignatureFromMail(ctx context.Context, mailboxID, id, start string) error {
+	signature, err := s.FindSignature(ctx, mailboxID, id, start)
+	if err != nil {
+		return err
+	}
+	return s.setFormatted(ctx, mailboxID, signature.Text, signature.HTML)
+}
+
+// FormattedSignature stores one that FindSignature gave.
+func (s *Service) FormattedSignature(ctx context.Context, mailboxID, text, page string) error {
 	if _, err := s.db.mailbox(ctx, mailboxID); err != nil {
 		return err
 	}
+	return s.setFormatted(ctx, mailboxID, text, page)
+}
+
+// FindSignature is SignatureFromMail that only looks, so that the person can see it first.
+func (s *Service) FindSignature(ctx context.Context, mailboxID, id, start string) (Signature, error) {
+	if _, err := s.db.mailbox(ctx, mailboxID); err != nil {
+		return Signature{}, err
+	}
 	m, err := s.Pictures(ctx, id)
 	if err != nil {
-		return err
+		return Signature{}, err
 	}
 	from, err := s.db.mailbox(ctx, m.MailboxID)
 	if err != nil {
-		return err
+		return Signature{}, err
 	}
 	// The page of a web mailbox does not always say who sent it. Without receivers it is what the page
 	// shows, and in the list of sent mail that names who got it.
 	unsure := m.From.Email == "" || m.Web && len(m.To)+len(m.Cc) == 0
 	if !unsure && !strings.EqualFold(m.From.Email, from.Email) {
-		return invalid("Somebody else sent that mail. Choose one that was sent from %s", from.Email)
+		return Signature{}, invalid("Somebody else sent that mail. Choose one that was sent from %s", from.Email)
 	}
-	doc, err := html.Parse(strings.NewReader(m.html))
+	doc, err := parseHTML(m.html)
 	if err != nil || strings.TrimSpace(m.html) == "" {
-		return invalid("That mail has no formatting")
+		return Signature{}, invalid("That mail has no formatting")
 	}
 	inlineStyles(doc)
 	n := cutSignature(doc, start)
 	if n == nil {
 		if start == "" {
-			return invalid("That mail does not say where its signature starts. Give the first words of the signature")
+			return Signature{}, invalid("That mail does not say where its signature starts. Give the first words of the signature")
 		}
-		return invalid("There is nothing in that mail that starts with %q", clip(start, 100))
+		return Signature{}, invalid("There is nothing in that mail that starts with %q", clip(start, 100))
 	}
 	page, missing := s.ownSignature(ctx, m, n)
 	if missing {
-		return invalid("The pictures of that signature are not here. Try again, or choose another mail")
+		return Signature{}, invalid("The pictures of that signature are not here. Try again, or choose another mail")
 	}
 	text := htmlText(page)
 	switch {
 	case text == "":
-		return invalid("There is no signature there")
+		return Signature{}, invalid("There is no signature there")
 	case utf8.RuneCountInString(text) > maxSignature || len(page) > maxSignatureHTML:
-		return invalid("That is too large for a signature")
+		return Signature{}, invalid("That is too large for a signature")
 	}
-	return s.setFormatted(ctx, mailboxID, text, page)
+	return Signature{Text: text, HTML: page}, nil
 }
 
 func (s *Service) setFormatted(ctx context.Context, mailboxID, text, page string) error {
@@ -330,6 +347,9 @@ func hasLooks(nodes []any, depth int) bool {
 
 // nodesOf names the pictures after what they are of. missed says that one was left out.
 func nodesOf(page, of string) (out []any, pictures []JobPicture, missed bool) {
+	if reopened(page) > maxReopened {
+		return nil, nil, false
+	}
 	list, err := html.ParseFragment(strings.NewReader(page), &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
 	if err != nil {
 		return nil, nil, false

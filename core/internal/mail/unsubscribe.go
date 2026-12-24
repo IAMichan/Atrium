@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -379,11 +380,36 @@ func publicAddress(u *url.URL) error {
 	if allowedPeer(netip.IPv6Loopback()) {
 		return nil // a test
 	}
-	_, top, dotted := strings.Cut(host, ".")
-	if !dotted || slices.Contains([]string{"local", "localhost", "internal", "lan", "home", "corp", "intranet", "arpa", "onion"}, top[strings.LastIndexByte(top, '.')+1:]) {
+	if insideName(host) {
 		return errPrivate
 	}
 	return nil
+}
+
+// insideName says whether a name can only be of something in the own network.
+func insideName(host string) bool {
+	_, top, dotted := strings.Cut(host, ".")
+	return !dotted || slices.Contains([]string{"local", "localhost", "internal", "lan", "home", "corp", "intranet", "arpa", "onion"}, top[strings.LastIndexByte(top, '.')+1:])
+}
+
+// oddNumber is an address of numbers in a way that only browsers read, such as 127.1 or 0x7f000001.
+var oddNumber = regexp.MustCompile(`^(0x[0-9a-f]*|[0-9]+)(\.(0x[0-9a-f]*|[0-9]+))*$`)
+
+// insideURL says whether the address of a picture leads to this computer or its network. One that
+// cannot be read counts too.
+func insideURL(raw string) bool {
+	if strings.HasPrefix(raw, "//") {
+		raw = "https:" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return true
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return !allowedPeer(ip)
+	}
+	return insideName(host) || oddNumber.MatchString(host)
 }
 
 // publicClient makes requests to the internet only: nothing on this computer or in its network, no

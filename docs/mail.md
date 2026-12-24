@@ -97,7 +97,9 @@ G and then a letter goes to a page: T today, I inbox, S snoozed, O outbox, W wai
 
 - Deleting moves to the trash. Atrium never removes mail for good.
 - Removing a mailbox from Atrium changes nothing on the server.
-- Mail is shown without scripts, and pictures from the internet wait until you click.
+- Mail is shown without scripts, and pictures from the internet wait until you click. Pictures with an address in your own network are never loaded.
+- On Windows and macOS a file that you save is marked as coming from the internet, so the computer warns you before a program in it starts.
+- When the DNS names a mail server of another domain than your address, Atrium says so before you type your password.
 - Passwords are in the keychain of your system. On Linux that is the Secret Service (GNOME Keyring, KWallet, KeePassXC). Without one, the password is in a file that only your user can read, and Atrium says so.
 - A SOCKS proxy from the settings also works for Gmail and IMAP. An HTTP proxy only works for web mailboxes: with one, Gmail and IMAP connect directly.
 - After your computer slept, mailboxes connect again by themselves.

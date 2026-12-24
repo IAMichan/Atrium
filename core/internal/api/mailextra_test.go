@@ -162,9 +162,9 @@ func TestWhatAnAgentMayDoWithMailExtras(t *testing.T) {
 		"list_planned_mail": {}, "list_mail_rules": {}, "try_mail_rule": rule, "list_mail_templates": {"mailbox_id": "mdemo-work"},
 	}
 	changing := map[string]map[string]any{
-		"snooze_mail": {"ids": []string{first}, "until": "tomorrow"}, "set_mail_signature": {"mailbox_id": "mdemo-work", "text": "Alex"}, "save_mail_template": {"name": "A", "text": "b"},
+		"snooze_mail": {"ids": []string{first}, "until": "tomorrow"}, "save_mail_template": {"name": "A", "text": "b"},
 	}
-	asking := map[string]map[string]any{"schedule_mail": plan, "save_mail_rule": rule, "unsubscribe_mail": news}
+	asking := map[string]map[string]any{"set_mail_signature": {"mailbox_id": "mdemo-work", "text": "Alex"}, "schedule_mail": plan, "save_mail_rule": rule, "unsubscribe_mail": news}
 	setAgent(t, ts, "off")
 	for _, list := range []map[string]map[string]any{reading, changing, asking} {
 		for name, args := range list {
@@ -184,6 +184,8 @@ func TestWhatAnAgentMayDoWithMailExtras(t *testing.T) {
 	for name, args := range changing {
 		works("ask", name, args, true)
 	}
+
+	call(t, ts, "PUT", "/v1/mail/mailboxes/mdemo-work/signature", map[string]string{"text": "Alex"}, nil)
 
 	// Sending later asks, with the time, and sends what was shown.
 	var ask agent.Request
