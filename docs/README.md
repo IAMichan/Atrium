@@ -31,6 +31,7 @@ New here? Start with the [README](../README.md) and the [FAQ](faq.md).
 | [Mail API](api-mail.md) | The mail part of the local API |
 | [Adding a network](adding-a-network.md) | Connect a new messaging network, step by step |
 | [Signal](signal.md) | Build the core with Signal |
+| [Signed updates](releases.md) | How releases are signed, and what the app checks |
 | [Performance](performance.md) | Budgets, measurements and how to measure |
 
 Want to help? See [CONTRIBUTING.md](../CONTRIBUTING.md).

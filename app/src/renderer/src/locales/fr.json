@@ -79,6 +79,7 @@
   "Send all Atrium traffic directly, without the proxy {0}.": "Faire passer tout le trafic d’Atrium en direct, sans le proxy {0}.",
   "Show {0} as {1}, only for you?": "Afficher {0} sous le nom {1}, seulement pour vous ?",
   "Show {0} with the name on the network again?": "Afficher de nouveau {0} avec le nom sur le réseau ?",
+  "The update is not signed by the makers of Atrium.": "La mise à jour n’est pas signée par les créateurs d’Atrium.",
   "Sign in first": "Connectez-vous d’abord",
   "The cloud, the browser and your other computers work with your Atrium account.": "Le cloud, le navigateur et vos autres ordinateurs fonctionnent avec votre compte Atrium.",
   "Account name": "Nom du compte",

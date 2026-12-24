@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +7,7 @@ import {
   MAX_DOWNLOAD_BYTES,
   fileHash,
   isAllowedDownload,
+  isSigned,
   metadataName,
   refuseMetadata,
   sumFor,
@@ -14,6 +16,28 @@ import {
 
 const repo = 'https://github.com/IAMichan/Atrium'
 const local = 'http://127.0.0.1:8123'
+
+describe('isSigned', () => {
+  const pair = () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+    return {
+      open: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+      sign: (text: string) => sign(null, Buffer.from(text), privateKey).toString('base64'),
+    }
+  }
+  it('takes only this list, for this version, of one of our keys', () => {
+    const [ours, other] = [pair(), pair()]
+    const sums = `${'a'.repeat(64)}  Atrium-win-x64.exe\n`
+    const signature = ours.sign(`atrium-release v1.2.3\n${sums}`)
+    expect(isSigned(sums, '1.2.3', `${signature}\n`, [other.open, ours.open])).toBe(true)
+    expect(isSigned(sums, '1.2.4', signature, [ours.open])).toBe(false)
+    expect(isSigned(`${sums} `, '1.2.3', signature, [ours.open])).toBe(false)
+    expect(isSigned(sums, '1.2.3', signature, [other.open])).toBe(false)
+    expect(isSigned(sums, '1.2.3', '', [ours.open])).toBe(false)
+    expect(isSigned(sums, '1.2.3', signature, ['broken'])).toBe(false)
+    expect(isSigned(sums, '1.2.3', signature, [])).toBe(false)
+  })
+})
 
 describe('testFeed', () => {
   const env = { ATRIUM_UPDATE_FEED: local }
