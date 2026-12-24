@@ -240,6 +240,12 @@ export function inboxTabs(
   return { focused: focused.name, other: other.name, selected }
 }
 
+/** How many mails the page says that there are in the inbox, in all its parts. */
+export function inboxTotal(facts: PageFacts): number | undefined {
+  const inbox = inboxOf(facts.folders, facts.url)
+  return inbox && totalIn(inbox)
+}
+
 /** How much is unread in the inbox, and which rows of its list are. */
 export interface Unread {
   count: number

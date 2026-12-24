@@ -6,6 +6,7 @@ import {
   countIn,
   inboxKey,
   inboxTabs,
+  inboxTotal,
   missingIn,
   notAsAsked,
   parseRow,
@@ -33,6 +34,15 @@ const facts = (more: Partial<PageFacts>): PageFacts => ({
   ...{ url: box.url, title: 'Mail', asksSignIn: false, app: true, composing: false, folders: [] },
   ...{ lang: 'en', searching: false, tabs: [] },
   ...more,
+})
+
+describe('how much mail there is', () => {
+  it('comes from the folder, also when the list is empty', () => {
+    const inbox = (title: string) => facts({ folders: [folder({ title, selected: true })] })
+    expect(inboxTotal(inbox('Postvak IN - 3 items (3 ongelezen)'))).toBe(3)
+    expect(inboxTotal(inbox('Inbox - 0 items (0 unread)'))).toBe(0)
+    expect(inboxTotal(inbox('Inbox'))).toBeUndefined()
+  })
 })
 
 describe('new mail that is not in the list', () => {

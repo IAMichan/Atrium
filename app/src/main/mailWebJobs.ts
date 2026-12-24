@@ -29,6 +29,7 @@ import {
   inboxKey,
   inboxName,
   inboxTabs,
+  inboxTotal,
   moveStep,
   nodeWords,
   notAsAsked,
@@ -416,6 +417,11 @@ export class MailJob {
     return { messages: rows.slice(0, limit), complete }
   }
 
+  private async total(): Promise<number | undefined> {
+    const facts = await this.page.facts()
+    return facts ? inboxTotal(facts) : undefined
+  }
+
   /** The newest mail in the inbox, for each part of it. */
   async recent(
     limit: number,
@@ -444,12 +450,19 @@ export class MailJob {
     }
     const first = await this.openFolder('inbox')
     const tabs = await this.tabs()
-    if (!tabs) return [await part('', first)]
+    const total = await this.total()
+    // A page that does not draw looks empty, and still says how much mail there is.
+    const believed = async (parts: Omit<MailWebRecent, 'id'>[]): Promise<typeof parts> => {
+      const empty = parts.every(({ messages }) => messages.length === 0)
+      if (!empty || !total || !(await this.total())) return parts
+      throw new Error(`The list of ${this.box.name} did not appear. Try again in a moment.`)
+    }
+    if (!tabs) return believed([await part('', first)])
     const out = [await part('focused', first)]
     const seen = (at: number): MailRow[] => (out[at]?.messages ?? []) as MailRow[]
     out.push(await part('other', await this.openTab(tabs.other, seen(0))))
     await this.openTab(tabs.focused, seen(1))
-    return out
+    return believed(out)
   }
 
   /** Waits until the page of before is gone, so nothing is read from it. */

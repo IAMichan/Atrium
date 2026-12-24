@@ -39,11 +39,13 @@ import {
 import { pagesFor, pagesNow, pagesToEnd } from './util/mailWebPool'
 import {
   inboxTabs,
+  inboxTotal,
   missingIn,
   parseRow,
   readFacts,
   showsInbox,
   tabsOf,
+  unreadIn,
   unreadRows,
   wholeInbox,
   type Extent,
@@ -70,6 +72,8 @@ const LOOK_MS = { loading: 600, changed: 1000, visible: 4000, hidden: 8000 }
 const NEWS_MS = 5000
 /** The hidden page looks for new mail that a page does not list at most once in this time. */
 const NEWS_AGAIN_MS = 60_000
+/** A page that does not draw but counts the same mail as before is read again after this long. */
+const SAME_COUNT_MS = 30 * 60_000
 /** Atrium starts a stuck sign-in again by itself at most once in this time. */
 const RESTART_MS = 30_000
 /** Choosing the account at the sign-in: not over and over when the page keeps asking. */
@@ -153,6 +157,9 @@ interface Awake {
   finding: boolean
   /** When the hidden page last had to do that. */
   foundAt: number
+  /** How much mail the page said there was when the hidden page last read all of it, and when. */
+  readAs: string
+  readAt: number
   /** Which tabs were selected when the page first had these. */
   tabs: Map<string, string>
   /** A person has seen it. Until then Atrium may switch its tabs to read them. */
@@ -695,8 +702,14 @@ export class MailWeb {
     if (this.awake.get(box.id) !== page) return null
     if (this.visible?.id === box.id || page.reading || page.composing) return null
     if (page.windows.size > 0 || this.state(box.id).status !== 'ready') return null
-    if (!this.draw(page)) return null
     if (alone) page.reading = true
+    const draws = await this.drawNow(page)
+    // Somebody can have opened it meanwhile.
+    if (!draws || this.visible?.id === box.id) {
+      if (draws) this.drawn(page)
+      if (alone) page.reading = false
+      return null
+    }
     const state: JobPage = {
       ...{ page: page.page, at: 'inbox', pressedSend: false },
       stopped: () => this.visible?.id === box.id || this.awake.get(box.id) !== page,
@@ -749,8 +762,12 @@ export class MailWeb {
     try {
       for (let i = 0; page.reading && i < 20; i += 1) await wait(100)
       if (taken() || page.reading || page.composing || page.windows.size > 0) return null
-      if (this.state(box.id).status !== 'ready' || !this.draw(page)) return null
+      if (this.state(box.id).status !== 'ready') return null
       page.reading = true
+      if (!(await this.drawNow(page))) {
+        page.reading = false
+        return null
+      }
       try {
         if (!(await this.isLeft(page))) return null
         const state: JobPage = {
@@ -927,6 +944,8 @@ export class MailWeb {
       known: null,
       finding: false,
       foundAt: 0,
+      readAs: '',
+      readAt: 0,
       tabs: new Map(),
       used: false,
       reading: false,
@@ -1001,6 +1020,17 @@ export class MailWeb {
   private canDraw(): boolean {
     const win = this.options.mainWindow()
     return !!win?.isVisible() && !win.isMinimized()
+  }
+
+  /**
+   * The same, when the page really draws. A window counts as visible while the screen is off or locked,
+   * on another workspace and behind other windows, and then nothing in it is drawn.
+   */
+  private async drawNow(page: Awake): Promise<boolean> {
+    if (!this.draw(page)) return false
+    if (await page.page.call<boolean>('paints')) return true
+    this.drawn(page)
+    return false
   }
 
   private drawn(page: Awake): void {
@@ -1135,9 +1165,9 @@ export class MailWeb {
   }
 
   /** Out of sight a page counts its new mail, but only puts it in the list when it draws. */
-  private async drawNews(page: Awake): Promise<void> {
+  private async drawNews(page: Awake, ms = NEWS_MS): Promise<void> {
     if (this.visible?.id === page.box.id || page.drawing > 0 || !this.draw(page)) return
-    await wait(NEWS_MS)
+    await wait(ms)
     this.drawn(page)
   }
 
@@ -1175,7 +1205,8 @@ export class MailWeb {
         now = this.unreadOf(page)
         return
       }
-      const free = this.canDraw() && (await this.isFree(page))
+      const free = (await this.isFree(page)) && (await this.drawNow(page))
+      if (free) this.drawn(page)
       if (!free) {
         // Somebody who wants no pages that open by themselves does not get one for this either.
         if (this.settings.checkMinutes <= 0) {
@@ -1229,6 +1260,13 @@ export class MailWeb {
     if (!same) page.listSince = Date.now()
     page.list = list
     if (!same || (raw.length === 0 && Date.now() - page.listSince < EMPTY_MS)) return true
+    // An old list would take away the mail that the hidden page found meanwhile.
+    if (page.told !== list && !(await page.page.call<boolean>('paints'))) {
+      page.list = ''
+      void this.drawNews(page, raw.length === 0 ? EMPTY_MS + NEWS_MS : NEWS_MS)
+      return false
+    }
+    if (this.awake.get(page.box.id) !== page) return false
     page.inboxAt.set(tab, Date.now())
     page.unreadIn.set(tab, unreadRows(messages))
     if (page.told === list) return false
@@ -1354,8 +1392,18 @@ export class MailWeb {
     if (win?.isVisible() && !win.isMinimized()) await this.wake(box, true)
   }
 
-  /** Reads the inbox in a page that nobody uses. False when a job came in between. */
-  private async readAhead(page: Awake): Promise<boolean> {
+  /** What a page says of its inbox, which is right also when it does not draw. */
+  private async countsOf(page: Awake): Promise<string> {
+    const facts = await page.page.facts()
+    const total = facts && inboxTotal(facts)
+    return facts && total !== undefined ? `${total} ${unreadIn(facts)}` : ''
+  }
+
+  /**
+   * Reads the inbox in a page that nobody uses. False when a job came in between, and null when the
+   * page did not show its lists.
+   */
+  private async readAhead(page: Awake): Promise<boolean | null> {
     const { id } = page.box
     const { used } = page
     // From here on it tells whether somebody came meanwhile.
@@ -1372,6 +1420,7 @@ export class MailWeb {
       // It would only grow old there: signing in starts with a new page.
       if (status === 'signed_out') this.sleep(id)
       if (status !== 'ready') return true
+      if (!(await page.page.call<boolean>('paints'))) return null
       const state: JobPage = {
         ...{ page: page.page, at: 'inbox', pressedSend: false },
         stopped: () => left() || this.jobsWaiting > 0,
@@ -1381,6 +1430,7 @@ export class MailWeb {
         .catch(() => [])
       if (this.boxes.has(id)) for (const part of parts) this.options.recent({ id, ...part })
       if (page.used) await this.toFirstPart(page)
+      if (parts.length === 0 && !left()) return this.jobsWaiting > 0 ? false : null
       return true
     } finally {
       page.used ||= used
@@ -1423,7 +1473,7 @@ export class MailWeb {
       if (Date.now() - (this.signedOutAt.get(id) ?? 0) < SIGNED_OUT_AGAIN_MS) return true
       this.signedOutAt.set(id, Date.now())
     }
-    const own = this.awake.get(id)
+    let own = this.awake.get(id)
     const news = !!own?.finding
     if (own?.used && !news && this.keepsUp(own)) return true
     const free = !!own?.used && (await this.isFree(own))
@@ -1432,7 +1482,14 @@ export class MailWeb {
       const page = this.awake.get(id)
       if (!page || (page.used && !free)) return true
       // Without a window on the screen it draws nothing, and the hidden page has to look.
-      if (this.draw(page)) return this.readAhead(page)
+      const read = this.draw(page) ? await this.readAhead(page) : null
+      if (read !== null) return read
+    }
+    own = this.awake.get(id)
+    const counts = own ? await this.countsOf(own) : ''
+    if (own && counts && counts === own.readAs && Date.now() - own.readAt < SAME_COUNT_MS) {
+      if (!(await this.drawNow(own))) return true
+      this.drawn(own)
     }
     if (this.helper && this.helper.restUntil > Date.now()) await wait(AFTER_SEND_MS)
     this.endHelper()
@@ -1480,6 +1537,10 @@ export class MailWeb {
         for (const part of parts) this.options.recent({ id, ...part })
         // What its own page told before is old now.
         const page = this.awake.get(id)
+        if (page && page === own && parts.length > 0) {
+          page.readAs = counts
+          page.readAt = Date.now()
+        }
         if (page && parts.length > 0) page.told = ''
       }
       return true

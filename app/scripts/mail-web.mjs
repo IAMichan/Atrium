@@ -162,6 +162,34 @@ async function inTarget(target, expression) {
   return result?.result?.value
 }
 
+/**
+ * Like a window on another workspace or with the screen off: no frames, so Outlook empties its list and
+ * fills it no more. Chromium only does that with a real screen, so here the page is told to.
+ */
+async function stopDrawing(target) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve) => (socket.onopen = resolve))
+  let id = 0
+  const waiting = new Map()
+  const worlds = []
+  socket.onmessage = ({ data }) => {
+    const { id: answered, method, params } = JSON.parse(data)
+    if (method === 'Runtime.executionContextCreated') worlds.push(params.context.id)
+    waiting.get(answered)?.()
+  }
+  const send = (method, params = {}) =>
+    new Promise((resolve) => {
+      waiting.set((id += 1), resolve)
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+  await send('Runtime.enable')
+  for (const contextId of worlds) {
+    const expression = 'window.dark = true; window.requestAnimationFrame = () => 0; true'
+    await send('Runtime.evaluate', { contextId, expression })
+  }
+  socket.close()
+}
+
 function helpers(page, port) {
   const call = (code) => page.evaluate(`window.atrium.${code}`)
   const poll = async (ask, what, ms = 15_000) => {
@@ -1539,6 +1567,33 @@ async function testAhead(display) {
       await page.run('b', 'trash', { key: mail.key })
       same([inbox.includes(mail), inbox.length], [false, length - 1], 'inbox')
     })
+    await step('a window that is not drawn: the hidden page reads the inbox', async () => {
+      let dark
+      for (const target of await targets(port))
+        if (await inTarget(target, `document.body.innerHTML.includes(' of b')`)) dark = target
+      assert(dark, 'no page of b')
+      await stopDrawing(dark)
+      await page.evaluate('window.recent.length = 0')
+      const { inbox } = server.user('b')
+      inbox.unshift({
+        ...{ ...inbox[0], key: 'AAQkADdark000000000000', subject: 'In the dark' },
+        ...{ other: true, unread: true },
+      })
+      const lists = () => page.evaluate(`window.recent.filter((r) => r.id === 'b')`)
+      // Out of sight the page itself can take a minute to count it, see `other`.
+      await page.evaluate('window.atrium.mailWebCheck()')
+      await page.poll(
+        async () =>
+          (await lists()).some(
+            (r) => r.tab === 'other' && r.messages.some((m) => m.subject === 'In the dark'),
+          ),
+        'the new mail',
+        60_000,
+      )
+      await sleep(3000)
+      const empty = (await lists()).filter((r) => r.messages.length === 0)
+      same(empty, [], 'lists that say that there is no mail')
+    })
     await step('pointing at one that sleeps opens it while there is room', async () => {
       const soon = (id) => page.evaluate(`window.atrium.mailWebSoon('${id}')`)
       await soon('c')
@@ -1818,7 +1873,9 @@ async function testMemory(display) {
   }
 }
 
-const display = await openDisplay()
+/** Each part has a screen of its own: a window behind another one is not drawn. */
+const stops = new Set()
+let screens = 0
 /** Leaves nothing running when the test is cut short. */
 const abort = async (why) => {
   console.error(`FAIL  ${why}`)
@@ -1829,12 +1886,11 @@ const abort = async (why) => {
       // It ended by itself.
     }
   }
-  await display.stop()
+  for (const stop of stops) await stop()
   process.exit(1)
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => void abort('stopped'))
 const watchdog = setTimeout(() => void abort('the test took longer than six minutes'), 360_000)
-console.log(`on ${display.name}`)
 const only = process.env.ATRIUM_ONLY?.split(',')
 const parts = Object.entries({
   ...{ memory: testMemory, silent: testSilent, send: testSend, files: testFiles },
@@ -1857,16 +1913,19 @@ try {
   const lane = async () => {
     for (let next = parts.shift(); next; next = parts.shift()) {
       const [name, run] = next
-      await run(display).catch((error) => {
+      const own = await openDisplay((screens += 1))
+      stops.add(own.stop)
+      await run(own).catch((error) => {
         results.push(false)
         console.log(`FAIL  ${name}: ${error.stack}`)
       })
+      await own.stop()
+      stops.delete(own.stop)
     }
   }
   await Promise.all(Array.from({ length: LANES }, lane))
 } finally {
   clearTimeout(watchdog)
-  await display.stop()
   rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }
 const failed = results.filter((ok) => !ok).length

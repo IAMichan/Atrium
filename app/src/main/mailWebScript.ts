@@ -371,6 +371,16 @@ return {
     const el = listBox(kind)
     return !el || el.scrollTop < 5
   },
+  /** Whether the page draws. A web mail fills its list only then, and else it looks empty or stays old. */
+  paints() {
+    return new Promise((resolve) => {
+      const late = setTimeout(() => resolve(false), 1500)
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(late)
+        resolve(true)
+      }))
+    })
+  },
   /** What says whether the rows are all there is. */
   extent(kind) {
     return {
@@ -793,6 +803,7 @@ return {
 
 export type MailCall =
   | 'facts'
+  | 'paints'
   | 'rows'
   | 'busy'
   | 'waiting'
