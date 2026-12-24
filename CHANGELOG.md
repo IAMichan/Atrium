@@ -269,6 +269,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On Windows, Atrium no longer flashes white when you bring it back after closing its window: it shows once your chats are drawn.
 - On a phone or tablet the keyboard stays open after you send a message, so you can go on writing.
 - On a phone or tablet the buttons on a message no longer appear when you tap it: hold a finger on the message to react, reply and more, also on a link. Holding no longer selects the whole page on an iPhone.
 - On a phone in the browser, swiping back or the Back button goes one page back instead of straight to your chats: from a mail to its list, and from a chat to the page or chat you came from.
