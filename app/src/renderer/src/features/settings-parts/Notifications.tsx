@@ -4,9 +4,9 @@ import type { Chat, ChatPatch } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { useNow } from '@/hooks/useNow'
 import { isMuted } from '@/lib/chats'
-import { isQuiet } from '@/lib/prefs'
+import { clockMinutes, isQuiet, quietHoursEnd } from '@/lib/prefs'
 import { SOUNDS, playSound, type SoundId } from '@/lib/sound'
-import { formatUntil } from '@/lib/time'
+import { formatClock, formatUntil } from '@/lib/time'
 import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
 import { AlertWords } from './AlertWords'
@@ -49,6 +49,14 @@ export function NotificationSettings() {
   const now = useNow()
   const { setPref, setChatPref, patchChats } = useStore.getState()
   const quiet = isQuiet(prefs, now)
+  /** Quiet by the clock only: there is nothing to turn back on. */
+  const hoursEnd =
+    prefs.quietUntil === 0 || (prefs.quietUntil > 0 && prefs.quietUntil <= now)
+      ? quietHoursEnd(prefs, now)
+      : 0
+  const setHour = (key: 'quietFrom' | 'quietTo', value: string): void => {
+    if (clockMinutes(value) >= 0) setPref(key, value)
+  }
   const exceptions = useMemo(
     () =>
       Object.values(chats)
@@ -133,33 +141,68 @@ export function NotificationSettings() {
           id="quiet"
           title={quiet ? 'Quiet right now' : 'Pause notifications'}
           hint={
-            quiet
-              ? prefs.quietUntil === -1
-                ? 'No sounds or notifications until you turn them on.'
-                : `No sounds or notifications until ${formatUntil(prefs.quietUntil, now)}.`
-              : 'Nothing is shown or played while paused. Messages still arrive.'
+            hoursEnd
+              ? `Quiet hours: no sounds or notifications until ${formatClock(hoursEnd)}.`
+              : quiet
+                ? prefs.quietUntil === -1
+                  ? 'No sounds or notifications until you turn them on.'
+                  : `No sounds or notifications until ${formatUntil(prefs.quietUntil, now)}.`
+                : 'Nothing is shown or played while paused. Messages still arrive.'
           }
           stacked
         >
-          <div className="chips-row">
-            {quiet ? (
-              <button type="button" className="btn" onClick={() => setPref('quietUntil', 0)}>
-                Turn notifications back on
-              </button>
-            ) : (
-              quietPresets(now).map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  className="chip"
-                  onClick={() => setPref('quietUntil', p.until)}
-                >
-                  {p.label}
+          {!hoursEnd && (
+            <div className="chips-row">
+              {quiet ? (
+                <button type="button" className="btn" onClick={() => setPref('quietUntil', 0)}>
+                  Turn notifications back on
                 </button>
-              ))
-            )}
-          </div>
+              ) : (
+                quietPresets(now).map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className="chip"
+                    onClick={() => setPref('quietUntil', p.until)}
+                  >
+                    {p.label}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </Row>
+        <Switch
+          id="quiet-hours"
+          title="Quiet hours"
+          hint="No sounds or notifications between two times, every day. Messages still arrive."
+          checked={prefs.quietHours}
+          onChange={(v) => setPref('quietHours', v)}
+        />
+        {prefs.quietHours && (
+          <Row
+            title="From and until"
+            hint="An end before the start is the next morning, such as 22:00 to 07:00."
+          >
+            <div className="quiet-hours">
+              <input
+                className="input"
+                type="time"
+                aria-label="Quiet from"
+                value={prefs.quietFrom}
+                onChange={(e) => setHour('quietFrom', e.target.value)}
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                className="input"
+                type="time"
+                aria-label="Quiet until"
+                value={prefs.quietTo}
+                onChange={(e) => setHour('quietTo', e.target.value)}
+              />
+            </div>
+          </Row>
+        )}
       </Group>
       <Group title="Chats with their own settings">
         {exceptions.length === 0 ? (

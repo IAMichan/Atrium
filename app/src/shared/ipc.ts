@@ -385,6 +385,8 @@ export interface AtriumBridge {
   setBadgeCount(count: number): void
   /** Whether somebody uses this computer now, also when they work in another app. */
   atComputer(): Promise<boolean>
+  /** Whether this window is the one in front, also while a page of a mailbox in it has the keys. */
+  inFront(): Promise<boolean>
   setTheme(mode: ThemeMode): void
   /** The language of the tray, the Mac menu and native dialogs. */
   setLanguage(language: Language): void
@@ -517,6 +519,7 @@ export const IPC = {
   openLoginWindow: 'atrium:open-login-window',
   setBadgeCount: 'atrium:set-badge-count',
   atComputer: 'atrium:at-computer',
+  inFront: 'atrium:in-front',
   setTheme: 'atrium:set-theme',
   setLanguage: 'atrium:set-language',
   notify: 'atrium:notify',

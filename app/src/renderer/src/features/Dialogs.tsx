@@ -20,7 +20,13 @@ import { SendContactsDialog } from './dialogs/SendContacts'
 import { SpacesDialog } from './dialogs/SpacesDialog'
 import { StyleDialog } from './dialogs/StyleDialog'
 import { T3Dialog } from './dialogs/T3Dialog'
-import { RemindDialog, RescheduleDialog, ScheduleDialog, SnoozeDialog } from './dialogs/TimeDialogs'
+import {
+  GoToDateDialog,
+  RemindDialog,
+  RescheduleDialog,
+  ScheduleDialog,
+  SnoozeDialog,
+} from './dialogs/TimeDialogs'
 
 /** The one dialog that is open, if any. Other areas open these with `openDialog({ type })`. */
 export function Dialogs() {
@@ -29,6 +35,8 @@ export function Dialogs() {
   switch (dialog.type) {
     case 'snooze':
       return <SnoozeDialog chatKey={dialog.key} />
+    case 'go-date':
+      return <GoToDateDialog />
     case 'remind':
       return <RemindDialog message={dialog.message} />
     case 'reminders':

@@ -75,7 +75,7 @@ function MailTab({ on }: Pick<TabProps, 'on'>) {
   )
 }
 
-/** The pages of Atrium along the bottom of a phone. The networks are above the chats there. */
+/** The pages of Atrium along the bottom of a phone. The networks are behind the title above the chats there. */
 export function PhoneBar() {
   const { unread, hasStatus, hasChannels } = useRail()
   const view = useStore((s) => s.view)

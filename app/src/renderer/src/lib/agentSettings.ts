@@ -5,7 +5,7 @@ import { isPictureId } from './chatPictures'
 import { HOTKEYS } from './hotkeys'
 import { newTxnId } from './id'
 import { ACCENTS, accentHex } from './palette'
-import { UNDO_SECONDS, snippetName, type Prefs, type Snippet } from './prefs'
+import { UNDO_SECONDS, clockMinutes, snippetName, type Prefs, type Snippet } from './prefs'
 import {
   CHAT_ACTIONS,
   CHAT_GESTURES,
@@ -162,6 +162,16 @@ const quiet: Setting<number> = {
   show: (at) => (at === -1 ? 'forever' : at > Date.now() ? new Date(at).toISOString() : 'off'),
 }
 
+const clock = (about: string): Setting<string> => ({
+  about,
+  values: 'a time such as "22:00"',
+  parse(value) {
+    if (typeof value !== 'string' || clockMinutes(value) < 0)
+      throw new Error('must be a time such as "22:00"')
+    return value
+  },
+})
+
 const width: Setting<number> = {
   about: 'Width of the inbox in pixels.',
   values: `a number from ${INBOX_WIDTH.min} to ${INBOX_WIDTH.max}`,
@@ -232,6 +242,10 @@ const APP: Record<AppName, Setting<any>> = {
   copyCodes: onOff('Copy the sign-in code in a new message to the clipboard by itself.'),
   sound: oneOf('The sound of a new message.', ...SOUNDS.map((s) => s.id)),
   quietUntil: quiet,
+  quietHours: onOff('Do not disturb every day between quietFrom and quietTo.'),
+  quietFrom: clock('When the daily quiet hours start.'),
+  quietTo: clock('When the daily quiet hours end; before quietFrom means the next morning.'),
+  privacyScreen: onOff('Blur chats and mail while Atrium is not the window in front.'),
   hideReceipts: onOff('Other people do not see that the user read a message.'),
   hideTyping: onOff('Other people do not see that the user is typing.'),
   hideDeleted: onOff('Hide messages that were deleted.'),
@@ -260,6 +274,7 @@ const APP: Record<AppName, Setting<any>> = {
   formatBar: onOff('Show buttons for bold and the like on selected text.'),
   spellcheck: onOff('Check spelling in the message box.'),
   smileys: onOff('Turn :) into an emoji while typing.'),
+  cleanLinks: onOff('Take the tracking parts out of a link that is pasted in the message box.'),
   bigEmoji: onOff('Show a message of only emoji large.'),
   linkPreviews: onOff('Show a preview of links in messages.'),
   playNextVoice: onOff('After a voice message, play the one right after it too.'),

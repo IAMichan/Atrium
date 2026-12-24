@@ -30,6 +30,7 @@ var prefKinds = map[string]int{
 	"chatBackground": kindString, "font": kindString, "showAvatars": kindBool, "logoSize": kindString, "logoTone": kindString,
 	"clock": kindString, "inboxWidth": kindNumber, "panelSide": kindString,
 	"notifications": kindBool, "notificationPreview": kindBool, "sound": kindString, "quietUntil": kindNumber,
+	"quietHours": kindBool, "quietFrom": kindString, "quietTo": kindString, "privacyScreen": kindBool, "cleanLinks": kindBool,
 	"hideReceipts": kindBool, "hideTyping": kindBool, "hideDeleted": kindBool, "mirror": kindBool,
 	"undoSend": kindNumber, "hotkeys": kindStringMap, "aiModel": kindString, "transcribeModel": kindString, "voiceText": kindBool,
 	"language": kindString, "uiLanguage": kindString,

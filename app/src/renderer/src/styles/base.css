@@ -547,6 +547,16 @@ progress::-webkit-progress-value {
   color: var(--on-accent);
 }
 
+/* The privacy screen (lib/privacyScreen.ts): nothing can be read while another window is in front. */
+body {
+  transition: filter var(--dur) var(--ease);
+}
+
+:root[data-away] body {
+  filter: blur(18px) saturate(0.8);
+  transition-duration: var(--dur-slow);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
