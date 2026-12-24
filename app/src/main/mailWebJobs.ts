@@ -69,6 +69,8 @@ const endOf = (total = Infinity): number => (total <= FIT ? 1 : Math.min(12_000,
 const MORE_MS = 6000
 /** Older than this, a list that Outlook loaded says nothing about what is below the rows in view. */
 const FRESH_MS = 60_000
+/** How long the other part of the inbox may still show rows of the one before. */
+const TAB_MS = 4000
 /** How long Outlook may take to load a conversation, before the page itself is read. */
 const TALK_MS = 2500
 const TALK_STEP_MS = 50
@@ -301,15 +303,22 @@ export class MailJob {
     return facts && inboxTabs(facts)
   }
 
-  /** Another part of the inbox. Its rows come a moment after it is selected. */
-  private async openTab(name: string): Promise<MailRow[]> {
+  /**
+   * Another part of the inbox. Its rows come a moment after it is selected, and until then the page can
+   * draw those of the part before again. `before` is what was seen of that.
+   */
+  private async openTab(name: string, before: readonly MailRow[] = []): Promise<MailRow[]> {
+    const old = new Set([...before, ...((await this.rows()) ?? [])].map((row) => row.key))
+    const from = Date.now()
     await this.page.call('remember', this.page.kind)
     if (!(await this.page.call<boolean>('pressTab', name))) {
       throw new Error(`The list of ${this.box.name} did not appear. Try again in a moment.`)
     }
     return this.settledRows(async () => {
-      const now = await this.rows()
-      return now?.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind))
+      const now = (await this.rows()) ?? []
+      // A mail is in one part only. When it went to the other meanwhile, new rows are enough.
+      if (Date.now() - from < TAB_MS && now.some((row) => old.has(row.key))) return false
+      return now.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind))
     })
   }
 
@@ -375,8 +384,9 @@ export class MailJob {
     const tabs = await this.tabs()
     if (!tabs) return [await part('', first)]
     const out = [await part('focused', first)]
-    out.push(await part('other', await this.openTab(tabs.other)))
-    await this.openTab(tabs.focused)
+    const seen = (at: number): MailRow[] => (out[at]?.messages ?? []) as MailRow[]
+    out.push(await part('other', await this.openTab(tabs.other, seen(0))))
+    await this.openTab(tabs.focused, seen(1))
     return out
   }
 

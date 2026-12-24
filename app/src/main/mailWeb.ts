@@ -528,6 +528,11 @@ export class MailWeb {
         if (action === 'seen' || action === 'unread') page?.data.mark(one, action === 'unread')
       }
     }
+    // Other mail came up in the list, which would show here only after a while.
+    const awake = this.awake.get(id)
+    if (awake && done.length > 0 && (action === 'archive' || action === 'trash')) {
+      this.look(awake, LOOK_MS.visible)
+    }
   }
 
   /** Changes several mails. What was done is always told, also when the rest did not work. */
