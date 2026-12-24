@@ -138,6 +138,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Outlook on the web is read faster and more exactly. Atrium takes the lists that Outlook already loads for its own page, instead of only the rows that are in view. A long folder is read in fewer steps, and mail in All inboxes has the exact time, the address of the sender and a paperclip when there are files. When Outlook changes this, Atrium reads the page as before ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - The list of all versions in Settings, About shows ten at a time, with buttons to go further, so it does not get very long.
 - Atrium in the browser loads two to three times as fast, with a third of the data, and a message you send no longer waits for photos that are still loading. After sleep or a lost connection it goes on sooner. For all of it the sync server and the app on your computer both need this version.
 - Atrium in the cloud, moving your accounts there, which chats the app shows and Atrium in the browser have a page of their own: Settings, Cloud and browser. Account and sync keeps your account, what syncs, your computers and the recovery key.
@@ -187,6 +188,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The last mail that you moved or deleted in Outlook or Gmail on the web stayed in All inboxes, for up to days. An inbox that is empty there is now empty in Atrium too, and a mailbox whose page is at another folder, or at one part of the inbox, is still looked at for what came in and what went.
 - The letters of a sender with a company in the name: “Noor Visser | Halden” is NV, not NH.
 - No empty strip between the message field and the keyboard when you open Atrium from the home screen of an iPhone.
+- After you moved your accounts to Atrium in the cloud, a browser that still showed your computer said that every network was signed out. It now opens the cloud by itself. Where you do see the old chats, Atrium says where the accounts work now, with a button to go there instead of Sign in.
 - Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
 - Mail from a mailbox without a name of its own went out with only the address. With the update it gets the name that you used before in that mailbox, when Atrium has your sent mail; you can change it in Edit mailbox.
 - Moving your accounts to Atrium in the cloud works for WhatsApp again. It was refused with "WhatsApp there is of an older version", also when both sides had the same version.
