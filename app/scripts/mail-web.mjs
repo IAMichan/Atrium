@@ -170,16 +170,17 @@ async function stopDrawing(target) {
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve) => (socket.onopen = resolve))
   let id = 0
-  const waiting = new Map()
+  let answer = () => undefined
   const worlds = []
   socket.onmessage = ({ data }) => {
     const { id: answered, method, params } = JSON.parse(data)
     if (method === 'Runtime.executionContextCreated') worlds.push(params.context.id)
-    waiting.get(answered)?.()
+    if (answered === id) answer()
   }
   const send = (method, params = {}) =>
     new Promise((resolve) => {
-      waiting.set((id += 1), resolve)
+      id += 1
+      answer = resolve
       socket.send(JSON.stringify({ id, method, params }))
     })
   await send('Runtime.enable')
