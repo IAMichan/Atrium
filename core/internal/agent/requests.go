@@ -117,7 +117,9 @@ type Act struct {
 	Network string `json:"network,omitempty"`
 	// Chat is the title of the chat it happens in, From the chat a forwarded message comes from.
 	Chat string `json:"chat,omitempty"`
-	From string `json:"from,omitempty"`
+	// ChatWas is the name of that chat on the network, when the person sees another one.
+	ChatWas string `json:"chat_was,omitempty"`
+	From    string `json:"from,omitempty"`
 	// Text is what will be sent, Was the message that it changes, removes or answers.
 	Text string `json:"text,omitempty"`
 	Was  string `json:"was,omitempty"`

@@ -18,7 +18,9 @@ var dropped = map[atom.Atom]bool{
 }
 
 var (
-	cssURL    = regexp.MustCompile(`(?i)url\(\s*['"]?\s*([^'")\s]+)\s*['"]?\s*\)`)
+	cssURL = regexp.MustCompile(`(?i)url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")\s]+))\s*\)`)
+	// What else in a style can load something: an address that is not closed, and sets of pictures.
+	cssLoads  = regexp.MustCompile(`(?i)url\s*\(|image-set\s*\(|@import`)
 	spaces    = regexp.MustCompile(`[\s\x{a0}]+`)
 	remoteURL = regexp.MustCompile(`(?i)^\s*(https?:)?//`)
 )
@@ -129,17 +131,40 @@ func (c *cleaner) picture(raw string) string {
 }
 
 func (c *cleaner) css(source string) string {
-	return cssURL.ReplaceAllStringFunc(source, func(m string) string {
-		if u := c.picture(cssURL.FindStringSubmatch(m)[1]); u != "" {
-			return `url("` + strings.NewReplacer(`"`, "%22", `\`, "%5C", "\n", "").Replace(u) + `")`
+	// An escape can spell url( in a way that only a browser reads. Mail does not need them.
+	source = strings.ReplaceAll(source, `\`, "")
+	var b strings.Builder
+	at := 0
+	for _, m := range cssURL.FindAllStringSubmatchIndex(source, -1) {
+		b.WriteString(cssLoads.ReplaceAllStringFunc(source[at:m[0]], noLoad))
+		at = m[1]
+		address := ""
+		for i := 2; i < len(m); i += 2 {
+			if m[i] >= 0 {
+				address = source[m[i]:m[i+1]]
+			}
 		}
-		return "none"
-	})
+		if u := c.picture(address); u != "" {
+			b.WriteString(`url("` + strings.NewReplacer(`"`, "%22", "\n", "").Replace(u) + `")`)
+		} else {
+			b.WriteString("none")
+		}
+	}
+	b.WriteString(cssLoads.ReplaceAllStringFunc(source[at:], noLoad))
+	return b.String()
 }
 
 var breaks = map[atom.Atom]string{
 	atom.Br: "\n", atom.P: "\n\n", atom.Div: "\n", atom.Tr: "\n", atom.Li: "\n", atom.H1: "\n\n", atom.H2: "\n\n", atom.H3: "\n\n",
 	atom.H4: "\n\n", atom.Table: "\n", atom.Blockquote: "\n\n", atom.Hr: "\n", atom.Ul: "\n", atom.Ol: "\n", atom.Td: " ", atom.Th: " ",
+}
+
+// noLoad takes the place of what cssLoads finds. The browser then skips that part.
+func noLoad(found string) string {
+	if found[0] == '@' {
+		return "@none"
+	}
+	return "none("
 }
 
 // htmlText is the readable text of HTML, for search, previews and agents. Links keep their address.

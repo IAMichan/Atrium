@@ -20,10 +20,16 @@ describe('confirmationFor', () => {
     ])
     expect(JSON.stringify(c)).not.toContain('secret')
   })
-  it('does not ask when the proxy is unchanged or removed', () => {
+  it('asks before the proxy goes, not when it is unchanged', () => {
     const current = { ...base, proxy: 'http://user:***@proxy.example.net:3128' }
     expect(confirmationFor(current, { proxy: current.proxy })).toBeNull()
-    expect(confirmationFor(current, { proxy: '' })).toBeNull()
+    expect(confirmationFor(current, { proxy: '' })?.lines).toEqual([
+      {
+        text: 'Send all Atrium traffic directly, without the proxy {0}.',
+        value: 'proxy.example.net:3128',
+      },
+    ])
+    expect(confirmationFor(base, { proxy: '' })).toBeNull()
   })
   it('does not ask for harmless settings', () => {
     const patch = { globalHotkey: 'Ctrl+Shift+A', openAtLogin: true, tray: true }

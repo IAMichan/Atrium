@@ -68,6 +68,13 @@ export function actCopy(act: AgentAct): ActCopy {
         : { title: 'Make a group?', button: 'Make group' }
     case 'rename_group':
       return { title: `Rename ${chat} to ${act.name} for everyone?`, button: 'Rename' }
+    case 'rename_chat':
+    case 'rename_contact':
+      return act.name
+        ? { title: `Show ${chat} as ${act.name}, only for you?`, button: 'Rename' }
+        : { title: `Show ${chat} with the name on the network again?`, button: 'Rename' }
+    case 'merge_contacts':
+      return { title: `Make one contact of ${people}?`, button: 'Merge' }
     case 'group_photo':
       return { title: `Change the photo of ${chat} for everyone?`, button: 'Change' }
     case 'remove_group_photo':

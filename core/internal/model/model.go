@@ -189,7 +189,9 @@ type Chat struct {
 	// the group that has the name of the community itself, such as its announcements.
 	Community string `json:"community,omitempty"`
 	// CustomTitle is a name only the user sees; Title already includes it.
-	CustomTitle  string `json:"custom_title,omitempty"`
+	CustomTitle string `json:"custom_title,omitempty"`
+	// NetworkTitle is the name on the network, when CustomTitle stands in its place.
+	NetworkTitle string `json:"network_title,omitempty"`
 	MentionsOnly bool   `json:"mentions_only"`
 	// Agents says that people here work with AI agents too: only here may an agent send with its mark.
 	Agents bool `json:"agents,omitempty"`

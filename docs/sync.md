@@ -221,7 +221,10 @@ an account with a password" on the first step leads to that form.
   deleting the account never send the key (tested with a sync server that names an address of its
   own).
 - **Sessions**: a device that has not been seen for 180 days (server setting) is
-  signed out and asks for the password once.
+  signed out and asks for the password once. A browser is signed out after 30 days without use and
+  180 days after it signed in. The server knows which sessions are of a browser and which are of the
+  cloud, and lets those only use the few routes they need (`sessionkind.go`). A new password that
+  signs out the others, and a recovery, also end their open connections at once.
 - **Transport**: the apps refuse plain `http` except for `localhost`. The server
   itself speaks plain HTTP and expects a proxy that ends TLS.
 - **Clocks**: the app learns how far its clock is from the server's (from the

@@ -183,3 +183,103 @@ func TestWhatAnAgentAsksCannotChangeOnTheWay(t *testing.T) {
 		t.Errorf("%+v %+v", first, second)
 	}
 }
+
+// The questions name a chat as the person sees it. An agent that chooses that name could have
+// something sent to another chat than the person thinks.
+func TestAnAgentAsksBeforeItChangesAName(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	allow(t, ts, "ask")
+	c := startMCP(t, dir)
+	id := aChat(c)
+	title := func() string {
+		var chat struct{ Title string }
+		call(t, ts, "GET", "/v1/chats/"+id, nil, &chat)
+		return chat.Title
+	}
+	before := title()
+	asked := make(chan agent.Request, 1)
+
+	rename := map[string]any{"chat_ids": []string{id}, "custom_title": "My mother"}
+	go func() { asked <- answer(t, ts, "declined") }()
+	if text, failed := c.tool("update_chats", rename); !failed {
+		t.Errorf("renamed after a no: %s", text)
+	}
+	if r := <-asked; r.Act == nil || r.Act.Kind != "rename_chat" || r.Act.Chat != before || r.Act.Name != "My mother" || title() != before {
+		t.Errorf("%+v", r.Act)
+	}
+
+	// The same through the address for one chat, with something next to it that means nothing there.
+	req, err := http.NewRequestWithContext(t.Context(), "PATCH", ts.URL+"/v1/agent/chats/"+id, strings.NewReader(`{"custom_title":"My mother","patch":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
+	go func() { asked <- answer(t, ts, "declined") }()
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if r := <-asked; r.Act == nil || r.Act.Name != "My mother" || title() != before {
+		t.Errorf("%+v", r.Act)
+	}
+
+	go func() { asked <- answer(t, ts, "accepted") }()
+	c.tool("update_chats", rename)
+	if <-asked; title() != "My mother" {
+		t.Errorf("after a yes: %s", title())
+	}
+	go func() { asked <- answer(t, ts, "declined") }()
+	c.tool("send_message", map[string]any{"chat_id": id, "text": "Hi"})
+	if r := <-asked; r.Act == nil || r.Act.Chat != "My mother" || r.Act.ChatWas != before {
+		t.Errorf("the real name is not shown: %+v", r.Act)
+	}
+
+	// What says nothing about a name goes on, and so does giving back the real one.
+	if text, failed := c.tool("update_chats", map[string]any{"chat_ids": []string{id}, "pinned": true}); failed || strings.Contains(text, "waiting") {
+		t.Errorf("pinning: %s", text)
+	}
+	if text, failed := c.tool("update_chats", map[string]any{"chat_ids": []string{id}, "custom_title": ""}); failed || title() != before {
+		t.Errorf("the real name: %s", text)
+	}
+}
+
+func TestAnAgentAsksBeforeItChangesContacts(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	allow(t, ts, "ask")
+	c := startMCP(t, dir)
+	type contact struct {
+		ID          string `json:"id"`
+		DisplayName string `json:"display_name"`
+	}
+	list := func() (all []contact) {
+		var raw json.RawMessage
+		call(t, ts, "GET", "/v1/contacts", nil, &raw)
+		if json.Unmarshal(raw, &all) != nil {
+			var in struct{ Contacts []contact }
+			_ = json.Unmarshal(raw, &in)
+			all = in.Contacts
+		}
+		return all
+	}
+	all := list()
+	if len(all) < 2 {
+		t.Fatalf("%d contacts", len(all))
+	}
+	asked := make(chan agent.Request, 1)
+	go func() { asked <- answer(t, ts, "declined") }()
+	c.tool("rename_contact", map[string]any{"contact_id": all[0].ID, "name": "The bank"})
+	if r := <-asked; r.Act == nil || r.Act.Kind != "rename_contact" || r.Act.Chat != all[0].DisplayName || r.Act.Name != "The bank" {
+		t.Errorf("%+v", r.Act)
+	}
+	go func() { asked <- answer(t, ts, "declined") }()
+	c.tool("merge_contacts", map[string]any{"contact_ids": []string{all[0].ID, all[1].ID}})
+	if r := <-asked; r.Act == nil || r.Act.Kind != "merge_contacts" || len(r.Act.People) != 2 || r.Act.People[1] != all[1].DisplayName {
+		t.Errorf("%+v", r.Act)
+	}
+	if now := list(); len(now) != len(all) {
+		t.Errorf("%d contacts, there were %d", len(now), len(all))
+	}
+}

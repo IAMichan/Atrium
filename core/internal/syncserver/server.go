@@ -161,6 +161,8 @@ func (s *Server) cleanup(ctx context.Context) {
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM pairs WHERE created < ?`, s.now().Add(-pairTTL).UnixMilli())
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM known_addr WHERE seen < ?`, s.now().Add(-knownMaxAge).UnixMilli())
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE last_seen < ?`, s.now().Add(-s.cfg.SessionTTL).UnixMilli())
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE kind = ? AND (last_seen < ? OR created < ?)`,
+		inBrowser, s.now().Add(-browserIdle).UnixMilli(), s.now().Add(-browserAge).UnixMilli())
 	s.dropOldStaging(ctx)
 	// A session from before a re-key that nobody used for a week will not come back.
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE last_seen < ? AND epoch < (SELECT key_epoch FROM users WHERE users.id = sessions.user_id)`,
@@ -416,6 +418,9 @@ func (s *Server) Handler() http.Handler {
 			if err != nil {
 				return nil, err
 			}
+			if err = u.Kind.may(p); err != nil {
+				return nil, err
+			}
 			// The device first: one that is over its own limit takes nothing from the others.
 			if !s.rl.allow("s:"+u.SessionID+":"+p, sessionLimit(p)) || !s.rl.allow("u:"+u.ID+":"+p, authedLimit(p)) {
 				return nil, tooMany()
@@ -499,6 +504,7 @@ type user struct {
 	Rev                 int64
 	Tag                 string
 	Used                int64
+	Kind                sessionKind
 }
 
 func (u *user) isCurrent() error {
@@ -523,11 +529,11 @@ func (s *Server) auth(r *http.Request) (*user, error) {
 // authToken gives the user of a token. r is only asked where it came from.
 func (s *Server) authToken(r *http.Request, tok string) (*user, error) {
 	u := &user{}
-	var last int64
+	var last, created int64
 	err := s.db.QueryRowContext(r.Context(), `
-		SELECT u.id, u.name, u.epoch, u.rev, u.tag, u.used, s.id, s.last_seen, s.epoch, u.key_epoch
+		SELECT u.id, u.name, u.epoch, u.rev, u.tag, u.used, s.id, s.created, s.last_seen, s.epoch, u.key_epoch, s.kind
 		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, tokenHash(tok)).
-		Scan(&u.ID, &u.Name, &u.Epoch, &u.Rev, &u.Tag, &u.Used, &u.SessionID, &last, &u.SessionEpoch, &u.KeyEpoch)
+		Scan(&u.ID, &u.Name, &u.Epoch, &u.Rev, &u.Tag, &u.Used, &u.SessionID, &created, &last, &u.SessionEpoch, &u.KeyEpoch, &u.Kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, &apiErr{401, "session_revoked", "This device was signed out. Sign in again."}
 	}
@@ -535,10 +541,17 @@ func (s *Server) authToken(r *http.Request, tok string) (*user, error) {
 		return nil, err
 	}
 	nowMs := s.now().UnixMilli()
-	if nowMs-last > s.cfg.SessionTTL.Milliseconds() {
-		// Not used for a long time: the device is signed out. Signing in again is one password.
+	if u.Kind == onComputer && kindOf(r) == inBrowser {
+		// From before sessions had a kind.
+		u.Kind = inBrowser
+		if _, err = s.db.ExecContext(r.Context(), `UPDATE sessions SET kind = ? WHERE id = ?`, u.Kind, u.SessionID); err != nil {
+			return nil, err
+		}
+	}
+	if s.ended(u.Kind, created, last) {
+		// Not used for a long time, or a browser that signed in long ago.
 		_, _ = s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE id = ?`, u.SessionID)
-		return nil, &apiErr{401, "session_revoked", "This device was signed out because it was not used for a long time. Sign in again."}
+		return nil, &apiErr{401, "session_revoked", "This device was signed out because its sign-in was too old. Sign in again."}
 	}
 	if nowMs-last > sessionTTLHit.Milliseconds() {
 		_, _ = s.db.ExecContext(r.Context(), `UPDATE sessions SET last_seen = ? WHERE id = ?`, nowMs, u.SessionID)
@@ -573,13 +586,13 @@ func normUser(name string) (string, error) {
 	return n, nil
 }
 
-func (s *Server) newSession(ctx context.Context, userID string) (proto.Session, error) {
+func (s *Server) newSession(ctx context.Context, userID string, kind sessionKind) (proto.Session, error) {
 	token := base64.RawURLEncoding.EncodeToString(crypt.Random(32))
 	id := newID()
 	nowMs := s.now().UnixMilli()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO sessions (id, user_id, token_hash, created, last_seen, epoch)
-		VALUES (?,?,?,?,?, (SELECT key_epoch FROM users WHERE id = ?))`,
-		id, userID, tokenHash(token), nowMs, nowMs, userID)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO sessions (id, user_id, token_hash, created, last_seen, kind, epoch)
+		VALUES (?,?,?,?,?,?, (SELECT key_epoch FROM users WHERE id = ?))`,
+		id, userID, tokenHash(token), nowMs, nowMs, kind, userID)
 	return proto.Session{Token: token, DeviceID: id, UserID: userID}, err
 }
 
@@ -669,7 +682,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	s.rememberAddr(r.Context(), id, addr)
-	sess, err := s.newSession(r.Context(), id)
+	sess, err := s.newSession(r.Context(), id, kindOf(r))
 	sess.Epoch = 1
 	return sess, err
 }
@@ -796,7 +809,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	try.Succeed()
 	s.rememberAddr(r.Context(), id, s.addrKey(r))
 	_, _ = s.db.ExecContext(r.Context(), `UPDATE users SET reset_cancelled = reset_at, reset_at = 0 WHERE id = ? AND reset_at > 0`, id)
-	sess, err := s.newSession(r.Context(), id)
+	sess, err := s.newSession(r.Context(), id, kindOf(r))
 	if err != nil {
 		return nil, err
 	}
@@ -834,7 +847,7 @@ func (s *Server) cloudSession(u *user, w http.ResponseWriter, r *http.Request) (
 	if err := s.proven(r.Context(), u, proto.CloudAction, nil, in.OldAuthKey, in.Proof); err != nil {
 		return nil, err
 	}
-	sess, err := s.newSession(r.Context(), u.ID)
+	sess, err := s.newSession(r.Context(), u.ID, inCloud)
 	sess.Epoch = u.Epoch
 	return sess, err
 }
@@ -915,6 +928,9 @@ func (s *Server) setPassword(u *user, w http.ResponseWriter, r *http.Request) (a
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
+	}
+	if in.RevokeOthers {
+		s.notify(u.ID) // ends their connections of the relay
 	}
 	return nil, nil
 }
@@ -1022,6 +1038,7 @@ func (s *Server) recoverReset(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	try.Succeed()
+	s.notify(id) // ends the connections of the relay
 	return nil, nil
 }
 
@@ -1379,8 +1396,8 @@ func (s *Server) pairStart(w http.ResponseWriter, r *http.Request) (any, error) 
 	secret := base64.RawURLEncoding.EncodeToString(crypt.Random(24))
 	id := newID()
 	// An unknown name gets the same answer; its request just never shows up anywhere.
-	_, err = s.db.ExecContext(r.Context(), `INSERT INTO pairs (id, secret_hash, user_id, label, commit_hash, state, created, addr)
-		VALUES (?,?,?,?,?,'waiting',?,?)`, id, tokenHash(secret), uid, label, in.Commit, s.now().UnixMilli(), addr)
+	_, err = s.db.ExecContext(r.Context(), `INSERT INTO pairs (id, secret_hash, user_id, label, commit_hash, state, created, addr, kind)
+		VALUES (?,?,?,?,?,'waiting',?,?,?)`, id, tokenHash(secret), uid, label, in.Commit, s.now().UnixMilli(), addr, kindOf(r))
 	if err != nil {
 		return nil, err
 	}
@@ -1395,13 +1412,14 @@ type pairRow struct {
 	Secret                                    []byte
 	Commit, PkOld, PkNew, Nonce, Sealed       []byte
 	Created                                   int64
+	Kind                                      sessionKind // of the device that asks
 }
 
 func (s *Server) loadPair(ctx context.Context, id string) (*pairRow, error) {
 	p := &pairRow{ID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT secret_hash, user_id, label, commit_hash, pk_old, pk_new, nonce, sealed, state, token, device_id, created
+	err := s.db.QueryRowContext(ctx, `SELECT secret_hash, user_id, label, commit_hash, pk_old, pk_new, nonce, sealed, state, token, device_id, created, kind
 		FROM pairs WHERE id = ? AND created > ?`, id, s.now().Add(-pairTTL).UnixMilli()).
-		Scan(&p.Secret, &p.UserID, &p.Label, &p.Commit, &p.PkOld, &p.PkNew, &p.Nonce, &p.Sealed, &p.State, &p.Token, &p.DeviceID, &p.Created)
+		Scan(&p.Secret, &p.UserID, &p.Label, &p.Commit, &p.PkOld, &p.PkNew, &p.Nonce, &p.Sealed, &p.State, &p.Token, &p.DeviceID, &p.Created, &p.Kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, notFound()
 	}
@@ -1529,7 +1547,7 @@ func (s *Server) pairApprove(u *user, w http.ResponseWriter, r *http.Request) (a
 	if p.State != "revealed" {
 		return nil, conflict("bad_state", "This request is not ready for that")
 	}
-	sess, err := s.newSession(r.Context(), u.ID)
+	sess, err := s.newSession(r.Context(), u.ID, p.Kind)
 	if err != nil {
 		return nil, err
 	}

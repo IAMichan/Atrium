@@ -29,7 +29,7 @@ function roman(n: number): string {
 }
 
 const letters = (n: number): string =>
-  String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26))
+  String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.min(Math.ceil(n / 26), 20))
 
 function count(n: number, format: string): string {
   if (format === 'lowerLetter') return letters(n)
@@ -83,7 +83,7 @@ export function wordToHtml(zip: Zip): string {
         a.attrs['w:abstractNumId'],
         all(a, 'w:lvl').map((l) => ({
           format: child(l, 'w:numFmt')?.attrs['w:val'] ?? 'decimal',
-          text: child(l, 'w:lvlText')?.attrs['w:val'] ?? '%1.',
+          text: (child(l, 'w:lvlText')?.attrs['w:val'] ?? '%1.').slice(0, 100),
           start: Number(child(l, 'w:start')?.attrs['w:val'] ?? 1),
         })),
       ]),

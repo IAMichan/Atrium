@@ -51,6 +51,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           speech: resolve(__dirname, 'src/main/speech/worker.ts'),
+          office: resolve(__dirname, 'src/main/office/worker.ts'),
         },
       },
     },

@@ -20,12 +20,16 @@ function decode(text: string): string {
 }
 
 const MAX_DEPTH = 200
+/** A sheet of 5000 rows and 200 columns has about this many. */
+const MAX_NODES = 3_000_000
 
 export function parseXml(source: string): Node {
   const root: Node = { name: '', attrs: {}, children: [], text: '' }
   const stack = [root]
   let at = 0
+  let nodes = 0
   while (at < source.length) {
+    if ((nodes += 1) > MAX_NODES) throw new Error('This file is too large to show here.')
     const open = source.indexOf('<', at)
     const top = stack.at(-1)!
     const text = source.slice(at, open < 0 ? source.length : open)
@@ -47,7 +51,10 @@ export function parseXml(source: string): Node {
     }
     const name = /^[^\s/]+/.exec(tag)?.[0] ?? ''
     const attrs: Record<string, string> = {}
-    for (const m of tag.slice(name.length).matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))
+    // A name starts where another ends: without that, a long one without a value is tried from every letter.
+    for (const m of tag
+      .slice(name.length)
+      .matchAll(/(?<![\w:.-])([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))
       attrs[m[1]!] = decode(m[2] ?? m[3] ?? '')
     const node: Node = { name, attrs, children: [], text: '' }
     top.children.push(node)

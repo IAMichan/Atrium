@@ -220,6 +220,9 @@ var (
 	cssPlain   = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9]*)?(?:\.([\w-]+))?$`)
 )
 
+// maxRule is how long the style of one rule can be; real ones are a few hundred characters.
+const maxRule = 4096
+
 // inlineStyles puts the rules for a kind of element or a class on the elements themselves. Outlook on
 // a computer keeps the font and the space between lines there, and a signature goes without them.
 func inlineStyles(doc *html.Node) {
@@ -249,7 +252,7 @@ func inlineStyles(doc *html.Node) {
 				}
 			}
 			for one := range strings.SplitSeq(r[1], ",") {
-				if m := cssPlain.FindStringSubmatch(strings.TrimSpace(one)); m != nil && len(style) > 0 && len(rules) < 500 {
+				if m := cssPlain.FindStringSubmatch(strings.TrimSpace(one)); m != nil && len(style) > 0 && len(r[2]) <= maxRule && len(rules) < 500 {
 					rules = append(rules, rule{strings.ToLower(m[1]), m[2], strings.Join(style, ";")})
 				}
 			}
@@ -258,12 +261,21 @@ func inlineStyles(doc *html.Node) {
 	if len(rules) == 0 {
 		return
 	}
+	// A small mail with long rules and many elements would become gigabytes.
+	left := maxSignatureHTML
 	walk(doc, 0, func(n *html.Node) {
+		if left <= 0 {
+			return
+		}
 		classes := strings.Fields(attr(n, "class"))
 		var style []string
 		for _, r := range rules {
 			if (r.tag == "" || r.tag == n.Data) && (r.class == "" || slices.Contains(classes, r.class)) {
 				style = append(style, r.style)
+				left -= len(r.style)
+			}
+			if left <= 0 {
+				return
 			}
 		}
 		if len(style) == 0 {

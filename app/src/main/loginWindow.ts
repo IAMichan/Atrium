@@ -65,6 +65,7 @@ export function openLoginWindow(
   // Sign-in pages treat "Electron" and unknown app names as a bot or an embedded browser.
   ses.setUserAgent(browserUserAgent(params.userAgent || ses.getUserAgent()))
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  ses.setPermissionCheckHandler(() => false)
 
   const captured: Record<string, string> = {}
   const urlPattern = safeRegex(params.waitForUrlPattern)

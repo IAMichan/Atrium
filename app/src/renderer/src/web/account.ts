@@ -236,8 +236,13 @@ export async function logIn(
   throw new Error('The key of this account could not be opened. Try again.')
 }
 
-export const logOut = (token: string): Promise<void> =>
-  call<void>('POST', '/v1/logout', { token }).catch(() => undefined)
+/** Ends a session on the server. False when the server could not be told, so the session goes on. */
+export const logOut = (token: string): Promise<boolean> =>
+  call<void>('POST', '/v1/logout', { token }).then(
+    () => true,
+    // A session that had ended already needs nothing more.
+    (e: unknown) => isSignedOut(e),
+  )
 
 /** What this browser is called where it asks to be let in. The server sees it too. */
 export function browserLabel(): string {
