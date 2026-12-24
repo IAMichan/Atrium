@@ -2,13 +2,13 @@
 
 Atrium shows your mail next to your chats. There are two kinds of mailbox, and you can mix as many of both as you like (up to 50).
 
-|                                    | Microsoft, Gmail and IMAP                                            | Web mailbox                                                                         |
-| ---------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| For                                | Microsoft 365, outlook.com, Gmail, iCloud, Fastmail, your own domain | Outlook for work or school, outlook.com, Gmail on the web, your own Exchange server |
-| Sign in                            | Microsoft: in your own browser. Others: app password or password     | On the page of the provider, as in a browser                                        |
-| Where you read                     | In Atrium                                                            | Outlook: in Atrium, or in its web page inside Atrium. Gmail on the web: in its page |
-| In the one inbox, Today and search | All mail that is on this computer                                    | The newest mail of its inbox. The archive of Outlook is in search too               |
-| Search over all mailboxes, offline | Yes                                                                  | No                                                                                  |
+| | Microsoft, Gmail and IMAP | Web mailbox |
+| --- | --- | --- |
+| For | Microsoft 365, outlook.com, Gmail, iCloud, Fastmail, your own domain | Outlook for work or school, outlook.com, Gmail on the web, your own Exchange server |
+| Sign in | Microsoft: in your own browser. Others: app password or password | On the page of the provider, as in a browser |
+| Where you read | In Atrium | Outlook: in Atrium, or in its web page inside Atrium. Gmail on the web: in its page |
+| In the one inbox, Today and search | All mail that is on this computer | The newest mail of its inbox. The archive of Outlook is in search too |
+| Search over all mailboxes, offline | Yes | No |
 
 ## Microsoft 365 and Outlook.com
 
