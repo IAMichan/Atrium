@@ -273,7 +273,8 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
           get().showToast('Could not go that far back', { tone: 'error' })
           return
         }
-        if (target.timestamp >= day + DAY)
+        // 1 stands for "The first message", which is no day that could be empty.
+        if (day !== 1 && target.timestamp >= day + DAY)
           get().showToast('Nothing on that day. This is what came after it.')
         else if (target.timestamp < day)
           get().showToast('Nothing since that day. This is the last message.')
