@@ -9,6 +9,7 @@ const base: DesktopSettings = {
   proxy: '',
   autoUpdate: true,
   betaUpdates: false,
+  hideFromCapture: false,
 }
 
 describe('confirmationFor', () => {

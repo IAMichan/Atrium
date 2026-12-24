@@ -47,6 +47,12 @@ func webPolicy(others ...string) string {
 	}, "; ")
 }
 
+// webPermissions is what the page may ask the browser for: a call, a voice message, a location. The
+// rest is off for good, also for a script that should not be there.
+const webPermissions = "camera=(self), microphone=(self), geolocation=(self), " +
+	"accelerometer=(), bluetooth=(), display-capture=(), gyroscope=(), hid=(), magnetometer=(), " +
+	"midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()"
+
 // servePacked answers with the smaller copy that the build made next to a file (name.br, name.gz),
 // when there is one that this browser takes. The app is a quarter of its size that way.
 func servePacked(w http.ResponseWriter, r *http.Request, files fs.FS, name string) bool {
@@ -91,6 +97,14 @@ func onlyHTTPS(h http.Header, r *http.Request) {
 func (s *Server) webRoutes(mux *http.ServeMux) {
 	files := os.DirFS(s.cfg.WebDir)
 	policy := webPolicy(s.cfg.AuthURL, s.cfg.CloudURL)
+	guard := func(h http.Header) {
+		h.Set("Content-Security-Policy", policy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		h.Set("Permissions-Policy", webPermissions)
+	}
 	serve := func(w http.ResponseWriter, r *http.Request, name, cache string) {
 		if st, err := fs.Stat(files, name); err != nil || st.IsDir() {
 			http.NotFound(w, r)
@@ -101,10 +115,7 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 			h.Set("Content-Type", t)
 		}
 		h.Set("Cache-Control", cache)
-		h.Set("Content-Security-Policy", policy)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		guard(h)
 		onlyHTTPS(h, r)
 		if servePacked(w, r, files, name) {
 			return
@@ -126,10 +137,7 @@ func (s *Server) webRoutes(mux *http.ServeMux) {
 		h := w.Header()
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		h.Set("Cache-Control", "no-cache")
-		h.Set("Content-Security-Policy", policy)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		guard(h)
 		onlyHTTPS(h, r)
 		_, _ = w.Write(page)
 	})

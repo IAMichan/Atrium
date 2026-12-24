@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. Your chats only show after a code of 4 or 6 digits, a passcode of your own, or Face ID, a fingerprint or Windows Hello in the browser and Touch ID in the app on a Mac. Not yet tested on a real iPhone or Mac. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
+- Keep Atrium out of screenshots, recordings and the screen you share in a meeting, on Windows and macOS: Settings, Privacy. You still see it yourself.
+- Make the list of chats wider or narrower by dragging its edge. Double-click the edge for the normal width.
 - Your keys for GIFs and the AI service work on every device when your chats are in the cloud: save one once, in the app or the browser, and your computers can be off. A key that you saved on a computer before goes there with **Use on all devices**. The address of the AI service goes along with its key, and which accounts you hide from All chats is now the same everywhere too ([docs/cloud.md](docs/cloud.md#keys-and-settings)).
 - Find any setting from the command bar: press Ctrl or Cmd+K and type for example “gif api key” or “proxy”. Enter goes to that setting, with the cursor in its field.
 - Outlook web mailboxes open in Atrium in the browser and on your phone too, with their inbox and folders. Read, answer, write, archive and move mail there: your computer does it in the page where you are signed in, so you do not sign in on your phone. The computer has to be on with Atrium open. Formatting, up to 10 files and the files of a mail you forward go along, and the trash and junk folders are there too. Not yet tested with a real account ([docs/web.md](docs/web.md#mail)).
@@ -185,6 +188,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Less work for every new message when you have thousands of chats: Atrium no longer goes through all of them for the status page each time something happens.
+- Atrium in the browser may only ask for your camera, microphone and location. Every other device and sensor is off for its page, and other sites cannot load its files.
 - Picking a chat in the list puts the cursor in its message field right away, also with Enter and when that chat was open already.
 - The Status page is about what is new: the newest first, what you have seen folded away below it, and **Mark all as seen**. Someone whose updates you open counts as seen when you close them, also when you skip the rest. After the last new one it closes instead of going on with what you saw before. Stories and updates that you watched in Instagram or WhatsApp on your phone, or in Atrium on another screen, no longer show as new. Nobody is told what you look at in Atrium. Not yet tested with a real phone.
 - ↑ in an empty message field goes to the messages instead of editing your last one. To edit, press I on a message of yours. Ctrl or Cmd+R replies and no longer loads the window again; F5 still does.

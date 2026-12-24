@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useActiveConversation } from '@/hooks/useConversations'
+import { useLock } from '@/lib/appLock'
 import { later } from '@/lib/later'
 import { usePhone } from '@/hooks/useNarrow'
 import { isWebVersion } from '@/lib/web'
@@ -29,7 +30,9 @@ const InboxMail = later(() => import('./mail/InboxMail').then((m) => m.InboxMail
 export function TitleBar() {
   const solo = useStore((s) => s.soloKey !== null)
   const active = useActiveConversation()
-  const title = solo ? active?.title : undefined
+  // The name of a window is in the taskbar, also while it is locked.
+  const locked = useLock((s) => s.locked)
+  const title = solo && !locked ? active?.title : undefined
   useEffect(() => {
     document.title = title ? `${title} · Atrium` : 'Atrium'
   }, [title])

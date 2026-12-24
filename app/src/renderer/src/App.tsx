@@ -6,6 +6,7 @@ import { useActiveConversation } from '@/hooks/useConversations'
 import { useHere } from '@/hooks/useHere'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
+import { inUse } from '@/lib/appLock'
 import { unreadBadgeTotal } from '@/lib/chats'
 import { watchPrefs, type TextSize } from '@/lib/prefs'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
@@ -152,7 +153,7 @@ function SystemHooks(): null {
   useViewing()
   useHere()
 
-  // Messages that arrive in the open conversation are read as soon as the window has focus.
+  // Messages that arrive in the open conversation are read as soon as somebody looks at the window.
   const active = useActiveConversation()
   const view = useStore((s) => s.view)
   // After a jump to an old message the new ones are not on the screen yet.
@@ -162,7 +163,7 @@ function SystemHooks(): null {
   useEffect(() => {
     if (!key) return
     const read = (): void => {
-      if (document.hasFocus()) useStore.getState().markConversationRead(key)
+      if (inUse()) useStore.getState().markConversationRead(key)
     }
     read()
     window.addEventListener('focus', read)

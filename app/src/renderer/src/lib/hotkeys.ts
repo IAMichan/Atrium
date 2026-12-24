@@ -81,6 +81,7 @@ export const HOTKEYS = [
   { id: 'panel', label: 'Show or hide details', keys: 'mod+i', group: 'App' },
   { id: 'bookmarks', label: 'Saved messages', keys: 'mod+shift+b', group: 'Move around' },
   { id: 'reminders', label: 'Reminders', keys: 'mod+shift+h', group: 'Move around' },
+  { id: 'lock', label: 'Lock Atrium', keys: 'mod+alt+l', group: 'App' },
   { id: 'theme', label: 'Switch light and dark', keys: 'mod+shift+d', group: 'App' },
   { id: 'settings', label: 'Settings', keys: 'mod+,', group: 'App' },
   { id: 'zoomIn', label: 'Larger text', keys: 'mod+=', group: 'App' },

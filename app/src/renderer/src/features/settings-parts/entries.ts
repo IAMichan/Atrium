@@ -199,6 +199,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   },
   { id: 'hide-deleted', section: 'privacy', title: 'Hide deleted messages', words: 'removed' },
   {
+    id: 'app-lock',
+    section: 'privacy',
+    title: 'Lock Atrium with a passcode',
+    words:
+      'password pin code digits security protect app lock screen idle away recovery forgot face id touch id fingerprint biometrics windows hello',
+  },
+  {
     id: 'privacy-screen',
     section: 'privacy',
     title: 'Hide Atrium when it is not in front',

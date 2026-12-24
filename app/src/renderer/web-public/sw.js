@@ -152,8 +152,13 @@ async function notify(event) {
   if (!safari && open.some((c) => c.focused && c.visibilityState === 'visible')) return
   const chat = typeof note.chat === 'string' ? note.chat : ''
   const mail = typeof note.mail === 'string' ? note.mail : ''
-  await self.registration.showNotification(String(note.title || 'Atrium'), {
-    body: String(note.body || 'New message'),
+  // With a passcode on Atrium in this browser it says that there is something, not from whom.
+  const quiet = await caches
+    .match('/lock', { cacheName: 'atrium-lock' })
+    .then((r) => r?.text())
+    .catch(() => undefined)
+  await self.registration.showNotification(quiet ? 'Atrium' : String(note.title || 'Atrium'), {
+    body: quiet || String(note.body || 'New message'),
     // One for each chat: a newer message takes the place of the one before, and does make a sound.
     tag: chat || mail || 'atrium',
     renotify: true,

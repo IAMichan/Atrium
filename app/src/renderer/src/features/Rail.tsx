@@ -10,6 +10,7 @@ import {
   EyeOff,
   Images,
   Inbox,
+  Lock,
   Mail,
   Megaphone,
   Moon,
@@ -29,6 +30,7 @@ import { Popover } from '@/components/Popover'
 import { usePhone } from '@/hooks/useNarrow'
 import { useRail, type RailNetwork } from '@/hooks/useRail'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
+import { lockNow, useLock } from '@/lib/appLock'
 import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo } from '@/lib/hotkeys'
 import { resolveTheme } from '@/lib/theme'
@@ -185,6 +187,7 @@ function MoreButton(props: {
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const talking = useHands((h) => h.on)
+  const canLock = useLock((s) => s.on)
   const { setView, toggleTheme } = useStore.getState()
   const ai = useAiReady()
   const numbers = view === 'stats'
@@ -271,6 +274,8 @@ function MoreButton(props: {
               false,
               showCombo(keysOf('theme', hotkeys)),
             )}
+            {canLock &&
+              item('Lock', Lock, () => void lockNow(), false, showCombo(keysOf('lock', hotkeys)))}
           </>
         )
       }}

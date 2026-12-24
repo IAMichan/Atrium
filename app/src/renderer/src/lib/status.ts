@@ -19,6 +19,21 @@ export interface StatusGroup {
 /** The chat a network uses to collect updates: not a conversation, so it stays out of the inbox. */
 export const isStatusChat = (chat: Pick<Chat, 'kind'>): boolean => chat.kind === 'status'
 
+let found: { chats: Record<string, Chat>; ids: string[] } | undefined
+
+/**
+ * The chats that hold statuses. Every part that shows them asks this at every change of the store,
+ * so it only goes through all the chats when those changed.
+ */
+export function statusChatIds(chats: Record<string, Chat>): string[] {
+  if (found?.chats !== chats) {
+    const ids: string[] = []
+    for (const id in chats) if (chats[id] && isStatusChat(chats[id])) ids.push(id)
+    found = { chats, ids }
+  }
+  return found.ids
+}
+
 /** The times in `seen` that are later than what is known. */
 export const newerSeen = (
   known: Record<string, number>,

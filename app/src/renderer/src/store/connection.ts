@@ -19,6 +19,8 @@ import type {
   StreamEvent,
   VoiceJob,
 } from '@/api/types'
+import { inUse } from '@/lib/appLock'
+import { notify as notifyComputer } from '@/lib/notify'
 import { codeToCopy, shouldNotify } from '@/lib/chats'
 import { notificationText, reactionText } from '@/lib/notification'
 import { announceMessage } from '@/lib/arrivals'
@@ -276,7 +278,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       message,
       chat,
       now,
-      windowFocused: document.hasFocus(),
+      windowFocused: inUse(),
       enabled: state.prefs.notifications && !isQuiet(state.prefs, now),
       channels: state.prefs.channelsInInbox,
       labels: state.labels,
@@ -286,7 +288,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     playSound(state.prefs.chats[key]?.sound ?? state.prefs.sound)
     // With two accounts on one network, the title says which one the message came in on.
     const account = state.accounts[chat.account_id]
-    window.atrium?.notify({
+    notifyComputer({
       title: [
         chat.title,
         account && sharesNetwork(state.accounts, account) && accountLabel(account),
@@ -502,8 +504,8 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       if (event.type === 'reminder.fired' && !state.soloKey) {
         const reminder = event.data as Reminder
         const text = reminder.note || reminder.text || 'You asked to be reminded'
-        if (!document.hasFocus()) {
-          window.atrium?.notify({
+        if (!inUse()) {
+          notifyComputer({
             title: `Reminder: ${reminder.chat_title ?? 'chat'}`,
             body: state.prefs.notificationPreview ? text : 'You asked to be reminded',
             chatId: reminder.chat_id,

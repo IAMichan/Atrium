@@ -72,6 +72,8 @@ export interface DesktopSettings {
   autoUpdate: boolean
   /** Also offer betas. Without it only stable versions, also to someone who runs a beta now. */
   betaUpdates: boolean
+  /** Screenshots, recordings and shared screens show nothing of Atrium. Not on Linux. */
+  hideFromCapture: boolean
 }
 
 /** A conversation in T3 Code. */
@@ -393,6 +395,12 @@ export interface AtriumBridge {
   setBadgeCount(count: number): void
   /** Whether somebody uses this computer now, also when they work in another app. */
   atComputer(): Promise<boolean>
+  /** The computer was locked or went to sleep. Not in an older desktop shell. */
+  onComputerLock?(listener: () => void): () => void
+  /** Whether this Mac can ask for a finger. Not in an older desktop shell. */
+  canTouchId?(): Promise<boolean>
+  /** Asks for a finger. False when it is not the right one, or the person stops. */
+  askTouchId?(): Promise<boolean>
   /** Whether this window is the one in front, also while a page of a mailbox in it has the keys. */
   inFront(): Promise<boolean>
   setTheme(mode: ThemeMode): void
@@ -528,6 +536,9 @@ export const IPC = {
   setBadgeCount: 'atrium:set-badge-count',
   atComputer: 'atrium:at-computer',
   inFront: 'atrium:in-front',
+  computerLock: 'atrium:computer-lock',
+  canTouchId: 'atrium:can-touch-id',
+  askTouchId: 'atrium:ask-touch-id',
   setTheme: 'atrium:set-theme',
   setLanguage: 'atrium:set-language',
   notify: 'atrium:notify',

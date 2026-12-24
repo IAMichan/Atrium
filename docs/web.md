@@ -119,6 +119,8 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   how large it is and from which address. Without **Show message text** the text is not sent at all.
 - Turning off **Open this computer elsewhere** ends them for every browser, and without mail in the browser there
   are none for mail. Turn them on again in the browser when you want them back.
+- With a [passcode](privacy.md#on-your-screen) on this browser a notification does not say who wrote or
+  what, also while Atrium is closed.
 - Signing the browser out ends them. When you do that from another computer it can take five minutes.
 
 The code: `core/internal/push`, `app/src/renderer/src/web/push.ts` and `sw.js`.

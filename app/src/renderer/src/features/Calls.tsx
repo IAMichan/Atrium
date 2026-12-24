@@ -19,6 +19,8 @@ import { isMuted } from '@/lib/chats'
 import { networkInfo } from '@/lib/networks'
 import { isQuiet } from '@/lib/prefs'
 import { ring } from '@/lib/sound'
+import { inUse } from '@/lib/appLock'
+import { notify } from '@/lib/notify'
 import { useStore } from '@/store'
 
 /** Everything about calls that shows over the app: who calls, and the call that goes on here. */
@@ -61,12 +63,10 @@ function Incoming({ call }: { call: Call }) {
   useEffect(() => {
     const { prefs } = useStore.getState()
     if (muted || !prefs.notifications || isQuiet(prefs, Date.now())) return
-    if (!document.hasFocus())
-      window.atrium?.notify({
-        title: name,
-        body: call.video ? 'Incoming video call' : 'Incoming call',
-        chatId: call.chat_id ?? '',
-      })
+    if (!inUse()) {
+      const body = call.video ? 'Incoming video call' : 'Incoming call'
+      notify({ title: name, body, chatId: call.chat_id ?? '' }, body)
+    }
     // In a call the sound of the phone would go right through the other person.
     if (prefs.sound === 'none' || inCall) return
     return ring('in')

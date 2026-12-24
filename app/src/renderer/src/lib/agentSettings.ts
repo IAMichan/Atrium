@@ -299,6 +299,7 @@ const DESKTOP: Record<DesktopName, Setting<any>> = {
   },
   autoUpdate: onOff('Update by itself.'),
   betaUpdates: onOff('Also get beta versions.'),
+  hideFromCapture: onOff('Keep Atrium out of screenshots, recordings and shared screens.'),
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

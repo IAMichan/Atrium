@@ -7,6 +7,7 @@ import {
   nativeTheme,
   Notification,
   powerMonitor,
+  systemPreferences,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
@@ -135,6 +136,22 @@ export function registerIpc(deps: IpcDeps): void {
   })
   const atComputer = watchComputer(powerMonitor)
   handle(IPC.atComputer, (event) => atComputer(isInFront(senderWindow(event))))
+  // Not every Linux desktop tells it.
+  powerMonitor.on('lock-screen', () => windows.broadcast(IPC.computerLock, null))
+  powerMonitor.on('suspend', () => windows.broadcast(IPC.computerLock, null))
+  const canTouchId = (): boolean =>
+    process.platform === 'darwin' && systemPreferences.canPromptTouchID()
+  handle(IPC.canTouchId, canTouchId)
+  handle(
+    IPC.askTouchId,
+    () =>
+      canTouchId() &&
+      // macOS puts "Atrium is trying to" in front of it.
+      systemPreferences.promptTouchID(mt('unlock your chats')).then(
+        () => true,
+        () => false,
+      ),
+  )
   handle(IPC.inFront, (event) => isInFront(senderWindow(event)))
   listen(IPC.setTheme, (_event, mode: unknown) => {
     if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode

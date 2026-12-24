@@ -2,8 +2,10 @@ import { create } from 'zustand'
 import { getClient } from '@/api/session'
 import type { Announcement, VoiceAnswer, VoiceJob, VoiceLanguage, VoiceTurn } from '@/api/types'
 import { useStore } from '@/store'
+import { inUse, isLocked, useLock } from './appLock'
 import { voiceLanguage } from './i18n'
 import { closeMic } from './mic'
+import { notify } from './notify'
 import { afterName, hush, listen, speak, tone, type Ear, type Said } from './speech'
 import { hereReady, textOfSaid, warmSpeech } from './voiceText'
 import { interruption, namePatience, patience } from './voiceTurn'
@@ -59,6 +61,8 @@ interface Hands {
   jobs: VoiceJob[]
 
   toggle(): void
+  /** Listens again after the lock, without saying anything. */
+  resume(): void
   /** The button and the key: start talking, or say that you are done. */
   talk(): void
   /** The same as saying it. */
@@ -357,10 +361,15 @@ export const useHands = create<Hands>()((set, get) => {
 
     toggle() {
       if (get().on) stop()
-      else {
+      else if (!isLocked()) {
         start()
         void converse({ text: '' })
       }
+    },
+
+    resume() {
+      start()
+      rest(fresh())
     },
 
     talk() {
@@ -372,6 +381,7 @@ export const useHands = create<Hands>()((set, get) => {
     },
 
     send(text, job) {
+      if (isLocked()) return
       start()
       set({ problem: '' })
       void converse({ text, job })
@@ -398,8 +408,13 @@ export const useHands = create<Hands>()((set, get) => {
         return // an older core
       }
       if (!get().choices.auto || get().on) return
-      start()
-      rest(fresh())
+      if (!isLocked()) return get().resume()
+      // It would read messages aloud to whoever is there. So it waits for the passcode.
+      const stopWaiting = useLock.subscribe((lock) => {
+        if (lock.locked) return
+        stopWaiting()
+        if (!get().on) get().resume()
+      })
     },
 
     async refresh() {
@@ -415,8 +430,7 @@ export const useHands = create<Hands>()((set, get) => {
       }
       // Without hands-free the answer of an agent is still worth a word.
       if (item.kind !== 'agent') return
-      if (!document.hasFocus())
-        window.atrium?.notify({ title: 'T3 Code', body: item.say, chatId: item.chat_id ?? '' })
+      if (!inUse()) notify({ title: 'T3 Code', body: item.say, chatId: item.chat_id ?? '' })
       useStore.getState().showToast(item.say, {
         action: {
           label: 'Listen',
