@@ -25,8 +25,12 @@ function hasSecret(name: SecretName): Promise<boolean> {
 }
 
 /** True once a key is stored for the AI service ("ai") or the GIF service ("giphy"). */
-export function useSecret(name: SecretName, enabled = true): boolean {
-  const [set, setSet] = useState(false)
+export const useSecret = (name: SecretName, enabled = true): boolean =>
+  useSecretAnswer(name, enabled) ?? false
+
+/** The same, and null until it is known. */
+export function useSecretAnswer(name: SecretName, enabled = true): boolean | null {
+  const [set, setSet] = useState<boolean | null>(null)
   const home = useHome((s) => s.window)
   const cloud = useCloudKeys((s) => s.keys)
   useEffect(() => {
@@ -37,7 +41,7 @@ export function useSecret(name: SecretName, enabled = true): boolean {
       alive = false
     }
   }, [name, enabled, home, cloud])
-  return enabled && set
+  return enabled ? set : false
 }
 
 const memberCache = new Map<string, Promise<Person[]>>()
