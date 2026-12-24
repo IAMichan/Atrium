@@ -942,6 +942,8 @@ export interface SyncMove {
   copied: number
   sent: number
   total: number
+  /** How much the other Atrium has put in its place, in percent. Missing or 0: it does not tell. */
+  placed?: number
   /** Why the last move did not happen. */
   error?: string
   moved: string[]

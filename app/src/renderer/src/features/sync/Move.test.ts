@@ -31,6 +31,12 @@ describe('moveLine', () => {
     expect(percent).toBe(34)
     expect(hint).toContain('34% of the chats copied')
   })
+  it('tells how much is in its place, when the other side says so', () => {
+    const { hint, percent } = moveLine({ ...move, state: 'finishing', placed: 42 })
+    expect(percent).toBe(42)
+    expect(hint).toContain('42% is in its place')
+    expect(moveLine({ ...move, state: 'finishing', placed: 0 }).percent).toBeUndefined()
+  })
   it('says why the accounts stay off without an answer', () => {
     const { title, hint } = moveLine({ ...move, state: 'waiting' })
     expect(title).toBe('Waiting for Cloud')

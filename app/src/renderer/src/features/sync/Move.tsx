@@ -38,6 +38,12 @@ export function moveLine(m: SyncMove): { title: string; hint: string; percent?: 
         hint: `Everything was sent, but there is no answer yet. Until there is, ${list} stays off here, because a sign-in that is used in two places is signed out.`,
       }
     default:
+      if (m.placed)
+        return {
+          title: `Moving ${list}`,
+          hint: `Step 3 of 3: everything was sent, and ${m.placed}% is in its place.`,
+          percent: m.placed,
+        }
       return {
         title: `Moving ${list}`,
         hint: 'Step 3 of 3: everything was sent and is being put in its place.',
