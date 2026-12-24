@@ -29,6 +29,7 @@ func Save(ctx context.Context, st *store.Store, md *media.Store, up model.Upload
 		}
 		att.Mime, att.Size, att.Name = meta.Mime, meta.Size, first(up.Name, meta.Name)
 		att.Kind = kind(up, att.Mime)
+		att.GIF = up.GIF && att.Kind == "video"
 		if !isPhoto(att) {
 			return att, nil
 		}
@@ -47,6 +48,7 @@ func Save(ctx context.Context, st *store.Store, md *media.Store, up model.Upload
 		}
 	}
 	att.Kind = kind(up, att.Mime)
+	att.GIF = up.GIF && att.Kind == "video"
 	if isPhoto(att) {
 		data, err := os.ReadFile(up.Path) // #nosec G304 -- our own temp file
 		if err != nil {
@@ -78,6 +80,7 @@ func Save(ctx context.Context, st *store.Store, md *media.Store, up model.Upload
 		att.Mime, att.Name, att.DurationMS = "audio/ogg; codecs=opus", "Voice message.ogg", int(length.Milliseconds())
 	}
 	att.Kind = kind(up, att.Mime)
+	att.GIF = up.GIF && att.Kind == "video"
 	return att, putMeta(ctx, st, att)
 }
 

@@ -101,6 +101,8 @@ export interface ChatCapabilities {
   location: boolean
   /** Contacts go as a contact file; without it as text. */
   contacts?: boolean
+  /** A GIF goes as an MP4 that loops. An older core does not say. */
+  gif_video?: boolean
   threads: boolean
   polls: boolean
   poll_max_options?: number
@@ -823,6 +825,8 @@ export interface SendMessageBody extends Outgoing {
 export interface FileOptions {
   voice?: boolean
   sticker?: boolean
+  /** A video that loops without sound. */
+  gif?: boolean
   duration_ms?: number
   waveform?: number[]
   width?: number

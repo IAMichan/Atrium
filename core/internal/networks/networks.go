@@ -36,9 +36,9 @@ var cards = with(full, func(c *model.ChatCapabilities) { c.Contacts = true })
 
 // Catalogue, in the order shown in the UI.
 var Catalogue = []Info{
-	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) { c.ReplyPrivately = true })},
+	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) { c.ReplyPrivately, c.GIFVideo = true, true })},
 	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: cards},
-	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: withMax(cards, 4096)},
+	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) { c.GIFVideo = true })},
 	{ID: "instagram", Name: "Instagram", Letter: "I", Color: "#D6336C", Caps: with(full, func(c *model.ChatCapabilities) {
 		c.Edit, c.Location, c.Polls, c.PollMaxOptions, c.Disappearing, c.Report = false, false, false, 0, nil, true
 	})},

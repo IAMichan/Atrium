@@ -425,6 +425,7 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, chat *model.Ch
 	// A network without voice messages or stickers gets them as an ordinary file.
 	up.Voice = fields["voice"] == "true" && chat.Capabilities.Voice
 	up.Sticker = fields["sticker"] == "true" && chat.Capabilities.Stickers
+	up.GIF = fields["gif"] == "true"
 	up.DurationMS, _ = strconv.Atoi(fields["duration_ms"])
 	up.Width, _ = strconv.Atoi(fields["width"])
 	up.Height, _ = strconv.Atoi(fields["height"])

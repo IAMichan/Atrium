@@ -45,7 +45,7 @@ export function PickerPanel({ chat, onEmoji, onGif, onSticker, onPackSticker }: 
         </div>
       )}
       {tab === 'emoji' && <EmojiGrid onPick={onEmoji} />}
-      {tab === 'gif' && <GifTab onPick={onGif} />}
+      {tab === 'gif' && <GifTab video={!!chat.capabilities.gif_video} onPick={onGif} />}
       {tab === 'sticker' && <StickerTab onPick={onSticker} onPack={onPackSticker} />}
     </div>
   )
@@ -61,8 +61,11 @@ function sniff(bytes: Uint8Array): string {
 }
 
 function GifTab({
+  video,
   onPick,
 }: {
+  /** The network shows a video that loops as a GIF. */
+  video: boolean
   onPick: (file: File, size: { width: number; height: number }) => void
 }) {
   const hasKey = useSecret('giphy')
@@ -121,7 +124,7 @@ function GifTab({
   const choose = async (gif: Gif): Promise<void> => {
     setBusy(gif.id)
     try {
-      const data = await (await downloadGif(gif.id)).arrayBuffer()
+      const data = await (await downloadGif(gif.id, video)).arrayBuffer()
       if (data.byteLength === 0) throw new Error('empty')
       const mime = sniff(new Uint8Array(data))
       const ext = mime.split('/')[1] ?? 'gif'

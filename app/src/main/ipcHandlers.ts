@@ -229,7 +229,7 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle(IPC.setHandsfree, (event, on: unknown) => setHandsfree(event.sender, on === true))
   handle(IPC.searchGifs, (_event, query: unknown) => searchGifs(secrets, query))
-  handle(IPC.downloadGif, (_event, id: unknown) => downloadGif(secrets, id))
+  handle(IPC.downloadGif, (_event, id: unknown, video: unknown) => downloadGif(secrets, id, video))
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),
   )
