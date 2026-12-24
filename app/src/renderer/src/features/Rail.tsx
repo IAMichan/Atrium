@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { getClient } from '@/api/session'
+import { usePhoto } from '@/components/Avatar'
 import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
@@ -54,17 +54,11 @@ export function AccountBadge({
   color?: string
   photo?: string
 }) {
-  const [failed, setFailed] = useState<string | null>(null)
-  if (photo && photo !== failed)
+  const { src, onError } = usePhoto(photo, 14)
+  if (src)
     return (
       <span className="rail-account photo" aria-hidden="true">
-        <img
-          src={getClient().mediaUrl(photo, 14)}
-          alt=""
-          draggable={false}
-          decoding="async"
-          onError={() => setFailed(photo)}
-        />
+        <img src={src} alt="" draggable={false} decoding="async" onError={onError} />
       </span>
     )
   if (!mark) return null

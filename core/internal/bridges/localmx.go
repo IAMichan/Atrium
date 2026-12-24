@@ -283,7 +283,6 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 		}
 		mx.resolveStatus(ctx, st.RemoteID)
 		mx.resolveChannels(st.RemoteID)
-		mx.resolveOwnPhoto(st.RemoteID)
 		mx.restorePhotos(st.RemoteID)
 		mx.addJoinedGroups(st.RemoteID)
 		go mx.retryFailed()
@@ -309,6 +308,9 @@ func (mx *localMX) SendBridgeStatus(ctx context.Context, st *status.BridgeState)
 		State:        mapState(st.StateEvent),
 		StateMessage: &msg,
 	})
+	if err == nil && st.StateEvent == status.StateConnected {
+		mx.resolveOwnPhoto(st.RemoteID) // after the account is there, to have a place for it
+	}
 	return err
 }
 

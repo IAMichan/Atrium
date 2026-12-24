@@ -2,12 +2,15 @@ package bridges
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
+
+	"github.com/IAMichan/atrium/core/internal/store"
 )
 
 // ownPhotoSource is a client whose connector does not tell the user's own profile photo in the state
@@ -37,6 +40,10 @@ func (mx *localMX) resolveOwnPhoto(receiver networkid.UserLoginID) {
 	if ul == nil {
 		return
 	}
+	// Not in the background: it only takes the database, which can be closed by the time that would run.
+	if err := mx.useKnownPhoto(mx.log.WithContext(mx.m.ctx), ul); err != nil && mx.m.ctx.Err() == nil {
+		mx.log.Warn().Err(err).Msg("Could not look for the profile photo of an account")
+	}
 	src := ownPhotoFrom(ul.Client)
 	if src == nil {
 		return
@@ -48,6 +55,32 @@ func (mx *localMX) resolveOwnPhoto(receiver networkid.UserLoginID) {
 			mx.log.Warn().Err(err).Msg("Could not get the profile photo of an account")
 		}
 	}()
+}
+
+// useKnownPhoto gives an account without a photo the one that Atrium has of the same person. With
+// several accounts on a network, one can learn the photo of the other before that one is connected,
+// and a photo that does not change is not told again.
+func (mx *localMX) useKnownPhoto(ctx context.Context, ul *bridgev2.UserLogin) error {
+	current, err := mx.m.store.AccountPhoto(ctx, AccountID(mx.network, ul.ID))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil // signed out in the meantime
+	} else if err != nil {
+		return err
+	}
+	if _, later := parseLater(current); current != "" && !later && !mx.m.media.Lost(current) {
+		return nil
+	}
+	photos, err := mx.m.store.OwnPhotos(ctx, mx.network)
+	if err != nil {
+		return err
+	}
+	for _, p := range photos {
+		if _, later := parseLater(p.AvatarID); later || mx.m.media.Lost(p.AvatarID) || !ul.Client.IsThisUser(ctx, networkid.UserID(p.RemoteID)) {
+			continue
+		}
+		return mx.setOwnPhoto(ctx, ul.ID, p.AvatarID)
+	}
+	return nil
 }
 
 func (mx *localMX) saveOwnPhoto(ctx context.Context, receiver networkid.UserLoginID, src ownPhotoSource) error {
