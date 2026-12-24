@@ -774,6 +774,14 @@ func (s *Service) Refresh(ctx context.Context, q Query) error {
 	if err != nil {
 		return err
 	}
+	for _, f := range folders {
+		// Somebody looks at it now, so it does not wait for the end of its pause.
+		if w := s.worker(f.MailboxID); w != nil {
+			if state, _ := w.status(); state == StateOffline {
+				w.reconnect()
+			}
+		}
+	}
 	return s.each(ctx, folders, func(ctx context.Context, w *worker, f Folder) error {
 		if time.Since(w.synced[f.ID]) < freshFor {
 			return nil

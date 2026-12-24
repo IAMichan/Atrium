@@ -94,6 +94,28 @@ func TestReviewSentCopy(t *testing.T) {
 	}
 }
 
+func TestLookingEndsThePauseAfterALostConnection(t *testing.T) {
+	p := startProvider(t, modern...)
+	g := p.gate(t)
+	s := open(t, t.TempDir())
+	m := p.add(t, s)
+	s.state(t, m.ID, StateConnected)
+	g.set(true)
+	s.state(t, m.ID, StateOffline)
+	time.Sleep(2500 * time.Millisecond) // the first try failed too, and the next one is 4 s later
+	p.deliver(t, "INBOX", plainMail("ann@example.com", "Meanwhile", "a"))
+	g.set(false)
+	from := time.Now()
+	if err := s.Refresh(t.Context(), Query{Role: RoleInbox}); err != nil {
+		t.Fatal(err)
+	}
+	if l := s.mustList(t, Query{}); len(l) != 1 || time.Since(from) > 3*time.Second {
+		t.Errorf("%d mails after %s", len(l), time.Since(from))
+	}
+	time.Sleep(300 * time.Millisecond)
+	s.state(t, m.ID, StateConnected)
+}
+
 func TestReviewUIDValidity(t *testing.T) {
 	p := startProvider(t, modern...)
 	if err := p.user.Create("Work", nil); err != nil {

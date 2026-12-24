@@ -7,6 +7,9 @@ import { useStore } from '@/store'
 import { openMailto } from './compose'
 import { mailArrived } from './ready'
 
+/** Coming back to Atrium looks for new mail, but not again within this time. */
+const BACK_MS = 60_000
+
 /** Keeps the web mailboxes in the desktop shell in step. Only in the main window. */
 export function MailBridge(): null {
   const loaded = useStore((s) => s.mail.loaded)
@@ -51,6 +54,30 @@ export function MailBridge(): null {
       }),
     [],
   )
+
+  useEffect(() => {
+    let last = Date.now()
+    const look = (): void => {
+      last = Date.now()
+      const { boxes, webSettings } = useStore.getState().mail
+      if (boxes.some((b) => b.kind === 'imap'))
+        getClient()
+          .mail.refresh({ role: 'inbox' })
+          .catch(() => undefined)
+      // Who chose "Never" wants no pages that open by themselves.
+      if (webSettings.checkMinutes > 0 && boxes.some((b) => b.kind === 'web'))
+        window.atrium?.mailWebCheck?.()
+    }
+    const back = (): void => {
+      if (Date.now() - last >= BACK_MS) look()
+    }
+    window.addEventListener('focus', back)
+    window.addEventListener('online', look)
+    return () => {
+      window.removeEventListener('focus', back)
+      window.removeEventListener('online', look)
+    }
+  }, [])
 
   useEffect(
     () =>

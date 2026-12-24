@@ -206,7 +206,20 @@ func (w *worker) session(ctx context.Context) error {
 		}
 		return err
 	}
+	select {
+	case <-w.again: // whoever asked for a new connection has one now
+	default:
+	}
 	step := func(fn func() error) error { return guarded(ctx, opTimeout, w.c.Close, fn) }
+	// New mail first: the list of all folders can take a while. Not the first time, when the inbox is
+	// not known yet.
+	if known, err := w.s.db.folderByRole(ctx, w.box.ID, RoleInbox); err == nil && known.uidValidity != 0 {
+		if err = step(func() error { return w.syncFolder(ctx, known, false) }); err == nil {
+			w.setState(StateConnected, "")
+		} else {
+			w.log.Debug().Err(err).Msg("The inbox did not open before the list of folders")
+		}
+	}
 	if err = step(func() error { return w.syncFolders(ctx) }); err != nil {
 		return err
 	}
