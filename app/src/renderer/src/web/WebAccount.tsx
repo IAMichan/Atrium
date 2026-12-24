@@ -1,34 +1,62 @@
 import { useEffect, useState } from 'react'
 import type { SyncCloud } from '@/api/types'
-import { Group, Row } from '@/features/settings-parts/kit'
+import { Group, Row, Switch } from '@/features/settings-parts/kit'
 import { CloudSettings } from '@/features/sync/Cloud'
 import { cloudStatus, computers, lockCloud, setCloud, unlockCloud, type Computer } from './account'
+import { keepsCopy, setKeepsCopy } from './copy'
 import { signOutOfBrowser } from './runtime'
-import { askForComputer, chooseComputer, chosenComputer, loadSession } from './session'
+import {
+  askForComputer,
+  chooseComputer,
+  chosenComputer,
+  loadSession,
+  staysSignedIn,
+} from './session'
 
 /** The settings page "Account and sync" in the browser. The account itself is managed on a computer. */
 export default function WebAccount() {
   const [session] = useState(loadSession)
   const [busy, setBusy] = useState(false)
+  const [copy, setCopy] = useState(keepsCopy)
+  const [stays] = useState(staysSignedIn)
   return (
-    <Group title="Account">
-      <Row
-        title={session?.name ?? 'Signed in'}
-        hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
-      >
-        <button
-          className="btn"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            void signOutOfBrowser()
-          }}
+    <>
+      <Group title="Account">
+        <Row
+          title={session?.name ?? 'Signed in'}
+          hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
         >
-          Sign out
-        </button>
-      </Row>
-    </Group>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void signOutOfBrowser()
+            }}
+          >
+            Sign out
+          </button>
+        </Row>
+      </Group>
+      <Group title="This browser">
+        <Switch
+          id="copy"
+          title="Show the chat list right away"
+          hint={
+            stays
+              ? 'Keeps a copy of your newest chats in this browser, encrypted: names and the last message of each. Whoever can use this browser could see it, also while your computer is off. Only for a phone or computer that is yours.'
+              : 'Sign in with “Stay signed in” first. Without it nothing is kept here.'
+          }
+          checked={copy}
+          disabled={!stays}
+          onChange={(on) => {
+            setKeepsCopy(on)
+            setCopy(on)
+          }}
+        />
+      </Group>
+    </>
   )
 }
 

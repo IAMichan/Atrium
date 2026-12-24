@@ -8,9 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A logo for each mailbox, instead of its letters: right-click a mailbox in Mail, Edit mailbox. AI agents can set it too, with `update_mailbox` or `atriumd mail set --logo`. Only you see it, on this computer.
 - Your old signature, with its formatting, links and pictures, in Microsoft, Gmail and IMAP mailboxes: Mail, Signatures and templates, **Use the one from my sent mail**. Atrium takes it from a mail that you sent before with Outlook or Gmail ([docs/mail.md](docs/mail.md)).
 - Atrium fills in the mail servers for your own domain at Cirrux, Fastmail and iCloud, and tells when a provider wants an app password. An AI agent can ask for such a mailbox with only the address. Not yet tested with a real account ([docs/mail.md](docs/mail.md#your-own-domain)).
 - AI agents and `atriumd mail add` can ask for Microsoft mailboxes, also shared ones such as info@: those open with the account that has access, without signing in again. Mail from a shared mailbox now goes out of that mailbox itself, so it is in its sent mail too. Sending is not yet tested with a real account ([docs/mail.md](docs/mail.md)).
+- Atrium in the browser can open with your chat list right away, while it still connects: turn on “Show the chat list right away” in Settings, Account and sync, in that browser. It then keeps an encrypted copy of your newest chats there. Off by default ([docs/web.md](docs/web.md#the-chat-list-right-away)).
 - Atrium in the browser shows which version it is, in Settings, About, and says when there is a new one. Update with one tap; you come back to the same page and what you were writing stays.
 - Atrium in the browser does what the app does: your mail, ask your messages, help with writing, translations, GIFs, voice messages as text, and PDF, Word and Excel in the viewer. Your computer does the work, so mail and keys stay there. Mail is off until you turn on “Mail in the browser too” in Settings, Cloud and browser, on that computer ([docs/web.md](docs/web.md)).
 - What’s new in Settings, About lists every version, not only the last ten. Open a version to see what changed, who made it and everyone who helped. The open source notices below it are easier to read.
@@ -178,7 +180,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
 - Mail from a mailbox without a name of its own went out with only the address. It now has the name that you used before in that mailbox.
+- Moving your accounts to Atrium in the cloud works for WhatsApp again. It was refused with "WhatsApp there is of an older version", also when both sides had the same version.
 - WhatsApp messages no longer stay at "Sent, not delivered yet" after they arrived on a phone that nobody was using. WhatsApp reports those differently, and Atrium did not count them as delivered, in direct chats and in groups. Messages from before the update are only put right once they are read.
 - Atrium connects again by itself after an unknown error of a network. It never did, so WhatsApp could stay on "status unknown" until you pressed Reconnect. The inbox now also says what is wrong, for example that WhatsApp was opened with the same sign-in in another place.
 - The places below your mailboxes in Mail, such as Snoozed and Templates, and the tabs above a filtered list show their whole name again.
