@@ -82,14 +82,15 @@ var agentCalls = []agentCall{
 	{"GET /v1/storage", agent.LevelRead, ""},
 	{"GET /v1/sync/status", agent.LevelRead, ""},
 
-	{"PATCH /v1/chats", agent.LevelAsk, ""},
-	{"PATCH /v1/chats/{id}", agent.LevelAsk, ""},
+	// The questions name a chat the way the person sees it, so an agent may not choose that name.
+	{"PATCH /v1/chats", agent.LevelAsk, "rename_chat"},
+	{"PATCH /v1/chats/{id}", agent.LevelAsk, "rename_chat"},
 	{"POST /v1/chats/{id}/unread", agent.LevelAsk, ""},
 	{"PUT /v1/chats/{id}/labels", agent.LevelAsk, ""},
 	{"PUT /v1/messages/{id}/bookmark", agent.LevelAsk, ""},
 	{"DELETE /v1/messages/{id}/bookmark", agent.LevelAsk, ""},
-	{"PATCH /v1/contacts/{id}", agent.LevelAsk, ""},
-	{"POST /v1/contacts/merge", agent.LevelAsk, ""},
+	{"PATCH /v1/contacts/{id}", agent.LevelAsk, "rename_contact"},
+	{"POST /v1/contacts/merge", agent.LevelAsk, "merge_contacts"},
 	{"POST /v1/contacts/{id}/unmerge", agent.LevelAsk, ""},
 	{"POST /v1/contacts/suggestions/{id}/dismiss", agent.LevelAsk, ""},
 	{"PUT /v1/labels/{id}", agent.LevelAsk, ""},
@@ -201,7 +202,7 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		fail(err)
 		return
 	}
-	if call.notice != alwaysAsk && (call.notice == "" || level != agent.LevelAsk || quietRead(call, body)) {
+	if call.notice != alwaysAsk && (call.notice == "" || level != agent.LevelAsk || quietRead(call, body) || keepsNames(call, body)) {
 		to.ServeHTTP(w, inner)
 		return
 	}
@@ -237,7 +238,8 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 // change; one that is forwarded, changed or deleted may not.
 func sameAct(shown, now agent.Act) bool {
 	answers := shown.Kind == "send" || shown.Kind == "schedule"
-	return shown.Kind == now.Kind && shown.Text == now.Text && shown.File == now.File && shown.Size == now.Size &&
+	return shown.Kind == now.Kind && shown.Chat == now.Chat && shown.ChatWas == now.ChatWas && shown.Name == now.Name &&
+		slices.Equal(shown.People, now.People) && shown.Text == now.Text && shown.File == now.File && shown.Size == now.Size &&
 		shown.At == now.At && shown.Network == now.Network && (answers || shown.Was == now.Was)
 }
 
@@ -323,6 +325,31 @@ func quietRead(call agentCall, body []byte) bool {
 	return call.notice == "read_receipt" && json.Unmarshal(body, &in) == nil && in.Receipt != nil && !*in.Receipt
 }
 
+// newTitle reads the name that a change of chats gives them; nil when it gives none. It looks at the
+// body as the route of the call does.
+func newTitle(call agentCall, body []byte) (title json.RawMessage, chats []string) {
+	if call.pattern != "PATCH /v1/chats" {
+		var one map[string]json.RawMessage
+		_ = json.Unmarshal(body, &one) // the route says what is wrong with it
+		return one["custom_title"], nil
+	}
+	var many struct {
+		IDs   []string                   `json:"ids"`
+		Patch map[string]json.RawMessage `json:"patch"`
+	}
+	_ = json.Unmarshal(body, &many)
+	return many.Patch["custom_title"], many.IDs
+}
+
+// keepsNames says whether a change of chats leaves their names alone, or only brings the real one back.
+func keepsNames(call agentCall, body []byte) bool {
+	if call.notice != "rename_chat" {
+		return false
+	}
+	title, _ := newTitle(call, body)
+	return title == nil || string(title) == "null" || string(title) == `""`
+}
+
 // askFirst puts an action to the person and waits a while for the answer. The agent gets the
 // request (202), finished or not.
 func (s *Server) askFirst(w http.ResponseWriter, r *http.Request, act agent.Act, run func(context.Context) (json.RawMessage, error)) {
@@ -405,6 +432,9 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		Seconds  int64    `json:"seconds"`
 		Note     string   `json:"note"`
 		ViewOnce bool     `json:"view_once"`
+
+		DisplayName string   `json:"display_name"`
+		ContactIDs  []string `json:"contact_ids"`
 	}
 	if len(body) > 0 && call.notice != "group_photo" {
 		if err := json.Unmarshal(body, &in); err != nil {
@@ -421,7 +451,7 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 	inChat := func(chatID string) (*model.Chat, error) {
 		chat, err := s.shownChat(ctx, chatID)
 		if err == nil {
-			act.Chat, act.Network = chat.Title, chat.Network
+			act.Chat, act.ChatWas, act.Network = chat.Title, chat.NetworkTitle, chat.Network
 		}
 		return chat, err
 	}
@@ -438,6 +468,14 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 			if to, err := s.shownMessage(ctx, ref); err == nil {
 				act.Was = messageText(to)
 			}
+		}
+	case path == "chats":
+		_, ids := newTitle(call, body)
+		if len(ids) != 1 {
+			return act, badRequest("Give one chat at a time a name")
+		}
+		if chat, err = inChat(ids[0]); err != nil {
+			return act, err
 		}
 	case strings.HasPrefix(path, "messages/"):
 		if msg, err = s.shownMessage(ctx, id); err != nil {
@@ -521,6 +559,7 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		act.Name, act.Text = in.Name, fmt.Sprintf("%f, %f", in.Lat, in.Lng)
 	case "forward":
 		act.Text, act.Was, act.From = act.Was, "", act.Chat
+		s.showForwarded(&act, msg)
 		if _, err = inChat(in.ChatID); err != nil {
 			return act, err
 		}
@@ -551,6 +590,25 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		}
 	case "rename_group":
 		act.Name = in.Name
+	case "rename_chat":
+		title, _ := newTitle(call, body)
+		if json.Unmarshal(title, &act.Name) != nil {
+			return act, badRequest("Invalid value for custom_title")
+		}
+	case "rename_contact":
+		contact, err := s.shownContact(ctx, id)
+		if err != nil {
+			return act, err
+		}
+		act.Chat, act.Name = contact.DisplayName, in.DisplayName
+	case "merge_contacts":
+		for _, id := range in.ContactIDs {
+			contact, err := s.shownContact(ctx, id)
+			if err != nil {
+				return act, err
+			}
+			act.People = append(act.People, contact.DisplayName)
+		}
 	case "add_member":
 		act.People = s.names(ctx, chat.AccountID, nil, in.PersonID)
 	case "remove_member":
@@ -564,6 +622,36 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		act.Seconds = in.Seconds
 	}
 	return act, nil
+}
+
+// showForwarded adds what a line of text does not say about the message: the photo, how large the
+// files are, the place and the numbers.
+func (s *Server) showForwarded(act *agent.Act, msg *model.Message) {
+	for i, a := range msg.Attachments {
+		act.Size += a.Size
+		if i == 0 {
+			act.File, act.Picture = cmp.Or(a.Name, a.Kind, "file"), s.preview(store.MediaMeta{ID: a.ID, Mime: a.Mime, Size: a.Size})
+		}
+	}
+	if n := len(msg.Attachments); n > 1 {
+		act.File += fmt.Sprintf(" +%d", n-1) // the text has all the names
+	}
+	lines := []string{}
+	if msg.Location != nil {
+		lines = append(lines, msg.Location.Name, mapLink(msg.Location))
+	}
+	for _, c := range msg.Contacts {
+		line := []string{c.Name}
+		for _, p := range c.Phones {
+			line = append(line, p.Number)
+		}
+		lines = append(lines, strings.Join(append(line, c.Emails...), " "))
+	}
+	for _, line := range lines {
+		if line != "" && !strings.Contains(act.Text, line) {
+			act.Text = strings.TrimPrefix(act.Text+"\n"+line, "\n")
+		}
+	}
 }
 
 // preview is a small version of a photo that is stored here, for the question about it.

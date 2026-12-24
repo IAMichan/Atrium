@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { calendarFile } from '../../shared/ics'
 import { documentPage, kindOf } from '../../shared/office/page'
 import { parseCsv } from '../../shared/office/sheet'
+import { parseXml } from '../../shared/office/xml'
 import { readZip } from '../util/zip'
 
 /** A small zip, made here so no sample files are needed. */
@@ -33,6 +34,34 @@ function zip(files: Record<string, string>): Buffer {
   return Buffer.concat([...parts, ...index, end])
 }
 const body = (page: string): string => /<body>(.*)<\/body>/s.exec(page)![1]!
+
+describe('A file that is made to cost work', () => {
+  const sheet = (files: Record<string, string>): string =>
+    body(documentPage('sheet', zip(files), 'a', 'nl', readZip))
+  it('does not hang on a long name without a value', () => {
+    const start = Date.now()
+    parseXml(`<a ${'b'.repeat(500_000)}>`)
+    expect(Date.now() - start).toBeLessThan(2000)
+  })
+  it('shows one part once, however many sheets point to it', () => {
+    const names = Array.from({ length: 30 }, (_, i) => `<sheet name="s${i}" r:id="r1"/>`).join('')
+    const html = sheet({
+      'xl/workbook.xml': `<workbook><sheets>${names}</sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>',
+      'xl/worksheets/a.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="str"><v>once</v></c></row></sheetData></worksheet>',
+    })
+    expect(html.split('once')).toHaveLength(2)
+  })
+  it('unpacks no more than so much, also when a part is read again', () => {
+    const part = 'a'.repeat(20 * 1024 * 1024)
+    const open = readZip(zip({ part }))
+    expect(() => {
+      for (let i = 0; i < 9; i += 1) open('part')
+    }).toThrow()
+  })
+})
 
 describe('Word', () => {
   const word = (xml: string, more: Record<string, string> = {}): string =>

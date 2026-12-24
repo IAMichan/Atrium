@@ -90,6 +90,9 @@ export class SnapchatPage {
     wc.on('will-navigate', (event, url) => {
       if (!url.startsWith('https://')) event.preventDefault()
     })
+    wc.on('will-redirect', (event) => {
+      if (event.isMainFrame && !event.url.startsWith('https://')) event.preventDefault()
+    })
     wc.on('will-attach-webview', (event) => event.preventDefault())
     wc.on('did-navigate', (_event, url) => this.arrived(url))
     wc.on('dom-ready', () => void this.connect())

@@ -630,6 +630,8 @@ export interface AgentAct {
   kind: string
   network?: NetworkID
   chat?: string
+  /** Its name on the network, when the person sees another one. */
+  chat_was?: string
   /** The chat a forwarded message comes from. */
   from?: string
   text?: string

@@ -87,6 +87,7 @@ function ActDetails({ act }: { act: AgentAct }) {
         : null
   return (
     <>
+      {act.chat_was && <Part label="Name on the network" text={act.chat_was} />}
       {act.from && <Part label="From" text={act.from} />}
       {act.was && <Part label={wasLabel ?? 'Message'} text={act.was} quiet />}
       {act.as_agent && <Part label="Shown as" text="🤖 Agent" />}
