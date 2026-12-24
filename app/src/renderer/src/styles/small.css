@@ -171,14 +171,6 @@
     color: var(--muted);
   }
 
-  .inbox-pick-warn {
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--warn);
-  }
-
   .inbox-pick-icon {
     position: relative;
     display: flex;
@@ -541,7 +533,9 @@
   }
 
   /* ---- Pages ---- */
-  .page {
+  /* They scroll inside themselves, so the bar below them stays on the screen. */
+  .page,
+  .mail {
     min-height: 0;
   }
 
@@ -955,6 +949,8 @@
 
   /* No keyboard, so no keys. */
   .menu-item .keys,
+  .mail-search > .kbd,
+  .settings-search .kbd,
   .palette-key,
   .palette-foot {
     display: none;

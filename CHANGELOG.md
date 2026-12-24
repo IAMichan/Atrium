@@ -236,6 +236,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Settings sync between your devices again after you turned on Mail or Channels among your chats. Those two were refused, and held up all other settings.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
+- On a phone the bar along the bottom stays on the screen in Mail and on Today. A long page pushed it off, so there was no way back.
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.
 - A message could fail with “Unexpected end of JSON input” when your chats come from Atrium in the cloud or another computer. A request that came right after another one on the same connection was stopped without an answer. If a request is ever stopped again, Atrium says so.
