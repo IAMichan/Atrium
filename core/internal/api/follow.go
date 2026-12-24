@@ -56,8 +56,11 @@ func (s *Server) followed(mux *http.ServeMux) http.Handler {
 }
 
 func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
-	switch err := s.Source.Forward(&checked{ResponseWriter: w, media: strings.HasPrefix(r.URL.Path, "/v1/media/")}, r); {
-	case err == nil, errors.Is(err, context.Canceled):
+	err := s.Source.Forward(&checked{ResponseWriter: w, media: strings.HasPrefix(r.URL.Path, "/v1/media/")}, r)
+	switch {
+	case err == nil:
+	case errors.Is(err, context.Canceled):
+		cancelled(w)
 	default:
 		writeError(w, http.StatusServiceUnavailable, "offline", webaccess.ErrOffline.Error())
 	}
