@@ -134,6 +134,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   const atComputer = watchComputer(powerMonitor)
   handle(IPC.atComputer, (event) => atComputer(isInFront(senderWindow(event))))
+  handle(IPC.inFront, (event) => isInFront(senderWindow(event)))
   listen(IPC.setTheme, (_event, mode: unknown) => {
     if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode
   })

@@ -141,6 +141,9 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
       document.querySelector<HTMLInputElement>('[data-find-input]')?.select()
     } else s.setSide({ type: 'find' })
   },
+  goDate: (s) => {
+    if (s.activeKey && !mailOfRow(s.activeKey)) s.openDialog({ type: 'go-date' })
+  },
   next: (s) => s.moveCursor(1),
   previous: (s) => s.moveCursor(-1),
   nextUnread: (s) => goOnWriting(() => s.openNextUnread()),
@@ -390,6 +393,16 @@ export function conversationCommands(
       shortcut: shortcutOf(s, 'find'),
       keywords: 'find messages',
       run: () => s.setSide({ type: 'find' }),
+    },
+    {
+      id: 'go-date',
+      label: 'Go to a date…',
+      shortcut: shortcutOf(s, 'goDate'),
+      keywords: 'jump day calendar back history when first message start',
+      run: () => {
+        if (s.activeKey !== key) s.openConversation(key)
+        s.openDialog({ type: 'go-date' })
+      },
     },
     {
       id: 'files',
@@ -747,6 +760,34 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'zoom reset',
       shortcut: hk('zoomReset'),
       run: () => hotkeyActions.zoomReset(s),
+    },
+    {
+      id: 'privacy-screen',
+      label: s.prefs.privacyScreen
+        ? 'Stop hiding Atrium when it is not in front'
+        : 'Hide Atrium when it is not in front',
+      keywords: 'privacy blur screen share sharing presentation meeting',
+      run: () => {
+        s.setPref('privacyScreen', !s.prefs.privacyScreen)
+        s.showToast(
+          s.prefs.privacyScreen
+            ? 'Atrium stays readable in the background'
+            : 'Atrium is blurred while another window is in front',
+        )
+      },
+    },
+    {
+      id: 'quiet-hours',
+      label: s.prefs.quietHours ? 'Turn quiet hours off' : 'Turn quiet hours on',
+      keywords: 'do not disturb night sleep schedule',
+      run: () => {
+        s.setPref('quietHours', !s.prefs.quietHours)
+        s.showToast(
+          s.prefs.quietHours
+            ? 'Quiet hours are off'
+            : `Quiet every day from ${s.prefs.quietFrom} to ${s.prefs.quietTo}`,
+        )
+      },
     },
     {
       id: 'quiet-1h',

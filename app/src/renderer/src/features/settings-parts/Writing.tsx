@@ -16,6 +16,7 @@ export function WritingSettings() {
   const formatBar = useStore((s) => s.prefs.formatBar)
   const spellcheck = useStore((s) => s.prefs.spellcheck)
   const smileys = useStore((s) => s.prefs.smileys)
+  const cleanLinks = useStore((s) => s.prefs.cleanLinks)
   const { setPref } = useStore.getState()
   const secrets = hasBridge('hasSecret') && hasBridge('setSecret')
   return (
@@ -59,6 +60,13 @@ export function WritingSettings() {
           hint="Type :) and a space for 🙂."
           checked={smileys}
           onChange={(v) => setPref('smileys', v)}
+        />
+        <Switch
+          id="clean-links"
+          title="Clean links"
+          hint="A link you paste loses the parts that only tell a site who clicked it, such as utm_source and fbclid. The link still works."
+          checked={cleanLinks}
+          onChange={(v) => setPref('cleanLinks', v)}
         />
       </Group>
       <Group>

@@ -77,8 +77,28 @@ export function formatDayLabel(ts: number, now: number): string {
   if (days <= 0) return 'Today'
   if (days === 1) return 'Yesterday'
   if (days < 7) return weekdayLong.format(ts)
+  return formatDate(ts, now)
+}
+
+/** "12 March", with the year when it is not this one. */
+export function formatDate(ts: number, now: number): string {
   const sameYear = new Date(ts).getFullYear() === new Date(now).getFullYear()
   return (sameYear ? dayMonthLong : dayMonthYearLong).format(ts)
+}
+
+/** Days to look back at, from the start of each: yesterday, a week, a month and a year ago. */
+export function pastDays(now: number): { id: string; label: string; at: number }[] {
+  const back = (change: (d: Date) => void): number => {
+    const d = new Date(startOfDay(now))
+    change(d)
+    return d.getTime()
+  }
+  return [
+    { id: 'yesterday', label: 'Yesterday', at: back((d) => d.setDate(d.getDate() - 1)) },
+    { id: 'week', label: 'A week ago', at: back((d) => d.setDate(d.getDate() - 7)) },
+    { id: 'month', label: 'A month ago', at: back((d) => d.setMonth(d.getMonth() - 1)) },
+    { id: 'year', label: 'A year ago', at: back((d) => d.setFullYear(d.getFullYear() - 1)) },
+  ]
 }
 
 /** "2 s", "5 min", "3 h" or "2 days": how much later something happened. */

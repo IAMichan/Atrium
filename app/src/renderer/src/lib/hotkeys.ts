@@ -14,6 +14,7 @@ export interface HotkeyDef {
 export const HOTKEYS = [
   { id: 'palette', label: 'Search or run a command', keys: 'mod+k', group: 'Move around' },
   { id: 'find', label: 'Search in this chat', keys: 'mod+f', group: 'Move around' },
+  { id: 'goDate', label: 'Go to a date in this chat', keys: 'mod+g', group: 'Move around' },
   { id: 'next', label: 'Next chat', keys: 'j', group: 'Move around' },
   { id: 'previous', label: 'Previous chat', keys: 'k', group: 'Move around' },
   { id: 'nextUnread', label: 'Next unread chat', keys: 'mod+shift+u', group: 'Move around' },

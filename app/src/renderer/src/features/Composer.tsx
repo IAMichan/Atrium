@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -57,6 +58,7 @@ import { Floating } from './thread-parts/Floating'
 import { firstName } from './thread-parts/format'
 import { useMembers } from './thread-parts/hooks'
 import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
+import { cleanLinks } from '@/lib/cleanLinks'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
@@ -661,6 +663,29 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     }
   }
 
+  /** A pasted link goes in without what follows people; the toast puts it back as it was. */
+  const pasteClean = (event: ReactClipboardEvent<HTMLTextAreaElement>): void => {
+    if (!useStore.getState().prefs.cleanLinks) return
+    const pasted = event.clipboardData.getData('text/plain')
+    const clean = cleanLinks(pasted)
+    if (clean === pasted) return
+    event.preventDefault()
+    const el = event.currentTarget
+    insertText(el, clean)
+    const end = el.selectionStart
+    useStore.getState().showToast('Tracking taken out of the link', {
+      action: {
+        label: 'Keep it',
+        run: () => {
+          // Only when it still stands where it was pasted.
+          const from = end - clean.length
+          if (input.current === el && el.value.slice(from, end) === clean)
+            insertText(el, pasted, from, end)
+        },
+      },
+    })
+  }
+
   const insert = (emoji: string): void => {
     const el = input.current
     if (el) insertText(el, emoji)
@@ -976,7 +1001,10 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   setMarked(false)
                 }}
                 onPaste={(e) => {
-                  if (e.clipboardData.files.length === 0) return
+                  if (e.clipboardData.files.length === 0) {
+                    pasteClean(e)
+                    return
+                  }
                   e.preventDefault()
                   addFiles(e.clipboardData.files)
                 }}

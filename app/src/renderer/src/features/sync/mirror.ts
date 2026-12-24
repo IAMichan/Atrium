@@ -30,6 +30,7 @@ export const DEVICE_PREFS: ReadonlySet<string> = new Set([
   'panelSide',
   'hotkeys',
   'quietUntil',
+  'privacyScreen',
 ])
 
 /** Handled by their own keys, not as plain preferences. */

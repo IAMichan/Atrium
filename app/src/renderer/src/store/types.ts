@@ -101,6 +101,8 @@ export type Lightbox = MediaLightbox | { photo: { name: string; url: string } }
 /** The one dialog that can be open on top of the app. */
 export type DialogState =
   | { type: 'snooze'; key: string }
+  /** Go to a day in the chat that is open. */
+  | { type: 'go-date' }
   | { type: 'merge'; key: string }
   | { type: 'new-chat' }
   | { type: 'broadcast' }
@@ -322,6 +324,8 @@ export interface Actions {
   openChat(chatId: string, jumping?: boolean): void
   /** Opens the conversation of a search hit and pages back until the message is loaded. */
   openMessage(message: Pick<Message, 'id' | 'chat_id'>): Promise<void>
+  /** Shows the first message of a day in the open chat, or the first one after it. */
+  openDate(day: number): Promise<void>
   openReminder(reminder: Reminder): Promise<void>
   clearHighlight(): void
   /** Adds chats the store does not know yet, such as archived search results. */

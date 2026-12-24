@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Go to a date in a chat: click the label of a day, press Ctrl or Cmd+G, or choose **Go to a date…** in the command bar. Pick yesterday, a week, a month or a year ago, the first message, or any day. While you scroll through older messages, the day you are looking at stays above them.
+- Quiet hours: no sounds or notifications between two times, every day, such as 22:00 to 07:00. In Settings, Notifications, Do not disturb. Messages still arrive.
+- Clean links: a link you paste in the message field loses the parts that only tell a site who clicked it, such as `utm_source` and `fbclid`. **Keep it** in the note that follows puts the link back as it was. Turn it off in Settings, Writing and labels.
+- Hide Atrium when it is not in front: your chats and mail are blurred while you work in another window, so nobody reads along and a shared screen shows nothing. Off until you turn it on in Settings, Privacy ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).

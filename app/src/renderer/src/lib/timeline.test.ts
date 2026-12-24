@@ -4,6 +4,7 @@ import { message } from '@/testing/fixtures'
 import {
   movedOn,
   buildTimeline,
+  dayOnTop,
   findFirstUnreadId,
   type TimelineItem,
   type TimelineOptions,
@@ -383,5 +384,33 @@ describe('buildTimeline: typed and sent nothing', () => {
     const list = [typed(1, at(15, 10))]
     lines(list)
     expect(list).toHaveLength(1)
+  })
+})
+
+describe('dayOnTop', () => {
+  const items = buildTimeline(
+    [
+      message('1', { timestamp: at(13, 10) }),
+      message('2', { timestamp: at(13, 11) }),
+      message('3', { timestamp: at(15, 9) }),
+    ],
+    options({ firstUnreadId: '3', unreadCount: 1 }),
+  )
+
+  it('names the day of the message at the top', () => {
+    expect(shape(items)).toEqual(['day', 'm:1', 'm:2', 'day', 'unread', 'm:3'])
+    expect(dayOnTop(items, 1, NOW)).toBe('Saturday')
+    expect(dayOnTop(items, 2, NOW)).toBe('Saturday')
+    expect(dayOnTop(items, 5, NOW)).toBe('Today')
+  })
+
+  it('takes the day of what follows a row without a moment', () => {
+    expect(dayOnTop(items, 4, NOW)).toBe('Today')
+  })
+
+  it('says nothing when the label of the day is at the top itself, or nothing is', () => {
+    expect(dayOnTop(items, 0, NOW)).toBeNull()
+    expect(dayOnTop(items, 3, NOW)).toBeNull()
+    expect(dayOnTop(items, 9, NOW)).toBeNull()
   })
 })
