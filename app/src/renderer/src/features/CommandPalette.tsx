@@ -11,7 +11,6 @@ import { useActiveConversation, useAllConversations } from '@/hooks/useConversat
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
-import { isTouch } from '@/lib/screen'
 import { isStatusChat } from '@/lib/status'
 import { formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
@@ -22,10 +21,10 @@ import { openPersonChat, useAiReady } from './chatActions'
 import {
   appCommands,
   conversationCommands,
-  focusComposer,
   mailCommands,
   matches,
   type Command,
+  writeNext,
 } from './commands'
 import { searchWords, Snippet } from './Snippet'
 
@@ -77,14 +76,6 @@ const HAS_ALIASES: Record<string, string> = {
   link: 'link',
   links: 'link',
   url: 'link',
-}
-
-/**
- * Whoever jumps to a chat from here wants to write in it. This waits until the bar is gone and has
- * given the focus back. With a finger the on-screen keyboard would cover the chat.
- */
-function writeNext(): void {
-  if (!isTouch()) setTimeout(focusComposer, 0)
 }
 
 const EMPTY: SearchResult = { chats: [], contacts: [], messages: [] }
