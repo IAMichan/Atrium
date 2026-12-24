@@ -1,12 +1,19 @@
 // Writes what changed in a version, from the titles of the merged pull requests.
 //   node scripts/changelog.mjs markdown <version> [commit]   for the release on GitHub
 //   node scripts/changelog.mjs json <version> [commit]       for "What's new" in the app
+//   node scripts/changelog.mjs json next [commit]            the same for Atrium in the browser,
+//                                                            which is live before its release
 // Needs the whole history with its tags. Titles follow Conventional Commits; only what people
 // notice is listed: feat, fix and perf. Both also say who made each change and
 // thank everyone who helped, also with work behind the scenes.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { compareVersions } from "./next-version.mjs";
+import {
+  compareVersions,
+  isClosed,
+  nextBeta,
+  versionBefore,
+} from "./next-version.mjs";
 
 const REPO = "https://github.com/IAMichan/Atrium";
 const KINDS = { feat: "new", fix: "fixed", perf: "faster" };
@@ -111,9 +118,46 @@ export function markdown({ items, version, previous, people = [] }) {
   return `## What's new\n\n${parts.join("\n\n")}\n\n${thanks(people)}[Every change](${all})\n`;
 }
 
+const git = (...args) =>
+  execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
+
+/**
+ * The version a commit is in, or will be in: the Beta workflow (make-beta.yml) picks it the same
+ * way. "titlesSince" gives the titles of the commits after a tag, or all of them without one.
+ */
+export function comingVersion(tags, times, now, titlesSince) {
+  const last = tags
+    .filter((t) => /^v\d+\.\d+\.\d+-beta\.\d+$/.test(t))
+    .map((t) => t.slice(1))
+    .sort(compareVersions)
+    .at(-1);
+  // Without a change that people notice, it is still the version that is out.
+  if (last && !titlesSince("v" + last).some(entryOf)) return last;
+  const closed = isClosed(tags, times, now);
+  const titles = titlesSince(versionBefore(tags, closed));
+  const minor = titles.some((t) => /^feat|^[a-z]+(\([^)]*\))?!:/.test(t));
+  return nextBeta(minor ? "minor" : "patch", tags, true, closed);
+}
+
+function comingVersionOf(commit) {
+  const lines = git(
+    "for-each-ref",
+    "--merged=" + commit,
+    "--format=%(refname:short) %(creatordate:unix)",
+    "refs/tags",
+  ).split("\n");
+  const times = new Map(
+    lines
+      .filter(Boolean)
+      .map((line) => line.split(" "))
+      .map(([tag, time]) => [tag, Number(time)]),
+  );
+  return comingVersion([...times.keys()], times, Date.now() / 1000, (tag) =>
+    git("log", "--format=%s", tag ? tag + ".." + commit : commit).split("\n"),
+  );
+}
+
 function history(version, commit) {
-  const git = (...args) =>
-    execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
   const versions = git("tag", "--merged", commit, "--list", "v*")
     .split("\n")
     .filter((t) => /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(t))
@@ -161,11 +205,14 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const [form, version, commit = "HEAD"] = process.argv.slice(2);
-  if (!["markdown", "json"].includes(form) || !version) {
-    console.error("usage: changelog.mjs <markdown|json> <version> [commit]");
+  const [form, wanted, commit = "HEAD"] = process.argv.slice(2);
+  if (!["markdown", "json"].includes(form) || !wanted) {
+    console.error(
+      "usage: changelog.mjs <markdown|json> <version|next> [commit]",
+    );
     process.exit(2);
   }
+  const version = wanted === "next" ? comingVersionOf(commit) : wanted;
   const { versions, read } = history(version, commit);
   if (form === "markdown")
     process.stdout.write(markdown(read(version, commit)));

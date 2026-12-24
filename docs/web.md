@@ -165,7 +165,8 @@ that the app beside it shows ([ai-agents.md](ai-agents.md#with-atrium-in-the-clo
 
 It is the same interface as the desktop app, and both adapt to the width they get. On a phone, or
 in a narrow window, you see one thing at a time: the list, one chat, or a page. The pages are
-in a bar along the bottom. Tap **Inbox** above the chats to pick a network or label. The Back button or
+in a bar along the bottom. Tap **Inbox** above the chats to pick a network or label, and the button beside
+the name of a merged chat to see one of its accounts. Search and video calls are in the **…** menu. The Back button or
 gesture of the phone goes back a step inside Atrium. Enter starts a new line; the button sends.
 
 - Hold a chat or message for its menu. It comes up from the bottom; pull it down to close it.
@@ -192,8 +193,8 @@ has to be on at home, and networks can be connected from the browser.
 The browser keeps the page itself, so that Atrium opens without waiting for the network. While it is
 open it fetches the newest version from the sync server, and the next visit starts with that. A page
 that stays open, such as on a home screen, looks for one every half hour and when you come back to it.
-It then shows **Update now**. Settings, About says which version you have and has **Check for
-updates**. The app on your computer updates by itself, apart from this page.
+It then shows **Update now**. Settings, About says which version you have, has **Check for
+updates**, and shows what is new in every version and who made it, as in the app. The app on your computer updates by itself, apart from this page.
 
 ## How it works
 
@@ -278,9 +279,14 @@ image with both in it, from the root of the repository:
 docker build -t atrium-sync .
 ```
 
+The build reads the history of Atrium on GitHub for **What’s new** in Settings, About. When you
+build an older version, add `--build-arg ATRIUM_COMMIT=v0.3.0-beta.124` with its tag or commit.
+Without a connection to GitHub the page only links to the list there.
+
 Without Docker:
 
 ```sh
+node scripts/changelog.mjs json next > changes.json && mv changes.json app/src/renderer/src/changelog.json
 cd app && npm ci && npm run build:web     # makes app/out-web
 cd ../core && go build -o atrium-sync ./cmd/atrium-sync
 ATRIUM_SYNC_WEB=../app/out-web ./atrium-sync

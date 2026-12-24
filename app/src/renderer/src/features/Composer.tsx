@@ -1167,6 +1167,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 className="send"
                 aria-label={editing ? 'Save' : 'Send'}
                 disabled={!canSend}
+                // The field keeps the focus, so the on-screen keyboard stays for the next message.
+                onMouseDown={(e) => e.preventDefault()}
               >
                 {editing ? <Check size={18} /> : <SendHorizontal size={18} />}
               </button>

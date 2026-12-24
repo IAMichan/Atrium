@@ -1,5 +1,5 @@
 /** Checks on what a release offers, before any of it is downloaded or run. No electron imports. */
-import { createHash } from 'node:crypto'
+import { createHash, createPublicKey, verify } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { DEV_FLAG } from './devFlags'
 
@@ -73,6 +73,32 @@ export function refuseMetadata(info: Metadata, version: string): string | null {
     }
   }
   return null
+}
+
+/** The key that a test update server signs with. Counts only together with that server. */
+export const testKeys = (env: Record<string, string | undefined>): string[] =>
+  env.ATRIUM_UPDATE_KEY ? [env.ATRIUM_UPDATE_KEY] : []
+
+/**
+ * Whether the owner of one of these keys signed this list for this version (scripts/sign-release.mjs).
+ * The files and their checksums come from the same release, so without this they prove nothing about
+ * who made them.
+ */
+export function isSigned(
+  sums: string,
+  version: string,
+  signature: string,
+  keys: readonly string[],
+): boolean {
+  const text = Buffer.from(`atrium-release v${version}\n${sums}`)
+  return keys.some((key) => {
+    try {
+      const open = createPublicKey({ key: Buffer.from(key, 'base64'), type: 'spki', format: 'der' })
+      return verify(null, text, open, Buffer.from(signature.trim(), 'base64'))
+    } catch {
+      return false
+    }
+  })
 }
 
 /** The SHA-256 of one file in a SHA256SUMS list. */

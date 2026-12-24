@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A stolen session of a browser can no longer take over your account: the sync server refuses to change the password or recovery key, approve or sign out devices or delete the account from a browser. A browser is signed out after 30 days without use and after 180 days in any case, and a new password ends open connections at once ([docs/web.md](docs/web.md#what-you-trust)).
 - AI agents that have to ask first now also ask before they give a chat or contact another name or merge contacts, and a question shows the name on the network when yours is different. The question to forward a message shows its photo, files, place and phone numbers.
+- Updates are signed: the app only installs what was signed with our key for that version, so somebody who can change a release on GitHub cannot give you another program ([docs/releases.md](docs/releases.md)).
 - Word and Excel files open in a process of their own, so a file that is made to hang or to use up memory no longer takes Atrium down.
 - Styles in a mail can no longer load pictures in a way that the check for addresses in your own network misses.
 - Turning off the proxy asks for your click in a window of the computer, as setting one did already.
@@ -27,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Atrium in the browser shows what is new in every version and who made it, in Settings, About, as the app does. The card about a new version looks better, in the app and in the browser.
 - Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. Your chats only show after a code of 4 or 6 digits, a passcode of your own, or Face ID, a fingerprint or Windows Hello in the browser and Touch ID in the app on a Mac. Not yet tested on a real iPhone or Mac. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Keep Atrium out of screenshots, recordings and the screen you share in a meeting, on Windows and macOS: Settings, Privacy. You still see it yourself.
 - Make the list of chats wider or narrower by dragging its edge. Double-click the edge for the normal width.
@@ -195,6 +197,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - GIFs show much sooner. Each one appears as soon as it is there, where Atrium waited for all 24 before, and the previews are several times smaller. A search you just did shows at once.
+- The top of a chat is calmer and leaves room for the name, also on a phone. In a merged chat, the button beside the name lets you choose all messages or those of one account, with the same menu as above the inbox on a phone. A phone shows one button and the **…** menu, with search, video calls, details and agent messages on top of it. A small eye next to the network shows that you read privately; turn that off in the menu.
 - Search in the list of keyboard shortcuts, by what a shortcut does or by its keys.
 - The lists where you pick a person or a chat show more names at once, and a screen reader says which one you are on.
 - On a phone, small buttons such as **See all**, a switch, the star of a mail and the code of a sign-in react to a wider touch.
@@ -270,6 +273,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On Windows, Atrium no longer flashes white when you bring it back after closing its window: it shows once your chats are drawn.
+- On a phone or tablet the keyboard stays open after you send a message, so you can go on writing.
+- On a phone or tablet the buttons on a message no longer appear when you tap it: hold a finger on the message to react, reply and more, also on a link. Holding no longer selects the whole page on an iPhone.
+- On a phone in the browser, swiping back or the Back button goes one page back instead of straight to your chats: from a mail to its list, and from a chat to the page or chat you came from.
+- Where a conversation with one person goes on in another account, the line between the messages also says where it came from: “WhatsApp → Instagram”.
 - On a phone, mail that you snoozed or wait for shows who it is from again, signatures are as wide as the screen, and the search and the list of mailboxes on the Files page fit.
 - The tabs above your chats keep their whole names in a narrow list, in every language: they slide sideways instead of ending as “A…”.
 - In German, the field for a time suggests German words, which it already understood.

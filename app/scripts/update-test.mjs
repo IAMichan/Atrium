@@ -20,6 +20,7 @@ import { statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
+import { makeKey, signSums } from '../../scripts/sign-release.mjs'
 import { attach, launch } from './drive.mjs'
 
 const [exeArg, filesArg, next] = process.argv.slice(2)
@@ -50,7 +51,7 @@ const watchdog = setTimeout(() => {
   process.exit(1)
 }, 240_000)
 
-// A release as GitHub describes it; macOS also needs SHA256SUMS.
+// A release as GitHub describes it, signed with a key that is only for this test.
 const names = readdirSync(files).filter((name) => statSync(join(files, name)).isFile())
 const sums = names
   .map((name) => {
@@ -58,9 +59,12 @@ const sums = names
     return `${sum.digest('hex')}  ${name}`
   })
   .join('\n')
+const key = makeKey()
+const signature = signSums(sums, next, key.secret, [key.open])
 const assets = [
   ...names.map((name) => ({ name, size: statSync(join(files, name)).size })),
   { name: 'SHA256SUMS', size: sums.length },
+  { name: 'SHA256SUMS.sig', size: signature.length },
 ]
 const release = { tag_name: `v${next}`, draft: false, assets }
 const requests = []
@@ -85,6 +89,7 @@ const server = createServer((request, response) => {
   const match = /^\/download\/v([^/]+)\/([\w.-]+)$/.exec(pathname)
   const folder = match?.[1] === next ? files : old
   if (match?.[1] === next && match[2] === 'SHA256SUMS') return response.end(sums)
+  if (match?.[1] === next && match[2] === 'SHA256SUMS.sig') return response.end(signature)
   const file = match && folder ? join(folder, match[2]) : null
   if (!file || !existsSync(file)) {
     response.statusCode = 404
@@ -103,7 +108,10 @@ const server = createServer((request, response) => {
   createReadStream(file).pipe(response)
 })
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
-const env = { ATRIUM_UPDATE_FEED: `http://127.0.0.1:${server.address().port}` }
+const env = {
+  ATRIUM_UPDATE_FEED: `http://127.0.0.1:${server.address().port}`,
+  ATRIUM_UPDATE_KEY: key.open,
+}
 
 /** Processes of the installed app, without Chromium's helpers. */
 function running() {

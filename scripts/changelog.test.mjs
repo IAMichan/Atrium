@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   coAuthorsOf,
+  comingVersion,
   entryOf,
   everyone,
   markdown,
@@ -113,4 +114,17 @@ test("every change names its maker and everyone is thanked once", () => {
       "Thank",
     ),
   );
+});
+test("a page that is live before its release gets the version that is coming", () => {
+  const times = new Map([
+    ["v0.2.0-beta.109", 0],
+    ["v0.3.0-beta.101", 1000],
+    ["v0.3.0-beta.102", 2000],
+  ]);
+  const coming = (now, ...titles) =>
+    comingVersion([...times.keys()], times, now, () => titles);
+  assert.equal(coming(3000, "docs: more", ""), "0.3.0-beta.102");
+  assert.equal(coming(3000, "feat: more (#1)"), "0.3.0-beta.103");
+  assert.equal(coming(1000 + 24 * 3600, "feat: more"), "0.4.0-beta.101");
+  assert.equal(coming(1000 + 24 * 3600, "fix: less"), "0.3.1-beta.101");
 });

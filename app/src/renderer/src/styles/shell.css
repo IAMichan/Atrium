@@ -1082,15 +1082,62 @@
   align-items: center;
   gap: 12px;
   height: 56px;
-  padding: 0 14px 0 20px;
+  padding: 0 14px 0 16px;
   border-bottom: 1px solid var(--border);
 }
 
-/* Too narrow for every button: this one is in the menu as well. */
-@container chat-head (max-width: 480px) {
+/* Too narrow for every button: these are in the menu as well. */
+@container chat-head (max-width: 520px) {
   .chat-actions .tip:has(> .spare) {
     display: none;
   }
+}
+
+@container chat-head (min-width: 520.02px) {
+  .chat-quick.narrow-only {
+    display: none;
+  }
+}
+
+.chat-quick {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 2px 2px 8px;
+}
+
+.chat-quick:empty {
+  display: none;
+}
+
+.chat-quick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 6px;
+  border-radius: var(--r-lg);
+  background: var(--field);
+  color: var(--soft);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.chat-quick button > span {
+  max-width: 100%;
+}
+
+.chat-quick button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.chat-quick button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--link);
 }
 
 .chat-who {
@@ -1114,9 +1161,20 @@
   font-weight: 600;
 }
 
-.chat-title span {
+.chat-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+/* You read this chat without telling others. Turn it off in the menu. */
+.chat-private {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--link);
 }
 
 .chat-actions {
@@ -1126,24 +1184,81 @@
   gap: 2px;
 }
 
-.lanes {
+.inbox-pick-icon {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.inbox-pick-icon.hidden-inbox > :first-child {
+  opacity: 0.4;
+}
+
+.inbox-pick-icon .rail-account {
+  right: -6px;
+  bottom: -6px;
+  border-color: var(--ring, var(--bg));
+}
+
+/* Which messages of a merged chat show. */
+.lane-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-md);
+  color: var(--soft);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.lane-pick:is(:hover, [aria-expanded='true']) {
+  --ring: var(--field);
+  background: var(--field);
+  color: var(--text);
+}
+
+.lane-pick.on {
+  --ring: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--link);
+}
+
+.lane-pick > svg {
   flex-shrink: 0;
 }
 
-.lanes .lane {
-  --ring: var(--field);
-  display: flex;
-  align-items: center;
-  padding: 3px 10px 3px 7px;
+.lane-pick > svg:last-child {
+  opacity: 0.7;
 }
 
-.lanes .lane[aria-pressed='true'] {
-  --ring: var(--bg);
+.lane-name {
+  max-width: 180px;
 }
 
-.icon-btn.incognito.on {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--link);
+/* The icon is enough here: the line below the name says which account it is. */
+@container chat-head (max-width: 680px) {
+  .lane-name {
+    display: none;
+  }
+
+  .lane-pick {
+    gap: 5px;
+    padding: 0 6px 0 8px;
+  }
+}
+
+.menu-item.lane {
+  gap: 12px;
+  min-height: 36px;
 }
 
 .tip {
@@ -1253,25 +1368,69 @@
   bottom: 12px;
   left: 72px;
   z-index: 45;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  width: 340px;
   max-width: calc(100vw - 84px);
-  padding: 12px 14px;
-  border-radius: var(--r-md);
+  padding: 16px;
+  border-radius: var(--r-lg);
   background: var(--bg);
   box-shadow: var(--shadow-pop);
   font-size: var(--fs-base);
+  animation: rise var(--dur) var(--ease);
+  container-type: inline-size;
 }
 
-.update-notice > a {
+.update-notice-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.update-notice-head > img {
+  flex: none;
+}
+
+.update-notice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.update-notice-text > b {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.update-notice-text > span {
+  color: var(--soft);
+  font-size: var(--fs-sm);
+}
+
+.update-notice-text > a {
   align-self: flex-start;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
 }
 
 .update-notice-actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: 14px;
+}
+
+.update-notice-actions .btn {
+  flex: 1 1 auto;
+}
+
+/* Next to the page of a mailbox there is little room. */
+@container (max-width: 240px) {
+  .update-notice-head > img {
+    display: none;
+  }
 }
 
 /* A chat you have read steps back, so one that waits for you stands out. */

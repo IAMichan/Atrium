@@ -2,7 +2,8 @@ import { Check, ChevronDown, Inbox as InboxIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
-import { useRail } from '@/hooks/useRail'
+import { initialOf, useRail } from '@/hooks/useRail'
+import { accountMark } from '@/lib/accounts'
 import { useStore } from '@/store'
 import { LabelIcon } from './labelIcon'
 import { AccountBadge } from './Rail'
@@ -14,6 +15,33 @@ interface Props {
   onAll: () => void
 }
 
+/** The logo of a network, with your photo on it when you have more accounts there. */
+export function AccountIcon({
+  accountId,
+  hidden = false,
+}: {
+  accountId: string
+  hidden?: boolean
+}) {
+  const accounts = useStore((s) => s.accounts)
+  const photos = useStore((s) => s.prefs.accountPhotos)
+  const account = accounts[accountId]
+  if (!account) return null
+  const mark = accountMark(accounts, accountId)
+  return (
+    <span className={`inbox-pick-icon ${hidden ? 'hidden-inbox' : ''}`}>
+      <NetworkBadge id={account.network} size={20} />
+      {mark && (
+        <AccountBadge
+          mark={initialOf(mark.label)}
+          color={mark.color}
+          photo={photos ? account.avatar_url : undefined}
+        />
+      )}
+    </span>
+  )
+}
+
 /** On a phone: the title above the chats. A tap on it gives the networks and labels to choose from. */
 export function NetworkMenu({ title, all, onAll }: Props) {
   const { networkList, labelList, unread } = useRail()
@@ -21,7 +49,6 @@ export function NetworkMenu({ title, all, onAll }: Props) {
   const accountFilter = useStore((s) => s.accountFilter)
   const labelFilter = useStore((s) => s.labelFilter)
   const hidden = useStore((s) => s.prefs.hiddenAccounts)
-  const photos = useStore((s) => s.prefs.accountPhotos)
   const { setNetworkFilter, setLabelFilter } = useStore.getState()
   if (networkList.length + labelList.length < 2) return <h1 className="truncate">{title}</h1>
 
@@ -73,16 +100,7 @@ export function NetworkMenu({ title, all, onAll }: Props) {
               {networkList.map((n) =>
                 item(
                   n.account ?? n.id,
-                  <span
-                    className={`inbox-pick-icon ${hidden.includes(n.accountId) ? 'hidden-inbox' : ''}`}
-                  >
-                    <NetworkBadge id={n.id} size={20} />
-                    <AccountBadge
-                      mark={n.mark}
-                      color={n.color}
-                      photo={photos ? n.photo : undefined}
-                    />
-                  </span>,
+                  <AccountIcon accountId={n.accountId} hidden={hidden.includes(n.accountId)} />,
                   n.name,
                   networkFilter === n.id && accountFilter === n.account,
                   () => {

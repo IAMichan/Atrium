@@ -1,11 +1,13 @@
-import { AccountAvatar } from '@/components/AccountAvatar'
 import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
   Bot,
   BotOff,
+  Check,
+  ChevronDown,
   EyeOff,
+  Inbox as InboxIcon,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -14,6 +16,7 @@ import {
   Search,
   Video,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -21,7 +24,6 @@ import { useCalls } from '@/calls'
 import { callChat } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
 import { Logo } from '@/components/Logo'
-import { useNetwork } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useOnline } from '@/hooks/useOnline'
@@ -42,6 +44,7 @@ import { SelectionBar } from './thread-parts/SelectionBar'
 import { ContactPanel } from './ContactPanel'
 import { accountLabel, viaName } from '@/lib/accounts'
 import { useMembers } from './members'
+import { AccountIcon } from './NetworkMenu'
 import { ChatMenu } from './RowMenu'
 import { LookAround } from './Sample'
 import { Sheet } from './Sheet'
@@ -307,7 +310,7 @@ function Notices({ accountId }: { accountId?: string }) {
   )
 }
 
-function useSubtitle(conversation: Convo): string {
+function useSubtitle(conversation: Convo, lane: string | null): string {
   const networks = useStore((s) => s.networks)
   const accounts = useStore((s) => s.accounts)
   const typing = useStore((s) => {
@@ -322,14 +325,11 @@ function useSubtitle(conversation: Convo): string {
   const names = conversation.networks.map((id) => networkInfo(networks, id).name)
   if (typing) return group ? `${typing} is typing…` : 'typing…'
   if (conversation.chats.length > 1) {
-    const ways = [
-      ...new Set(
-        conversation.chats.map((c) =>
-          viaName(accounts, c.account_id, networkInfo(networks, c.network).name),
-        ),
-      ),
-    ]
-    return `${joinNames(ways)}, merged`
+    const only = conversation.chats.find((c) => c.id === lane)
+    // The accounts themselves are in the menu beside the name.
+    return only
+      ? viaName(accounts, only.account_id, networkInfo(networks, only.network).name)
+      : `${joinNames(names)}, merged`
   }
   const kind = { dm: '', group: 'Group on ', channel: 'Channel on ', status: '' }[conversation.kind]
   const account = accounts[primary?.account_id ?? '']
@@ -369,19 +369,50 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const incognito = useStore((s) => !privacyOf(s.prefs, conversation.key).receipts)
   const noAgents = useStore((s) => !!s.prefs.chats[conversation.key]?.hideAgents)
-  const subtitle = useSubtitle(conversation)
+  const subtitle = useSubtitle(conversation, lane)
   const photo = useStore((s) =>
     photoOf(conversation, lane, s.contacts[conversation.contactId ?? '']),
   )
   const phone = usePhone()
-  const { archive, unarchive, setPanelOpen, setSide, setChatPref, toggleIncognito } =
-    useStore.getState()
+  const { archive, unarchive, setPanelOpen, setSide, setChatPref } = useStore.getState()
   const title = conversation.title || 'Unnamed chat'
   const callable = callChat(conversation, lane)
   const inCall = useCalls((s) => !!s.mine || !!s.starting)
   const { start } = useCalls.getState()
   const details = panelOpen && !side
   const toggleDetails = (): void => setPanelOpen(!details)
+
+  const find = side?.type === 'find'
+  const toggleFind = (): void => setSide(find ? null : { type: 'find' })
+  const toggleAgents = (): void =>
+    setChatPref(conversation.key, { hideAgents: noAgents ? undefined : true })
+  const withAgents = agents || noAgents
+  const video = !!callable?.capabilities.video_call
+  // What has no place in the header is on top of the menu. A phone keeps one button beside the
+  // menu, so the name fits; a narrow header leaves out the buttons with "spare" (shell.css).
+  const quick = (close: () => void): ReactNode => (
+    <div className={phone ? 'chat-quick' : 'chat-quick narrow-only'} onClick={close}>
+      {phone && callable && <Quick icon={Search} label="Search" on={find} onClick={toggleFind} />}
+      {video && (
+        <Quick
+          icon={Video}
+          label="Video call"
+          disabled={inCall}
+          onClick={() => void start(callable.id, true)}
+        />
+      )}
+      {phone && <Quick icon={PanelRight} label="Details" onClick={toggleDetails} />}
+      {withAgents && (
+        <Quick
+          icon={noAgents ? BotOff : Bot}
+          label="Agents"
+          name="Show agent messages"
+          on={!noAgents}
+          onClick={toggleAgents}
+        />
+      )}
+    </div>
+  )
 
   return (
     <header className="chat-head">
@@ -402,7 +433,7 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
           aria-label="Back to all chats"
           onClick={() => useStore.getState().closeConversation()}
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={22} />
         </button>
       )}
       <button
@@ -415,51 +446,32 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
           name={title}
           seed={conversation.contactId ?? conversation.key}
           url={photo}
-          size={36}
+          size={38}
         />
         <span className="chat-title">
           <h2 className="truncate">{title}</h2>
-          <span className="truncate">{subtitle}</span>
+          <span className="chat-sub">
+            {incognito && (
+              <span className="chat-private" title="Read privately">
+                <EyeOff size={13} aria-hidden="true" />
+                <span className="sr-only">Read privately</span>
+              </span>
+            )}
+            <span className="truncate">{subtitle}</span>
+          </span>
         </span>
       </button>
       {conversation.chats.length > 1 && (
-        <div className="segmented lanes" role="group" aria-label="Show messages from">
-          <button aria-pressed={!lane} onClick={() => onLane(null)}>
-            All
-          </button>
-          {conversation.chats.map((chat) => (
-            <LaneButton
-              key={chat.id}
-              network={chat.network}
-              accountId={chat.account_id}
-              pressed={lane === chat.id}
-              onClick={() => onLane(chat.id)}
-            />
-          ))}
-        </div>
+        <LaneMenu conversation={conversation} lane={lane} onLane={onLane} />
       )}
       <div className="chat-actions">
-        {incognito && (
-          <Tip text="Reading privately: others do not see that you read this. Click to turn off.">
-            <button
-              className="icon-btn incognito on"
-              aria-label="Read privately"
-              aria-pressed
-              onClick={() => toggleIncognito(conversation.key)}
-            >
-              <EyeOff size={18} />
-            </button>
-          </Tip>
-        )}
-        {(agents || noAgents) && (
+        {withAgents && !phone && (
           <Tip text={noAgents ? 'Show agent messages' : 'Hide agent messages'}>
             <button
-              className="icon-btn"
+              className="icon-btn spare"
               aria-label="Show agent messages"
               aria-pressed={!noAgents}
-              onClick={() =>
-                setChatPref(conversation.key, { hideAgents: noAgents ? undefined : true })
-              }
+              onClick={toggleAgents}
             >
               {noAgents ? <BotOff size={18} /> : <Bot size={18} />}
             </button>
@@ -473,14 +485,14 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
               disabled={inCall}
               onClick={() => void start(callable.id, false)}
             >
-              <Phone size={18} />
+              <Phone size={phone ? 20 : 18} />
             </button>
           </Tip>
         )}
-        {callable?.capabilities.video_call && (
+        {video && !phone && (
           <Tip text="Video call">
             <button
-              className="icon-btn"
+              className="icon-btn spare"
               aria-label="Video call"
               disabled={inCall}
               onClick={() => void start(callable.id, true)}
@@ -489,16 +501,18 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
             </button>
           </Tip>
         )}
-        <Tip text={`Search in chat${keyHint('find', hotkeys)}`}>
-          <button
-            className="icon-btn"
-            aria-label="Search in chat"
-            aria-pressed={side?.type === 'find'}
-            onClick={() => setSide(side?.type === 'find' ? null : { type: 'find' })}
-          >
-            <Search size={18} />
-          </button>
-        </Tip>
+        {!(phone && callable) && (
+          <Tip text={`Search in chat${keyHint('find', hotkeys)}`}>
+            <button
+              className="icon-btn"
+              aria-label="Search in chat"
+              aria-pressed={find}
+              onClick={toggleFind}
+            >
+              <Search size={phone ? 20 : 18} />
+            </button>
+          </Tip>
+        )}
         {!phone && (
           <Tip
             text={conversation.archived ? 'Move to inbox' : `Archive${keyHint('archive', hotkeys)}`}
@@ -539,11 +553,11 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
           align="end"
           trigger={(p) => (
             <button className="icon-btn" aria-label="More actions" {...p}>
-              <MoreHorizontal size={18} />
+              <MoreHorizontal size={phone ? 20 : 18} />
             </button>
           )}
         >
-          {(close) => <ChatMenu conversation={conversation} close={close} />}
+          {(close) => <ChatMenu conversation={conversation} close={close} top={quick(close)} />}
         </Popover>
       </div>
       {solo && <span className="sr-only">{title}</span>}
@@ -551,23 +565,95 @@ function Header({ conversation, lane, onLane, agents }: HeaderProps) {
   )
 }
 
-function LaneButton(props: {
-  network: string
-  accountId: string
-  pressed: boolean
+/** A large button on top of the menu of a chat. */
+function Quick(props: {
+  icon: LucideIcon
+  label: string
+  /** For a screen reader, when the label is too short to say it. */
+  name?: string
+  on?: boolean
+  disabled?: boolean
   onClick: () => void
 }) {
-  const network = useNetwork(props.network)
-  const name = useStore((s) => viaName(s.accounts, props.accountId, network.name))
+  const Icon = props.icon
   return (
     <button
-      className="lane"
-      aria-pressed={props.pressed}
-      aria-label={`${name} only`}
-      title={name}
+      type="button"
+      aria-label={props.name}
+      aria-pressed={props.on}
+      disabled={props.disabled}
       onClick={props.onClick}
     >
-      <AccountAvatar accountId={props.accountId} size={22} />
+      <Icon size={20} aria-hidden="true" />
+      <span className="truncate">{props.label}</span>
     </button>
+  )
+}
+
+/** Which messages of a merged chat show: all, or those of one account. Looks like the menu above the inbox. */
+function LaneMenu({ conversation, lane, onLane }: Omit<HeaderProps, 'agents'>) {
+  const accounts = useStore((s) => s.accounts)
+  const networks = useStore((s) => s.networks)
+  const only = conversation.chats.find((c) => c.id === lane)
+  const nameOf = (chat: Convo['chats'][number]): string =>
+    viaName(accounts, chat.account_id, networkInfo(networks, chat.network).name)
+  const all = <InboxIcon size={20} aria-hidden="true" />
+  const picked = only ? nameOf(only) : 'All messages'
+  return (
+    <Popover
+      label="Show messages from"
+      align="end"
+      trigger={(p) => (
+        <button
+          type="button"
+          className={only ? 'lane-pick on' : 'lane-pick'}
+          aria-label={`Show messages from: ${picked}`}
+          title="Show messages from"
+          {...p}
+        >
+          {only ? <AccountIcon accountId={only.account_id} /> : all}
+          <span className="lane-name truncate">{picked}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      )}
+    >
+      {(close) => {
+        const item = (id: string | null, icon: ReactNode, name: string, unread = 0) => (
+          <button
+            key={id}
+            type="button"
+            className="menu-item lane"
+            role="menuitemradio"
+            aria-checked={lane === id}
+            onClick={() => {
+              close()
+              onLane(id)
+            }}
+          >
+            {icon}
+            <span className="truncate">{name}</span>
+            {lane === id ? (
+              <Check size={14} className="menu-check" aria-hidden="true" />
+            ) : (
+              unread > 0 && <span className="hint">{unread}</span>
+            )}
+          </button>
+        )
+        return (
+          <>
+            {item(null, all, 'All messages')}
+            <div className="menu-sep" role="separator" />
+            {conversation.chats.map((chat) =>
+              item(
+                chat.id,
+                <AccountIcon accountId={chat.account_id} />,
+                nameOf(chat),
+                chat.unread_count,
+              ),
+            )}
+          </>
+        )
+      }}
+    </Popover>
   )
 }

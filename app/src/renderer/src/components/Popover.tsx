@@ -20,6 +20,12 @@ interface Props {
 
 const EDGE = 8
 
+/** The buttons of a menu that can be used now; styles hide some of them. */
+const buttons = (menu: HTMLElement | null): HTMLElement[] =>
+  [...(menu?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])].filter(
+    (button) => button.getClientRects().length > 0,
+  )
+
 /** A button with a small menu. Arrow keys move between items, Escape returns focus. It opens
  * on the other side when there is no room, so it never ends up outside the window. On a phone it
  * comes up from the bottom. */
@@ -63,16 +69,13 @@ export function Popover({
   }, [open, side, align])
 
   useEffect(() => {
-    if (open)
-      menu.current
-        ?.querySelector<HTMLElement>('button:not(:disabled)')
-        ?.focus({ preventScroll: true })
+    if (open) buttons(menu.current)[0]?.focus({ preventScroll: true })
   }, [open])
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
+    const items = buttons(menu.current)
     const index = items.indexOf(document.activeElement as HTMLElement)
     const next =
       event.key === 'Home'

@@ -25,9 +25,16 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: v${{ inputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The keys that this version of the app knows.
+          ref: v${{ inputs.version }}
+          path: source
+          persist-credentials: false
       - name: Checksums and build provenance
         run: |
           gh release download "$TAG" --dir files
+          node source/scripts/sign-release.mjs verify files "${TAG#v}"
           cd files
           sha256sum --check --strict SHA256SUMS
           # What installed copies read to update themselves.

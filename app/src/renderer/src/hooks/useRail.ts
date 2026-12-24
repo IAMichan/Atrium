@@ -24,7 +24,7 @@ export interface RailNetwork {
   problem: string | null
 }
 
-function initialOf(label: string): string {
+export function initialOf(label: string): string {
   const letter = [...label.replace(/^[^\p{L}\p{N}]+/u, '')][0] ?? ''
   return letter.toLocaleUpperCase()
 }

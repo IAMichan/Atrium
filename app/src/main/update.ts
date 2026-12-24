@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 import { app, session, shell, type Session } from 'electron'
 import type { AppUpdater, NsisUpdater } from 'electron-updater'
 import { REPO_URL } from '../shared/repo'
+import updateKeys from '../shared/updateKeys.json'
 import type { UpdateState } from '../shared/ipc'
 import type { CoreSupervisor } from './core'
 import { downloadTo, userAgent, type DownloadOptions } from './download'
@@ -46,10 +47,12 @@ import {
   MAX_DOWNLOAD_BYTES,
   fileHash,
   isAllowedDownload,
+  isSigned,
   metadataName,
   refuseMetadata,
   sumFor,
   testFeed,
+  testKeys,
 } from './util/updateFiles'
 import { UnclearAnswer, UpdateFlow } from './util/updateFlow'
 import { githubRepo } from './util/urls'
@@ -61,6 +64,8 @@ const updaterLibrary = () => import('electron-updater')
 const PARTITION = 'electron-updater'
 
 const feed = testFeed(process.argv, process.env)
+/** Empty until there is a key (docs/releases.md). Then nothing is installed without its signature. */
+const keys: readonly string[] = feed ? testKeys(process.env) : updateKeys
 /** All an update request says about this computer. */
 
 /** A folder can be written when a file can really be made in it (Windows permissions lie). */
@@ -145,6 +150,20 @@ async function downloadSession(): Promise<Session> {
 const download = async (url: string, options: DownloadOptions): Promise<string> =>
   downloadTo(await downloadSession(), url, options)
 
+/** The checksums of a release, when they are signed for this version. */
+async function checksums(release: PickedRelease): Promise<string> {
+  const sums = await download(fileUrl(release, 'SHA256SUMS'), { limit: 64 * 1024 })
+  if (!keys.length) return sums
+  const signed =
+    !release.assets || release.assets.has('SHA256SUMS.sig')
+      ? await download(fileUrl(release, 'SHA256SUMS.sig'), { limit: 1024 })
+      : ''
+  if (!isSigned(sums, release.version, signed, keys)) {
+    throw new Error('The update is not signed by the makers of Atrium.')
+  }
+  return sums
+}
+
 const notePath = (): string => join(app.getPath('userData'), NOTE_FILE)
 
 /** Tells a copy started during the install to wait (see util/installing). Returns the note. */
@@ -203,7 +222,7 @@ interface Installer {
 /** NSIS and AppImage: electron-updater, pointed at the files of the chosen release. */
 class ElectronUpdaterInstaller implements Installer {
   private updater: AppUpdater | null = null
-  private downloaded: { file: string; sha512: string; version: string } | null = null
+  private downloaded: { file: string; sha256: string; version: string } | null = null
 
   constructor(private readonly kind: 'nsis' | 'appimage') {}
 
@@ -256,6 +275,8 @@ class ElectronUpdaterInstaller implements Installer {
     if (!result?.isUpdateAvailable) throw new Error('The release offers no newer version.')
     const refused = refuseMetadata(result.updateInfo, release.version)
     if (refused) throw new Error(refused)
+    // Before the download: without a good signature there is nothing to fetch.
+    const sums = await checksums(release)
 
     const { CancellationToken } = await updaterLibrary()
     const token = new CancellationToken()
@@ -277,7 +298,13 @@ class ElectronUpdaterInstaller implements Installer {
     }
     const wanted = result.updateInfo.files.find((f) => file.endsWith(f.url))
     if (!file || !wanted) throw new Error('Nothing was downloaded.')
-    this.downloaded = { file, sha512: wanted.sha512, version: release.version }
+    const sha256 = sumFor(sums, wanted.url)
+    if (!sha256) throw new Error('The release lists no checksum for this file.')
+    if ((await fileHash(file, 'sha256', 'hex')) !== sha256) {
+      await rm(file, { force: true })
+      throw new Error('The download is damaged: its checksum does not match.')
+    }
+    this.downloaded = { file, sha256, version: release.version }
   }
 
   async install(restart: boolean): Promise<void> {
@@ -285,7 +312,7 @@ class ElectronUpdaterInstaller implements Installer {
     const downloaded = this.downloaded
     if (!updater || !downloaded) throw new Error('Nothing to install.')
     // The file waited on disk since the download: check it again right before it runs.
-    if ((await fileHash(downloaded.file, 'sha512', 'base64')) !== downloaded.sha512) {
+    if ((await fileHash(downloaded.file, 'sha256', 'hex')) !== downloaded.sha256) {
       await rm(downloaded.file, { force: true })
       throw new Error('The download changed on disk.')
     }
@@ -337,7 +364,7 @@ class MacInstaller implements Installer {
     if (!size || size > MAX_DOWNLOAD_BYTES || (assets && !assets.has('SHA256SUMS'))) {
       throw new Error('This release has no download for this Mac.')
     }
-    const sums = await download(fileUrl(release, 'SHA256SUMS'), { limit: 64 * 1024 })
+    const sums = await checksums(release)
     const sha256 = sumFor(sums, name)
     if (!sha256) throw new Error('The release lists no checksum for this file.')
     this.staged = null
