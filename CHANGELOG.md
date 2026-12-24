@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A logo for each mailbox, instead of its letters: right-click a mailbox in Mail, Edit mailbox. AI agents can set it too, with `update_mailbox` or `atriumd mail set --logo`. Only you see it, on this computer.
+- Your old signature, with its formatting, links and pictures, in Microsoft, Gmail and IMAP mailboxes: Mail, Signatures and templates, **Use the one from my sent mail**. Atrium takes it from a mail that you sent before with Outlook or Gmail ([docs/mail.md](docs/mail.md)).
 - Atrium fills in the mail servers for your own domain at Cirrux, Fastmail and iCloud, and tells when a provider wants an app password. An AI agent can ask for such a mailbox with only the address. Not yet tested with a real account ([docs/mail.md](docs/mail.md#your-own-domain)).
 - AI agents and `atriumd mail add` can ask for Microsoft mailboxes, also shared ones such as info@: those open with the account that has access, without signing in again. Mail from a shared mailbox now goes out of that mailbox itself, so it is in its sent mail too. Sending is not yet tested with a real account ([docs/mail.md](docs/mail.md)).
 - Atrium in the browser shows which version it is, in Settings, About, and says when there is a new one. Update with one tap; you come back to the same page and what you were writing stays.
@@ -133,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Atrium in the browser loads two to three times as fast, with a third of the data, and a message you send no longer waits for photos that are still loading. After sleep or a lost connection it goes on sooner. For all of it the sync server and the app on your computer both need this version.
 - The message field looks like the one you know from WhatsApp, on a phone and on a computer: round buttons with the field between them. A new button takes a photo on a phone, or picks a photo or video on a computer. It makes room as soon as you type. In the browser on an iPhone the field is now right above the keyboard, without an empty strip.
 - Signing in to Atrium in the browser has a new look, on a computer and on a phone. The recovery key is typed in the groups it was shown in, with what is still missing visible.
 - Approving a new computer or browser is quicker: Atrium asks right away, wherever you are in the app and with a notification when it is in the background, and the code is sent as soon as you typed it. With Atrium open on two computers the second one no longer cancels the request, and a short loss of connection no longer ends the waiting.
@@ -175,6 +177,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Mail from a mailbox without a name of its own went out with only the address. It now has the name that you used before in that mailbox.
 - WhatsApp messages no longer stay at "Sent, not delivered yet" after they arrived on a phone that nobody was using. WhatsApp reports those differently, and Atrium did not count them as delivered, in direct chats and in groups. Messages from before the update are only put right once they are read.
 - Atrium connects again by itself after an unknown error of a network. It never did, so WhatsApp could stay on "status unknown" until you pressed Reconnect. The inbox now also says what is wrong, for example that WhatsApp was opened with the same sign-in in another place.
 - The places below your mailboxes in Mail, such as Snoozed and Templates, and the tabs above a filtered list show their whole name again.
