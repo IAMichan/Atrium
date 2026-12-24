@@ -16,7 +16,7 @@ const IMAGE =
   /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
-  /^(\.github\/(workflows\/build\.yml$|actions\/)|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/
+  /^(\.github\/(workflows\/build\.yml$|actions\/)|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/
 const PACKERS =
   /(^|\/)(electron[\w-]*|@electron\/[\w-]+|app-builder[\w-]*|builder-util[\w-]*|dmg-[\w-]+)$/
 

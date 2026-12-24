@@ -208,7 +208,8 @@ try {
       throw new Error(`${error.message}; state ${JSON.stringify(state)}`)
     })
   const notice = await page.evaluate(`document.querySelector('.update-notice').innerText`)
-  assert(notice.includes(`Version ${next} is ready`), `odd notice: ${notice}`)
+  for (const part of ['A new version is ready', `Version ${next}`])
+    assert(notice.includes(part), `odd notice: ${notice}`)
   ok(`downloaded ${next}: ${notice.replace(/\s+/g, ' ')}`)
   if (downloadOnly) {
     await shots(page, process.env.ATRIUM_UPDATE_SHOTS)
