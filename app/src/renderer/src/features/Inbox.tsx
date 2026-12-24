@@ -83,7 +83,7 @@ import { touchGesture, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
-import { NetworkStrip } from './NetworkStrip'
+import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
@@ -328,7 +328,9 @@ export function Inbox() {
   if (!filtered && Object.keys(accounts).every((id) => hiddenAccounts.includes(id))) {
     empty = {
       title: 'Every inbox is hidden',
-      text: 'Click the logo of a network to open it, or show it here again from the filter menu.',
+      text: phone
+        ? 'Show one here again from the filter menu.'
+        : 'Click the logo of a network to open it, or show it here again from the filter menu.',
     }
   }
   if (noAccounts) {
@@ -358,7 +360,11 @@ export function Inbox() {
               ) : (
                 <NetworkBadge id={network.id} size={20} />
               ))}
-            <h1 className="truncate">{title}</h1>
+            {phone ? (
+              <NetworkMenu title={title} all={!filtered} onAll={backToAll} />
+            ) : (
+              <h1 className="truncate">{title}</h1>
+            )}
             {phone && (
               <button
                 className="inbox-new"
@@ -379,7 +385,6 @@ export function Inbox() {
           <span>Search or run…</span>
           {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
         </button>
-        {phone && <NetworkStrip />}
         {selecting ? (
           <SelectionBar visible={visible} />
         ) : (
