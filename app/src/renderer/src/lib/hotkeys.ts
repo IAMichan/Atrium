@@ -64,6 +64,7 @@ export const HOTKEYS = [
   { id: 'archiveRead', label: 'Archive all read chats', keys: '', group: 'Tidy up' },
   { id: 'readAll', label: 'Mark everything as read', keys: '', group: 'Tidy up' },
   { id: 'undo', label: 'Undo the last action', keys: 'mod+z', group: 'Tidy up' },
+  { id: 'msgReply', label: 'Reply', keys: 'mod+r', group: 'On a message' },
   { id: 'msgReact', label: 'Pick a reaction', keys: 'a', group: 'On a message' },
   { id: 'msgCopy', label: 'Copy text', keys: 'c', group: 'On a message' },
   { id: 'msgForward', label: 'Forward', keys: 'f', group: 'On a message' },
