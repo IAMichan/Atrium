@@ -22,31 +22,9 @@
 
 /* ===== Two columns, but tight ===== */
 @media (max-width: 980px) {
-  .thread .chat-head {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 56px;
-  }
-
-  .chat-who {
-    min-height: 55px;
-  }
-
-  /* The networks of a merged chat get a line of their own, or no name would fit. */
-  .chat-head .lanes {
-    order: 9;
-    width: calc(100% - 12px);
-    margin: 0 4px 8px 8px;
-  }
-
   .segmented button {
     justify-content: center;
     text-align: center;
-  }
-
-  .lanes button {
-    flex: 1;
-    min-height: 32px;
   }
 }
 
@@ -166,26 +144,6 @@
   .inbox-pick button > svg {
     flex-shrink: 0;
     color: var(--muted);
-  }
-
-  .inbox-pick-icon {
-    position: relative;
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-  }
-
-  .inbox-pick-icon.hidden-inbox > :first-child {
-    opacity: 0.4;
-  }
-
-  .inbox-pick-icon .rail-account {
-    right: -6px;
-    bottom: -6px;
-    border-color: var(--bg);
   }
 
   /* ---- The chats ---- */
@@ -387,10 +345,13 @@
   }
 
   .thread .chat-head {
-    flex-wrap: wrap;
-    gap: 0 4px;
-    min-height: 56px;
+    gap: 2px;
     padding: 0 6px 0 4px;
+  }
+
+  .chat-title h2 {
+    font-size: var(--fs-lg);
+    line-height: var(--lh-tight);
   }
 
   .shell.solo .chat-head {
@@ -399,7 +360,19 @@
 
   .chat-who {
     gap: 10px;
-    min-height: 55px;
+  }
+
+  .lane-pick {
+    height: 44px;
+  }
+
+  .chat-quick {
+    gap: 8px;
+    padding: 4px 4px 12px;
+  }
+
+  .chat-quick button {
+    min-height: 68px;
   }
 
   .chat-back + .chat-who {

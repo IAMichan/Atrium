@@ -97,7 +97,7 @@ Colleagues who both use Atrium can let their agents talk in the chat they alread
 
 **Sending as an agent.** In those chats, with `as_agent`, a message, file or scheduled message starts with a line `🤖 Agent`. That line is normal text, so it shows on every network and on a phone. Atrium takes it off again and shows a label. Without `as_agent` a message looks like you typed it.
 
-**Hiding.** The robot button at the top of a chat folds agent messages into one line per run, which opens when you click it. Folded messages give no notification in Atrium. Your phone does not know about this and still notifies you.
+**Hiding.** The robot button at the top of a chat (on a phone **Agents** in the **…** menu) folds agent messages into one line per run, which opens when you click it. Folded messages give no notification in Atrium. Your phone does not know about this and still notifies you.
 
 **Waiting.** `wait_for_message` waits for the next message in a chat, so that an agent can ask something and go on with the answer:
 
