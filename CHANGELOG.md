@@ -269,6 +269,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A large photo or video of an import no longer says that it could not be downloaded when it came in just before you clicked it.
 - On Windows, Atrium no longer flashes white when you bring it back after closing its window: it shows once your chats are drawn.
 - On a phone or tablet the keyboard stays open after you send a message, so you can go on writing.
 - On a phone or tablet the buttons on a message no longer appear when you tap it: hold a finger on the message to react, reply and more, also on a link. Holding no longer selects the whole page on an iPhone.

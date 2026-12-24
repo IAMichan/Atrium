@@ -205,7 +205,11 @@ func (m *Manager) RetryMedia(ctx context.Context, messageID, ref string) (*model
 		return m.askStory(ctx, msg, ref)
 	}
 	if later {
-		return m.askLater(ctx, msg, ref)
+		out, err := m.askLater(ctx, msg, ref)
+		if isSpared(ref) && errors.Is(err, store.ErrNotFound) {
+			return m.cameAlong(ctx, messageID, ref)
+		}
+		return out, err
 	}
 	at := -1
 	for i, a := range msg.Attachments {
