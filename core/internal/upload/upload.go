@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"mime"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -28,11 +29,33 @@ func Save(ctx context.Context, st *store.Store, md *media.Store, up model.Upload
 		}
 		att.Mime, att.Size, att.Name = meta.Mime, meta.Size, first(up.Name, meta.Name)
 		att.Kind = kind(up, att.Mime)
-		return att, nil
+		if !isPhoto(att) {
+			return att, nil
+		}
+		data, err := md.Read(att.ID)
+		if err != nil {
+			return att, nil // sending it tells what is wrong
+		}
+		if turned, err := putUpright(md, att, data); err != nil || !turned {
+			return att, err
+		}
+		return att, putMeta(ctx, st, att)
 	}
 	if att.Mime == "" || att.Mime == "application/octet-stream" {
 		if t := mime.TypeByExtension(strings.ToLower(filepath.Ext(up.Name))); t != "" {
 			att.Mime = t
+		}
+	}
+	att.Kind = kind(up, att.Mime)
+	if isPhoto(att) {
+		data, err := os.ReadFile(up.Path) // #nosec G304 -- our own temp file
+		if err != nil {
+			return nil, err
+		}
+		if turned, err := putUpright(md, att, data); err != nil {
+			return nil, err
+		} else if turned {
+			return att, putMeta(ctx, st, att)
 		}
 	}
 	var err error
@@ -55,7 +78,33 @@ func Save(ctx context.Context, st *store.Store, md *media.Store, up model.Upload
 		att.Mime, att.Name, att.DurationMS = "audio/ogg; codecs=opus", "Voice message.ogg", int(length.Milliseconds())
 	}
 	att.Kind = kind(up, att.Mime)
-	return att, st.PutMediaMeta(ctx, store.MediaMeta{ID: att.ID, Mime: att.Mime, Name: att.Name, Size: att.Size})
+	return att, putMeta(ctx, st, att)
+}
+
+func putMeta(ctx context.Context, st *store.Store, att *model.Attachment) error {
+	return st.PutMediaMeta(ctx, store.MediaMeta{ID: att.ID, Mime: att.Mime, Name: att.Name, Size: att.Size})
+}
+
+// maxPhoto is the largest file that is looked at as a photo.
+const maxPhoto = 64 << 20
+
+func isPhoto(att *model.Attachment) bool {
+	return att.Kind == "image" && (att.Mime == "image/jpeg" || att.Mime == "image/jpg") && att.Size <= maxPhoto
+}
+
+// putUpright stores a photo that a phone saved on its side the right way up, and says whether it
+// was one. See media.Upright.
+func putUpright(md *media.Store, att *model.Attachment, data []byte) (bool, error) {
+	turned, width, height := media.Upright(data)
+	if turned == nil {
+		return false, nil
+	}
+	id, size, err := md.Put(bytes.NewReader(turned))
+	if err != nil {
+		return false, err
+	}
+	att.ID, att.Size, att.Width, att.Height = id, size, width, height
+	return true, nil
 }
 
 func kind(up model.Upload, mimeType string) string {

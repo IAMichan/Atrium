@@ -252,7 +252,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 
 A message does not fail because the account happens to have no connection: it stays `pending` for up to 5 minutes and goes out when the account is back, in the order of the chat. When it did fail, `POST /v1/messages/{id}/retry` sends it again, and so does the same request with the same `client_txn_id`. It keeps its ID, and WhatsApp shows it once even when the first attempt arrived after all.
 
-**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus.
+**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus. A JPEG with an EXIF rotation is turned upright and loses its EXIF data, also when it is sent with `media_id` or forwarded; `width` and `height` are then those of the turned photo.
 
 ### Messages
 
