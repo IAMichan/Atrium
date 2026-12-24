@@ -1,141 +1,310 @@
-import { AlarmClock, BellRing, SendHorizontal, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { getClient } from '@/api/session'
-import type { Reminder, Scheduled } from '@/api/types'
+import {
+  Archive,
+  CheckCheck,
+  Clock,
+  MessageSquareReply,
+  PenLine,
+  Phone,
+  Sparkles,
+  UserRoundPlus,
+  Wifi,
+} from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import type { Message } from '@/api/types'
+import { useCalls } from '@/calls'
+import { canCallBack, recordTitle } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
-import { useAllConversations } from '@/hooks/useConversations'
 import { useNow } from '@/hooks/useNow'
 import { displayName } from '@/lib/files'
-import { tcore, td } from '@/lib/i18n'
-import { filterConversations, type Conversation } from '@/lib/merge'
-import { formatClock, formatRelative, startOfDay } from '@/lib/time'
-import { todayOf, type TodayChats } from '@/lib/today'
+import { healthLines } from '@/lib/health'
+import { tcore } from '@/lib/i18n'
+import type { Conversation } from '@/lib/merge'
+import { formatClock, formatMoment, formatRelative } from '@/lib/time'
 import { useStore } from '@/store'
-import { inboxFilter } from '@/store/selectors'
+import { runChatAction, useAiReady } from './chatActions'
+import { FileLine, itemsOf } from './FilesPanel'
 import { attempt, Line, LineTool, Section } from './mail/pages/kit'
+import { MediaTile } from './MediaTile'
+import { PlannedChat } from './TodayAgenda'
+import { QuickReply, replyChat } from './TodayReply'
+import type { Today } from './useToday'
 
-const DAY = 86_400_000
 const SHOWN = 6
+const TILES = 9
+const FILES = 4
 
-/** What the chats of every network have for today. */
-export function useTodayChats(): TodayChats {
-  const all = useAllConversations()
-  const reminders = useStore((s) => s.reminders)
-  const scheduled = useStore((s) => s.scheduled)
-  const labels = useStore((s) => s.labels)
-  const prefs = useStore((s) => s.prefs)
-  const now = useNow()
-  return useMemo(() => {
-    const filter = (tab: 'all' | 'later') =>
-      filterConversations(
-        all,
-        inboxFilter(
-          {
-            tab,
-            networkFilter: null,
-            accountFilter: null,
-            labelFilter: null,
-            labels,
-            drafts: {},
-            prefs,
-          },
-          now,
-        ),
-      )
-    return todayOf(
-      {
-        shown: filter('all'),
-        later: filter('later'),
-        reminders: Object.values(reminders),
-        scheduled: Object.values(scheduled),
-      },
-      now,
-      startOfDay(startOfDay(now) + DAY + DAY / 2),
-    )
-  }, [all, reminders, scheduled, labels, prefs, now])
-}
-
-export function TodayChatSections({ today: t }: { today: TodayChats }) {
-  const now = useNow()
-  const { setTab, openDialog } = useStore.getState()
+/** What went wrong with the chats, or null. */
+export function ChatTrouble({ failed }: { failed: Today['failed'] }) {
+  const lines = useAccountTrouble()
   return (
     <>
-      {t.going.some((m) => m.error) && (
+      {failed.length > 0 && (
         <Section title="Not sent">
           <ul className="mail-lines">
-            {t.going
-              .filter((m) => m.error)
-              .map((m) => (
-                <PlannedChat key={m.id} m={m} />
-              ))}
+            {failed.map((m) => (
+              <PlannedChat key={m.id} m={m} />
+            ))}
           </ul>
         </Section>
       )}
-      {t.reminders.length > 0 && (
+      {lines.length > 0 && (
+        <Section title="Not connected">
+          <ul className="mail-lines">
+            {lines.map((line) => (
+              <AccountLine key={line.accountId} id={line.accountId} text={line.text} />
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  )
+}
+
+/** A connection that drops mostly comes back by itself within this time. */
+const PATIENCE = 10 * 60_000
+
+/** Accounts that need the user. */
+export function useAccountTrouble() {
+  const accounts = useStore((s) => s.accounts)
+  const networks = useStore((s) => s.networks)
+  const now = useNow()
+  return useMemo(
+    () =>
+      healthLines(
+        Object.values(accounts).filter(
+          (a) => a.state !== 'transient_disconnect' || now - (a.last_event_at ?? 0) > PATIENCE,
+        ),
+        networks,
+        now,
+      ).filter((l) => l.reconnect),
+    [accounts, networks, now],
+  )
+}
+
+function AccountLine({ id, text }: { id: string; text: string }) {
+  const account = useStore((s) => s.accounts[id])
+  const { signIn, reconnectAccount } = useStore.getState()
+  if (!account) return null
+  const signedOut = account.state === 'bad_credentials' || account.state === 'logged_out'
+  return (
+    <Line
+      mark={
+        <span className="mail-mark warn" aria-hidden="true">
+          <Wifi size={17} />
+        </span>
+      }
+      title={text}
+      sub={account.custom_name || account.handle || account.display_name}
+    >
+      <button
+        type="button"
+        className="btn"
+        onClick={() => (signedOut ? signIn(account.network) : attempt(reconnectAccount(id)))}
+      >
+        {signedOut ? 'Sign in' : 'Reconnect'}
+      </button>
+    </Line>
+  )
+}
+
+/** Everybody and everything in the chats that waits for the user. */
+export function TodayChatSections({ today: t }: { today: Today }) {
+  const now = useNow()
+  const ai = useAiReady()
+  const { setTab, setView, openDialog, markConversationRead } = useStore.getState()
+  return (
+    <>
+      <ChatLines
+        id="today-waiting"
+        title="Waiting for your answer"
+        list={t.waiting}
+        time={(c) => formatRelative(c.lastMessage?.timestamp ?? 0, now)}
+        onAll={() => setTab('unanswered')}
+        reply
+        tools={(c) => (
+          <>
+            <LineTool
+              icon={Clock}
+              label="Remind me later"
+              onClick={() => runChatAction(c, 'later')}
+            />
+            <LineTool icon={Archive} label="Archive" onClick={() => runChatAction(c, 'archive')} />
+          </>
+        )}
+      />
+      {t.missed.length > 0 && (
         <Section
-          title="Reminders"
+          id="today-missed"
+          title="Missed calls"
           action={
-            <button className="link-btn" onClick={() => openDialog({ type: 'reminders' })}>
-              See all
+            <button className="link-btn" onClick={() => setView('calls')}>
+              All calls
             </button>
           }
         >
           <ul className="mail-lines">
-            {t.reminders.map((r) => (
-              <ReminderLine key={r.id} r={r} />
+            {t.missed.map((m) => (
+              <MissedLine key={m.call.id} call={m.call} count={m.count} />
             ))}
           </ul>
         </Section>
       )}
       <ChatLines
-        title="Waiting for your answer"
-        list={t.waiting}
-        time={(c) => formatRelative(c.lastMessage?.timestamp ?? 0, now)}
-        onAll={() => setTab('unanswered')}
-      />
-      <ChatLines
         title="Somebody mentioned you"
         list={t.mentioned}
         time={(c) => formatRelative(c.lastActivityAt, now)}
+        reply
       />
-      {t.going.some((m) => !m.error) && (
-        <Section title="Messages that go out today">
-          <ul className="mail-lines">
-            {t.going
-              .filter((m) => !m.error)
-              .map((m) => (
-                <PlannedChat key={m.id} m={m} />
-              ))}
-          </ul>
-        </Section>
-      )}
       <ChatLines
-        title="Chats that come back today"
-        list={t.back}
-        time={(c) => formatClock(c.snoozedUntil ?? 0)}
-        onAll={() => setTab('later')}
+        id="today-groups"
+        title="New in your groups"
+        list={t.groups}
+        time={(c) => (c.unread === 1 ? '1 new' : `${c.unread} new`)}
+        onAll={() => setTab('groups')}
+        tools={(c) => (
+          <>
+            {ai && (
+              <LineTool
+                icon={Sparkles}
+                label="Summarize"
+                onClick={() => openDialog({ type: 'summary', key: c.key })}
+              />
+            )}
+            <LineTool
+              icon={CheckCheck}
+              label="Mark as read"
+              onClick={() => markConversationRead(c.key)}
+            />
+          </>
+        )}
       />
+      {t.requests.length > 0 && (
+        <ul className="mail-lines">
+          <Line
+            mark={
+              <span className="mail-mark" aria-hidden="true">
+                <UserRoundPlus size={17} />
+              </span>
+            }
+            title={
+              t.requests.length === 1
+                ? '1 message request'
+                : `${t.requests.length} message requests`
+            }
+            sub={<bdi>{t.requests.map((c) => displayName(c.title)).join(', ')}</bdi>}
+            onOpen={() => setTab('requests')}
+          />
+        </ul>
+      )}
     </>
   )
 }
 
+/** What is good to know, but waits for nobody. */
+export function TodayAside({ today: t }: { today: Today }) {
+  const now = useNow()
+  return (
+    <>
+      <ChatLines
+        title="No answer yet"
+        list={t.asked}
+        time={(c) => formatRelative(c.lastMessage?.timestamp ?? 0, now)}
+      />
+      {t.drafts.length > 0 && (
+        <Section
+          title="Not finished"
+          action={
+            <button className="link-btn" onClick={() => useStore.getState().setTab('drafts')}>
+              See all
+            </button>
+          }
+        >
+          <ul className="mail-lines">
+            {t.drafts.slice(0, SHOWN).map(({ chat, text }) => (
+              <Line
+                key={chat.key}
+                mark={
+                  <span className="mail-mark" aria-hidden="true">
+                    <PenLine size={17} />
+                  </span>
+                }
+                title={<bdi>{displayName(chat.title)}</bdi>}
+                sub={<bdi>{text}</bdi>}
+                onOpen={() => useStore.getState().openConversation(chat.key)}
+              />
+            ))}
+          </ul>
+        </Section>
+      )}
+      <SharedToday media={t.media} files={t.files} />
+    </>
+  )
+}
+
+function SharedToday({ media, files }: { media: Message[]; files: Message[] }) {
+  const photos = useMemo(() => itemsOf(media).media, [media])
+  const papers = useMemo(() => itemsOf(files).files, [files])
+  if (photos.length + papers.length === 0) return null
+  const nameOf = (m: Message): string => displayName(m.chat_title || m.sender.name)
+  return (
+    <Section
+      title="Shared today"
+      action={
+        <button className="link-btn" onClick={() => useStore.getState().setView('files')}>
+          All files
+        </button>
+      }
+    >
+      {photos.length > 0 && (
+        <div className="all-files-grid today-photos">
+          {photos.slice(0, TILES).map((item, index) => (
+            <MediaTile
+              key={`${item.message.id}:${item.message.attachments.indexOf(item.attachment)}`}
+              item={item}
+              label={`Open ${item.attachment.kind === 'video' ? 'video' : 'photo'} from ${nameOf(item.message)}, ${formatClock(item.message.timestamp)}`}
+              onOpen={() => useStore.getState().setLightbox({ items: photos, index })}
+            />
+          ))}
+        </div>
+      )}
+      {papers.slice(0, FILES).map((item) => (
+        <FileLine
+          key={`${item.message.id}:${item.message.attachments.indexOf(item.attachment)}`}
+          item={item}
+          items={papers}
+          from={nameOf(item.message)}
+        />
+      ))}
+    </Section>
+  )
+}
+
 function ChatLines({
+  id,
   title,
   list,
   time,
   onAll,
+  tools,
+  reply,
 }: {
+  id?: string
   title: string
   list: Conversation[]
   time: (c: Conversation) => string
   /** Opens the same list in the inbox. */
   onAll?: () => void
+  tools?: (c: Conversation) => ReactNode
+  /** Answering goes on the page itself. */
+  reply?: boolean
 }) {
   const [more, setMore] = useState(false)
+  const [answering, setAnswering] = useState<string | null>(null)
   if (list.length === 0) return null
   const shown = more ? list : list.slice(0, SHOWN)
   return (
     <Section
+      id={id}
       title={title}
       action={
         onAll && (
@@ -146,7 +315,7 @@ function ChatLines({
       }
     >
       <ul className="mail-lines">
-        {shown.map((c) => (
+        {shown.flatMap((c) => [
           <Line
             key={c.key}
             mark={
@@ -166,8 +335,20 @@ function ChatLines({
             }
             time={time(c)}
             onOpen={() => useStore.getState().openConversation(c.key)}
-          />
-        ))}
+          >
+            {reply && replyChat(c) && (
+              <LineTool
+                icon={MessageSquareReply}
+                label="Answer here"
+                onClick={() => setAnswering(answering === c.key ? null : c.key)}
+              />
+            )}
+            {tools?.(c)}
+          </Line>,
+          answering === c.key && (
+            <QuickReply key={`${c.key} answer`} c={c} onClose={() => setAnswering(null)} />
+          ),
+        ])}
       </ul>
       {list.length > shown.length && (
         <button className="btn today-more" onClick={() => setMore(true)}>
@@ -178,50 +359,37 @@ function ChatLines({
   )
 }
 
-function ReminderLine({ r }: { r: Reminder }) {
-  const chat = useStore((s) => s.chats[r.chat_id]?.title)
+function MissedLine({ call, count }: { call: Message; count: number }) {
+  const chat = useStore((s) => s.chats[call.chat_id])
+  const busy = useCalls((s) => !!s.mine || !!s.starting)
   const now = useNow()
+  const name = displayName(chat?.title || call.chat_title || call.sender.name)
   return (
     <Line
       mark={
-        <span className={`mail-mark${r.at < now ? ' warn' : ''}`} aria-hidden="true">
-          <BellRing size={17} />
-        </span>
+        <Avatar
+          name={name}
+          seed={chat?.contact_id ?? call.chat_id}
+          url={chat?.avatar_url}
+          size={34}
+          networks={[call.network]}
+        />
       }
-      title={r.note || r.text || 'The chat'}
-      sub={displayName(r.chat_title ?? chat ?? '')}
-      time={formatClock(r.at)}
-      onOpen={() => void useStore.getState().openReminder(r)}
-    />
-  )
-}
-
-function PlannedChat({ m }: { m: Scheduled }) {
-  const chat = useStore((s) => s.chats[m.chat_id]?.title)
-  const { openDialog, openChat } = useStore.getState()
-  return (
-    <Line
-      mark={
-        <span className={`mail-mark${m.error ? ' warn' : ''}`} aria-hidden="true">
-          {m.error ? <TriangleAlert size={17} /> : <SendHorizontal size={17} />}
-        </span>
-      }
-      title={displayName(chat ?? '') || 'Chat'}
-      sub={m.error ? `${td(m.error)} · ${m.text}` : m.text}
-      warn={!!m.error}
-      time={formatClock(m.send_at)}
-      onOpen={() => openChat(m.chat_id)}
+      title={<bdi>{name}</bdi>}
+      sub={count > 1 ? `${recordTitle(call)} · ${count} times` : recordTitle(call)}
+      time={formatMoment(call.timestamp, now)}
+      onOpen={() => void useStore.getState().openMessage(call)}
     >
-      <LineTool
-        icon={AlarmClock}
-        label="Another time"
-        onClick={() => openDialog({ type: 'reschedule', id: m.id })}
-      />
-      <LineTool
-        icon={SendHorizontal}
-        label="Send now"
-        onClick={() => attempt(getClient().sendScheduled(m.id), 'Sent')}
-      />
+      {!call.call?.group && canCallBack(chat) && (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => void useCalls.getState().start(chat.id, !!call.call?.video)}
+        >
+          <Phone size={14} aria-hidden="true" /> Call back
+        </button>
+      )}
     </Line>
   )
 }

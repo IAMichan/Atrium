@@ -88,7 +88,7 @@ const SURE = {
   unsure: 'It may have been sent. Look in your sent mail before you send it again.',
 }
 
-export function PlannedLine({ p, all }: { p: PlannedMail; all?: boolean }) {
+export function PlannedLine({ p, all, at }: { p: PlannedMail; all?: boolean; at?: string }) {
   const now = useNow()
   const { openDialog } = useStore.getState()
   const { mail } = getClient()
@@ -143,6 +143,7 @@ export function PlannedLine({ p, all }: { p: PlannedMail; all?: boolean }) {
 
   return (
     <Line
+      at={at}
       mark={<MailFace who={to[0] ?? { email: '?' }} size={34} />}
       title={p.mail.subject || 'No subject'}
       sub={

@@ -567,7 +567,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     more ??= setTimeout(() => {
       more = undefined
       patch((m) => ({ version: m.version + 1 }))
-      if (get().view === 'mail') void get().loadMailOverview()
+      if (get().view === 'mail' || get().view === 'today') void get().loadMailOverview()
     }, SETTLE_MS)
   }
 
@@ -1021,6 +1021,11 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       clearTimeout(resting)
       const m = mail()
       if (m.composing) get().closeComposer()
+      if (get().view === 'today') {
+        // That page has no reader of its own; closing the mail shows the same page beside the mailboxes.
+        patch({ page: 'today', beside: false })
+        get().setView('mail')
+      }
       patch({ openId: id, cursorId: id, selected: NONE })
       void get()
         .loadMailBody(id, true)

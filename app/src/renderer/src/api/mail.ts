@@ -447,6 +447,8 @@ export interface MailFileQuery {
   kind?: MailFileKind
   from?: string
   mailbox?: string
+  /** Only of mail from this time on. */
+  after?: number
   before?: number
   before_id?: string
   limit?: number

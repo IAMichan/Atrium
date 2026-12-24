@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Today shows much more: your day in order of time, with reminders, planned messages and mail, events from invitations, and times that people named in your chats. You answer a chat on the page itself, see missed calls and groups with news, and beside it the coming week, questions without an answer, drafts, and photos and files of today ([docs/mail.md](docs/mail.md)).
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
@@ -223,6 +224,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
+- A mail on Today opens when you click it. From the Today of the side bar nothing happened.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.
 - Ctrl+Shift+R records a voice message again in the desktop app; it loaded the window again. Ctrl+↑ in an empty message field picks the message to answer, also when the last message is yours.
 - An update on Windows no longer stops with “Atrium cannot be closed” when another program, such as a virus scanner, holds a file of Atrium for a moment. The installer now waits up to a minute for it, and after that says which file is in use.

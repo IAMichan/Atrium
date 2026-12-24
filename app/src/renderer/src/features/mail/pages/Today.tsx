@@ -5,46 +5,96 @@ import { useNow } from '@/hooks/useNow'
 import { isReadyAnswer } from '@/lib/mailAnswers'
 import { td } from '@/lib/i18n'
 import { ALL_INBOXES } from '@/lib/mail'
-import { formatClock, startOfDay } from '@/lib/time'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
 import { nothingIn } from '@/lib/today'
-import { TodayChatSections, useTodayChats } from '../../TodayChats'
+import { ComingDays, DayAgenda } from '../../TodayAgenda'
+import { ChatTrouble, TodayAside, TodayChatSections, useAccountTrouble } from '../../TodayChats'
+import { useToday, type Today as TodayData } from '../../useToday'
 import { BoxMark, boxProblem } from '../BoxMark'
 import { useAiReady } from '../../chatActions'
 import { askSnooze } from '../later'
-import { FollowLine, PlannedLine } from './lines'
+import { FollowLine } from './lines'
 import { PrepareButton } from './Ready'
 import { attempt, Line, LineTool, MailLine, Page, Section } from './kit'
 
-const DAY = 86_400_000
-
 /** Chats and mail together. Without a mailbox, and in the browser, it is only about the chats. */
 export default function Today() {
-  const chats = useTodayChats()
   const none = useStore((s) => s.mail.boxes.length === 0)
   const o = useStore((s) => (none ? null : s.mail.overview))
+  const today = useToday(o)
+  const offline = useAccountTrouble()
+  const now = useNow()
   // The mail can still be loading: what the chats have is there at once.
   useEffect(() => {
     if (!none) void useStore.getState().loadMailOverview()
   }, [none])
   const news = useMailNews(o)
-  const quiet = nothingIn(chats) && (none || !!news?.quiet)
+  const quiet =
+    nothingIn(today) &&
+    today.agenda.today.length + today.missed.length + today.requests.length === 0 &&
+    offline.length === 0 &&
+    (none || !!news?.quiet)
   return (
-    <Page title="Today" sub={o ? counts(o) : undefined}>
-      <TodayChatSections today={chats} />
-      {o && news && <MailSections o={o} news={news} />}
-      {!none && !o && <span className="spinner" role="status" aria-label="Loading" />}
-      {quiet && (
-        <div className="empty">
-          <h2>Nothing needs you now</h2>
-          <p>Who waits for an answer, and what you planned for today, shows up here.</p>
-          <button className="btn" onClick={() => useStore.getState().setView('inbox')}>
-            To the chats
-          </button>
+    <Page
+      title="Today"
+      className="today"
+      sub={o ? `${long.format(now)} · ${counts(o)}` : long.format(now)}
+    >
+      <Glance today={today} mail={o?.unread.messages.length ?? 0} />
+      <div className="today-cols">
+        <div className="today-main">
+          <ChatTrouble failed={today.failed} />
+          {o && news && <MailTrouble o={o} news={news} />}
+          <DayAgenda items={today.agenda.today} />
+          <TodayChatSections today={today} />
+          {o && news && <MailSections o={o} news={news} />}
+          {!none && !o && <span className="spinner" role="status" aria-label="Loading" />}
+          {quiet && (
+            <div className="empty">
+              <h2>Nothing needs you now</h2>
+              <p>Who waits for an answer, and what you planned for today, shows up here.</p>
+              <button className="btn" onClick={() => useStore.getState().setView('inbox')}>
+                To the chats
+              </button>
+            </div>
+          )}
         </div>
-      )}
+        <div className="today-side">
+          <ComingDays days={today.agenda.coming} />
+          <TodayAside today={today} />
+        </div>
+      </div>
     </Page>
+  )
+}
+
+const long = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** The day in numbers; each goes to its part of the page. */
+function Glance({ today: t, mail }: { today: TodayData; mail: number }) {
+  const parts = [
+    { id: 'today-agenda', count: t.agenda.today.length, label: 'On your agenda' },
+    { id: 'today-waiting', count: t.waiting.length, label: 'To answer' },
+    { id: 'today-missed', count: t.missed.length, label: 'Missed calls' },
+    { id: 'today-groups', count: t.groups.length, label: 'Groups with news' },
+    { id: 'today-mail', count: mail, label: 'Mail from people' },
+  ].filter((p) => p.count > 0)
+  // One part is on the screen already.
+  if (parts.length < 2) return null
+  return (
+    <nav className="today-glance" aria-label="On this page">
+      {parts.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          onClick={() => document.getElementById(p.id)?.scrollIntoView({ block: 'start' })}
+        >
+          <b>{p.count}</b>
+          <span>{p.label}</span>
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -52,7 +102,6 @@ export default function Today() {
 function useMailNews(o: MailOverview | null) {
   const boxes = useStore((s) => s.mail.boxes)
   const web = useStore((s) => s.mail.web)
-  const now = useNow()
   if (!o) return null
   const signIns = boxes.filter((b) => b.kind === 'web' && boxProblem(b, web[b.id]))
   // Only for a page of which no unread mail is known here, or it would say everything twice.
@@ -63,27 +112,43 @@ function useMailNews(o: MailOverview | null) {
       !signIns.includes(b) &&
       !o.unread.messages.some((m) => m.mailbox_id === b.id),
   )
-  const tomorrow = startOfDay(now + DAY)
-  const going = o.planned.filter((p) => p.state === 'waiting' && p.send_at < tomorrow)
-  const later = o.planned.filter((p) => p.state === 'waiting').length - going.length
   const attention = o.trouble.length + signIns.length
   const answers = useStore.getState().mail.drafts.some(isReadyAnswer)
   const quiet =
     !answers &&
     attention + o.unread.messages.length + o.unread.lists + pages.length === 0 &&
-    going.length + o.waiting.due.length + o.snoozed.today.length === 0
-  return { signIns, pages, going, later, attention, quiet }
+    o.waiting.due.length === 0
+  return { signIns, pages, attention, quiet }
 }
 
-function MailSections({
-  o,
-  news: { signIns, pages, going, later, attention },
-}: {
-  o: MailOverview
-  news: NonNullable<ReturnType<typeof useMailNews>>
-}) {
+type News = NonNullable<ReturnType<typeof useMailNews>>
+
+function MailTrouble({ o, news: { signIns, attention } }: { o: MailOverview; news: News }) {
   const boxes = useStore((s) => s.mail.boxes)
   const web = useStore((s) => s.mail.web)
+  if (attention === 0) return null
+  return (
+    <Section title="Needs you">
+      <ul className="mail-lines">
+        {o.trouble.map((t) => (
+          <Trouble key={t.outbox_id ?? t.mailbox_id} t={t} planned={o.planned} boxes={boxes} />
+        ))}
+        {signIns.map((b) => (
+          <Line
+            key={b.id}
+            mark={<BoxMark box={b} size={34} />}
+            title={b.name}
+            sub={boxProblem(b, web[b.id])}
+            warn
+            onOpen={() => useStore.getState().openMail({ mailbox: b.id, folder: null })}
+          />
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
+function MailSections({ o, news: { pages } }: { o: MailOverview; news: News }) {
   const { openMailPage, openMail, setMailFilter } = useStore.getState()
   const ai = useAiReady()
   const answers = useStore((s) => s.mail.drafts.filter(isReadyAnswer).length)
@@ -94,25 +159,6 @@ function MailSections({
 
   return (
     <>
-      {attention > 0 && (
-        <Section title="Needs you">
-          <ul className="mail-lines">
-            {o.trouble.map((t) => (
-              <Trouble key={t.outbox_id ?? t.mailbox_id} t={t} planned={o.planned} boxes={boxes} />
-            ))}
-            {signIns.map((b) => (
-              <Line
-                key={b.id}
-                mark={<BoxMark box={b} size={34} />}
-                title={b.name}
-                sub={boxProblem(b, web[b.id])}
-                warn
-                onOpen={() => openMail({ mailbox: b.id, folder: null })}
-              />
-            ))}
-          </ul>
-        </Section>
-      )}
       {answers > 0 && (
         <ul className="mail-lines">
           <Line
@@ -125,6 +171,7 @@ function MailSections({
       )}
       {o.unread.messages.length > 0 && (
         <Section
+          id="today-mail"
           title="Mail from people"
           action={
             <span className="mail-section-acts">
@@ -192,38 +239,6 @@ function MailSections({
           <ul className="mail-lines">
             {o.waiting.due.map((f) => (
               <FollowLine key={f.id} f={f} />
-            ))}
-          </ul>
-        </Section>
-      )}
-      {(going.length > 0 || later > 0) && (
-        <Section
-          title="Mail that goes out today"
-          action={
-            <button className="link-btn" onClick={() => openMailPage('outbox')}>
-              {later > 0 ? `${later} later` : 'See the outbox'}
-            </button>
-          }
-        >
-          <ul className="mail-lines">
-            {going.map((p) => (
-              <PlannedLine key={p.id} p={p} />
-            ))}
-          </ul>
-        </Section>
-      )}
-      {o.snoozed.today.length > 0 && (
-        <Section
-          title="Mail that comes back today"
-          action={
-            <button className="link-btn" onClick={() => openMailPage('snoozed')}>
-              See all
-            </button>
-          }
-        >
-          <ul className="mail-lines">
-            {o.snoozed.today.map((m) => (
-              <MailLine key={m.id} m={m} time={formatClock(m.snoozed_until ?? 0)} />
             ))}
           </ul>
         </Section>

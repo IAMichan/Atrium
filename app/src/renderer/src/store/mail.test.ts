@@ -258,6 +258,15 @@ describe('the pages of mail', () => {
     expect(get().mail).toMatchObject({ page: null, openId: 'm3' })
   })
 
+  it('opens a mail of the Today of chats and mail in the mail screen', () => {
+    get().openMail({ mailbox: null, folder: null })
+    get().setView('today')
+    get().adoptMail([mail(1)])
+    get().openMessageMail('m1')
+    expect(get().view).toBe('mail')
+    expect(get().mail).toMatchObject({ page: 'today', openId: 'm1' })
+  })
+
   it('closes a mail that is archived from a page instead of opening the next', async () => {
     get().openMailPage('today')
     get().adoptMail([mail(1)])
