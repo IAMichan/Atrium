@@ -179,9 +179,8 @@ func TestLook(t *testing.T) {
 		}
 		return s.Visits
 	}
-	if n := visits(); n != 1 {
-		t.Fatalf("%d visits for one message", n)
-	}
+	// The chat is there a moment before its message.
+	eventually(t, "one visit for one message", func() (bool, bool) { return true, visits() == 1 })
 	// Nothing was sent since, and there is no message that the bridge could know this by.
 	for _, hours := range []int{5, 3, 3} {
 		m.queueLook(client.login, "bob", time.Now().Add(-time.Duration(hours)*time.Hour))
