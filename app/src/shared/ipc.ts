@@ -365,6 +365,12 @@ export interface MailWebSettings {
   checkMinutes: number
 }
 
+/** What a person shares with Atrium from another program. A problem says why there are no files. */
+export interface SharedFiles {
+  files: { name: string; type: string; data: Uint8Array<ArrayBuffer> }[]
+  problem?: string
+}
+
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface AtriumBridge {
@@ -495,6 +501,8 @@ export interface AtriumBridge {
    * after a person said so. The system can refuse, so look at the answer.
    */
   mailtoDefault(choose: boolean): Promise<boolean>
+  /** Someone shared files from another program. */
+  onShared(listener: (shared: SharedFiles) => void): () => void
 }
 
 export const IPC = {
@@ -561,4 +569,5 @@ export const IPC = {
   mailWebRecent: 'atrium:mail-web-recent',
   mailto: 'atrium:mailto',
   mailtoDefault: 'atrium:mailto-default',
+  shared: 'atrium:shared',
 } as const

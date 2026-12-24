@@ -620,6 +620,8 @@ ManifestDPIAware true
     CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
     WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
   ${EndIf}
+  # Files go to a chat from "Send to" in the Explorer, see src/main/shared.ts.
+  CreateShortCut "$SENDTO\Atrium.lnk" "$appExe" "--share" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
   Push 1000
   Call AtSetProgress
 !macroend
@@ -658,6 +660,10 @@ ManifestDPIAware true
 !macroend
 
 # ---- Uninstaller ----
+
+!macro customUnInstall
+  Delete "$SENDTO\Atrium.lnk"
+!macroend
 
 !macro customUnWelcomePage
   !insertmacro AtShared

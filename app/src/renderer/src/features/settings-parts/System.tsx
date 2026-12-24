@@ -8,6 +8,7 @@ import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { matches } from '../commands'
 import { BackupGroup } from './Backup'
+import { ShareSettings } from './ShareSettings'
 import { Group, Problem, Row, Switch, TextSetting, hasBridge } from './kit'
 
 const checkProxy = (v: string): string | null => {
@@ -29,6 +30,7 @@ export function SystemSettings() {
     <>
       <Desktop />
       <LanguageGroup />
+      <ShareSettings />
       <StorageGroup />
       {!sample && <BackupGroup />}
       <ExportGroup />

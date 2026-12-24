@@ -3,6 +3,12 @@ export const isInstalled = (): boolean =>
   window.matchMedia('(display-mode: standalone)').matches ||
   (navigator as { standalone?: boolean }).standalone === true
 
+/** An iPhone or iPad. */
+export const isAppleTouch = (): boolean =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  // An iPad says that it is a Mac.
+  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
+
 /** Gives the bar of the phone above Atrium the colour of the page, also when the look changes. */
 export function followTheme(): () => void {
   const root = document.documentElement

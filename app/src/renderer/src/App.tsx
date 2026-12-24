@@ -16,6 +16,7 @@ import { AgentRequests } from './features/AgentRequests'
 import { Conversation } from './features/Conversation'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
+import { SharedIn } from './features/SharedIn'
 import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
@@ -60,6 +61,7 @@ export function App() {
       <SyncBridge />
       <SystemHooks />
       {!solo && <MailBridge />}
+      {!solo && <SharedIn />}
     </div>
   )
 }

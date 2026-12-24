@@ -67,6 +67,7 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   grantFileProtocolExtraPrivileges: false
 beforePack: scripts/before-pack.cjs
+afterPack: scripts/mac-share.cjs
 
 win:
   icon: build/icon.ico
@@ -113,6 +114,15 @@ mac:
         - '**/*'
         - '!libonnxruntime.*.*.*.dylib'
   category: public.app-category.social-networking
+  # "Open with" in the Finder, and dropping files on the Dock. Alternate: never the default.
+  extendInfo:
+    CFBundleDocumentTypes:
+      - CFBundleTypeName: Files to send
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [public.image, public.movie, public.audio, com.adobe.pdf]
+  # The share extension is signed already, with its sandbox (scripts/mac-share.cjs).
+  signIgnore: /Contents/PlugIns/AtriumShare\.appex
   # Not notarized yet. Apple Silicon only starts signed code, so sign ad hoc; the hardened
   # runtime would then refuse the Electron framework, because there is no team ID.
   identity: '-'
@@ -145,6 +155,16 @@ linux:
   maintainer: Atrium contributors
   # Lets the desktop link the window to the menu entry, so the dock shows the right icon.
   syncDesktopName: true
+  # Under "Open with" for these files. The AppImage has the same list, in src/main/util/linux.ts.
+  mimeTypes:
+    - image/png
+    - image/jpeg
+    - image/gif
+    - image/webp
+    - video/mp4
+    - video/webm
+    - video/quicktime
+    - application/pdf
   synopsis: One calm inbox for all your chats
   target:
     - AppImage

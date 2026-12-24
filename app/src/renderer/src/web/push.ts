@@ -1,6 +1,7 @@
 import { getClient } from '@/api/session'
 import { uiLanguage } from '@/lib/i18n'
 import { useStore } from '@/store'
+import { isAppleTouch } from './installed'
 import { loadSession, staysSignedIn } from './session'
 
 // Notifications while Atrium is not open. The browser makes an address and a key, and the person's
@@ -16,16 +17,11 @@ export type PushSupport =
   | 'blocked'
   | 'none'
 
-const isApple = (): boolean =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  // An iPad says that it is a Mac.
-  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
-
 const isInstalled = (): boolean => matchMedia('(display-mode: standalone)').matches
 
 export function pushSupport(): PushSupport {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
-    return isApple() && !isInstalled() ? 'install' : 'none'
+    return isAppleTouch() && !isInstalled() ? 'install' : 'none'
   if (!staysSignedIn()) return 'stay'
   return Notification.permission === 'denied' ? 'blocked' : 'ok'
 }

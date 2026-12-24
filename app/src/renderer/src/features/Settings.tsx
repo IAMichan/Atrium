@@ -422,6 +422,12 @@ const INDEX: SettingEntry[] = [
   { id: 'login', section: 'system', title: 'Open at login', words: 'startup autostart boot' },
   { id: 'proxy', section: 'system', title: 'Proxy', words: 'network socks vpn' },
   {
+    id: 'share',
+    section: 'system',
+    title: 'Share to Atrium',
+    words: 'share menu sheet send to screenshot file iphone android shortcut extension',
+  },
+  {
     id: 'ui-language',
     section: 'system',
     title: 'Interface language',
