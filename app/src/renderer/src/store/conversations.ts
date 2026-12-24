@@ -41,6 +41,7 @@ type ConversationActions = Pick<
   | 'toggleMute'
   | 'toggleLowPriority'
   | 'archiveRead'
+  | 'readAll'
   | 'changeSelected'
   | 'setLabels'
   | 'changeChat'
@@ -492,6 +493,10 @@ export function createConversationActions(set: Set, get: Get): ConversationActio
           undo: () => void get().patchChats(c.chatIds, { low_priority: !low }),
         },
       )
+    },
+
+    readAll() {
+      markRead(visibleConversations(get(), Date.now()))
     },
 
     archiveRead() {
