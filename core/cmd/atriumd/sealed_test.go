@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -133,7 +134,8 @@ func TestOpenAppUnlocksTheCloud(t *testing.T) {
 	if s := cloudState(t, e); s.State != proto.CloudLocked {
 		t.Fatalf("%+v", s)
 	}
-	srv, err := api.New(api.Options{Log: zerolog.Nop(), Sync: e, Token: strings.Repeat("t", 32)})
+	token := strings.Repeat("t", 32)
+	srv, err := api.New(api.Options{Log: zerolog.Nop(), Sync: e, Token: token, Source: &webaccess.Client{Log: zerolog.Nop(), Engine: e}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +143,24 @@ func TestOpenAppUnlocksTheCloud(t *testing.T) {
 	go func() { defer close(done); srv.KeepCloud(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
 	until(t, "it is unlocked", func() bool { return cloudState(t, e).State == proto.CloudOn })
+
+	// An app that shows its chats does not wait for the next look: it notices that there is no answer.
+	if err := e.SetFollow(&sync.Follow{ID: cloudState(t, e).DeviceID, Name: sync.CloudName}); err != nil {
+		t.Fatal(err)
+	}
+	ask := func() int {
+		q := httptest.NewRequest("GET", "http://127.0.0.1/v1/style", nil)
+		q.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, q)
+		return w.Code
+	}
+	until(t, "the chats are there", func() bool { return ask() == http.StatusOK })
+	r.restart(t, ts)
+	if code := ask(); code != http.StatusServiceUnavailable {
+		t.Fatal("the cloud has no key, and answered", code)
+	}
+	until(t, "the chats are back", func() bool { return ask() == http.StatusOK })
 }
 
 // The person replaces the key of the account. The chats in the cloud stay theirs.

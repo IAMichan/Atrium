@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -163,6 +164,7 @@ type Server struct {
 	mailSent      sendLimit
 	webPlaces     webPlaces
 	outside       outside
+	sourceGone    atomic.Bool // the followed Atrium did not answer since KeepCloud looked
 }
 
 // New creates a Server; an empty token is refused so the API can never be

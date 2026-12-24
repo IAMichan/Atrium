@@ -62,6 +62,7 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, context.Canceled):
 		cancelled(w)
 	default:
+		s.sourceGone.Store(true)
 		writeError(w, http.StatusServiceUnavailable, "offline", webaccess.ErrOffline.Error())
 	}
 }
@@ -109,6 +110,7 @@ func localEvent(typ string) bool {
 // between without a number, because the numbers are those of the other side.
 func (s *Server) followStream(w http.ResponseWriter, r *http.Request) {
 	if err := s.Source.Reach(r.Context()); err != nil {
+		s.sourceGone.Store(true)
 		writeError(w, http.StatusServiceUnavailable, "offline", webaccess.ErrOffline.Error())
 		return
 	}

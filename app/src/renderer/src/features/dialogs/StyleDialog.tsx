@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react'
+import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { StyleCount, WritingStyle } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { t } from '@/lib/i18n'
-import { Buttons, Loading, Modal, closeDialog, useAction, useConversationByKey } from './kit'
+import {
+  Buttons,
+  Loading,
+  Modal,
+  closeDialog,
+  errorMessage,
+  useAction,
+  useConversationByKey,
+} from './kit'
 
 /** With fewer messages than this it says little; the core then gives agents the general style too. */
 const ENOUGH = 20
 const MAX_NOTE = 1500
+/** Atrium in the cloud is away for a moment after every update. */
+const TRY_AGAIN = 3000
 const LANGUAGES: Record<string, string> = {
   nl: 'Dutch',
   en: 'English',
@@ -21,17 +32,31 @@ export function StyleDialog({ chatKey }: { chatKey?: string }) {
   const chatId = conversation?.chatIds[0]
   const [found, setFound] = useState<WritingStyle | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false)
   const { busy, error, setError, run } = useAction()
 
   useEffect(() => {
     if (chatKey && !chatId) return
     let alive = true
-    getClient()
-      .writingStyle(chatId)
-      .then((s) => alive && setFound(s))
-      .catch(() => alive && setError('Could not load this. Close it and try again.'))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const load = (): void => {
+      getClient()
+        .writingStyle(chatId)
+        .then(
+          (s) => alive && setFound(s),
+          (e: unknown) => {
+            if (!alive) return
+            const offline = e instanceof ApiError && e.code === 'offline'
+            setWaiting(offline)
+            if (offline) timer = setTimeout(load, TRY_AGAIN)
+            else setError(errorMessage(e, 'Could not load this. Close it and try again.'))
+          },
+        )
+    }
+    load()
     return () => {
       alive = false
+      clearTimeout(timer)
     }
   }, [chatKey, chatId, setError])
 
@@ -54,7 +79,15 @@ export function StyleDialog({ chatKey }: { chatKey?: string }) {
       error={error}
       foot={<Buttons onClose={closeDialog} label="Save" busy={busy} disabled={!found} />}
     >
-      {!found && !error && <Loading />}
+      {!found && !error && (
+        <Loading
+          text={
+            waiting
+              ? 'Your chats cannot be reached right now. This loads as soon as they can.'
+              : 'Loading…'
+          }
+        />
+      )}
       {found && (
         <>
           {found.style.messages < ENOUGH && (
