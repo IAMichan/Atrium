@@ -319,6 +319,8 @@
   "Back to all chats": "Retour à toutes les discussions",
   "Back to all settings": "Retour à tous les réglages",
   "Back to the inbox": "Retour à la boîte de réception",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "Les fichiers de ce mail ne peuvent pas être joints d’ici. Transférez-le depuis votre ordinateur.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Votre ordinateur envoie ceci depuis la page de la boîte mail, en texte brut et avec la signature que vous y avez.",
   "Back to the inbox from low priority": "Retour à la boîte de réception depuis la priorité basse",
   "Back to the original": "Revenir à l’original",
   "Back to the original name": "Revenir au nom d’origine",
@@ -4107,7 +4109,5 @@
   "Add link": "Ajouter un lien",
   "Picture in the text": "Image dans le texte",
   "Clear formatting": "Effacer la mise en forme",
-  "Address of the link": "Adresse du lien",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "Les fichiers de ce mail ne peuvent pas être joints d’ici. Transférez-le depuis votre ordinateur.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Votre ordinateur envoie ceci depuis la page de la boîte mail, en texte brut et avec la signature que vous y avez."
+  "Address of the link": "Adresse du lien"
 }

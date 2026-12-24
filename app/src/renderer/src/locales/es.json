@@ -319,6 +319,8 @@
   "Back to all chats": "Volver a todos los chats",
   "Back to all settings": "Volver a todos los ajustes",
   "Back to the inbox": "Volver a la bandeja de entrada",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "Los archivos de este correo no se pueden enviar desde aquí. Reenvíalo en tu ordenador.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Tu ordenador envía esto desde la página del buzón, como texto sin formato y con la firma que tienes allí.",
   "Back to the inbox from low priority": "Devolver a la bandeja de entrada desde prioridad baja",
   "Back to the original": "Volver al original",
   "Back to the original name": "Volver al nombre original",
@@ -4107,7 +4109,5 @@
   "Add link": "Añadir enlace",
   "Picture in the text": "Imagen en el texto",
   "Clear formatting": "Borrar formato",
-  "Address of the link": "Dirección del enlace",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "Los archivos de este correo no se pueden enviar desde aquí. Reenvíalo en tu ordenador.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Tu ordenador envía esto desde la página del buzón, como texto sin formato y con la firma que tienes allí."
+  "Address of the link": "Dirección del enlace"
 }

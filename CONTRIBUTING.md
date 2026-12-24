@@ -135,7 +135,7 @@ If anything fails, the run stops and the last release stays the latest one.
 
 ### Atrium in the cloud
 
-The Cloud workflow brings the newest beta to [atrium-cloud.infaris.app](docs/cloud.md) every day at 09:07 UTC, when the core changed. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
+The browser version (atrium-sync) goes live with every push to `main`. The Cloud workflow brings every beta that changes the core to [atrium-cloud.infaris.app](docs/cloud.md) as soon as it is out. Between 22:00 and 07:00 in Amsterdam it waits, because after an update the accounts need one of their devices to open Atrium; the run of 09:07 UTC picks up what is left. It builds the program itself, starts it as a test, uploads it and checks that it is live. When something fails the run fails and GitHub mails about it; nothing is rolled back by itself, because older code may not be able to read the folders.
 
 It needs one thing, once: a deploy token of only that site. This makes one and puts it in the secret `INFARIS_HOSTING_TOKEN`, with the site in the variable `INFARIS_HOSTING_SITE`:
 
@@ -146,7 +146,7 @@ npx -y @infaris/guard-cli hosting deploy-tokens create --name github --site atri
 | To do this                                      | Use                                                                                            |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Update now                                      | **Actions, Cloud, Run workflow**                                                               |
-| Turn daily updates off                          | Repository variable `AUTO_CLOUD` = `false`                                                     |
+| Turn automatic updates off                      | Repository variable `AUTO_CLOUD` = `false`                                                     |
 | Go on after a version that was uploaded by hand | Check that the newest beta has everything that is in it, then **Actions, Cloud, Run workflow** |
 
 ### Versions

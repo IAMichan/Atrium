@@ -137,6 +137,21 @@
     text-align: center;
   }
 
+  /* ---- The networks and the tabs, on top of the chats and scrolling with them ---- */
+  .inbox-filters {
+    container: inbox-head / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 -8px;
+    padding: 2px 16px 8px;
+  }
+
+  /* There the list has no space at its sides. */
+  :root[data-variant='infaris'] .inbox-filters {
+    margin-inline: 0;
+  }
+
   /* ---- The networks, in a row above the chats that goes on past the edge ---- */
   .net-strip {
     --pad: 16px;

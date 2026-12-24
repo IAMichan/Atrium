@@ -319,6 +319,8 @@
   "You connect your networks in the cloud, or move them there from the app on your computer. A network can see it as a new device.": "Je koppelt je netwerken in de cloud, of verhuist ze daarheen vanuit de app op je computer. Een netwerk kan dat als een nieuw apparaat zien.",
   "You do this once for each mailbox.": "Dit doe je één keer per mailbox.",
   "back revert archive send": "terug herstellen archief versturen",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "De bestanden van deze mail kunnen vanaf hier niet mee. Stuur hem door op je computer.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Je computer verstuurt dit vanuit de pagina van de mailbox, als platte tekst en met de handtekening die je daar hebt.",
   "Back to all chats": "Terug naar alle chats",
   "Back to all settings": "Terug naar alle instellingen",
   "Back to the inbox": "Terug naar de inbox",
@@ -4107,7 +4109,5 @@
   "Add link": "Link toevoegen",
   "Picture in the text": "Afbeelding in de tekst",
   "Clear formatting": "Opmaak wissen",
-  "Address of the link": "Adres van de link",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "De bestanden van deze mail kunnen vanaf hier niet mee. Stuur hem door op je computer.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Je computer verstuurt dit vanuit de pagina van de mailbox, als platte tekst en met de handtekening die je daar hebt."
+  "Address of the link": "Adres van de link"
 }
