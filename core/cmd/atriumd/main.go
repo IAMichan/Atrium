@@ -5,7 +5,9 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -78,8 +80,8 @@ func keyFromEnv() error {
 }
 
 // keyFromApp reads the key that the desktop app keeps in the keyring. An empty line means that there
-// is none now.
-func keyFromApp(in io.Reader) error {
+// is none now. The vault is for the sign-ins of the networks, with a key made of that one.
+func keyFromApp(in io.Reader) (*atrest.Vault, error) {
 	line := make([]byte, 0, 64)
 	for b := make([]byte, 1); len(line) < 256; { // byte by byte: what follows is not ours
 		if _, err := io.ReadFull(in, b); err != nil || b[0] == '\n' {
@@ -88,13 +90,20 @@ func keyFromApp(in io.Reader) error {
 		line = append(line, b[0])
 	}
 	if len(line) == 0 {
-		return nil
+		return nil, nil
 	}
 	key, err := sync.ParseFileKey(string(line))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return sync.SetFileKey(key)
+	if err = sync.SetFileKey(key); err != nil {
+		return nil, err
+	}
+	own, err := hkdf.Key(sha256.New, key, nil, "atrium-sign-ins/v1", atrest.KeySize)
+	if err != nil {
+		return nil, err
+	}
+	return atrest.New(own)
 }
 
 func main() {
@@ -120,7 +129,7 @@ func main() {
 	flag.StringVar(&o.allowOrigins, "allow-origin", "", "extra browser origins for development, comma separated")
 	flag.BoolVar(&o.demo, "demo", false, "use fictional sample data and connect to nothing")
 	flag.BoolVar(&o.withParent, "with-parent", false, "exit when stdin closes (used by the desktop app)")
-	flag.BoolVar(&o.keyStdin, "key-stdin", false, "read the key that seals the Atrium sign-in on disk from the first line of stdin (used by the desktop app)")
+	flag.BoolVar(&o.keyStdin, "key-stdin", false, "read the key that seals the sign-ins on disk from the first line of stdin (used by the desktop app)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
@@ -162,9 +171,10 @@ func run(o options) error {
 		return err
 	}
 
+	var signIns *atrest.Vault
 	if o.keyStdin {
-		if err = keyFromApp(os.Stdin); err != nil {
-			log.Error().Err(err).Msg("The key for the Atrium sign-in was not accepted")
+		if signIns, err = keyFromApp(os.Stdin); err != nil {
+			log.Error().Err(err).Msg("The key for the sign-ins was not accepted")
 		}
 	}
 
@@ -286,6 +296,7 @@ func run(o options) error {
 	} else {
 		mgr := bridges.NewManager(log, st, md, o.dataDir)
 		mgr.Vault = o.vault
+		mgr.SignIns = signIns
 		if o.alwaysOn {
 			moveIn = &move.Receiver{Log: log, Store: st, Media: md, Hub: hub, Nets: mgr, Dir: o.dataDir, Vault: o.vault, Context: ctx}
 			err = moveIn.Recover(ctx)

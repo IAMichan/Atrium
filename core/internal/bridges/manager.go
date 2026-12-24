@@ -106,6 +106,10 @@ type netBridge struct {
 type Manager struct {
 	// Vault seals the databases and keys on the disk of a server; nil on a computer. Set it before Start.
 	Vault *atrest.Vault
+	// SignIns seals only the databases, on a computer. Nil when there is no key now. The networks in
+	// locked are off, because theirs is sealed and there is no key. See sealed.go.
+	SignIns *atrest.Vault
+	locked  map[string]bool
 
 	log     zerolog.Logger
 	store   *store.Store
@@ -165,6 +169,7 @@ func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir st
 		media:   md,
 		dataDir: dataDir,
 		nets:    make(map[string]*netBridge),
+		locked:  make(map[string]bool),
 		logins:  make(map[string]*loginSession),
 		book:    calls.NewBook(st.Emit),
 	}
@@ -262,7 +267,7 @@ func (m *Manager) Start(ctx context.Context) error {
 		done := started[c.Network]
 		go func(c Connector) {
 			defer close(done)
-			if m.isHeld(c.Network) {
+			if m.isHeld(c.Network) || !m.readySignIn(ctx, c.Network) {
 				return
 			}
 			if err := m.startNetwork(ctx, dir, c); err != nil {
@@ -289,7 +294,12 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 		nc = &tgConnector{TelegramConnector: tc, m: m}
 	}
 	marks := c.MarksViewOnce || m.marksViewOnce(ctx, c, nc)
-	dsn, err := bridgeDSN(m.Vault, c.Network, filepath.Join(dir, c.Network+".db"))
+	path := filepath.Join(dir, c.Network+".db")
+	vault, err := m.vaultFor(path)
+	if err != nil {
+		return err
+	}
+	dsn, err := bridgeDSN(vault, c.Network, path)
 	if err != nil {
 		return err
 	}
@@ -397,6 +407,9 @@ func (m *Manager) net(network string) (*netBridge, error) {
 	nb, ok := m.nets[network]
 	if m.held[network] {
 		return nil, errHeld
+	}
+	if m.locked[network] {
+		return nil, errLocked
 	}
 	if !ok {
 		return nil, fmt.Errorf("%s is not available in this build", network)

@@ -10,12 +10,19 @@ export interface FileKeyDeps {
   /** A key from before came after the time was up, because the keyring asked something. */
   onLate: () => void
   waitMs: number
+  /**
+   * What the system itself needs to open the key is written down a moment later (Windows). A new
+   * key then only counts from the next start: nothing may be sealed with one that can still get lost.
+   */
+  nextStart?: boolean
+  /** Puts a key aside that will never open again (Windows, where there is only one keychain). */
+  setAside?: () => Promise<void>
 }
 
 /**
- * The key that seals the sign-in of the Atrium account on disk. The keyring of the desktop keeps
- * it. Null means that there is none now: the core then says that the sign-in is locked, or keeps
- * a new one the way it did before.
+ * The key that seals the sign-ins on disk, of the networks and of the Atrium account. The keyring of
+ * the desktop keeps it. Null means that there is none now: the core then says that what is sealed is
+ * locked, and keeps a new sign-in the way it did before.
  */
 export class FileKey {
   private key: string | null = null
@@ -50,21 +57,27 @@ export class FileKey {
   }
 
   private async ask(): Promise<string | null> {
-    const { read, write, canEncrypt, encrypt, decrypt, random } = this.deps
+    const { read, write, canEncrypt, encrypt, decrypt, random, nextStart, setAside } = this.deps
     try {
+      if (nextStart && this.fresh) return null // also when only the core starts again
       const kept = await read()
       if (!(await canEncrypt())) return null
-      // A key that cannot be opened stays: the keyring can be another one today.
-      if (kept !== null) return (this.key = await decrypt(kept))
+      if (kept !== null) {
+        const opened = await decrypt(kept)
+        // A key that cannot be opened stays: the keyring can be another one today.
+        if (opened !== null || !setAside) return (this.key = opened)
+        await setAside()
+      }
       const key = random()
       const sealed = await encrypt(key)
       // Only a key that comes back may seal anything.
       if ((await decrypt(sealed)) !== key) return null
       await write(sealed)
       this.fresh = true
+      if (nextStart) return null
       return (this.key = key)
     } catch (error) {
-      console.warn('No key for the Atrium sign-in:', error instanceof Error ? error.message : '')
+      console.warn('No key for the sign-ins:', error instanceof Error ? error.message : '')
       return null
     }
   }

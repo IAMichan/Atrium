@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- Your sign-ins of the networks are now encrypted on Windows and Linux, with a key that your system keeps. Somebody with a copy of the data folder can no longer act as you on WhatsApp, Signal and the others. On Windows it starts the second time you open this version. Your messages, mail and files are not encrypted yet, and on macOS nothing changes. An older version of Atrium cannot open the encrypted sign-ins: the networks then do not start until you update again ([docs/privacy.md](docs/privacy.md#network-sign-ins)).
 - A stolen session of a browser can no longer take over your account: the sync server refuses to change the password or recovery key, approve or sign out devices or delete the account from a browser. A browser is signed out after 30 days without use and after 180 days in any case, and a new password ends open connections at once ([docs/web.md](docs/web.md#what-you-trust)).
 - AI agents that have to ask first now also ask before they give a chat or contact another name or merge contacts, and a question shows the name on the network when yours is different. The question to forward a message shows its photo, files, place and phone numbers.
 - Word and Excel files open in a process of their own, so a file that is made to hang or to use up memory no longer takes Atrium down.

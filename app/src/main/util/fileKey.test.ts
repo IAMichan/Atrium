@@ -50,6 +50,22 @@ describe('FileKey', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
+  it('uses a new key from the next start where the system needs that', async () => {
+    const { disk, deps, key } = setup({ nextStart: true })
+    expect(await key.get()).toBeNull()
+    expect(await key.get()).toBeNull()
+    expect(disk.sealed).toBe('sealed:key1')
+    expect(await new FileKey(deps).get()).toBe('key1')
+  })
+
+  it('makes another key where one that does not open is gone for good', async () => {
+    const setAside = vi.fn(async () => undefined)
+    const { disk, key } = setup({ setAside })
+    disk.sealed = 'of a password that was reset'
+    expect(await key.get()).toBe('key1')
+    expect(setAside).toHaveBeenCalledTimes(1)
+  })
+
   it('uses no key that was not kept or does not come back', async () => {
     expect(await setup({ write: () => Promise.reject(new Error('ENOSPC')) }).key.get()).toBeNull()
     const write = vi.fn()

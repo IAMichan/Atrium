@@ -14,11 +14,15 @@ export async function readJson(file: string): Promise<unknown> {
 const writes = new Map<string, Promise<void>>()
 
 /** Writes to a temporary file and renames it, so a crash never leaves half a file. */
-export function writeJson(file: string, value: unknown): Promise<void> {
+export function writeJson(
+  file: string,
+  value: unknown,
+  { flush = false } = {}, // waits until the disk has it
+): Promise<void> {
   const run = async (): Promise<void> => {
     await mkdir(dirname(file), { recursive: true })
     const temp = `${file}.${process.pid}.tmp`
-    await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 })
+    await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600, flush })
     for (let attempt = 0; ; attempt += 1) {
       try {
         await rename(temp, file)
