@@ -172,7 +172,7 @@ func TestSealedKept(t *testing.T) {
 		}
 		_ = f.Close()
 	}
-	if n := onDisk(t, root, pngHeader); n != 3 {
+	if n := onDisk(t, root, []byte("PNG of")); n != 3 {
 		t.Fatalf("%d files", n)
 	}
 	if raw, err := os.ReadFile(keyPath); err != nil || !atrest.IsSealed(raw) {
