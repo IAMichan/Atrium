@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
+- Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
 - Voice and video calls on WhatsApp and Telegram, with one person at a time: the phone and the camera above a chat. Calls to you ring in Atrium, also in the browser. Group calls are not there yet. Not yet tested with a real account.
 - Calls in your chats: a card says who called, how long it took or that you missed it, with a button to call back. A missed call counts as unread and gives a notification.
 - A **Calls** page with the calls of all your chats, under More in the side bar: search, only the missed ones, or one network.
@@ -214,6 +215,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A mail from Outlook on the web with a logo in the signature could stay with the drafts instead of going out, when it was sent from All inboxes or by an AI agent. Outlook closes its window before the mail is really sent; Atrium now keeps it open until then, and looks in the sent mail more than once before it says that it is not sure.
 - Typing in a chat no longer archives, mutes or snoozes it by accident. When the message field had lost the focus, for example after a click on the messages, a letter such as E worked as a shortcut. It now goes into your message. The shortcuts still work from the list and in a chat that you open with the keyboard.
 - An invitation in a Microsoft mailbox shows its own first words in the list, or when and where it is, and no longer a long link to Outlook.
 - A logo that Outlook on the web was still loading is no longer missing from a mail in Atrium, or from a signature that you take over from it.

@@ -4064,5 +4064,12 @@
   "and {0} more": "en nog {0}",
   "Atrium takes files, not folders. Put them in a zip file first.": "Atrium neemt bestanden aan, geen mappen. Maak er eerst een zipbestand van.",
   "This is too large to share this way. Open the chat and add it there.": "Dit is te groot om zo te delen. Open de chat en voeg het daar toe.",
-  "Atrium could not read what you shared": "Atrium kon niet lezen wat je deelde"
+  "Atrium could not read what you shared": "Atrium kon niet lezen wat je deelde",
+  "Add pictures of your own and switch between them. They stay on this device.": "Voeg eigen afbeeldingen toe en wissel ertussen. Ze blijven op dit apparaat.",
+  "Add pictures": "Afbeeldingen toevoegen",
+  "Remove this picture": "Deze afbeelding verwijderen",
+  "Picture {0}": "Afbeelding {0}",
+  "Picture removed.": "Afbeelding verwijderd.",
+  "This picture could not be saved": "Deze afbeelding kon niet worden opgeslagen",
+  "Remove a picture first to add more": "Verwijder eerst een afbeelding om er meer toe te voegen"
 }

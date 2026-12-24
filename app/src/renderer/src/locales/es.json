@@ -4064,5 +4064,12 @@
   "and {0} more": "y {0} más",
   "Atrium takes files, not folders. Put them in a zip file first.": "Atrium acepta archivos, no carpetas. Ponlas primero en un archivo zip.",
   "This is too large to share this way. Open the chat and add it there.": "Es demasiado grande para compartirlo así. Abre el chat y añádelo allí.",
-  "Atrium could not read what you shared": "Atrium no pudo leer lo que compartiste"
+  "Atrium could not read what you shared": "Atrium no pudo leer lo que compartiste",
+  "Add pictures of your own and switch between them. They stay on this device.": "Añade tus propias imágenes y cambia entre ellas. Se quedan en este dispositivo.",
+  "Add pictures": "Añadir imágenes",
+  "Remove this picture": "Eliminar esta imagen",
+  "Picture {0}": "Imagen {0}",
+  "Picture removed.": "Imagen eliminada.",
+  "This picture could not be saved": "No se pudo guardar esta imagen",
+  "Remove a picture first to add more": "Elimina primero una imagen para añadir más"
 }
