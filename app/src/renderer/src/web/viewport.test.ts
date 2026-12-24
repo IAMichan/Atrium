@@ -64,6 +64,12 @@ describe('followKeyboard', () => {
     expect(root.dataset.keyboard).toBeUndefined()
   })
 
+  it('remembers how high the keyboard was, for the panel in its place', () => {
+    show(450)
+    show(800)
+    expect(values.get('--keyboard-height')).toBe('350px')
+  })
+
   it('sees the keyboard when the page itself gets smaller, as on the home screen of an iPhone', () => {
     page.innerHeight = 450
     show(450)

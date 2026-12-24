@@ -16,7 +16,8 @@ const isWriting = (): boolean =>
 /**
  * Keeps the message field above the on-screen keyboard. Safari lays the keyboard over the page
  * instead of making the page smaller; there the app takes the height that is still visible, and
- * leaves no room for the home bar, which is under the keyboard then.
+ * leaves no room for the home bar, which is under the keyboard then. --keyboard-height stays after
+ * the keyboard has gone, for the panel that takes its place (thread-parts/AddPanel.tsx).
  *
  * Opened from the home screen an iPhone can make the page smaller too, with the room for the home
  * bar still in it, and leave it that small after the keyboard has gone, 100dvh as well. So the app
@@ -69,6 +70,7 @@ export function followKeyboard(): () => void {
     } else {
       style.setProperty('--app-height', `${Math.round(view.height)}px`)
       style.setProperty('--safe-bottom', '0px')
+      style.setProperty('--keyboard-height', `${Math.round(full - view.height)}px`)
       dataset.keyboard = ''
     }
     window.scrollTo(0, 0)

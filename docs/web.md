@@ -170,6 +170,10 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   Settings, Quick actions has other choices. Mail works the same way.
 - **Mark all as read** is in the filter menu above the chats.
 - Swipe a message to the right to answer it.
+- The **+** next to the message field shows what you can send, in the place of the keyboard. It is a
+  keyboard button then, which brings the keyboard back. The button in the message field does the same
+  for GIFs and stickers. Hold your finger on a GIF to add it to your favourites, or take it away. The
+  GIFs you sent last and your favourites stay on that phone, until you sign out.
 
 Put Atrium on your home screen to open it like an app, without the bars of the browser: **Share, Add
 to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked

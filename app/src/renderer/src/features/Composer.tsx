@@ -10,12 +10,14 @@ import {
   CalendarClock,
   Image as ImageIcon,
   Italic,
+  Keyboard,
   MapPin,
   Mic,
   Paperclip,
   Plus,
   SendHorizontal,
   Smile,
+  Sticker,
   Strikethrough,
   User,
   Vote,
@@ -55,9 +57,12 @@ import { pendingFile, release, takesOnce, type PendingFile } from './staging/pen
 import { Stage } from './staging/Stage'
 import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
+import { AddPanel, type AddActions } from './thread-parts/AddPanel'
 import { Floating } from './thread-parts/Floating'
 import { firstName } from './thread-parts/format'
+import { GifPanel } from './thread-parts/GifPanel'
 import { useMembers } from './thread-parts/hooks'
+import { useKeyboardPanel, type PanelKind } from './thread-parts/KeyboardPanel'
 import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
 import { cleanLinks } from '@/lib/cleanLinks'
 import { PickerPanel } from './thread-parts/PickerPanel'
@@ -771,6 +776,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   const emojiKeys = showCombo(keysOf('emoji', hotkeys))
   const toggleVoice = useRef<() => void>(() => undefined)
   const sendLater = useRef<() => void>(() => undefined)
+  const toggleEmoji = useRef<() => void>(() => undefined)
   useEffect(() => {
     sendLater.current = () => {
       if (editing || voiceMode) return
@@ -804,7 +810,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     window.addEventListener('keydown', onKey)
     window.addEventListener('atrium:attach', onAttach)
     window.addEventListener('atrium:voice', onVoice)
-    const onEmoji = (): void => setPicker((open) => !open)
+    const onEmoji = (): void => toggleEmoji.current()
     const onSchedule = (): void => sendLater.current()
     window.addEventListener('atrium:emoji', onEmoji)
     window.addEventListener('atrium:schedule', onSchedule)
@@ -828,6 +834,40 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const phone = usePhone()
   const touch = isTouch()
+  const canAdd = !editing && !active && !voiceMode
+  /** On a phone what you can add, and GIFs and stickers, come in the place of the keyboard. */
+  const thumbs = phone && touch
+  const panel = useKeyboardPanel(canAdd && thumbs)
+  const togglePanel = (kind: PanelKind): void => {
+    // Within the tap, or iOS does not bring the keyboard.
+    if (panel.open === kind) return input.current?.focus({ preventScroll: true })
+    input.current?.blur()
+    panel.show(kind)
+  }
+  useEffect(() => {
+    toggleEmoji.current = () => {
+      if (!thumbs) setPicker((open) => !open)
+      else if (canAdd && caps.attachments) togglePanel('gif')
+    }
+  })
+  const addActions = (close: () => void): AddActions => {
+    const then = (run: () => void) => () => {
+      close()
+      run()
+    }
+    const { openDialog } = useStore.getState()
+    return {
+      onMedia: then(() => mediaPicker.current?.click()),
+      onCamera: then(() => cameraPicker.current?.click()),
+      onFile: then(() => anyPicker.current?.click()),
+      onPoll: then(() =>
+        openDialog({ type: 'poll', chatId: chat.id, out: { reply_to: replyTo?.id } }),
+      ),
+      onLocation: then(() => openDialog({ type: 'location', chatId: chat.id })),
+      onContact: then(() => openDialog({ type: 'send-contacts', chatId: chat.id })),
+      onSchedule: then(schedule),
+    }
+  }
   const quoted = editing ?? replyTo
   const who = conversation.kind === 'dm' ? firstName(conversation.title) : conversation.title
   const placeholder =
@@ -943,59 +983,39 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
           />
         ) : (
           <div className="composer-row" data-writing={hasContent || undefined}>
-            {!editing && !active && (
-              <Popover
-                label="Add"
-                side="top"
-                align="start"
-                trigger={(p) => (
-                  <button
-                    type="button"
-                    className="tool-btn round"
-                    aria-label="Add"
-                    title="Add"
-                    {...p}
-                  >
-                    <Plus size={20} />
-                  </button>
-                )}
-              >
-                {(close) => (
-                  <PlusMenu
-                    chat={chat}
-                    canSchedule={text.trim() !== ''}
-                    onMedia={() => {
-                      close()
-                      mediaPicker.current?.click()
-                    }}
-                    onFile={() => {
-                      close()
-                      anyPicker.current?.click()
-                    }}
-                    onPoll={() => {
-                      close()
-                      useStore.getState().openDialog({
-                        type: 'poll',
-                        chatId: chat.id,
-                        out: { reply_to: replyTo?.id },
-                      })
-                    }}
-                    onLocation={() => {
-                      close()
-                      useStore.getState().openDialog({ type: 'location', chatId: chat.id })
-                    }}
-                    onContact={() => {
-                      close()
-                      useStore.getState().openDialog({ type: 'send-contacts', chatId: chat.id })
-                    }}
-                    onSchedule={() => {
-                      close()
-                      schedule()
-                    }}
-                  />
-                )}
-              </Popover>
-            )}
+            {canAdd &&
+              (thumbs ? (
+                <button
+                  type="button"
+                  className="tool-btn round add-btn panel-btn"
+                  aria-label={panel.open === 'add' ? 'Show the keyboard' : 'Add'}
+                  aria-expanded={panel.open === 'add'}
+                  onClick={() => togglePanel('add')}
+                >
+                  {panel.open === 'add' ? <Keyboard size={22} /> : <Plus size={20} />}
+                </button>
+              ) : (
+                <Popover
+                  label="Add"
+                  side="top"
+                  align="start"
+                  trigger={(p) => (
+                    <button
+                      type="button"
+                      className="tool-btn round"
+                      aria-label="Add"
+                      title="Add"
+                      {...p}
+                    >
+                      <Plus size={20} />
+                    </button>
+                  )}
+                >
+                  {(close) => (
+                    <PlusMenu chat={chat} canSchedule={text.trim() !== ''} {...addActions(close)} />
+                  )}
+                </Popover>
+              ))}
             <div className="composer-field">
               <textarea
                 ref={input}
@@ -1014,6 +1034,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   setMarked(el.selectionStart !== el.selectionEnd)
                 }}
                 onKeyDown={onKeyDown}
+                onFocus={panel.leave}
                 onBlur={() => {
                   typing.stop()
                   setMarked(false)
@@ -1041,17 +1062,32 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   <OnceMark />
                 </button>
               )}
-              <button
-                ref={emojiButton}
-                type="button"
-                className="tool-btn emoji-btn"
-                aria-label="Emoji, GIFs and stickers"
-                title={emojiKeys ? `Emoji (${emojiKeys})` : 'Emoji'}
-                aria-expanded={picker}
-                onClick={() => setPicker((o) => !o)}
-              >
-                <Smile size={18} />
-              </button>
+              {thumbs ? (
+                canAdd &&
+                caps.attachments && (
+                  <button
+                    type="button"
+                    className="tool-btn emoji-btn panel-btn"
+                    aria-label={panel.open === 'gif' ? 'Show the keyboard' : 'GIFs and stickers'}
+                    aria-expanded={panel.open === 'gif'}
+                    onClick={() => togglePanel('gif')}
+                  >
+                    {panel.open === 'gif' ? <Keyboard size={22} /> : <Sticker size={20} />}
+                  </button>
+                )
+              ) : (
+                <button
+                  ref={emojiButton}
+                  type="button"
+                  className="tool-btn emoji-btn"
+                  aria-label="Emoji, GIFs and stickers"
+                  title={emojiKeys ? `Emoji (${emojiKeys})` : 'Emoji'}
+                  aria-expanded={picker}
+                  onClick={() => setPicker((o) => !o)}
+                >
+                  <Smile size={18} />
+                </button>
+              )}
               {(merged || others.length > 0) && (
                 <Popover
                   label="Send via"
@@ -1183,6 +1219,32 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
           }}
         />
       </form>
+      {panel.shown === 'add' && (
+        <AddPanel
+          caps={caps}
+          canSchedule={text.trim() !== ''}
+          onClose={panel.close}
+          {...addActions(panel.close)}
+        />
+      )}
+      {panel.shown === 'gif' && (
+        <GifPanel
+          video={!!caps.gif_video}
+          onGif={(file, size) => {
+            panel.close()
+            sendGif(file, size)
+          }}
+          onSticker={(sticker) => {
+            panel.close()
+            void sendSticker(chat.id, sticker)
+          }}
+          onPackSticker={(sticker) => {
+            panel.close()
+            void sendPackSticker(sticker)
+          }}
+          onClose={panel.close}
+        />
+      )}
       {picker && emojiButton.current && (
         <Floating
           anchor={{ el: emojiButton.current }}
@@ -1229,16 +1291,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
 }
 
-function PlusMenu(props: {
-  chat: Chat
-  canSchedule: boolean
-  onMedia: () => void
-  onFile: () => void
-  onPoll: () => void
-  onLocation: () => void
-  onContact: () => void
-  onSchedule: () => void
-}) {
+function PlusMenu(props: AddActions & { chat: Chat; canSchedule: boolean }) {
   const { chat, canSchedule } = props
   return (
     <>

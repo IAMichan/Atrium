@@ -1,7 +1,7 @@
 const DELAY_MS = 550
 const SLOP = 10
 /** What has a menu of its own under the right mouse button. */
-const HAS_MENU = '.row-wrap, .msg'
+const HAS_MENU = '.row-wrap, .msg, .gif-tile'
 
 /**
  * Safari on a phone or tablet never sends `contextmenu`, so holding a finger on a chat or message

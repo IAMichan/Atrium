@@ -1,5 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePullDown } from '@/hooks/usePullDown'
 import { useStore } from '@/store'
 
 interface Props {
@@ -10,17 +11,12 @@ interface Props {
   children: ReactNode
 }
 
-/** This far down, or a flick, closes it. */
-const CLOSE_AT = 90
-const FLICK = 0.5
-
 /**
  * What a menu is on a phone: a panel from the bottom, where the thumb is. It closes with a tap
  * beside it, by pulling it down, with Escape and with the Back button (`sheet` in the store).
  */
 export function BottomSheet({ label, onClose, className = '', onKeyDown, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
-  const pull = useRef<{ y: number; at: number } | null>(null)
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -45,28 +41,7 @@ export function BottomSheet({ label, onClose, className = '', onKeyDown, childre
     }
   }, [])
 
-  const move = (y: number): void => {
-    panel.current?.style.setProperty('translate', y > 0 ? `0 ${y}px` : 'none')
-  }
-  const onDown = (event: PointerEvent): void => {
-    pull.current = { y: event.clientY, at: event.timeStamp }
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-  const onMove = (event: PointerEvent): void => {
-    if (pull.current) move(event.clientY - pull.current.y)
-  }
-  const onUp = (event: PointerEvent): void => {
-    if (!pull.current) return
-    const far = event.clientY - pull.current.y
-    const speed = far / Math.max(1, event.timeStamp - pull.current.at)
-    pull.current = null
-    if (far > CLOSE_AT || (far > 24 && speed > FLICK)) close.current()
-    else move(0)
-  }
-  const onCancel = (): void => {
-    pull.current = null
-    move(0)
-  }
+  const grip = usePullDown(panel, () => close.current())
 
   return createPortal(
     <div className="bottom-sheet" onContextMenu={(e) => e.preventDefault()}>
@@ -80,14 +55,7 @@ export function BottomSheet({ label, onClose, className = '', onKeyDown, childre
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <div
-          className="bottom-sheet-grip"
-          aria-hidden="true"
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={onCancel}
-        />
+        <div className="bottom-sheet-grip" aria-hidden="true" {...grip} />
         <div className={`bottom-sheet-body scroll ${className}`}>{children}</div>
       </div>
     </div>,

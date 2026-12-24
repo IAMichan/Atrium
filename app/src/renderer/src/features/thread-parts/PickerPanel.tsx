@@ -5,6 +5,7 @@ import type { Gif } from '@shared/ipc'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
 import { useCloudKeys } from '@/lib/cloudKeys'
+import { noteGif } from '@/lib/gifs'
 import { downloadGif, searchGifs } from '@/lib/helper'
 import { isWebVersion } from '@/lib/web'
 import { useSecret } from './hooks'
@@ -16,7 +17,7 @@ type Tab = 'emoji' | 'gif' | 'sticker'
 interface Props {
   chat: Chat
   onEmoji: (emoji: string) => void
-  onGif: (file: File, size: { width: number; height: number }) => void
+  onGif: SendGif
   onSticker: (sticker: Attachment) => void
   onPackSticker: (sticker: PackSticker) => void
 }
@@ -61,20 +62,73 @@ function sniff(bytes: Uint8Array): string {
   return 'image/gif'
 }
 
-function GifTab({
-  video,
-  onPick,
-}: {
-  /** The network shows a video that loops as a GIF. */
-  video: boolean
-  onPick: (file: File, size: { width: number; height: number }) => void
-}) {
-  const hasKey = useSecret('giphy')
+export type SendGif = (file: File, size: { width: number; height: number }) => void
+
+/**
+ * Fetches the GIF itself, and gives it as a file. Busy has the id until then.
+ * With `video` the network shows a video that loops as a GIF.
+ */
+export function useGifSender(video: boolean, onPick: SendGif) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const choose = async (gif: Gif): Promise<void> => {
+    setBusy(gif.id)
+    try {
+      const data = await (await downloadGif(gif.id, video)).arrayBuffer()
+      if (data.byteLength === 0) throw new Error('empty')
+      const mime = sniff(new Uint8Array(data))
+      const ext = mime.split('/')[1] ?? 'gif'
+      void noteGif(gif)
+      onPick(
+        new File([data], `${gif.title || 'gif'}.${ext}`.replace(/[\\/:*?"<>|]/g, ''), {
+          type: mime,
+        }),
+        {
+          width: gif.width,
+          height: gif.height,
+        },
+      )
+    } catch {
+      setBusy(null)
+      useStore
+        .getState()
+        .showToast('Could not download that GIF. Try another one.', { tone: 'error' })
+    }
+  }
+  return { busy, choose }
+}
+
+/** GIPHY wants a key: that of the cloud, or in a browser of the computer that has it. */
+export function NoGifKey() {
   const cloud = useCloudKeys((s) => s.where === 'cloud')
+  return (
+    <div className="picker-empty">
+      {isWebVersion && !cloud ? (
+        <p>
+          Your computer searches the GIFs. That needs Atrium open on it, and a free key from GIPHY
+          in its settings, under Writing and labels.
+        </p>
+      ) : (
+        <>
+          <p>GIF search needs a free key from GIPHY.</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => useStore.getState().openSettings('writing', 'giphy-key')}
+          >
+            Add a key in settings
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
+  const hasKey = useSecret('giphy')
   const [query, setQuery] = useState('')
   const [gifs, setGifs] = useState<Gif[] | null>(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
+  const { busy, choose } = useGifSender(video, onPick)
 
   useEffect(() => {
     if (!hasKey) return
@@ -99,53 +153,7 @@ function GifTab({
     }
   }, [hasKey, query])
 
-  if (!hasKey && isWebVersion && !cloud)
-    return (
-      <div className="picker-empty">
-        <p>
-          Your computer searches the GIFs. That needs Atrium open on it, and a free key from GIPHY
-          in its settings, under Writing and labels.
-        </p>
-      </div>
-    )
-  if (!hasKey) {
-    return (
-      <div className="picker-empty">
-        <p>GIF search needs a free key from GIPHY.</p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => useStore.getState().openSettings('writing', 'giphy-key')}
-        >
-          Add a key in settings
-        </button>
-      </div>
-    )
-  }
-
-  const choose = async (gif: Gif): Promise<void> => {
-    setBusy(gif.id)
-    try {
-      const data = await (await downloadGif(gif.id, video)).arrayBuffer()
-      if (data.byteLength === 0) throw new Error('empty')
-      const mime = sniff(new Uint8Array(data))
-      const ext = mime.split('/')[1] ?? 'gif'
-      onPick(
-        new File([data], `${gif.title || 'gif'}.${ext}`.replace(/[\\/:*?"<>|]/g, ''), {
-          type: mime,
-        }),
-        {
-          width: gif.width,
-          height: gif.height,
-        },
-      )
-    } catch {
-      setBusy(null)
-      useStore
-        .getState()
-        .showToast('Could not download that GIF. Try another one.', { tone: 'error' })
-    }
-  }
+  if (!hasKey) return <NoGifKey />
 
   return (
     <div className="gif-tab">
@@ -187,10 +195,13 @@ function GifTab({
   )
 }
 
-function StickerTab({
+export function StickerTab({
+  query = '',
   onPick,
   onPack,
 }: {
+  /** Only stickers with this in their name. */
+  query?: string
   onPick: (sticker: Attachment) => void
   onPack: (sticker: PackSticker) => void
 }) {
@@ -207,8 +218,15 @@ function StickerTab({
         }
       }
     }
-    return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, 60)
-  }, [messages])
+    return [...seen.values()]
+      .filter((a) => (a.name ?? '').toLowerCase().includes(query.toLowerCase()))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 60)
+  }, [messages, query])
+  const pack = STICKER_PACK.filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
+
+  if (received.length + pack.length === 0)
+    return <p className="gif-wall-note">No stickers found.</p>
 
   return (
     <div className="sticker-tab scroll">
@@ -229,22 +247,24 @@ function StickerTab({
           </div>
         </section>
       )}
-      <section aria-label="Atrium stickers">
-        <h3 className="sticker-head">Atrium</h3>
-        <div className="sticker-grid">
-          {STICKER_PACK.map((s) => (
-            <button
-              type="button"
-              key={s.id}
-              aria-label={s.name}
-              title={s.name}
-              onClick={() => onPack(s)}
-            >
-              <img src={stickerSrc(s)} alt="" draggable={false} />
-            </button>
-          ))}
-        </div>
-      </section>
+      {pack.length > 0 && (
+        <section aria-label="Atrium stickers">
+          <h3 className="sticker-head">Atrium</h3>
+          <div className="sticker-grid">
+            {pack.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                aria-label={s.name}
+                title={s.name}
+                onClick={() => onPack(s)}
+              >
+                <img src={stickerSrc(s)} alt="" draggable={false} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
