@@ -30,7 +30,7 @@ func onlyHere() error {
 
 // opensThere says whether the app sends such a request to the followed Atrium.
 func opensThere(pattern string) bool {
-	return (remoteRoutes[pattern] || connectRoutes[pattern]) && !ownRoutes[pattern]
+	return (remoteRoutes[pattern] || connectRoutes[pattern] || keyRoutes[pattern]) && !ownRoutes[pattern]
 }
 
 // shown names the Atrium whose chats are on the screen; empty is this computer.

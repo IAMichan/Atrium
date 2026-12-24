@@ -101,6 +101,27 @@ func texts(t *testing.T, ts *httptest.Server, chat string) []string {
 	return out
 }
 
+// A key that is saved in the app goes to the Atrium with the chats, and not to a computer.
+func TestKeysGoToTheFollowedAtrium(t *testing.T) {
+	t.Parallel()
+	here, there, l, _ := serveFollowing(t, true)
+	if code := call(t, here, "PUT", "/v1/keys/giphy", map[string]any{"value": "abc"}, nil); code != 200 {
+		t.Fatal(code)
+	}
+	var got struct{ Giphy bool }
+	if code := call(t, there, "GET", "/v1/keys", nil, &got); code != 200 || !got.Giphy {
+		t.Errorf("%d %+v", code, got)
+	}
+	l.on.Store(false)
+	if code := call(t, here, "GET", "/v1/keys", nil, nil); code != 404 {
+		t.Errorf("this computer has keys of its own: %d", code)
+	}
+	computer, _, _, _ := serveFollowing(t, false)
+	if code := call(t, computer, "PUT", "/v1/keys/giphy", map[string]any{"value": "abc"}, nil); code != 403 {
+		t.Errorf("a computer takes a key from elsewhere: %d", code)
+	}
+}
+
 func TestAnAgentWorksInTheChatsOnTheScreen(t *testing.T) {
 	t.Parallel()
 	here, there, l, dir := serveFollowing(t, true)

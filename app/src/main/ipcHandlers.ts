@@ -22,6 +22,7 @@ import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
 import type { Shared } from './shared'
+import { shareSecret } from './shareSecret'
 import type { MailWeb } from './mailWeb'
 import { showFile } from './inlineReader'
 import { openFile } from './reader'
@@ -203,6 +204,11 @@ export function registerIpc(deps: IpcDeps): void {
     const bound = originForKey(address)
     if ('error' in bound) throw new Error(bound.error)
     return secrets.set(name, value, bound.origin)
+  })
+
+  handle(IPC.shareSecret, (_event, name: unknown, address: unknown) => {
+    if (!isSecretName(name)) throw new Error('Unknown key')
+    return shareSecret(secrets, name, address, readyConnection(core))
   })
 
   handle(IPC.aiChat, (_event, params: unknown) =>

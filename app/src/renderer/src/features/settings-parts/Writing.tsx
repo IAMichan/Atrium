@@ -4,8 +4,8 @@ import { newTxnId } from '@/lib/id'
 import { UNDO_SECONDS, snippetName, type Snippet } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { showCombo } from '@/lib/hotkeys'
-import { SecretRow } from './Extras'
-import { Group, Problem, Row, Segmented, Switch, hasBridge } from './kit'
+import { SecretRow, useCanSaveKeys } from './Extras'
+import { Group, Problem, Row, Segmented, Switch } from './kit'
 import { LabelSettings } from './LabelSettings'
 
 const UNDO = UNDO_SECONDS.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
@@ -18,7 +18,7 @@ export function WritingSettings() {
   const smileys = useStore((s) => s.prefs.smileys)
   const cleanLinks = useStore((s) => s.prefs.cleanLinks)
   const { setPref } = useStore.getState()
-  const secrets = hasBridge('hasSecret') && hasBridge('setSecret')
+  const secrets = useCanSaveKeys()
   return (
     <>
       <Group title="Message field">

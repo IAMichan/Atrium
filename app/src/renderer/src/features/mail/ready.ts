@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getClient } from '@/api/session'
 import type { Mailbox, MailBody, MailMessage } from '@/api/mail'
+import { hasSecret } from '@/lib/helper'
 import { newTxnId } from '@/lib/id'
 import { quoteMail, replyPeople, replySubject } from '@/lib/mail'
 import { answerAhead, conversationAsText } from '@/lib/mailAi'
@@ -225,7 +226,7 @@ let spent: number[] = []
 /** New mail. Only when the person turned it on, and only for mail that a person wrote. */
 export async function mailArrived(list: readonly MailMessage[]): Promise<void> {
   if (!useAnswers.getState().ahead) return
-  const has = await window.atrium?.hasSecret('ai').catch(() => false)
+  const has = await hasSecret('ai').catch(() => false)
   if (!has) return
   for (const m of answerable(list)) {
     const now = Date.now()

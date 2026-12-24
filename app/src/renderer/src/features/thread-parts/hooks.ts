@@ -1,20 +1,26 @@
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
-import type { Person } from '@/api/types'
+import type { CloudKeys, Person } from '@/api/types'
 import type { SecretName } from '@shared/ipc'
+import { useCloudKeys } from '@/lib/cloudKeys'
 import { hasSecret as askSecret } from '@/lib/helper'
 import { useHome } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
 
 const SECRET_TTL_MS = 4000
-const secrets = new Map<SecretName, { at: number; value: Promise<boolean> }>()
+const secrets = new Map<
+  SecretName,
+  { at: number; cloud: CloudKeys | null; value: Promise<boolean> }
+>()
 
 function hasSecret(name: SecretName): Promise<boolean> {
   if (isWebVersion) return askSecret(name).catch(() => false) // it remembers the answer itself
   const cached = secrets.get(name)
-  if (cached && Date.now() - cached.at < SECRET_TTL_MS) return cached.value
+  const cloud = useCloudKeys.getState().keys
+  if (cached && cached.cloud === cloud && Date.now() - cached.at < SECRET_TTL_MS)
+    return cached.value
   const value = askSecret(name).catch(() => false)
-  secrets.set(name, { at: Date.now(), value })
+  secrets.set(name, { at: Date.now(), cloud, value })
   return value
 }
 
@@ -22,6 +28,7 @@ function hasSecret(name: SecretName): Promise<boolean> {
 export function useSecret(name: SecretName, enabled = true): boolean {
   const [set, setSet] = useState(false)
   const home = useHome((s) => s.window)
+  const cloud = useCloudKeys((s) => s.keys)
   useEffect(() => {
     if (!enabled) return
     let alive = true
@@ -29,7 +36,7 @@ export function useSecret(name: SecretName, enabled = true): boolean {
     return () => {
       alive = false
     }
-  }, [name, enabled, home])
+  }, [name, enabled, home, cloud])
   return enabled && set
 }
 

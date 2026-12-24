@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Your keys for GIFs and the AI service work on every device when your chats are in the cloud: save one once, in the app or the browser, and your computers can be off. A key that you saved on a computer before goes there with **Use on all devices**. The address of the AI service goes along with its key, and which accounts you hide from All chats is now the same everywhere too ([docs/cloud.md](docs/cloud.md#keys-and-settings)).
 - Find any setting from the command bar: press Ctrl or Cmd+K and type for example “gif api key” or “proxy”. Enter goes to that setting, with the cursor in its field.
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
 - Send photos and videos that the other person can open once, on WhatsApp, Signal and in direct chats on Telegram: click the **1** in the message field before you send. In your chat it is a small card, and Atrium does not keep the file. AI agents can do it too. Not yet tested with a real account.
@@ -232,6 +233,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Settings sync between your devices again after you turned on Mail or Channels among your chats. Those two were refused, and held up all other settings.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.
