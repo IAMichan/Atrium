@@ -148,12 +148,12 @@ export function createConversationActions(
       const { activeKey, soloKey } = get()
       if (!activeKey || soloKey) return false
       cancelJump()
-      // The cursor stays on its row, so the arrows go on from there and Back opens it again.
+      // Its row is no longer marked. `back` still knows it, so the arrows go on from there.
       set((s) => ({
         activeKey: null,
         past: null,
         unreadHeld: null,
-        cursorKey: activeKey,
+        cursorKey: null,
         back: [...s.back, activeKey].slice(-50),
         ahead: [],
         highlightId: null,

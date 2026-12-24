@@ -169,6 +169,7 @@ export function Inbox() {
   const tab = useStore((s) => s.tab)
   const cursorKey = useStore((s) => s.cursorKey)
   const activeKey = useStore((s) => s.activeKey)
+  const lastKey = useStore((s) => s.back.at(-1) ?? null)
   const loaded = useStore((s) => s.loaded)
   const loadError = useStore((s) => s.loadError)
   const networkFilter = useStore((s) => s.networkFilter)
@@ -264,8 +265,9 @@ export function Inbox() {
     const shown = (key: string | null): boolean => !!key && rows.some((i) => i.id === key)
     if (shown(cursorKey)) return cursorKey
     if (shown(activeKey)) return activeKey
+    if (shown(lastKey)) return lastKey
     return rows[0]?.id ?? null
-  }, [items, cursorKey, activeKey])
+  }, [items, cursorKey, activeKey, lastKey])
 
   const cursorIndex = items.findIndex((i) => i.type !== 'quiet' && i.id === cursorKey)
   useEffect(() => {

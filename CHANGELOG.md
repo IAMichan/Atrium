@@ -221,6 +221,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - Ctrl+Shift+R records a voice message again in the desktop app; it loaded the window again. Ctrl+↑ in an empty message field picks the message to answer, also when the last message is yours.
 - An update on Windows no longer stops with “Atrium cannot be closed” when another program, such as a virus scanner, holds a file of Atrium for a moment. The installer now waits up to a minute for it, and after that says which file is in use.
 - A setting under Privacy said “Could not read this setting” when your chats come from an Atrium with an older version, such as one in the cloud. It now says that this Atrium has to be updated first.

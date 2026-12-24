@@ -202,10 +202,18 @@
   border-radius: var(--r-md);
 }
 
-.row:hover,
+.row:active,
 .row.cursor {
   --ring: var(--hover);
   background: var(--hover);
+}
+
+/* A touch screen keeps :hover on the row of the last tap, also after its chat is closed. */
+@media (hover: hover) {
+  .row:hover {
+    --ring: var(--hover);
+    background: var(--hover);
+  }
 }
 
 .row.active {
