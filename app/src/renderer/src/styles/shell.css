@@ -946,6 +946,11 @@
   color: var(--text);
 }
 
+.row-quiet-icon {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .row-quiet .truncate {
   flex: 1;
 }

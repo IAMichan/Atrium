@@ -59,6 +59,7 @@ import { Popover } from '@/components/Popover'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
 import { useJumpHints } from '@/hooks/useJumpHints'
 import { usePhone } from '@/hooks/useNarrow'
+import { useFaceSize } from '@/hooks/useFaceSize'
 import { useNow } from '@/hooks/useNow'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
@@ -456,7 +457,7 @@ export function Inbox() {
             scrollRef={scroller}
             startMargin={filtersHeight}
             data={items}
-            itemSize={62}
+            itemSize={phone ? 79 : 62}
             onScroll={mixed ? readAhead : undefined}
           >
             {(item) =>
@@ -696,7 +697,9 @@ function QuietRow({ id, count }: { id: 'requests' | 'low'; count: number }) {
   return (
     <div className="row-wrap">
       <button className="row-quiet" onClick={() => useStore.getState().setTab(id)}>
-        <Icon size={15} aria-hidden="true" />
+        <span className="row-quiet-icon">
+          <Icon size={15} aria-hidden="true" />
+        </span>
         <span className="truncate">{text}</span>
         <ChevronRight size={14} aria-hidden="true" />
       </button>
@@ -705,11 +708,12 @@ function QuietRow({ id, count }: { id: 'requests' | 'low'; count: number }) {
 }
 
 function Skeleton() {
+  const face = useFaceSize()
   return (
     <div className="skeleton" aria-label="Loading chats">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="row">
-          <span className="bone" style={{ width: 40, height: 40, borderRadius: '50%' }} />
+          <span className="bone" style={{ width: face, height: face, borderRadius: '50%' }} />
           <span className="row-text">
             <span className="bone" style={{ width: `${40 + ((i * 17) % 30)}%`, height: 12 }} />
             <span className="bone" style={{ width: `${60 + ((i * 23) % 35)}%`, height: 10 }} />
@@ -732,17 +736,19 @@ const KINDS: [RegExp, LucideIcon][] = [
   [/^Location\b/, MapPin],
 ]
 
-function previewOf(c: Conversation, typing: string | undefined) {
-  if (typing)
-    return {
-      text: c.kind === 'dm' ? 'typing…' : `${typing} is typing…`,
-      icon: null,
-      sent: undefined,
-    }
-  if (c.lastReaction)
-    return { text: reactionLine(c.lastReaction, c.kind), icon: null, sent: undefined }
+interface Preview {
+  /** Who wrote it, in front of the sign for a photo or call. */
+  who?: string
+  text: string
+  icon?: LucideIcon | null
+  sent?: keyof typeof SENT
+}
+
+function previewOf(c: Conversation, typing: string | undefined): Preview {
+  if (typing) return { text: c.kind === 'dm' ? 'typing…' : `${typing} is typing…` }
+  if (c.lastReaction) return { text: reactionLine(c.lastReaction, c.kind) }
   const last = c.lastMessage
-  if (!last) return { text: '', icon: null, sent: undefined }
+  if (!last) return { text: '' }
   const body = last.text.replace(/\s+/g, ' ').trim()
   const icon = KINDS.find(([pattern]) => pattern.test(body))?.[1] ?? null
   const shown = tcore(body)
@@ -755,7 +761,8 @@ function previewOf(c: Conversation, typing: string | undefined) {
       ? ''
       : `${(last.sender_name || '').split(' ')[0] ?? ''}: `.replace(/^: $/, '')
   return {
-    text: displayName(`${who}${shown}`),
+    who: displayName(who),
+    text: displayName(shown),
     icon,
     sent: last.is_me && !call ? last.status : undefined,
   }
@@ -775,6 +782,26 @@ function SentMark({ state }: { state: keyof typeof SENT }) {
   return <Icon size={13} className={`row-kind sent ${state}`} aria-label={`You, ${label}`} />
 }
 
+/** What a row says about its chat: your draft, or the last thing that happened. */
+function PreviewLine({ preview, draft }: { preview: Preview; draft: string | undefined }) {
+  const compact = useStore((s) => s.prefs.compact)
+  if (draft)
+    return (
+      <>
+        <b className="row-draft">Draft:</b> {draft}
+      </>
+    )
+  const { who, text, icon: Icon, sent } = preview
+  return (
+    <>
+      {sent && <SentMark state={sent} />}
+      {who}
+      {Icon && !compact && <Icon size={12} className="row-kind" aria-hidden="true" />}
+      {text}
+    </>
+  )
+}
+
 interface RowProps {
   conversation: Conversation
   tabbable: boolean
@@ -789,6 +816,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const selected = useStore((s) => s.selected.includes(c.key))
   const [dropping, setDropping] = useState(false)
   const compact = useStore((s) => s.prefs.compact)
+  const face = useFaceSize()
   const draft = useStore((s) => s.drafts[c.key]?.text)
   const labelsById = useStore((s) => s.labels)
   const typing = useStore((s) => {
@@ -802,7 +830,6 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const labels = useMemo(() => labelsOf(c.labels, labelsById), [c.labels, labelsById])
   const preview = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
-  const PreviewIcon = preview.icon
   const title = c.title || 'Unnamed chat'
 
   const openMenuAt = (x: number, y: number): void => onMenu(c, x, y)
@@ -926,7 +953,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
             name={title}
             seed={c.contactId ?? c.key}
             url={c.avatarUrl}
-            size={compact ? 28 : 40}
+            size={face}
             networks={compact ? undefined : c.networks}
           />
         )}
@@ -938,16 +965,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
             <AccountTags accountIds={c.accountIds} compact={compact} />
             {compact && (
               <span className="row-preview truncate">
-                {draftText ? (
-                  <>
-                    <b className="row-draft">Draft:</b> {draftText}
-                  </>
-                ) : (
-                  <>
-                    {preview.sent && <SentMark state={preview.sent} />}
-                    {preview.text}
-                  </>
-                )}
+                <PreviewLine preview={preview} draft={draftText} />
               </span>
             )}
             {compact && <LabelDots labels={labels} />}
@@ -959,7 +977,6 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
                 </span>
               ) : (
                 <>
-                  {c.pinned && <Pin size={11} aria-label="Pinned" />}
                   {c.snoozedUntil !== null ? (
                     <>
                       <Clock size={11} aria-hidden="true" /> {formatWake(c.snoozedUntil, now)}
@@ -974,19 +991,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           {!compact && (
             <span className="row-line">
               <span className={`row-preview truncate ${typing ? 'typing' : ''}`}>
-                {draftText ? (
-                  <>
-                    <b className="row-draft">Draft:</b> {draftText}
-                  </>
-                ) : (
-                  <>
-                    {preview.sent && <SentMark state={preview.sent} />}
-                    {PreviewIcon && (
-                      <PreviewIcon size={12} className="row-kind" aria-hidden="true" />
-                    )}
-                    {preview.text}
-                  </>
-                )}
+                <PreviewLine preview={preview} draft={draftText} />
               </span>
               <LabelDots labels={labels} />
               <Marks c={c} reminded={reminded} />
@@ -1088,10 +1093,11 @@ function LabelDots({ labels }: { labels: Label[] }) {
   )
 }
 
-/** Small signs after the preview: muted, reminder, mention and the unread count. */
+/** Small signs after the preview: pinned, muted, reminder, mention and the unread count. */
 function Marks({ c, reminded }: { c: Conversation; reminded: boolean }) {
   return (
     <>
+      {c.pinned && <Pin size={12} className="row-muted" aria-label="Pinned" />}
       {reminded && <Clock size={12} className="row-muted" aria-label="Reminder set" />}
       {c.muted && <BellOff size={13} className="row-muted" aria-label="Muted" />}
       {c.mentions > 0 && (

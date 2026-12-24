@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { memo, type KeyboardEvent, type MouseEvent } from 'react'
+import { useFaceSize } from '@/hooks/useFaceSize'
 import { useNow } from '@/hooks/useNow'
 import { inAtrium, pageDoesMore, pageLabel, personName, placeOf } from '@/lib/mail'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
@@ -42,6 +43,7 @@ export const InboxMailRow = memo(function InboxMailRow({ id, tabbable, onMenu }:
   const active = useStore((s) => s.mail.openId === id && mailBeside(s))
   const cursor = useStore((s) => s.cursorKey === mailRowKey(id))
   const compact = useStore((s) => s.prefs.compact)
+  const face = useFaceSize()
   const now = useNow()
   const fingers = useSwipeActions(() => {
     if (!m) return null
@@ -103,7 +105,7 @@ export const InboxMailRow = memo(function InboxMailRow({ id, tabbable, onMenu }:
         onClick={() => openInboxMail(id)}
         onKeyDown={onKeyDown}
       >
-        <MailFace who={m.from} size={compact ? 28 : 40} />
+        <MailFace who={m.from} size={face} />
         <span className="row-text">
           <span className="row-line">
             <span className="row-name truncate">
