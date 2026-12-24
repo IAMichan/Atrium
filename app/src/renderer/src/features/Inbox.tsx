@@ -84,6 +84,7 @@ import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
 import { NetworkStrip } from './NetworkStrip'
+import { writeNext } from './commands'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
@@ -784,7 +785,10 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
     const s = useStore.getState()
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
     if (event.shiftKey || hasMod(event) || s.selected.length > 0) s.select(c.key, event.shiftKey)
-    else s.openConversation(c.key)
+    else {
+      s.openConversation(c.key)
+      writeNext()
+    }
   }
   const hasFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes('Files')
 

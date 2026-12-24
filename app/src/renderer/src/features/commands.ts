@@ -12,6 +12,7 @@ import { mailOfRow } from '@/lib/mixed'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
 import { favourites, privateByDefault } from '@/lib/prefs'
+import { isTouch } from '@/lib/screen'
 import { resolveTheme } from '@/lib/theme'
 import { snoozePresets } from '@/lib/time'
 import type { Message } from '@/api/types'
@@ -55,6 +56,15 @@ const targetKey = (s: AppState): string | null => {
 
 export function focusComposer(): void {
   document.querySelector<HTMLElement>('[data-composer]')?.focus()
+}
+
+/**
+ * Whoever picks a chat, in the list or in the search bar, wants to write in it. This waits until the
+ * chat is there and the search bar has given the focus back. With a finger the on-screen keyboard
+ * would cover the chat.
+ */
+export function writeNext(): void {
+  if (!isTouch()) setTimeout(focusComposer, 0)
 }
 
 /** The composer listens for these; the shortcut layer does not know how it attaches files. */
