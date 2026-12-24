@@ -137,9 +137,12 @@
     text-align: center;
   }
 
-  /* ---- The tabs, on top of the chats and scrolling with them ---- */
+  /* ---- The search field and the tabs, on top of the chats and scrolling with them ---- */
   .inbox-filters {
     container: inbox-head / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     margin: 0 -8px;
     padding: 2px 16px 8px;
   }
