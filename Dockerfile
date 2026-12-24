@@ -13,7 +13,16 @@ WORKDIR /app
 COPY app/package.json app/package-lock.json ./
 # Only the page is built here: no Electron download and no other install scripts.
 RUN npm ci --ignore-scripts
+RUN apk add --no-cache git
+COPY scripts/changelog.mjs scripts/next-version.mjs /scripts/
 COPY app/ ./
+# "What's new" is made from the history and its tags, which are not in the build context. It comes
+# after the app, so that a new page also gets a new list. Without GitHub the list stays empty.
+ARG ATRIUM_COMMIT=main
+RUN if timeout 120 git clone --quiet --bare --filter=tree:0 https://github.com/IAMichan/Atrium.git /tmp/history \
+  && GIT_DIR=/tmp/history node /scripts/changelog.mjs json next "$ATRIUM_COMMIT" > /tmp/changelog.json; \
+  then cp /tmp/changelog.json src/renderer/src/changelog.json; \
+  else echo "No history: the page links to GitHub for what is new."; fi
 RUN npm run build:web
 
 FROM golang:${GO_VERSION}-alpine AS build

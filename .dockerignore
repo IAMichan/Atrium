@@ -2,6 +2,8 @@
 *
 !app
 !core
+!scripts/changelog.mjs
+!scripts/next-version.mjs
 app/node_modules
 app/out*
 app/release
