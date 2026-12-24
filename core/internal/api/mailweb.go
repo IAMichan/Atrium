@@ -11,10 +11,10 @@ import (
 )
 
 // Mail in web mailboxes, for the routes that treat it like other mail. Everything is done in the page
-// of the mailbox, one thing at a time, because the app has one hidden page for all of them.
+// of the mailbox.
 
 const (
-	maxWebChanges = 25 // each takes seconds
+	maxWebChanges = 25 // as many as one job takes
 	webSearchTime = 4 * time.Minute
 	webFound      = 50
 	webAtOnce     = 3
@@ -31,23 +31,6 @@ func splitWeb(ids []string) (web, own []string) {
 		}
 	}
 	return web, own
-}
-
-// changeWeb does the same to several messages, and stops at the first that does not work.
-func (s *Server) changeWeb(ctx context.Context, ids []string, action string) error {
-	if len(ids) > maxWebChanges {
-		return badRequest("Choose at most 25 messages of web mailboxes at a time")
-	}
-	for _, id := range ids {
-		box, key, _ := mail.SplitWebID(id)
-		if _, err := s.webJob(ctx, mail.Job{MailboxID: box, Action: action, Key: key, Near: s.near(ctx, box, key)}); err != nil {
-			return err
-		}
-		if err := s.Mail.WebDone(context.WithoutCancel(ctx), box, key, action); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // webPlaces remembers where agents saw messages of web mailboxes, for when they read one of them.

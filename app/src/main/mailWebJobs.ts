@@ -1,12 +1,18 @@
 import type {
+  MailWebAnswer,
   MailWebBox,
+  MailWebChanged,
   MailWebFolder,
   MailWebJob,
+  MailWebPart,
   MailWebPlace,
   MailWebRecent,
+  MailWebWhole,
 } from '../shared/ipc'
 import { openAll, toFolder } from './mailWebFolders'
 import { wait, type MailPage } from './mailWebPage'
+import { isWhole, parsePerson, wholeOf } from './util/mailWebData'
+import { parseMailDate } from './util/mailWebDate'
 import {
   COMMANDS,
   SAVED_WORDS,
@@ -63,10 +69,16 @@ const endOf = (total = Infinity): number => (total <= FIT ? 1 : Math.min(12_000,
 const MORE_MS = 6000
 /** Older than this, a list that Outlook loaded says nothing about what is below the rows in view. */
 const FRESH_MS = 60_000
+/** How long Outlook may take to load a conversation, before the page itself is read. */
+const TALK_MS = 2500
+const TALK_STEP_MS = 50
+/** With less time than this left, no next mail is changed: it could end halfway. */
+const CHANGE_NEEDS_MS = 8000
 /** Gmail has these on its buttons in every language. */
 const GMAIL_ACT = { archive: '7', trash: '10', seen: '1', unread: '2' } as const
 
 type Change = keyof typeof GMAIL_ACT
+type Several = NonNullable<MailWebJob['keys']>
 type Mail = NonNullable<MailWebJob['mail']>
 type Signature = Pick<MailWebJob, 'signature' | 'picture'>
 /**
@@ -81,6 +93,8 @@ export interface JobPage {
   at: 'new' | 'inbox' | 'browsing' | 'elsewhere'
   /** Set right before Send is pressed: from then on nobody may say that nothing was sent. */
   pressedSend: boolean
+  /** A job opened a mail with a press on its row, which stays selected. */
+  opened?: boolean
   /** Chooses the account of the mailbox when the sign-in only asks for that. */
   pick?: () => Promise<boolean>
   /** Somebody else needs the page now, so reading ends with what there is. */
@@ -110,6 +124,7 @@ export class MailJob {
       case 'search':
         return this.search(job.text ?? '', job.limit ?? 25, job.folder, job.path)
       case 'read':
+        if (job.whole) return this.whole(job.key ?? '', job.near)
         return this.read(job.key ?? '', job.near)
       case 'send':
       case 'draft':
@@ -119,6 +134,7 @@ export class MailJob {
         }
         return this.write(job.mail, job.action, job)
       default:
+        if (job.keys) return this.changeAll(job.keys, job.action)
         return this.change(job.key ?? '', job.action, job.near)
     }
   }
@@ -558,6 +574,116 @@ export class MailJob {
     return !!row && !!(await this.page.call<boolean>('open', this.page.kind, key))
   }
 
+  /** Opens a mail for the person who looks at the page, and starts an answer to it. */
+  async answer(key: string, near: MailWebJob['near'], how: MailWebAnswer): Promise<boolean> {
+    const { kind } = this.page
+    if (kind === 'gmail') await this.openByAddress(key)
+    const open = await this.page.call<{ here: boolean }>('message', kind, key)
+    const press = kind !== 'gmail' && !open?.here
+    if (press) {
+      if (!(await this.locate(key, near))) return false
+      await this.pressRow(key)
+    }
+    // Never the mail that was open before: the answer would go to somebody else.
+    await this.message(key, press)
+    this.goOn()
+    // A draft opens to write in, and then there is nothing to answer.
+    if ((await this.page.call<ComposeFacts>('compose'))?.open !== false) return false
+    const start = (pattern: string): Promise<boolean | null> =>
+      this.page.poll(async () => {
+        this.goOn()
+        return this.page.call<boolean>('button', pattern)
+      }, this.by(4000))
+    if (await start(COMMANDS[how])) return true
+    // A mail to one person can have no button to answer everybody.
+    return how === 'replyAll' && !!(await start(COMMANDS.reply))
+  }
+
+  private async pressRow(key: string): Promise<void> {
+    this.state.opened = true
+    await this.page.call('remember', this.page.kind)
+    await this.page.call('open', this.page.kind, key)
+  }
+
+  /**
+   * A whole conversation, as Outlook loads it for its page: then nothing has to be drawn first. The
+   * page itself is what is left for another web mail, or when Outlook gives it another way.
+   */
+  private async whole(key: string, near?: MailWebJob['near']): Promise<MailWebWhole> {
+    if (this.page.kind === 'gmail') {
+      await this.openByAddress(key)
+      return this.shownWhole(key, null, false)
+    }
+    const row = await this.locate(key, near)
+    if (!row) throw this.notFound()
+    return this.wholeOfRow(row)
+  }
+
+  /** The same, only from what the page has now. null when the mail is not there. */
+  async wholeHere(key: string): Promise<MailWebWhole | null> {
+    this.lang = (await this.page.facts())?.lang ?? ''
+    const row = (await this.rows())?.find((r) => r.key === key)
+    if (row) return this.wholeOfRow(row)
+    // Below the rows in view the list still says when its newest mail came.
+    const talk = await this.page.talk(key)
+    return talk && isWhole(talk, this.page.data.dateOf(key)) ? wholeOf('', talk.parts) : null
+  }
+
+  private async wholeOfRow(row: MailRow): Promise<MailWebWhole> {
+    const { key, subject, date } = row
+    const known = await this.page.talk(key)
+    if (known && isWhole(known, date)) return wholeOf(subject, known.parts)
+    this.goOn()
+    const open = await this.page.call<{ here: boolean; fresh: boolean }>(
+      'message',
+      this.page.kind,
+      key,
+    )
+    const shows = !!open?.here && open.fresh
+    if (!shows) await this.pressRow(key)
+    let late = known
+    const talk = await this.page.poll(
+      async () => {
+        const next = await this.page.talk(key, late?.at ?? 0)
+        if (next) late = next
+        return next && isWhole(next, date) ? next : null
+      },
+      // It may have been loaded before Atrium looked along, or never be seen in this page.
+      this.by(shows || !this.page.data.works ? TALK_MS / 5 : TALK_MS),
+      TALK_STEP_MS,
+    )
+    if (talk) return wholeOf(subject, talk.parts)
+    // It came just now, so its date only looks older than what the row says.
+    if (late && late !== known && isWhole(late, 0)) return wholeOf(subject, late.parts)
+    return this.shownWhole(key, row, !shows && !open?.here)
+  }
+
+  /** The mail that is open, as one part, from the page itself. */
+  private async shownWhole(
+    key: string,
+    row: MailRow | null,
+    fresh: boolean,
+  ): Promise<MailWebWhole> {
+    const message = await this.message(key, fresh)
+    const page = await this.page.call<{ html: string; draft: boolean }>('html', this.page.kind)
+    const from = row?.from ?? message.from
+    const email = /<([^<>]*)>$/.exec(from)?.[1] ?? (/^\S+@\S+$/.test(from) ? from : '')
+    const subject = row?.subject || message.subject
+    const part: MailWebPart = {
+      ...{ id: key, from: parsePerson({ name: from.replace(/\s*<[^<>]*>$/, ''), email }) },
+      ...{
+        to: [],
+        cc: [],
+        date: row?.date ?? parseMailDate(message.date, this.lang, Date.now()),
+        subject,
+      },
+      snippet: row?.snippet || tidy(message.text).slice(0, 200),
+      ...{ html: page?.html ?? '', text: message.text, draft: page?.draft === true },
+      ...{ unread: row?.unread ?? false, files: [] },
+    }
+    return wholeOf(subject, [part])
+  }
+
   /** Opens a mail with a press on its row, and gives its text. */
   private async openRow(key: string): Promise<{ subject: string; text: string }> {
     const open = await this.page.call<{ here: boolean; fresh: boolean }>(
@@ -567,10 +693,7 @@ export class MailJob {
     )
     // After a mail went away the next one is selected, while the page can still show the old one.
     const shows = !!open?.here && open.fresh
-    if (!shows) {
-      await this.page.call('remember', this.page.kind)
-      await this.page.call('open', this.page.kind, key)
-    }
+    if (!shows) await this.pressRow(key)
     return this.message(key, !shows)
   }
 
@@ -638,6 +761,56 @@ export class MailJob {
       throw new Error(`Atrium did not find the button for this in the page of ${this.box.name}.`)
     }
     return this.confirm(done)
+  }
+
+  /** The next one to change: first what is in the page now, whatever the order was. */
+  private async nextOf(left: Several): Promise<Several[number] | undefined> {
+    if (this.state.at === 'new' || this.page.kind === 'gmail') return undefined
+    const shown = new Set((await this.rows())?.map((row) => row.key))
+    return left.find(({ key }) => shown.has(key))
+  }
+
+  private async several(
+    keys: Several,
+    next: (left: Several) => Promise<Several[number] | undefined>,
+    change: (one: Several[number]) => Promise<unknown>,
+  ): Promise<MailWebChanged> {
+    const done: string[] = []
+    const left = (): Several => keys.filter(({ key }) => !done.includes(key))
+    let error: string | undefined
+    while (left().length > 0 && this.until - Date.now() > CHANGE_NEEDS_MS) {
+      const one = await next(left())
+      if (!one || this.state.stopped?.()) break
+      try {
+        if (!(await change(one))) break
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e)
+        break
+      }
+      done.push(one.key)
+    }
+    return { done, left: left().map(({ key }) => key), ...(error && { error }) }
+  }
+
+  /** Changes mails one after another, until one of them fails or the time is up. */
+  private changeAll(keys: Several, change: Change): Promise<MailWebChanged> {
+    return this.several(
+      keys,
+      async (left) => (await this.nextOf(left)) ?? left[0],
+      ({ key, near }) => this.change(key, change, near),
+    )
+  }
+
+  /**
+   * As many as can be done with the buttons of the rows in view. The rows below come up when others
+   * go away. Without such a button for the one, there is none for the next either.
+   */
+  quickAll(keys: Several, change: Change): Promise<MailWebChanged> {
+    return this.several(
+      keys,
+      (left) => this.nextOf(left),
+      ({ key }) => this.quick(key, change),
+    )
   }
 
   /** Only with the buttons of the row, so that no mail opens. null when nothing was pressed. */
