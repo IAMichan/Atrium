@@ -11,7 +11,7 @@ import { conversationByKey, mergeTimeline } from './selectors'
 import type { Get, Set } from './slice'
 import type { Actions, AppState, TimelineMeta } from './types'
 
-type JumpActions = Pick<Actions, 'openMessage' | 'loadPast' | 'toLatest' | 'sawLatest'>
+type JumpActions = Pick<Actions, 'openMessage' | 'openDate' | 'loadPast' | 'toLatest' | 'sawLatest'>
 
 /** One page back from what is loaded counts as near. */
 const NEAR = 200
@@ -104,6 +104,25 @@ async function pageBack(
   return { messages, has_more }
 }
 
+const DAY = 86_400_000
+
+/**
+ * The message a day starts with in a window around its first moment: the first one from then on,
+ * or the last one when the chat went quiet before it. None when the window does not reach the day,
+ * which only a core without windows gives.
+ */
+export function dayTarget(
+  page: { messages: Message[]; has_more: boolean; has_newer?: boolean },
+  day: number,
+): Message | undefined {
+  // Answers in a thread are not in the timeline; the message they answer is.
+  const list = page.messages.filter((m) => !m.thread_root || m.thread_root === m.id)
+  const first = list[0]
+  if (!first) return undefined
+  if (page.has_newer === undefined && first.timestamp > day && page.has_more) return undefined
+  return list.find((m) => m.timestamp >= day) ?? list.at(-1)
+}
+
 export function createJumpActions(set: Set, get: Get): JumpActions {
   const gone = (error: unknown): void => {
     const missing = error instanceof ApiError && error.status === 404
@@ -189,6 +208,30 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
     }))
   }
 
+  /** Brings a message of the open conversation on the screen, from wherever it is. */
+  async function show(
+    key: string,
+    chatIds: string[],
+    message: Pick<Message, 'id' | 'chat_id'>,
+    ticket: number,
+  ): Promise<void> {
+    if (loaded(key, message.chat_id, message.id)) return arrive(key, message.id)
+    if (get().past?.messages.some((m) => m.id === message.id)) {
+      set({ highlightId: message.id })
+      return
+    }
+    under = ticket
+    try {
+      await seek(key, chatIds, message.id)
+    } catch (error) {
+      if (ticket !== latest || get().activeKey !== key) return
+      gone(error)
+      release(key)
+    } finally {
+      if (under === ticket) under = 0
+    }
+  }
+
   return {
     async openMessage(message) {
       cancelJump()
@@ -206,21 +249,38 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
         const key = get().activeKey
         const conversation = key ? conversationByKey(get(), key, Date.now()) : null
         if (!key || !conversation?.chatIds.includes(message.chat_id)) return
-        if (loaded(key, message.chat_id, message.id)) return arrive(key, message.id)
-        if (get().past?.messages.some((m) => m.id === message.id)) {
-          set({ highlightId: message.id })
+        await show(key, conversation.chatIds, message, ticket)
+      } catch (error) {
+        if (ticket === latest) gone(error)
+      }
+    },
+
+    async openDate(day) {
+      const key = get().activeKey
+      const conversation = key ? conversationByKey(get(), key, Date.now()) : null
+      if (!key || !conversation) return
+      cancelJump()
+      const ticket = latest
+      try {
+        const page = await getClient().messages({
+          chatIds: conversation.chatIds,
+          around: day,
+          limit: WINDOW,
+        })
+        if (ticket !== latest || get().activeKey !== key) return
+        const target = dayTarget(page, day)
+        if (!target) {
+          get().showToast('Could not go that far back', { tone: 'error' })
           return
         }
-        under = ticket
-        try {
-          await seek(key, conversation.chatIds, message.id)
-        } catch (error) {
-          if (ticket !== latest || get().activeKey !== key) return
-          gone(error)
-          release(key)
-        } finally {
-          if (under === ticket) under = 0
-        }
+        // 1 stands for "The first message", which is no day that could be empty.
+        if (day !== 1 && target.timestamp >= day + DAY)
+          get().showToast('Nothing on that day. This is what came after it.')
+        else if (target.timestamp < day)
+          get().showToast('Nothing since that day. This is the last message.')
+        // The conversation as it is open, also when that is one account of a person.
+        get().openConversation(key, undefined, true)
+        await show(key, conversation.chatIds, target, ticket)
       } catch (error) {
         if (ticket === latest) gone(error)
       }

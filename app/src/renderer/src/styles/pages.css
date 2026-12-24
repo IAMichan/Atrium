@@ -803,6 +803,18 @@ details.sgroup > .srows {
   border-radius: var(--r-lg);
 }
 
+.quiet-hours {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+
+.quiet-hours .input {
+  width: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 .chips-row .chip:hover {
   background: var(--hover);
 }
