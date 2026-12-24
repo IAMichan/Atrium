@@ -3181,6 +3181,8 @@
   "Messages that go out today": "Berichten die vandaag weggaan",
   "Chats that come back today": "Chats die vandaag terugkomen",
   "Name of the chat": "Naam van de chat",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "De bestanden van deze mail kunnen vanaf hier niet mee. Stuur hem door op je computer.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Je computer verstuurt dit vanuit de pagina van de mailbox, als platte tekst en met de handtekening die je daar hebt.",
   "football, web shop": "voetbal, webshop",
   "Say which messages this is about": "Zeg over welke berichten dit gaat",
   "Say what should happen": "Zeg wat er moet gebeuren",
@@ -4107,7 +4109,5 @@
   "Add link": "Link toevoegen",
   "Picture in the text": "Afbeelding in de tekst",
   "Clear formatting": "Opmaak wissen",
-  "Address of the link": "Adres van de link",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "De bestanden van deze mail kunnen vanaf hier niet mee. Stuur hem door op je computer.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Je computer verstuurt dit vanuit de pagina van de mailbox, als platte tekst en met de handtekening die je daar hebt."
+  "Address of the link": "Adres van de link"
 }

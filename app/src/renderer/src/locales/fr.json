@@ -3181,6 +3181,8 @@
   "Messages that go out today": "Messages qui partent aujourd’hui",
   "Chats that come back today": "Discussions qui reviennent aujourd’hui",
   "Name of the chat": "Nom de la discussion",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "Les fichiers de ce mail ne peuvent pas être joints d’ici. Transférez-le depuis votre ordinateur.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Votre ordinateur envoie ceci depuis la page de la boîte mail, en texte brut et avec la signature que vous y avez.",
   "football, web shop": "football, boutique en ligne",
   "Say which messages this is about": "Précisez de quels messages il s’agit",
   "Say what should happen": "Précisez ce qui doit se passer",
@@ -4107,7 +4109,5 @@
   "Add link": "Ajouter un lien",
   "Picture in the text": "Image dans le texte",
   "Clear formatting": "Effacer la mise en forme",
-  "Address of the link": "Adresse du lien",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "Les fichiers de ce mail ne peuvent pas être joints d’ici. Transférez-le depuis votre ordinateur.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Votre ordinateur envoie ceci depuis la page de la boîte mail, en texte brut et avec la signature que vous y avez."
+  "Address of the link": "Adresse du lien"
 }
