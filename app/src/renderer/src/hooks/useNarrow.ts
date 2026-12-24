@@ -5,12 +5,14 @@ import { PHONE_QUERY } from '@/lib/screen'
 export const NARROW_QUERY = '(max-width: 1180px)'
 
 function mediaHook(media: string): () => boolean {
+  // One for all parts: React reads it at every render, and making one is slow.
+  let query: MediaQueryList | undefined
+  const get = (): MediaQueryList => (query ??= window.matchMedia(media))
   const subscribe = (notify: () => void): (() => void) => {
-    const query = window.matchMedia(media)
-    query.addEventListener('change', notify)
-    return () => query.removeEventListener('change', notify)
+    get().addEventListener('change', notify)
+    return () => get().removeEventListener('change', notify)
   }
-  const read = (): boolean => window.matchMedia(media).matches
+  const read = (): boolean => get().matches
   return () => useSyncExternalStore(subscribe, read, () => false)
 }
 

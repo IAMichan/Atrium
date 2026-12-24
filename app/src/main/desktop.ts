@@ -27,6 +27,7 @@ export interface DesktopHooks {
   restartCore(): void
   setAutoUpdate(on: boolean): void
   setBetaUpdates(on: boolean): void
+  setHideFromCapture(on: boolean): void
 }
 
 const isLinux = process.platform === 'linux'
@@ -114,6 +115,8 @@ export class DesktopSettingsStore {
     if (proxy && 'error' in parseProxy(proxy)) proxy = ''
     this.settings = { ...stored, proxy }
 
+    // Before there is a window, so that it is never shown for a moment.
+    this.hooks.setHideFromCapture(this.settings.hideFromCapture)
     this.hooks.setCoreEnv(proxyEnv(proxy))
     await setActiveProxy(proxy).catch(() => undefined)
   }
@@ -169,6 +172,7 @@ export class DesktopSettingsStore {
       proxy: secret ? '' : settings.proxy,
       autoUpdate: settings.autoUpdate,
       betaUpdates: settings.betaUpdates,
+      hideFromCapture: settings.hideFromCapture,
       proxyEnc: secret ? await encryptText(settings.proxy) : '',
     })
   }
@@ -185,6 +189,7 @@ export class DesktopSettingsStore {
     if (patch.openAtLogin !== undefined) next.openAtLogin = patch.openAtLogin
     if (patch.autoUpdate !== undefined) next.autoUpdate = patch.autoUpdate
     if (patch.betaUpdates !== undefined) next.betaUpdates = patch.betaUpdates
+    if (patch.hideFromCapture !== undefined) next.hideFromCapture = patch.hideFromCapture
     if (patch.globalHotkey !== undefined) next.globalHotkey = patch.globalHotkey
     if (patch.proxy !== undefined && !proxyUnchanged) {
       if (patch.proxy) {
@@ -220,6 +225,8 @@ export class DesktopSettingsStore {
 
     this.settings = next
     if (next.tray !== current.tray) this.hooks.setTray(next.tray)
+    if (next.hideFromCapture !== current.hideFromCapture)
+      this.hooks.setHideFromCapture(next.hideFromCapture)
     if (next.betaUpdates !== current.betaUpdates) this.hooks.setBetaUpdates(next.betaUpdates)
     if (next.autoUpdate !== current.autoUpdate) this.hooks.setAutoUpdate(next.autoUpdate)
     if (next.proxy !== current.proxy) {

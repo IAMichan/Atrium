@@ -79,6 +79,7 @@ const desktop = new DesktopSettingsStore({
   restartCore: () => void core.restart(),
   setAutoUpdate: (on) => updates.setAuto(on),
   setBetaUpdates: (on) => updates.setBeta(on),
+  setHideFromCapture: (on) => windows.hideFromCapture(on),
 })
 const windows = new Windows({
   devUrl,

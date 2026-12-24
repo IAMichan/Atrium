@@ -1,3 +1,5 @@
+import { inUse } from './appLock'
+
 /** The core forgets an open chat, or that somebody is here, after 75 seconds without a word. */
 export const REPEAT_MS = 30_000
 
@@ -34,7 +36,7 @@ export function whileFocused(tell: (viewing: boolean) => void): () => void {
     viewing = on
     tell(on)
   }
-  const check = (): void => say(document.hasFocus())
+  const check = (): void => say(inUse())
   const leave = (): void => say(false)
   check()
   const timer = setInterval(check, REPEAT_MS)

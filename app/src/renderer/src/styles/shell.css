@@ -89,6 +89,7 @@
 
 /* Inbox */
 .inbox {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -1306,4 +1307,56 @@
 /* This screen says it already. */
 .app:has(.load-failed) .update-notice {
   display: none;
+}
+
+/* The edge of the list (features/InboxEdge.tsx): easy to catch, and only a line when you do. */
+/* Above what floats at the side of a chat, such as the moments. */
+.inbox-edge {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  width: 9px;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+}
+
+.inbox-edge::after {
+  position: absolute;
+  inset: 0 3px;
+  background: var(--accent);
+  content: '';
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+/* Not at once: the pointer often only passes on its way to the chat. */
+.inbox-edge:hover::after {
+  opacity: 0.7;
+  transition-delay: 160ms;
+}
+
+.inbox-edge:focus-visible::after,
+:root[data-resizing] .inbox-edge::after {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+:root[data-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* A document in a frame would take the pointer halfway. */
+:root[data-resizing] iframe {
+  pointer-events: none;
+}
+
+/* The list has one width in a small window, and does not show while you search in a chat. */
+@media (max-width: 860px) {
+  .inbox-edge {
+    display: none;
+  }
 }

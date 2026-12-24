@@ -135,6 +135,9 @@ export function registerIpc(deps: IpcDeps): void {
   })
   const atComputer = watchComputer(powerMonitor)
   handle(IPC.atComputer, (event) => atComputer(isInFront(senderWindow(event))))
+  // Not every Linux desktop tells it.
+  powerMonitor.on('lock-screen', () => windows.broadcast(IPC.computerLock, null))
+  powerMonitor.on('suspend', () => windows.broadcast(IPC.computerLock, null))
   handle(IPC.inFront, (event) => isInFront(senderWindow(event)))
   listen(IPC.setTheme, (_event, mode: unknown) => {
     if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode

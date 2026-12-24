@@ -110,8 +110,14 @@ WhatsApp, Messenger and X only tell who is typing to somebody who has a chat ope
 
 ## On your screen
 
-Two settings are about who can look along, not about what leaves your computer.
+These settings are about who can look along, and about the links you paste.
 
+- **Lock Atrium with a passcode** (Settings, Privacy, off by default) asks for a passcode when Atrium starts, after a time without use that you choose, and after your computer was locked or slept. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> (<kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>L</kbd> on a Mac) locks it at once. It counts for one computer or browser, and is never synced.
+  - Behind the lock Atrium goes on: messages arrive, planned messages leave, a call continues, and AI agents do what you allowed. Notifications only say that there is something new.
+  - After five wrong tries you wait 30 seconds, and twice as long after each next one, up to 15 minutes.
+  - You get a recovery code when you set the passcode. It opens Atrium and takes the passcode away.
+  - **What it does not do:** it keeps out who sits down at your computer or picks up your phone. It does not encrypt your messages, so somebody who can read the files of your account on this computer can get around it. Lock your computer and use full disk encryption against that.
+- **Keep Atrium out of screenshots and shared screens** (Settings, Privacy, off by default, Windows and macOS) asks the system to leave the window out of every screenshot, recording and shared screen. You see it yourself. A photo of your screen still works, and so may a program that does not follow what the system says.
 - **Hide Atrium when it is not in front** (Settings, Privacy, off by default) blurs the whole window while another window has the keys: for somebody behind you, or a meeting where you share your screen. It is back when you click Atrium. A screenshot or a recording of the screen made in that time shows the blur too. After you worked in the page of a web mailbox it can take two seconds.
 - **Clean links** (Settings, Writing and labels, on by default) takes the parts out of a link you paste that only tell a site who clicked it and where they came from, such as `utm_source`, `fbclid` and the `si` of a YouTube or Spotify link. Atrium knows a fixed list of such names and asks nothing on the internet for it. What makes the link work stays as it was.
 

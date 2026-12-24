@@ -10,6 +10,7 @@ const desktop: DesktopSettings = {
   proxy: 'socks5://user@host:1',
   autoUpdate: true,
   betaUpdates: false,
+  hideFromCapture: false,
 }
 const change = (input: unknown) => parseSettings(input, defaultPrefs, desktop)
 

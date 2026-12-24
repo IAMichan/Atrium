@@ -131,6 +131,13 @@ describe('parseSettings', () => {
       vi.resetModules()
     }
   })
+  it('shows Atrium in screenshots unless you said otherwise', () => {
+    expect(parseSettings({}).hideFromCapture).toBe(false)
+    expect(parseSettings({ hideFromCapture: 'yes' }).hideFromCapture).toBe(false)
+    expect(parseSettings({ hideFromCapture: true }).hideFromCapture).toBe(true)
+    expect(parsePatch({ hideFromCapture: true })).toEqual({ hideFromCapture: true })
+    expect(parsePatch({ hideFromCapture: 1 })).toHaveProperty('error')
+  })
   it('falls back per field', () => {
     expect(
       parseSettings({ tray: 'yes', openAtLogin: true, globalHotkey: 'banana', proxy: 'nope' }),

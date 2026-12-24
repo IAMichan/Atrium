@@ -26,6 +26,7 @@ import './styles/infaris.css'
 import './styles/zinc.css'
 import './styles/gate.css'
 import './styles/small.css'
+import './styles/lock.css'
 import { loadLanguage } from '@/lib/i18n'
 
 // Many texts are read once, when their file loads. So the language comes first, then the app.

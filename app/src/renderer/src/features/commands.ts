@@ -3,6 +3,7 @@ import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
 import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
+import { lockNow, useLock } from '@/lib/appLock'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
 import { emptyRule, ruleFrom } from '@/lib/mailRules'
 import type { MailPageId } from '@/store/mail'
@@ -266,6 +267,9 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   panel: (s) => s.setPanelOpen(!(s.panelOpen && !s.side)),
   theme: (s) => s.toggleTheme(),
   settings: (s) => s.openSettings(),
+  lock: (s) => {
+    if (!lockNow()) s.openSettings('privacy', 'app-lock')
+  },
   bookmarks: (s) => s.openDialog({ type: 'bookmarks' }),
   reminders: (s) => s.openDialog({ type: 'reminders' }),
   zoomIn: (s) => stepTextSize(s, 1),
@@ -770,6 +774,13 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'zoom reset',
       shortcut: hk('zoomReset'),
       run: () => hotkeyActions.zoomReset(s),
+    },
+    {
+      id: 'lock',
+      label: useLock.getState().on ? 'Lock Atrium' : 'Set a passcode…',
+      keywords: 'lock passcode password pin security away screen',
+      shortcut: hk('lock'),
+      run: () => hotkeyActions.lock(s),
     },
     {
       id: 'privacy-screen',

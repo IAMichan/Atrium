@@ -4,7 +4,7 @@ import { accountLabel, accountMark } from '@/lib/accounts'
 import { isMuted, isSnoozed } from '@/lib/chats'
 import { accountLevel, accountStatusText } from '@/lib/health'
 import { networkInfo } from '@/lib/networks'
-import { isStatusChat } from '@/lib/status'
+import { isStatusChat, statusChatIds } from '@/lib/status'
 import { useStore } from '@/store'
 import { useNow } from './useNow'
 
@@ -125,7 +125,7 @@ export function useRail(): {
     return { total, channels, byNetwork, byAccount, byLabel }
   }, [chats, hiddenAccounts, channelsInInbox, now])
 
-  const hasStatus = useMemo(() => Object.values(chats).some(isStatusChat), [chats])
+  const hasStatus = statusChatIds(chats).length > 0
 
   const hasChannels = useMemo(
     () => !channelsInInbox && Object.values(chats).some((c) => c.kind === 'channel'),

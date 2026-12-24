@@ -17,6 +17,8 @@ import type {
   PlannedMail,
 } from '@/api/mail'
 import type { StreamEvent } from '@/api/types'
+import { inUse } from '@/lib/appLock'
+import { notify as notifyComputer } from '@/lib/notify'
 import { newTxnId } from '@/lib/id'
 import {
   ALL_INBOXES,
@@ -602,12 +604,12 @@ export function createMailActions(set: SetState, get: Get): MailActions {
 
   const mayNotify = (): boolean => {
     const { prefs, soloKey } = get()
-    return !soloKey && prefs.notifications && !isQuiet(prefs, Date.now()) && !document.hasFocus()
+    return !soloKey && prefs.notifications && !isQuiet(prefs, Date.now()) && !inUse()
   }
 
   function notify(title: string, body: string, link: string): void {
     playSound(get().prefs.sound)
-    window.atrium?.notify({ title, body, chatId: link })
+    notifyComputer({ title, body, chatId: link })
   }
 
   function notifyNew(mailboxId: string, list: MailMessage[]): void {

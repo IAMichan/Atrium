@@ -6,7 +6,9 @@ import { useStore } from '@/store'
 import { privateByDefault } from '@/lib/prefs'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { readProblem } from '@/lib/readProblem'
+import { CaptureSetting } from './Capture'
 import { Group, Problem, Row, Switch } from './kit'
+import { PasscodeSettings } from './Passcode'
 
 /** Names of the networks where no chat has the feature, so the setting changes nothing there. */
 function useMissing(feature: 'read_receipts' | 'typing'): string {
@@ -164,6 +166,7 @@ export function PrivacySettings() {
         <KeepVanishing />
       </Group>
       <TypedNothing />
+      <PasscodeSettings />
       <Group title="On this screen">
         <Switch
           id="privacy-screen"
@@ -172,6 +175,7 @@ export function PrivacySettings() {
           checked={prefs.privacyScreen}
           onChange={(v) => setPref('privacyScreen', v)}
         />
+        <CaptureSetting />
       </Group>
       {own.length > 0 && (
         <Group title="Different for some chats">

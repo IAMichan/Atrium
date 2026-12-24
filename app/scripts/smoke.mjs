@@ -95,7 +95,7 @@ try {
     const want = process.env.ATRIUM_VERSION
     assert(!want || info.version === want, `version ${info.version}, expected ${want}`)
     assert(
-      info.keys === 'autoUpdate,betaUpdates,globalHotkey,openAtLogin,proxy,tray',
+      info.keys === 'autoUpdate,betaUpdates,globalHotkey,hideFromCapture,openAtLogin,proxy,tray',
       `odd settings ${info.keys}`,
     )
     assert(info.refused, 'a wrong shortcut was accepted')
@@ -125,6 +125,73 @@ try {
     await page.waitFor(`!${field} && document.querySelector('.inbox-list .row')`)
     await page.click('.inbox-list .row', 'Sanne')
     await page.waitFor(`${field}?.value === 'half a thought'`)
+  })
+
+  await step('the edge of the list makes it wider', async () => {
+    const width = () =>
+      page.evaluate(`Math.round(document.querySelector('.inbox').getBoundingClientRect().width)`)
+    const before = await width()
+    const { x, y } = await page.evaluate(`(() => {
+      const r = document.querySelector('.inbox-edge').getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })()`)
+    const mouse = (type, to) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x: to,
+        y,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      })
+    await mouse('mousePressed', x)
+    await mouse('mouseMoved', x + 25)
+    await mouse('mouseMoved', x + 50)
+    await mouse('mouseReleased', x + 50)
+    assert((await width()) === before + 50, `${before} became ${await width()}`)
+    await page.evaluate(`document.querySelector('.inbox-edge')
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
+    await page.waitFor(
+      `Math.round(document.querySelector('.inbox').getBoundingClientRect().width) === ${before}`,
+    )
+  })
+
+  await step('a passcode locks Atrium, and keys do not get past it', async () => {
+    const settings = `document.querySelector('#s-app-lock')`
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',
+      { key: 'l', code: 'KeyL', ctrlKey: !/Mac/.test(navigator.platform), metaKey: /Mac/.test(navigator.platform), altKey: true, bubbles: true }))`)
+    await page.waitFor(settings)
+    await page.click('#s-app-lock button', 'Set a passcode')
+    await page.waitFor(`document.querySelectorAll('.passcode-fields input').length === 2`)
+    await page.type('4711')
+    await page.evaluate(`document.querySelectorAll('.passcode-fields input')[1].focus()`)
+    await page.type('4711')
+    await page.key('Enter')
+    await page.waitFor(`document.querySelector('.passcode-code code')`)
+    await page.click('[role="dialog"] button', 'I kept it')
+    await page.waitFor(`document.querySelector('#s-lock-after')`)
+    await page.evaluate(
+      `[...document.querySelectorAll('button')].find((b) => b.innerText === 'Lock').click()`,
+    )
+    await page.waitFor(`document.querySelector('.lock input') === document.activeElement`)
+    const seen = await page.evaluate(`document.body.innerText`)
+    assert(!seen.includes('Sanne'), 'a name shows on the lock')
+    await page.key('Escape')
+    await page.type('1234')
+    await page.key('Enter')
+    await page.waitFor(
+      `document.querySelector('.lock')?.innerText.includes('That is not the passcode')`,
+    )
+    await page.type('4711')
+    await page.key('Enter')
+    await page.waitFor(`!document.querySelector('.lock') && ${settings}`)
+    await page.click('#s-app-lock button', 'Turn off')
+    await page.waitFor(`document.querySelector('.passcode-fields input')`)
+    await page.type('4711')
+    await page.key('Enter')
+    await page.waitFor(`!document.querySelector('#s-lock-after')`)
+    await page.key('Escape')
+    await page.waitFor(`document.querySelector('.inbox-search')`)
   })
 
   await step('search finds a message', async () => {

@@ -4,6 +4,8 @@ import { getClient } from '@/api/session'
 import type { SyncApproval } from '@/api/types'
 import { td } from '@/lib/i18n'
 import { isWebVersion } from '@/lib/web'
+import { inUse } from '@/lib/appLock'
+import { notify } from '@/lib/notify'
 import { useStore } from '@/store'
 import { Modal, useAction } from '../dialogs/kit'
 import { useApprovals } from './approvals'
@@ -60,8 +62,8 @@ export function ApprovalRequests() {
   }, [loaded, sample, soon])
 
   useEffect(() => {
-    if (!id || document.hasFocus()) return
-    window.atrium?.notify({
+    if (!id || inUse()) return
+    notify({
       title: 'Somebody wants to sign in to your Atrium account',
       body: 'Was that you? Open Atrium to approve it.',
       chatId: '',

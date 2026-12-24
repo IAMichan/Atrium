@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chat, message } from '@/testing/fixtures'
 import { unreadBadgeTotal } from './chats'
 import { buildConversations } from './merge'
-import { groupStatuses, newerSeen, STATUS_TTL_MS } from './status'
+import { groupStatuses, newerSeen, STATUS_TTL_MS, statusChatIds } from './status'
 
 const NOW = 10 * STATUS_TTL_MS
 const update = (id: string, who: string, ago: number, patch = {}) =>
@@ -11,6 +11,17 @@ const update = (id: string, who: string, ago: number, patch = {}) =>
     timestamp: NOW - ago,
     ...patch,
   })
+
+describe('statusChatIds', () => {
+  it('finds the chats with statuses, and looks again only when the chats changed', () => {
+    const chats = { a: chat('a'), b: chat('b', { kind: 'status' }) }
+    const ids = statusChatIds(chats)
+    expect(ids).toEqual(['b'])
+    expect(statusChatIds(chats)).toBe(ids)
+    expect(statusChatIds({ ...chats, c: chat('c', { kind: 'status' }) })).toEqual(['b', 'c'])
+    expect(statusChatIds({ a: chats.a })).toEqual([])
+  })
+})
 
 describe('groupStatuses', () => {
   it('groups per person, oldest first, without what is older than a day', () => {

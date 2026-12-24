@@ -83,6 +83,7 @@ import { formatRelative, formatWake } from '@/lib/time'
 import { touchGesture, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
+import { InboxEdge } from './InboxEdge'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
 import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
@@ -378,6 +379,7 @@ export function Inbox() {
 
   return (
     <section className="inbox" aria-label="Inbox">
+      {!phone && <InboxEdge />}
       <div className="inbox-head">
         {filtered || phone ? (
           <div className="inbox-title">

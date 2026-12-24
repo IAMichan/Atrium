@@ -1,0 +1,131 @@
+/*
+ * The passcode (lib/appLock.ts). The app stays behind it, so it keeps its place, but nothing of it
+ * can be seen, clicked or read aloud. Important, because menus and players set their own.
+ */
+:root[data-locked] body *:not(.app-lock, .app-lock *) {
+  visibility: hidden !important;
+}
+
+.lock {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--rail);
+}
+
+.lock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 344px;
+  margin: auto;
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+
+.lock-card h1 {
+  margin-top: var(--space-5);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.lock-card > p {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.lock-field {
+  position: relative;
+  width: 100%;
+  margin-top: var(--space-6);
+}
+
+/* 16px, or an iPhone zooms in on it. */
+.lock-field .input {
+  width: 100%;
+  height: 46px;
+  padding: 0 44px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.lock-field .icon-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+}
+
+.lock-field[data-wrong] {
+  animation: lock-wrong 280ms var(--ease);
+}
+
+.lock-card > .btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: var(--space-3);
+  font-size: var(--fs-md);
+}
+
+/* Room for one line, so that a mistake does not move the button under the pointer. */
+.lock-says {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.lock-link {
+  min-height: 32px;
+  color: var(--link);
+  font-size: var(--fs-sm);
+}
+
+.lock-link:hover {
+  text-decoration: underline;
+}
+
+@keyframes lock-wrong {
+  25% {
+    transform: translateX(-6px);
+  }
+
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+/* Settings, Privacy: the fields and the recovery code. */
+.passcode-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.passcode-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background: var(--field);
+}
+
+.passcode-code code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+#s-app-lock .srow-control {
+  flex-direction: row;
+}

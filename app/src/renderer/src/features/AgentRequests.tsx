@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import type { AgentRequest } from '@/api/types'
 import { actCopy } from '@/lib/agentAct'
 import { networkInfo } from '@/lib/networks'
+import { inUse } from '@/lib/appLock'
+import { notify } from '@/lib/notify'
 import { useStore } from '@/store'
 import { ActQuestion } from './AgentAct'
 import { Modal, useAction } from './dialogs/kit'
@@ -22,8 +24,8 @@ export function AgentRequests() {
   const preview = useStore((s) => s.prefs.notificationPreview)
 
   useEffect(() => {
-    if (!id || document.hasFocus()) return
-    window.atrium?.notify({
+    if (!id || inUse()) return
+    notify({
       title: 'Your AI agent has a question',
       body:
         mail ??

@@ -14,7 +14,7 @@ const touches = (a: DOMRect, b: DOMRect): boolean =>
 
 /**
  * Keeps the page of a web mailbox exactly over an element, and away while something covers it. The
- * blur of the privacy screen does not reach the page, so it goes away for that too.
+ * blur of the privacy screen and the lock do not reach the page, so it goes away for those too.
  */
 function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean): void {
   useEffect(() => {
@@ -26,7 +26,8 @@ function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean)
     const place = (): void => {
       frame = 0
       const box = el.getBoundingClientRect()
-      const away = document.documentElement.dataset.away !== undefined
+      const { away: blurred, locked } = document.documentElement.dataset
+      const away = blurred !== undefined || locked !== undefined
       const covered = [...document.querySelectorAll(ABOVE)].some((other) =>
         touches(box, other.getBoundingClientRect()),
       )
@@ -50,7 +51,7 @@ function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean)
     tree.observe(document.body, { childList: true, subtree: true })
     // Right away: a window that is not in front may get no next frame.
     const privacy = new MutationObserver(place)
-    privacy.observe(document.documentElement, { attributeFilter: ['data-away'] })
+    privacy.observe(document.documentElement, { attributeFilter: ['data-away', 'data-locked'] })
     window.addEventListener('resize', soon)
     window.addEventListener('scroll', soon, true)
     // Things that slide in reach their place after the frame in which they appear.

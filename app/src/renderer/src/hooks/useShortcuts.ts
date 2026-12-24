@@ -19,6 +19,7 @@ const ALWAYS = new Set([
   'zoomOut',
   'zoomReset',
   'handsfree',
+  'lock',
 ])
 
 /** Only a held modifier makes a shortcut safe to use while typing. */

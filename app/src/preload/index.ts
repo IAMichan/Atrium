@@ -30,6 +30,7 @@ const bridge: AtriumBridge = {
   openLoginWindow: (params: LoginWindowParams) => ipcRenderer.invoke(IPC.openLoginWindow, params),
   setBadgeCount: (count: number) => ipcRenderer.send(IPC.setBadgeCount, count),
   atComputer: () => ipcRenderer.invoke(IPC.atComputer),
+  onComputerLock: (listener) => subscribe<void>(IPC.computerLock, listener),
   inFront: () => ipcRenderer.invoke(IPC.inFront),
   setTheme: (mode: ThemeMode) => ipcRenderer.send(IPC.setTheme, mode),
   setLanguage: (language: Language) => ipcRenderer.send(IPC.setLanguage, language),

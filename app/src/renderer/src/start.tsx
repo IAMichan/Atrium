@@ -2,6 +2,7 @@ import '@/features/customize/early'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
+import { startLock } from '@/features/lock/follow'
 import { watchLongPress } from '@/lib/longPress'
 import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
@@ -12,6 +13,7 @@ import { App } from './App'
 
 applyTheme(useStore.getState().prefs.theme)
 startAppearance()
+startLock()
 startPrivacyScreen()
 watchLongPress()
 watchSpeech()

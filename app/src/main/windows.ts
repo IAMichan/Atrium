@@ -92,6 +92,7 @@ export class Windows {
   private readonly chats = new Map<string, BrowserWindow>()
   private state: WindowState = {}
   private readonly devOrigin: string | null
+  private hidden = false
 
   constructor(private readonly options: WindowsOptions) {
     this.devOrigin = options.devUrl ? new URL(options.devUrl).origin : null
@@ -124,6 +125,12 @@ export class Windows {
         // It asks again with getConnection when it has loaded.
       }
     }
+  }
+
+  /** Screenshots, recordings and shared screens leave Atrium out. Does nothing on Linux. */
+  hideFromCapture(on: boolean): void {
+    this.hidden = on
+    for (const win of this.all()) win.setContentProtection(on)
   }
 
   /** Both title bars follow the theme on Windows and Linux. */
@@ -196,6 +203,7 @@ export class Windows {
         v8CacheOptions: 'bypassHeatCheck',
       },
     })
+    if (this.hidden) win.setContentProtection(true)
     if (process.platform === 'win32') settleSize(win, { width, height })
     if (saved?.maximized && kind === 'main') win.maximize()
     lockDownNavigation(win.webContents, [APP_ORIGIN, ...(this.devOrigin ? [this.devOrigin] : [])])

@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   proxy: '',
   autoUpdate: true,
   betaUpdates: false,
+  hideFromCapture: false,
 }
 
 const MODIFIERS = new Set([
@@ -158,6 +159,7 @@ export function parseSettings(
     proxy: proxy && !('error' in parseProxy(proxy)) ? proxy : '',
     autoUpdate: value.autoUpdate !== false,
     betaUpdates: typeof value.betaUpdates === 'boolean' ? value.betaUpdates : onBeta,
+    hideFromCapture: value.hideFromCapture === true,
     proxyEnc: typeof value.proxyEnc === 'string' ? value.proxyEnc : '',
   }
 }
@@ -167,7 +169,13 @@ export function parsePatch(raw: unknown): Partial<DesktopSettings> | { error: st
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Invalid settings.' }
   const patch: Partial<DesktopSettings> = {}
   for (const [key, value] of Object.entries(raw)) {
-    if (key === 'tray' || key === 'openAtLogin' || key === 'autoUpdate' || key === 'betaUpdates') {
+    if (
+      key === 'tray' ||
+      key === 'openAtLogin' ||
+      key === 'autoUpdate' ||
+      key === 'betaUpdates' ||
+      key === 'hideFromCapture'
+    ) {
       if (typeof value !== 'boolean') return { error: 'Invalid settings.' }
       patch[key] = value
     } else if (key === 'globalHotkey') {
