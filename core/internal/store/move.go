@@ -21,7 +21,12 @@ import (
 var networkName = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 
 // moveSets are the rows that belong to networks, for one schema ("src" or "main").
-type moveSets struct{ networks, rooms, chats, messages string }
+type moveSets struct {
+	networks, rooms, chats string
+	// messages is for a table with a column message_id. It looks up the message of every row: those
+	// tables are small, and the list of all messages of a network is not.
+	messages string
+}
 
 func setsOf(schema string, networks []string) (moveSets, error) {
 	if len(networks) == 0 {
@@ -41,7 +46,7 @@ func setsOf(schema string, networks []string) (moveSets, error) {
 		rooms: "substr(room_id, 1, instr(room_id, '.')) IN (" + strings.Join(prefixes, ",") + ")",
 	}
 	s.chats = "SELECT id FROM " + schema + ".chats WHERE " + s.rooms
-	s.messages = "SELECT id FROM " + schema + ".messages WHERE chat_id IN (" + s.chats + ")"
+	s.messages = "(SELECT m.chat_id FROM " + schema + ".messages m WHERE m.id = message_id) IN (" + s.chats + ")"
 	return s, nil
 }
 
@@ -52,7 +57,7 @@ func copyNetworks(ctx context.Context, tx *sql.Tx, networks []string, progress f
 	if err != nil {
 		return err
 	}
-	ofChats, ofMessages := "chat_id IN ("+s.chats+")", "message_id IN ("+s.messages+")"
+	ofChats, ofMessages := "chat_id IN ("+s.chats+")", s.messages
 	for _, t := range []struct {
 		table, where string
 		keep         bool   // a row that is here already stays as it is
@@ -64,7 +69,8 @@ func copyNetworks(ctx context.Context, tx *sql.Tx, networks []string, progress f
 		{table: "labels", where: "id IN (SELECT label_id FROM src.chat_labels WHERE " + ofChats + ")", keep: true},
 		{table: "chats", where: s.rooms},
 		{table: "mx_rooms", where: s.rooms},
-		{table: "messages", where: ofChats},
+		// The + keeps it from using the index on chat_id: that reads the whole index for every piece.
+		{table: "messages", where: "+" + ofChats},
 		{table: "reactions", where: ofMessages},
 		{table: "message_edits", where: ofMessages + " ORDER BY rowid"},
 		{table: "deleted_messages", where: ofMessages},
@@ -149,6 +155,11 @@ func withSource(ctx context.Context, db *sql.DB, path string, fn func(tx *sql.Tx
 		return err
 	}
 	defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), `DETACH DATABASE src`) }()
+	// Without this src gets 2 MB, and every page that falls out is read, and opened with the key,
+	// again and again.
+	if _, err = conn.ExecContext(ctx, `PRAGMA src.cache_size = -32768`); err != nil {
+		return err
+	}
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -195,7 +206,14 @@ func (s *Store) ExportNetworks(ctx context.Context, path string, networks []stri
 	}
 	can := s.canKeep()
 	err = withSource(ctx, db, s.path, func(tx *sql.Tx) error {
-		if err := copyNetworks(ctx, tx, networks, progress); err != nil {
+		indexed, err := dropIndexes(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err = copyNetworks(ctx, tx, networks, func(part float64) { progress(part / 2) }); err != nil {
+			return err
+		}
+		if err = indexed(func(part float64) { progress((1 + part) / 2) }); err != nil {
 			return err
 		}
 		// The key of this computer stays here. What is kept goes along in clear, like all that is in
@@ -247,8 +265,9 @@ func (s *Store) ExportNetworks(ctx context.Context, path string, networks []stri
 }
 
 // ImportNetworks takes in what ExportNetworks wrote. The core state done is set in the same
-// transaction, so that it says for sure whether this happened.
-func (s *Store) ImportNetworks(ctx context.Context, path string, networks []string, done string) error {
+// transaction, so that it says for sure whether this happened. progress hears how much is done, from
+// 0 to 1.
+func (s *Store) ImportNetworks(ctx context.Context, path string, networks []string, done string, progress func(float64)) error {
 	src, err := prepare(ctx, s.v, path) // it may come from an older version
 	if err != nil {
 		return err
@@ -289,7 +308,14 @@ func (s *Store) ImportNetworks(ctx context.Context, path string, networks []stri
 		if _, err := tx.ExecContext(ctx, `UPDATE src.accounts SET state = ?, state_message = ''`, model.StateConnecting); err != nil {
 			return err
 		}
-		if err := copyNetworks(ctx, tx, networks, func(float64) {}); err != nil {
+		indexed, err := dropIndexes(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err = copyNetworks(ctx, tx, networks, func(part float64) { progress(part / 2) }); err != nil {
+			return err
+		}
+		if err = indexed(func(part float64) { progress((1 + part) / 2) }); err != nil {
 			return err
 		}
 		if err := recode(ctx, tx, here.messages, func(raw []byte, id string) ([]byte, error) {
@@ -303,7 +329,7 @@ func (s *Store) ImportNetworks(ctx context.Context, path string, networks []stri
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO main.media SELECT id, mime, name, size FROM src.media`); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.core_state (name, value) VALUES (?, ?)`, done, strings.Join(networks, ","))
+		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.core_state (name, value) VALUES (?, ?)`, done, strings.Join(networks, ","))
 		return err
 	})
 	if err != nil {
@@ -319,6 +345,55 @@ func (s *Store) ImportNetworks(ctx context.Context, path string, networks []stri
 		s.emit("account.updated", a)
 	}
 	return nil
+}
+
+// dropIndexes takes the indexes of the messages away while many come in, and done makes them again.
+// Sorting them once is several times faster than finding the place of every message in every index.
+// Nobody sees it: it is all in the transaction tx. It leaves them when most messages are here already.
+func dropIndexes(ctx context.Context, tx *sql.Tx) (done func(progress func(float64)) error, err error) {
+	var last, come int64
+	if err = tx.QueryRowContext(ctx, `SELECT coalesce((SELECT max(rowid) FROM main.messages), 0), (SELECT count(*) FROM src.messages)`).Scan(&last, &come); err != nil {
+		return nil, err
+	}
+	if last > come {
+		return func(progress func(float64)) error { progress(1); return nil }, nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT type, name, sql FROM main.sqlite_master
+		WHERE tbl_name = 'messages' AND sql IS NOT NULL AND (type = 'index' OR name = 'messages_ai')`)
+	if err != nil {
+		return nil, err
+	}
+	var drop, again []string
+	for rows.Next() {
+		var kind, name, ddl string
+		if err = rows.Scan(&kind, &name, &ddl); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		drop, again = append(drop, "DROP "+kind+` main."`+name+`"`), append(again, ddl)
+	}
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	for _, q := range drop {
+		if _, err = tx.ExecContext(ctx, q); err != nil {
+			return nil, err
+		}
+	}
+	return func(progress func(float64)) error {
+		// What the trigger messages_ai would have done.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO main.messages_fts (rowid, text) SELECT rowid, text FROM main.messages WHERE rowid > ?`, last); err != nil {
+			return fmt.Errorf("index the messages: %w", err)
+		}
+		for i, q := range again {
+			progress(float64(i+1) / float64(len(again)+1))
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return fmt.Errorf("index the messages: %w", err)
+			}
+		}
+		progress(1)
+		return nil
+	}, nil
 }
 
 // ErrTaken says that a network has an account here already.
@@ -350,7 +425,7 @@ func mediaOf(s moveSets) string {
 		UNION SELECT avatar FROM main.contacts WHERE id IN (SELECT contact_id FROM main.identities WHERE ` + s.networks + `)
 		UNION SELECT json_extract(a.value, '$.id') FROM main.messages, json_each(messages.attachments) a
 			WHERE messages.attachments <> '[]' AND messages.chat_id IN (` + s.chats + `)
-		UNION SELECT f.value FROM main.deleted_messages d, json_each(d.media) f WHERE d.message_id IN (` + s.messages + `)
+		UNION SELECT f.value FROM main.deleted_messages d, json_each(d.media) f WHERE ` + s.messages + `
 		UNION SELECT replace(json_extract(p.value, '$.image_url'), '/v1/media/', '') FROM main.messages, json_each(messages.extra, '$.previews') p
 			WHERE messages.extra LIKE '%image_url%' AND messages.chat_id IN (` + s.chats + `)
 		UNION SELECT json_extract(extra, '$.sender_avatar') FROM main.messages WHERE extra LIKE '%sender_avatar%' AND chat_id IN (` + s.chats + `)`

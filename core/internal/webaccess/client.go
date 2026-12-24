@@ -404,17 +404,19 @@ func (c *Client) Forward(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if in.Body {
-		sent := make(chan struct{})
-		go func() { defer close(sent); l.sendBody(id, r.Body) }()
+		read := make(chan struct{})
+		go l.sendBody(id, r.Body, r.ContentLength, gosync.OnceFunc(func() { close(read) }))
 		defer func() {
 			// The answer can be there before the whole body was read. The body may not be touched
-			// after this returns, so whoever still reads it has to stop.
+			// after this returns, so whoever still reads it has to stop. Not when it was read and only
+			// its end is still being sent: net/http then waits on the connection for the next request,
+			// and a deadline there cancels every request that comes after it on this connection.
 			select {
-			case <-sent:
+			case <-read:
 			default:
 				_ = http.NewResponseController(w).SetReadDeadline(time.Unix(1, 0))
 				_ = r.Body.Close()
-				<-sent
+				<-read
 			}
 		}()
 	}
@@ -425,6 +427,9 @@ func (c *Client) Forward(w http.ResponseWriter, r *http.Request) error {
 		select {
 		case f, ok = <-frames:
 		case <-ctx.Done():
+			if started {
+				panic(http.ErrAbortHandler)
+			}
 			return ctx.Err()
 		}
 		switch {
@@ -460,10 +465,18 @@ func (c *Client) Forward(w http.ResponseWriter, r *http.Request) error {
 	}
 }
 
-func (l *link) sendBody(id uint32, body io.Reader) {
+// sendBody calls read as soon as it does not touch body any more. size is below 0 when it is not known.
+func (l *link) sendBody(id uint32, body io.Reader, size int64, read func()) {
+	defer read()
 	buf := make([]byte, pieceSize)
 	for {
 		n, err := io.ReadFull(body, buf)
+		if size -= int64(n); err == nil && size == 0 {
+			err = io.EOF // the last piece was a full one
+		}
+		if err != nil {
+			read()
+		}
 		if n > 0 && l.send(kindData, id, buf[:n]) != nil {
 			return
 		}

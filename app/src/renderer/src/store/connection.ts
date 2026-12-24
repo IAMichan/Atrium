@@ -467,6 +467,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         state.mailEvent(event, Date.now() < repeatsUntil)
         return
       }
+      if (event.type === 'status.seen') {
+        state.adoptStatusSeen((event.data as { seen: Record<string, number> }).seen)
+        return
+      }
       if (event.type === 'call.updated') {
         useCalls.getState().changed(event.data as Call)
         return

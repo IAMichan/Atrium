@@ -169,6 +169,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         height: options.height,
         duration_ms: options.duration_ms,
         voice: options.voice,
+        gif: options.gif,
         waveform: options.waveform,
         url: URL.createObjectURL(file),
       }

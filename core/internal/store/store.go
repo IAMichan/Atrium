@@ -221,7 +221,8 @@ func (s *Store) Close() error {
 // messages said that are gone, encrypted (see deleted.go); media lists the IDs of their files.
 //
 // typed is who began to write and sent nothing (see typed.go). looks is when a network said that the
-// other person of a direct chat read or played something, by the minute (see NoteLook).
+// other person of a direct chat read or played something, by the minute (see NoteLook). status_seen
+// is until when the status updates of each person were looked at (see statuses.go).
 //
 // chat_rules, chat_rule_log and chat_rule_kept are in rules.go: the rules, what they changed, and
 // the chats where a person took that back. push_devices are the browsers that get notifications.
@@ -286,6 +287,10 @@ CREATE TABLE IF NOT EXISTS looks (
 	chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
 	at      INTEGER NOT NULL,
 	PRIMARY KEY (chat_id, at)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS status_seen (
+	sender_id TEXT PRIMARY KEY,
+	seen_to   INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS deleted_messages (
 	message_id  TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,

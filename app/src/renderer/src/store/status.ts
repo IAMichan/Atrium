@@ -1,5 +1,5 @@
 import { getClient } from '@/api/session'
-import { isStatusChat, STATUS_TTL_MS } from '@/lib/status'
+import { isStatusChat, newerSeen, STATUS_TTL_MS } from '@/lib/status'
 import { upsertMessages } from './reducers'
 import type { Get, Set } from './slice'
 import type { Actions } from './types'
@@ -8,7 +8,7 @@ const KEY = 'atrium.status-seen'
 const PAGE = 200
 const MAX_PAGES = 5
 
-/** Until when the updates of each person were looked at. Stays on this computer. */
+/** Until when the updates of each person were looked at, as this window last knew. */
 export function loadStatusSeen(): Record<string, number> {
   const out: Record<string, number> = {}
   try {
@@ -22,10 +22,18 @@ export function loadStatusSeen(): Record<string, number> {
   return out
 }
 
+function keep(seen: Record<string, number>): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(seen))
+  } catch {
+    // The core knows it too.
+  }
+}
+
 export function createStatusActions(
   set: Set,
   get: Get,
-): Pick<Actions, 'loadStatuses' | 'readStatuses' | 'seeStatus'> {
+): Pick<Actions, 'loadStatuses' | 'readStatuses' | 'seeStatuses' | 'adoptStatusSeen'> {
   return {
     async loadStatuses() {
       set({ statusBusy: true })
@@ -40,6 +48,16 @@ export function createStatusActions(
     },
 
     async readStatuses() {
+      // First, so that what was watched on the phone does not show as new for a moment.
+      try {
+        const known = await getClient().statusSeen()
+        const { statusSeen } = get()
+        get().adoptStatusSeen(known)
+        const missing = newerSeen(known, statusSeen)
+        if (Object.keys(missing).length > 0) await getClient().seeStatuses(missing)
+      } catch {
+        // An older core does not keep this; then it stays in this window.
+      }
       const since = Date.now() - STATUS_TTL_MS
       const read = async (chatId: string): Promise<void> => {
         let before: number | undefined
@@ -54,16 +72,21 @@ export function createStatusActions(
       await Promise.all(chats.map((chat) => read(chat.id)))
     },
 
-    seeStatus(senderId, at) {
+    adoptStatusSeen(seen) {
+      const newer = newerSeen(get().statusSeen, seen)
+      if (Object.keys(newer).length === 0) return
+      set((s) => ({ statusSeen: { ...s.statusSeen, ...newer } }))
+      keep(get().statusSeen)
+    },
+
+    seeStatuses(seen) {
       const { statusSeen, chats } = get()
-      if ((statusSeen[senderId] ?? 0) >= at) return
-      const next = { ...statusSeen, [senderId]: at }
-      set({ statusSeen: next })
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next))
-      } catch {
-        // Only means it shows as new again after a restart.
-      }
+      const newer = newerSeen(statusSeen, seen)
+      if (Object.keys(newer).length === 0) return
+      get().adoptStatusSeen(newer)
+      getClient()
+        .seeStatuses(newer)
+        .catch(() => undefined) // goes along the next time the updates are read
       // Reading the chat on the network would tell everyone in it that you looked, so it does not.
       for (const chat of Object.values(chats)) {
         if (!isStatusChat(chat) || chat.unread_count === 0) continue

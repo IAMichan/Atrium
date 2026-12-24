@@ -35,7 +35,7 @@ import {
 import { defaultPrefs, type ChatBackground, type Prefs } from '@/lib/prefs'
 import { formatClock } from '@/lib/time'
 import { useStore } from '@/store'
-import { Group, Problem, Row, Segmented, Switch, type SettingEntry } from '../settings-parts/kit'
+import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import {
   chooseAccent,
   chooseTheme,
@@ -47,89 +47,6 @@ import {
   type ThemeChoice,
 } from './actions'
 import { decodeLook, encodeLook } from './lookCode'
-
-/** For the settings search: every row of this page. */
-export const appearanceEntries: SettingEntry[] = [
-  {
-    id: 'theme',
-    section: 'appearance',
-    title: 'Theme',
-    words: 'light dark system warm dim black night infaris zinc t3 code',
-  },
-  {
-    id: 'accent',
-    section: 'appearance',
-    title: 'Accent colour',
-    words: 'colour color highlight custom',
-  },
-  { id: 'text-size', section: 'appearance', title: 'Text size', words: 'font bigger smaller zoom' },
-  {
-    id: 'density',
-    section: 'appearance',
-    title: 'Density',
-    words: 'compact comfortable spacing tight',
-  },
-  {
-    id: 'message-style',
-    section: 'appearance',
-    title: 'Message style',
-    words: 'bubbles flat lines',
-  },
-  {
-    id: 'bubble-width',
-    section: 'appearance',
-    title: 'Message width',
-    words: 'bubble narrow wide',
-  },
-  {
-    id: 'chat-bg',
-    section: 'appearance',
-    title: 'Chat background',
-    words: 'pattern dots lines wallpaper picture photo image own',
-  },
-  { id: 'avatars', section: 'appearance', title: 'Pictures in chats', words: 'avatars photos' },
-  { id: 'big-emoji', section: 'appearance', title: 'Large emoji', words: 'jumbo only emoji' },
-  {
-    id: 'link-previews',
-    section: 'appearance',
-    title: 'Previews of links',
-    words: 'card url website picture',
-  },
-  { id: 'corners', section: 'appearance', title: 'Corners', words: 'round square soft radius' },
-  {
-    id: 'font',
-    section: 'appearance',
-    title: 'Font',
-    words: 'typeface inter system dyslexia readable',
-  },
-  { id: 'logos', section: 'appearance', title: 'Network logos', words: 'badges icons size' },
-  {
-    id: 'logo-tone',
-    section: 'appearance',
-    title: 'Logo colours',
-    words: 'badges icons quiet grey monochrome brand',
-  },
-  {
-    id: 'account-photos',
-    section: 'appearance',
-    title: 'Photos of your accounts',
-    words: 'avatar profile picture letter badge side bar',
-  },
-  { id: 'clock', section: 'appearance', title: 'Clock', words: 'time 12 24 hour am pm' },
-  { id: 'inbox-width', section: 'appearance', title: 'Inbox width', words: 'list sidebar wider' },
-  {
-    id: 'panel-side',
-    section: 'appearance',
-    title: 'Details panel side',
-    words: 'left right contact',
-  },
-  {
-    id: 'look-code',
-    section: 'appearance',
-    title: 'Share or import a look',
-    words: 'export import copy paste code',
-  },
-]
 
 const usePref = <K extends keyof Prefs>(key: K): Prefs[K] => useStore((s) => s.prefs[key])
 

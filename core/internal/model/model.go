@@ -109,6 +109,8 @@ type ChatCapabilities struct {
 	// Contacts says that a contact card can go as a file with the numbers below it. Without it the
 	// card goes as text.
 	Contacts bool `json:"contacts"`
+	// GIFVideo says that a GIF should go as an MP4 that loops (Upload.GIF), not as a GIF picture.
+	GIFVideo bool `json:"gif_video,omitempty"`
 	Threads  bool `json:"threads"`
 	Polls    bool `json:"polls"`
 	// PollMaxOptions is 0 when the network sets no limit.
@@ -711,8 +713,10 @@ type Upload struct {
 	Mime    string
 	Size    int64
 
-	Voice      bool
-	Sticker    bool
+	Voice   bool
+	Sticker bool
+	// GIF marks a video that loops without sound.
+	GIF        bool
 	DurationMS int
 	Waveform   []int
 	Width      int

@@ -69,6 +69,7 @@ type storyPerson struct {
 	name   string
 	photo  string // address of the profile photo
 	latest time.Time
+	seen   time.Time // the newest story of them you looked at, on Instagram itself
 }
 
 func (p storyPerson) sender() string { return cmp.Or(p.person, "story:"+p.id) }
@@ -173,6 +174,15 @@ func (m *Manager) storyChat(ctx context.Context, accountID string) (*model.Chat,
 func (m *Manager) importStories(ctx context.Context, src storySource, chat *model.Chat) error {
 	people, err := src.people(ctx)
 	if err != nil {
+		return err
+	}
+	seen := map[string]int64{}
+	for _, p := range people {
+		if !p.seen.IsZero() {
+			seen[p.sender()] = p.seen.UnixMilli()
+		}
+	}
+	if err = m.store.SeeStatuses(ctx, seen); err != nil {
 		return err
 	}
 	people = people[:min(len(people), storyPeople)]
@@ -422,6 +432,7 @@ func parseTray(body []byte) ([]storyPerson, error) {
 			ReelType string          `json:"reel_type"`
 			Muted    bool            `json:"muted"`
 			Latest   int64           `json:"latest_reel_media"`
+			Seen     json.RawMessage `json:"seen"`
 			User     *struct {
 				FBID     json.RawMessage `json:"fbid_v2"`
 				FullName string          `json:"full_name"`
@@ -446,6 +457,9 @@ func parseTray(body []byte) ([]storyPerson, error) {
 		}
 		if t.Latest > 0 {
 			p.latest = time.Unix(t.Latest, 0)
+		}
+		if seen, err := strconv.ParseFloat(number(t.Seen), 64); err == nil && seen > 0 {
+			p.seen = time.Unix(int64(seen), 0)
 		}
 		out = append(out, p)
 	}

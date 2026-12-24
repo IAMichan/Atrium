@@ -425,6 +425,7 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, chat *model.Ch
 	// A network without voice messages or stickers gets them as an ordinary file.
 	up.Voice = fields["voice"] == "true" && chat.Capabilities.Voice
 	up.Sticker = fields["sticker"] == "true" && chat.Capabilities.Stickers
+	up.GIF = fields["gif"] == "true"
 	up.DurationMS, _ = strconv.Atoi(fields["duration_ms"])
 	up.Width, _ = strconv.Atoi(fields["width"])
 	up.Height, _ = strconv.Atoi(fields["height"])
@@ -521,4 +522,23 @@ func (s *Server) unreact(_ http.ResponseWriter, r *http.Request) (any, error) {
 // refreshStatuses asks for new stories, for a page that shows them.
 func (s *Server) refreshStatuses(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return nil, s.Backend.RefreshStatuses(r.Context())
+}
+
+type statusSeen struct {
+	Seen map[string]int64 `json:"seen"`
+}
+
+// statusSeen says until when the updates of each person were looked at.
+func (s *Server) statusSeen(_ http.ResponseWriter, r *http.Request) (any, error) {
+	seen, err := s.Store.StatusSeen(r.Context())
+	return statusSeen{seen}, err
+}
+
+// seeStatuses remembers that updates were looked at. No network is told.
+func (s *Server) seeStatuses(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in statusSeen
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, s.Store.SeeStatuses(r.Context(), in.Seen)
 }
