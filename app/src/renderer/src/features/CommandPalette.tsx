@@ -271,7 +271,8 @@ export function CommandPalette() {
 
   // Words are folded once, so thousands of chats stay quick to scan.
   const index = useMemo(
-    () => all.map((c) => ({ c, words: fold(c.title || '').split(/[\s.@/_-]+/) })),
+    () =>
+      all.map((c) => ({ c, words: fold(`${c.title} ${c.community ?? ''}`).split(/[\s.@/_-]+/) })),
     [all],
   )
 
@@ -420,6 +421,7 @@ export function CommandPalette() {
           <span className="palette-label truncate">{c.title || 'Unnamed chat'}</span>
           <span className="palette-hint">
             {c.archived ? 'Archived · ' : ''}
+            {c.community && `${c.community} · `}
             {joinNames([
               ...new Set(
                 c.chats.map((chat) =>

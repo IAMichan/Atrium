@@ -185,6 +185,9 @@ type Chat struct {
 	SnoozedUntil   int64            `json:"snoozed_until,omitempty"`
 	Capabilities   ChatCapabilities `json:"capabilities"`
 
+	// Community is the name of the community a group is in, on a network that has those. Empty for
+	// the group that has the name of the community itself, such as its announcements.
+	Community string `json:"community,omitempty"`
 	// CustomTitle is a name only the user sees; Title already includes it.
 	CustomTitle  string `json:"custom_title,omitempty"`
 	MentionsOnly bool   `json:"mentions_only"`

@@ -816,6 +816,7 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const selected = useStore((s) => s.selected.includes(c.key))
   const [dropping, setDropping] = useState(false)
   const compact = useStore((s) => s.prefs.compact)
+  const phone = usePhone()
   const face = useFaceSize()
   const draft = useStore((s) => s.drafts[c.key]?.text)
   const labelsById = useStore((s) => s.labels)
@@ -831,6 +832,10 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const preview = previewOf(c, typing)
   const draftText = draft?.replace(/\s+/g, ' ').trim()
   const title = c.title || 'Unnamed chat'
+  // On a phone the community has a line of its own, in the place of the second line of the message.
+  // Elsewhere it takes what the name of the group leaves.
+  const community = compact ? undefined : c.community
+  const above = !!community && phone
 
   const openMenuAt = (x: number, y: number): void => onMenu(c, x, y)
   const onContext = (event: MouseEvent): void => {
@@ -957,11 +962,22 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
             networks={compact ? undefined : c.networks}
           />
         )}
-        <span className="row-text">
+        <span className={`row-text${above ? ' in-community' : ''}`}>
+          {above && (
+            <span className="row-community">
+              <bdi className="truncate">{displayName(community)}</bdi>
+              <ChevronRight size={12} aria-hidden="true" />
+            </span>
+          )}
           <span className="row-line">
             <span className="row-name truncate">
               <bdi>{displayName(title)}</bdi>
             </span>
+            {community && !above && (
+              <span className="row-community truncate" title={community}>
+                <bdi>{displayName(community)}</bdi>
+              </span>
+            )}
             <AccountTags accountIds={c.accountIds} compact={compact} />
             {compact && (
               <span className="row-preview truncate">

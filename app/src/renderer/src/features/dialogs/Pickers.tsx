@@ -283,6 +283,7 @@ function ChatRow({
       />
       <span className="palette-label truncate">{chat.title}</span>
       <span className="palette-hint">
+        {chat.community && `${chat.community} · `}
         {chat.kind === 'dm' ? network.name : `Group on ${network.name}`}
       </span>
       {picked && <Check size={16} aria-hidden="true" />}
@@ -319,7 +320,12 @@ export function ChatPicker({
     [chats],
   )
   const results = useMemo(
-    () => sorted.filter((c) => (!query.trim() || matches(query, c.title)) && (!fits || fits(c))),
+    () =>
+      sorted.filter(
+        (c) =>
+          (!query.trim() || matches(query, `${c.title} ${c.community ?? ''}`)) &&
+          (!fits || fits(c)),
+      ),
     [sorted, query, fits],
   )
   const full = selected.size >= limit

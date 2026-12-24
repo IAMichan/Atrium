@@ -255,6 +255,18 @@
   font-weight: 500;
 }
 
+/* The community a group is in. The name of the group goes first: this takes what is left. */
+.row-community {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.row-name:has(+ .row-community) {
+  flex: 0 1 auto;
+}
+
 /* Which of several accounts of one network a chat is on. */
 .account-tag {
   --account: var(--muted);

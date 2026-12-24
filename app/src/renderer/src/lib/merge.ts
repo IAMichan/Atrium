@@ -16,6 +16,8 @@ export interface Conversation {
   key: string
   contactId?: string
   title: string
+  /** The community a group is in. */
+  community?: string
   avatarUrl?: string
   kind: ChatKind
   /** Member chats, most recent activity first. */
@@ -107,6 +109,7 @@ function build(
       merged || (contact && newest.kind === 'dm')
         ? (contact?.display_name ?? newest.title)
         : newest.title,
+    community: newest.community,
     avatarUrl:
       (contact && newest.kind === 'dm' ? contact.avatar_url : undefined) ?? newest.avatar_url,
     kind: newest.kind,

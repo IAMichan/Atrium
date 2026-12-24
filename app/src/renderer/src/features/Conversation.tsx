@@ -333,7 +333,8 @@ function useSubtitle(conversation: Convo): string {
   const sameNetwork = Object.values(accounts).filter((a) => a.network === account?.network).length
   const via = sameNetwork > 1 && account ? ` · ${accountLabel(account)}` : ''
   const count = people ? ` · ${people.length} ${people.length === 1 ? 'member' : 'members'}` : ''
-  return `${kind}${names[0] ?? ''}${via}${count}`
+  const community = conversation.community ? `${conversation.community} · ` : ''
+  return `${community}${kind}${names[0] ?? ''}${via}${count}`
 }
 
 interface HeaderProps {

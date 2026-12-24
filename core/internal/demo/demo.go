@@ -68,6 +68,8 @@ type chat struct {
 	readOnly bool   // only admins can write
 	noReact  bool   // reactions are off too
 	avatar   bool   // has a group photo
+
+	community string // the community the group is in
 }
 
 func (c chat) accountID() string {
@@ -151,7 +153,7 @@ var chats = []chat{
 		{ago: 31 * min, from: "sl-ben", text: "Looks good to me 👍"},
 		{ago: 18 * min, from: "sl-priya", text: "@alex any last thoughts?"},
 	}, labels: []string{"work"}},
-	{network: "whatsapp", kind: "group", title: "Sunday football", unread: 11, muted: true, avatar: true, lines: []line{
+	{network: "whatsapp", kind: "group", title: "Sunday football", community: "Riverside Sports Club", unread: 11, muted: true, avatar: true, lines: []line{
 		{ago: 7 * hr, from: "wa-tom", text: "Who's in for Sunday 10:00?"},
 		{ago: 6*hr + 50*min, from: "wa-lisa", text: "Me! And I can bring one extra"},
 		{ago: 6 * hr, text: "In 🙋"},
@@ -207,7 +209,7 @@ var chats = []chat{
 		{ago: 47*hr + 30*min, from: "wa-tom", call: &model.CallRecord{Video: true, Result: model.CallMissed}},
 		{ago: 47 * hr, text: "Can you also send the lineup for Sunday?", failed: true},
 	}},
-	{network: "whatsapp", kind: "group", title: "Club announcements", readOnly: true, lines: []line{
+	{network: "whatsapp", kind: "group", title: "Club announcements", community: "Riverside Sports Club", readOnly: true, lines: []line{
 		{ago: 30 * hr, from: "wa-tom", text: "Season starts on 7 April. Fees are due before the first match."},
 		{ago: 29 * hr, from: "wa-lisa", text: "The new kit arrives next week.", react: "👍"},
 	}},
@@ -349,7 +351,7 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 	room := fmt.Sprintf("!demo.%d:demo", i)
 	meta := store.ChatMeta{
 		AccountID: c.accountID(), Network: c.network, Kind: c.kind, Title: c.title, OtherRemoteID: c.other,
-		Request: c.request, Disappearing: c.timer, ReadOnly: c.readOnly,
+		Request: c.request, Disappearing: c.timer, ReadOnly: c.readOnly, Community: c.community,
 	}
 	if c.avatar {
 		pic, err := s.photo(ctx)
