@@ -84,7 +84,7 @@ Files are stored by SHA-256 of their content (`internal/media`), so the same pic
 
 ### Calls
 
-`internal/calls` keeps the calls that are going on, whatever the network. A network brings a `Line`, and one client has the sound: the app on this computer, another one that follows this Atrium, or a browser. WhatsApp calls are made by a copy of meowcaller (`third_party/meowcaller`), and sound and picture go through the core. For Telegram the core only does the signalling (`internal/tgcall`), and the app makes the WebRTC connection itself. When a call is over it becomes a message of kind `call`, which is all that the Calls page reads.
+`internal/calls` keeps the calls that are going on, whatever the network. A network brings a `Line`, and one client has the sound: the app on this computer, another one that follows this Atrium, or a browser. WhatsApp calls are made by a copy of meowcaller (`third_party/meowcaller`), and sound and picture go through the core. The sound is standard Opus: Atrium does not have MLow, the codec of Meta, and never announces it (see `ATRIUM.md` there). For Telegram the core only does the signalling (`internal/tgcall`), and the app makes the WebRTC connection itself. When a call is over it becomes a message of kind `call`, which is all that the Calls page reads.
 
 ### Scheduling
 

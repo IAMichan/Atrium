@@ -14,14 +14,21 @@ import (
 // is load-bearing (the server returns 439 if it is wrong). Stanza ids generated
 // from random bytes are passed in so the builders stay pure.
 
-// CapabilityOffer is the capability blob for <offer>/<accept> (ver=1).
-var CapabilityOffer = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0xbb, 0x13}
+// The capabilities leave out index 31, with which a device says that it can do MLow. Both sides
+// have to say so, or the call uses standard Opus.
+// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/a2a1513bc8b2e9e72fe15ed35b666d778b8491e5/wacore/src/stanza/call.rs#L645-L787
 
-// CapabilityVideoOffer is the capability blob observed in WhatsApp video offers.
-var CapabilityVideoOffer = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0xfa, 0x13}
+// CapabilityOffer is the capability blob for <offer>/<accept> (ver=1).
+var CapabilityOffer = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0x3b, 0x13}
+
+// CapabilityVideoOffer is the capability blob for a video <offer>.
+var CapabilityVideoOffer = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0x3b, 0x53}
 
 // CapabilityPreaccept is the capability blob for <preaccept> (ver=1).
-var CapabilityPreaccept = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0xbb, 0x07}
+var CapabilityPreaccept = []byte{0x01, 0x05, 0xf7, 0x09, 0xe0, 0x3b, 0x07}
+
+// OpusVoipSettings asks for standard Opus with the clock that the packets here have.
+var OpusVoipSettings = []byte(`{"encode":{"use_mlow_codec_v1":"false"},"options":{"enable_48khz_rtp_clock":"false"}}`)
 
 // EncodeLatency is the relay latency wire encoding: 0x2000000 + rttMs.
 func EncodeLatency(rttMs uint32) string {
@@ -49,7 +56,7 @@ type OfferParams struct {
 }
 
 // BuildOffer builds <call to=peer><offer …>…</offer></call> with the mandatory
-// child order: privacy → audio(8k) → audio(16k) → net → capability →
+// child order: privacy → audio(16k) → net → capability →
 // destination|enc → encopt → device-identity.
 func BuildOffer(p *OfferParams, log ...zerolog.Logger) waBinary.Node {
 	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/41095d4e6ba4610e054e9ede3af1d5e88a83faee/wacore/src/voip/stanza.rs#L42-L100
@@ -65,7 +72,7 @@ func BuildOffer(p *OfferParams, log ...zerolog.Logger) waBinary.Node {
 	if p.PrivacyToken != nil {
 		children = append(children, waBinary.Node{Tag: "privacy", Content: p.PrivacyToken})
 	}
-	children = append(children, audioOpus("8000"), audioOpus("16000"))
+	children = append(children, audioOpus("16000"))
 	if p.Video {
 		children = append(children, videoOfferNode())
 	}

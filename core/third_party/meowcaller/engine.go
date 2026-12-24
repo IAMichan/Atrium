@@ -110,7 +110,6 @@ type engineCall struct {
 	from    types.JID // the <call> "from" — where stanzas are addressed
 
 	direction         CallDirection
-	codec             AudioCodec   // audio codec for this call, selected from voip_settings (MLow default)
 	localVideo        bool         // this client is sending, or has requested to send, video
 	remoteVideo       bool         // the peer is sending video to this client
 	videoGate         bool         // outbound upgrade is waiting for peer acceptance
@@ -674,7 +673,6 @@ func (e *engine) onOffer(ev *events.CallOffer) {
 			m.peerLID = m.relay.peerJID.String()
 		}
 	}
-	e.applyVoipSettingsCodec(m, ev.Data, ev.CallID)
 	e.mu.Unlock()
 	if isVideo {
 		e.c.log.Info().Str("call_id", ev.CallID).Msg("inbound call advertises video")
@@ -787,8 +785,8 @@ func (e *engine) answer(c *Call) error {
 	return nil
 }
 
-// sendAccept sends the callee <accept> for a 1:1 call, in the WA-Web format (metadata +
-// single rate — the peer keeps the call alive with this; capability+both-rates fails).
+// sendAccept sends the callee <accept> for a 1:1 call. It asks for standard Opus: a voice call
+// says so in the capability and the settings, a video call only in the settings.
 func (e *engine) sendAccept(callID string) error {
 	e.mu.Lock()
 	m := e.calls[callID]
@@ -800,12 +798,19 @@ func (e *engine) sendAccept(callID string) error {
 	isVideo := m.localVideo || m.remoteVideo
 	e.mu.Unlock()
 
-	accept := signaling.BuildAccept(&signaling.AcceptParams{
+	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/a2a1513bc8b2e9e72fe15ed35b666d778b8491e5/wacore/src/voip_control/signaling_plan.rs#L136-L205
+	params := signaling.AcceptParams{
 		CallID: callID, To: to, CallCreator: creator,
-		AudioRates: []string{"16000"},
-		Metadata:   waBinary.Attrs{"peer_abtest_bucket_id_list": "125208,94276"},
-		Video:      isVideo,
-	})
+		AudioRates:   []string{"16000"},
+		VoipSettings: signaling.OpusVoipSettings,
+		Video:        isVideo,
+	}
+	if isVideo {
+		params.Metadata = waBinary.Attrs{"peer_abtest_bucket_id_list": "125208,94276"}
+	} else {
+		params.Capability = signaling.CapabilityOffer
+	}
+	accept := signaling.BuildAccept(&params)
 	accept.Attrs["id"] = e.nextCallNodeID()
 	if err := e.transmitCallNode(context.Background(), accept); err != nil {
 		return fmt.Errorf("meowcaller: send accept: %w", err)
@@ -1048,7 +1053,6 @@ func (e *engine) onAccept(ev *events.CallAccept) {
 		if device, ok := inviteDeviceCapability(ev.From, ev.Data); ok {
 			current.invitePeerDevice = device
 		}
-		e.applyVoipSettingsCodec(current, ev.Data, ev.CallID)
 		if !ev.From.IsEmpty() {
 			current.from = ev.From
 			answeringPeer = preferQualifiedPeer(current.peerLID, ev.From)
@@ -1226,29 +1230,6 @@ type rlProbe struct {
 	addr      []byte
 }
 
-// applyVoipSettingsCodec finds the <voip_settings> blob under node (an inbound
-// <offer> or an outbound call <ack>), parses it, and records the selected audio
-// codec on the call. Absent or unparseable settings leave the call on MLow. The
-// caller holds e.mu.
-func (e *engine) applyVoipSettingsCodec(m *engineCall, node *waBinary.Node, callID string) {
-	vsNode := findChild(node, "voip_settings")
-	if vsNode == nil {
-		return
-	}
-	content, _ := vsNode.Content.([]byte)
-	vs, err := signaling.ParseVoipSettings(content, e.c.log)
-	if err != nil {
-		e.c.log.Debug().Err(err).Str("call_id", callID).Msg("voip_settings parse failed; keeping mlow")
-		return
-	}
-	m.codec = selectAudioCodec(vs)
-	e.c.log.Info().
-		Str("call_id", callID).
-		Str("codec", m.codec.String()).
-		Bool("use_mlow_codec_v1", vs.UseMlowCodecV1).
-		Msg("selected audio codec from voip_settings")
-}
-
 // onCallAck handles an <ack class="call"> node. For an outbound offer the relay
 // allocation arrives here (whatsmeow otherwise drops the ack), which is what lets the
 // caller bring up media. An error ack tears the call down.
@@ -1286,11 +1267,6 @@ func (e *engine) onCallAck(ack *waBinary.Node) {
 		return
 	}
 	e.c.log.Info().Str("call_id", callID).Msg("relay allocation arrived in call ack")
-	e.mu.Lock()
-	if m := e.calls[callID]; m != nil {
-		e.applyVoipSettingsCodec(m, ack, callID)
-	}
-	e.mu.Unlock()
 	e.onRelay(callID, ack)
 }
 

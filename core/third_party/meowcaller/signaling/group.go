@@ -196,7 +196,7 @@ func BuildInitialGroupOffer(params InitialGroupOfferParams) (waBinary.Node, erro
 	if err != nil {
 		return waBinary.Node{}, err
 	}
-	children := []waBinary.Node{audioOpus("8000"), audioOpus("16000")}
+	children := []waBinary.Node{audioOpus("16000")}
 	if params.Video {
 		children = append(children, groupVideoOfferNode())
 	}

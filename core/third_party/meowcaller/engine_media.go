@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/purpshell/meowcaller/diag"
-	"github.com/purpshell/meowcaller/mlow"
 	"github.com/purpshell/meowcaller/relay"
 	"github.com/purpshell/meowcaller/rtp"
 	"github.com/purpshell/meowcaller/signaling"
@@ -25,7 +24,7 @@ import (
 
 // The live-relay media loop: connect+allocate to the elected relay, then run the
 // per-frame send/recv loop. Outbound pulls frames from the Call's Player (silence when
-// idle), encodes via MLow + ProtectAudio, and sends to the relay; inbound classifies
+// idle), encodes as Opus + ProtectAudio, and sends to the relay; inbound classifies
 // relay packets, unprotects+decodes RTP, and writes to the Call's sink.
 
 const (
@@ -266,8 +265,8 @@ func (e *engine) migrateGroupRelay(ctx context.Context, callID string, link *rel
 }
 
 // runMedia runs the per-frame media loop over the relay DataChannel: the Player's frames
-// (or silence) → MLow → E2E-SRTP protect → DataChannel, and DataChannel → classify →
-// unprotect → MLow decode → the Call's sink. A 1 Hz allocate+ping keepalive holds the
+// (or silence) → Opus → E2E-SRTP protect → DataChannel, and DataChannel → classify →
+// unprotect → Opus decode → the Call's sink. A 1 Hz allocate+ping keepalive holds the
 // relay's consent freshness; the relay's binding-requests are answered with
 // binding-success. The working recipe is preserved exactly: a consent ping (0x0801) goes
 // out with the allocate at t+0, BEFORE any RTP; no STUN binding-requests are ever sent.
@@ -349,7 +348,10 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 		"participant_id": selfParticipantID,
 	})
 
-	enc := mlow.NewMlowEncoder(mlow.WithLogger(log))
+	enc, err := NewVoiceEncoder()
+	if err != nil {
+		return err
+	}
 	e.mu.Lock()
 	m := e.calls[callID]
 	audioReceivers := (*participantReceiveRegistry)(nil)
@@ -366,7 +368,7 @@ func (e *engine) runMedia(ctx context.Context, callID string, call *Call, callKe
 			selfLID,
 			peerLID,
 			func() participantAudioDecoder {
-				return mlow.NewMlowDecoder(mlow.WithLogger(log))
+				return NewVoiceDecoder(log)
 			},
 			WithLogger(log),
 		)

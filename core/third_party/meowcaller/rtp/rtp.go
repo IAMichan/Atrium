@@ -46,13 +46,13 @@ var OpusPrimingFrame1Wasm = [24]byte{
 // OpusPrimingFrame2 is the second priming frame (5 bytes).
 var OpusPrimingFrame2 = [5]byte{0x90, 0xb8, 0x14, 0x14, 0xc4}
 
-// IsWhatsappOpusRtpPayload reports whether the payload type is WhatsApp Opus.
+// IsWhatsappOpusRtpPayload reports whether the payload type is WhatsApp Opus. Types 121 and 122
+// only carry MLow, which Atrium never asks for.
 func IsWhatsappOpusRtpPayload(payloadType uint8) bool {
-	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/41095d4e6ba4610e054e9ede3af1d5e88a83faee/wacore/src/voip/rtp.rs#L28-L30
-	return payloadType == RtpPayloadTypeOpus || payloadType == 121
+	return payloadType == RtpPayloadTypeOpus
 }
 
-// IsOpusDtxPayload reports DTX / comfort-noise frames (RFC 0x10, mlow 0x90, warmup).
+// IsOpusDtxPayload reports DTX / comfort-noise frames (0x10, 0x90, warmup).
 func IsOpusDtxPayload(payload []byte) bool {
 	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/41095d4e6ba4610e054e9ede3af1d5e88a83faee/wacore/src/voip/rtp.rs#L33-L46
 	switch len(payload) {
@@ -70,16 +70,6 @@ func IsOpusDtxPayload(payload []byte) bool {
 		}
 		return (b0&0xf0) == 0x30 && len(payload) <= 6
 	}
-}
-
-// IsOpusMlowSpeechPayload reports mlow speech frames (20ms 0x48..0x4f or 60ms 0x50..0x57).
-func IsOpusMlowSpeechPayload(payload []byte) bool {
-	// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/41095d4e6ba4610e054e9ede3af1d5e88a83faee/wacore/src/voip/rtp.rs#L49-L55
-	if len(payload) < 18 {
-		return false
-	}
-	b0 := payload[0]
-	return (b0&0xf8) == 0x48 || (b0&0xf8) == 0x50
 }
 
 // IsOpusPrimingPayload reports whether the payload equals a priming frame.

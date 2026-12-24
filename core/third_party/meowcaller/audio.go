@@ -7,7 +7,7 @@ import (
 )
 
 // Audio in meowcaller is 16 kHz mono float32 PCM carried in 60 ms frames — the rate
-// and framing the MLow codec encodes. Every AudioSource and AudioSink speaks this
+// and framing that a call sends. Every AudioSource and AudioSink speaks this
 // format; the built-in decoders convert foreign formats (WAV/MP3/Opus) into it.
 const (
 	// SampleRate is the codec's fixed sample rate (16 kHz mono).

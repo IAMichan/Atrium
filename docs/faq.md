@@ -34,7 +34,7 @@ Yes, one person at a time, with or without video, on WhatsApp and Telegram. Use 
 
 Group calls, sharing your screen and calls on other networks do not work. A call on another network that Atrium hears about shows in the chat, and you answer it on your phone. Atrium only knows the WhatsApp calls that came while it was connected.
 
-The WhatsApp side is a community project, [meowcaller](https://github.com/purpshell/meowcaller), that worked out how its calls go. WhatsApp does not support it and can change it at any time.
+The WhatsApp side is a community project, [meowcaller](https://github.com/purpshell/meowcaller), that worked out how its calls go. WhatsApp does not support it and can change it at any time. The sound is standard Opus, which the WhatsApp apps also use with devices that do not have their newest codec.
 
 ## Can my account be banned?
 

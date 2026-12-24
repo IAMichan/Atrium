@@ -1,7 +1,7 @@
 # meowcaller
 [![Go Reference](https://pkg.go.dev/badge/github.com/purpshell/meowcaller.svg)](https://pkg.go.dev/github.com/purpshell/meowcaller)
 
-meowcaller is a Go library for the WhatsApp Web VoIP stack. It is 100% pure GO without CGO and it has minimal dependencies. It includes the novel proprietary audio codec MLOW written and validated completely in GO. In turn, meowcaller does not rely on any native bindings and can run everywhere that GO can.
+meowcaller is a Go library for the WhatsApp Web VoIP stack. It is 100% pure GO without CGO and it has minimal dependencies. The copy in Atrium has no MLOW codec; its calls use standard Opus. In turn, meowcaller does not rely on any native bindings and can run everywhere that GO can.
 
 ## Discussion
 Matrix room: [#meowcaller:matrix.org](https://matrix.to/#/#meowcaller:matrix.org).
@@ -47,7 +47,7 @@ Core VoIP features are present:
 
 - Outbound calls
 - Inbound calls
-- Audio calls (the pure-Go MLow codec)
+- Audio calls (standard Opus)
 - Video calls, including calls that start with video
 - Mid-call audio-to-video upgrade, acceptance, rejection, cancellation, and downgrade
 - Camera orientation and authenticated video keyframe feedback
@@ -63,7 +63,6 @@ it does not require a fork. See the
 
 Things that are not yet implemented:
 
-- Opus codec fallback for clients not using MLOW (in progress; testing edge cases)
 - Scheduled-call event messages (the call link itself is supported)
 
 ## Credits

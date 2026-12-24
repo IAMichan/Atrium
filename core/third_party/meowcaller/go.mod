@@ -7,7 +7,7 @@ require (
 	github.com/pion/datachannel v1.6.3
 	github.com/pion/dtls/v3 v3.1.14
 	github.com/pion/logging v0.2.4
-	github.com/pion/opus v0.1.0
+	github.com/pion/opus v0.2.0
 	github.com/pion/sctp v1.11.3
 	github.com/rs/zerolog v1.35.1
 	go.mau.fi/whatsmeow v0.0.0-20261216173742-6986d8707c02

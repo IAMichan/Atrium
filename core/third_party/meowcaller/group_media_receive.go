@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/purpshell/meowcaller/mlow"
 	"github.com/purpshell/meowcaller/rtp"
 	"github.com/purpshell/meowcaller/srtp"
 	"github.com/rs/zerolog"
@@ -127,10 +126,9 @@ func newParticipantReceiveRegistry(
 	opts ...Option,
 ) (*participantReceiveRegistry, error) {
 	// Source of truth: https://github.com/purpshell/meowcaller/blob/ca4ba64503efeb86c337ee37cb00c4da540c632c/datasheets/group-media-receive.md#L24-L44
+	log := resolveConfig(opts).log
 	if decoderFactory == nil {
-		decoderFactory = func() participantAudioDecoder {
-			return mlow.NewMlowDecoder()
-		}
+		decoderFactory = func() participantAudioDecoder { return NewVoiceDecoder(log) }
 	}
 	r := &participantReceiveRegistry{
 		callID:         callID,
@@ -145,7 +143,7 @@ func newParticipantReceiveRegistry(
 		byAppDataSSRC:  make(map[uint32]*participantAudioReceiver),
 		bySRTCPSSRC:    make(map[uint32]*participantAudioReceiver),
 		pendingEpochs:  make(map[uint32][]byte),
-		log:            resolveConfig(opts).log,
+		log:            log,
 	}
 	peerJID, err := types.ParseJID(peerLID)
 	if err != nil {

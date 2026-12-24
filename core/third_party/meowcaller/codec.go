@@ -1,35 +1,87 @@
 package meowcaller
 
-import "github.com/purpshell/meowcaller/signaling"
+import (
+	"fmt"
 
-// AudioCodec identifies the wire audio codec negotiated for a call. WhatsApp 1:1
-// audio is carried in RTP payload type 120 regardless of codec; the codec itself
-// is chosen by signaling (the server's voip_settings), not the RTP payload type.
-type AudioCodec int8
-
-const (
-	// AudioCodecMlow is Meta's 16 kHz MLow codec (the default).
-	AudioCodecMlow AudioCodec = iota
-	// AudioCodecOpus is RFC 6716 Opus.
-	AudioCodecOpus
+	"github.com/pion/opus"
+	"github.com/rs/zerolog"
 )
 
-// String renders the codec name for logs.
-func (c AudioCodec) String() string {
-	switch c {
-	case AudioCodecOpus:
-		return "opus"
-	default:
-		return "mlow"
-	}
+// The sound of a call is standard Opus (RFC 6716), in payload type 120 with a 16 kHz clock. A
+// WhatsApp app only sends its own MLow codec to a device that announces it, and falls back to
+// Opus for the others; see signaling.CapabilityOffer. This package has no MLow and never
+// announces it.
+// Source of truth: https://github.com/oxidezap/whatsapp-rust/blob/a2a1513bc8b2e9e72fe15ed35b666d778b8491e5/wacore/src/voip_control/audio_format.rs#L117-L133
+
+const (
+	opusBitrate = 24000
+	// opusMaxPacket is the largest packet with one frame, and opusMaxSamples the longest that a
+	// packet may last (120 ms).
+	opusMaxPacket  = 1276
+	opusMaxSamples = SampleRate * 120 / 1000
+)
+
+// VoiceEncoder makes one SILK wideband packet of 60 ms from each frame.
+type VoiceEncoder struct {
+	enc *opus.Encoder
+	pcm [FrameSamples]int16
+	out [opusMaxPacket]byte
 }
 
-// selectAudioCodec maps parsed voip_settings to the codec the media loop should
-// use. Absent settings or an explicit MLow selection keep the call on MLow; only
-// use_mlow_codec_v1=false switches it to Opus.
-func selectAudioCodec(vs *signaling.VoipSettings) AudioCodec {
-	if vs == nil || !vs.Present || vs.UseMlowCodecV1 {
-		return AudioCodecMlow
+// NewVoiceEncoder makes the encoder of one call.
+func NewVoiceEncoder() (*VoiceEncoder, error) {
+	enc, err := opus.NewEncoder(opus.WithApplication(opus.ApplicationVoIP), opus.WithBitrate(opusBitrate))
+	if err != nil {
+		return nil, fmt.Errorf("meowcaller: opus encoder: %w", err)
 	}
-	return AudioCodecOpus
+	return &VoiceEncoder{enc: enc}, nil
+}
+
+// Encode takes FrameSamples of sound. The packet is valid until the next call.
+func (e *VoiceEncoder) Encode(frame []float32) ([]byte, error) {
+	if len(frame) != FrameSamples {
+		return nil, fmt.Errorf("meowcaller: opus frame of %d samples, want %d", len(frame), FrameSamples)
+	}
+	for i, v := range frame {
+		e.pcm[i] = int16(max(-1, min(1, v)) * 32767)
+	}
+	n, err := e.enc.EncodeSILK(e.pcm[:], opus.BandwidthWideband, e.out[:])
+	if err != nil {
+		return nil, fmt.Errorf("meowcaller: opus encode: %w", err)
+	}
+	return e.out[:n], nil
+}
+
+// VoiceDecoder reads the packets of one sender, in any mode and length that Opus has.
+type VoiceDecoder struct {
+	dec    opus.Decoder
+	log    zerolog.Logger
+	buf    [opusMaxSamples]float32
+	failed bool
+}
+
+// NewVoiceDecoder makes the decoder of one sender.
+func NewVoiceDecoder(log zerolog.Logger) *VoiceDecoder {
+	dec, err := opus.NewDecoderWithOutput(SampleRate, 1)
+	if err != nil { // only for a rate that Opus does not have
+		panic(err)
+	}
+	return &VoiceDecoder{dec: dec, log: log}
+}
+
+// Decode gives nothing for a packet without sound (DTX) or one that is not Opus; the playout
+// fills the time with silence.
+func (d *VoiceDecoder) Decode(packet []byte) []float32 {
+	if len(packet) < 2 {
+		return nil
+	}
+	n, err := d.dec.DecodeToFloat32(packet, d.buf[:])
+	if err != nil {
+		if !d.failed {
+			d.failed = true
+			d.log.Warn().Err(err).Int("bytes", len(packet)).Msg("audio packet is not readable as Opus")
+		}
+		return nil
+	}
+	return append([]float32(nil), d.buf[:n]...)
 }
