@@ -14,7 +14,7 @@ function needCore(core: CoreConnection | null): CoreConnection {
   return core
 }
 
-async function problemOf(response: Response, fallback: string): Promise<string> {
+export async function problemOf(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { error?: { message?: string } }
     return body.error?.message ?? fallback

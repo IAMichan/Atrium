@@ -396,6 +396,20 @@ Only for [Atrium in the browser](web.md).
 | `GET /v1/web` | | `{window, has_mail, mail}`: whether this Atrium has an app window that can help, has mail, and lets browsers use it. |
 | `POST /v1/web/window/{call}` | what the call needs | What the window answered. `call` is `can`, `ai`, `transcribe`, `gifs` or `gif`. `404` on an always-on Atrium, which has no window. |
 
+### Keys on an always-on Atrium
+
+Only an [always-on Atrium](always-on.md) has these; elsewhere they answer `404`. An app that shows its chats passes them on.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/keys` | | `{giphy, ai, ai_url}`: which keys it has. The keys themselves never come back. |
+| `PUT /v1/keys/{name}` | `{value?, url?}` | The same. `name` is `giphy` or `ai`. An empty `value` removes the key. `ai` needs the `url` of the service, `https` and on the internet; without a `value` only the path of that address can change. |
+| `GET /v1/gifs?q=…` | | `[{id, title, preview, width, height}]`, with `preview` as a data URL. Without `q` the popular ones. |
+| `GET /v1/gifs/{id}?video=true` | | `{data}`: the GIF, in base64. With `video` it is an MP4, when GIPHY has one. |
+| `POST /v1/ai/chat` | `{model, messages: [{role, content}]}` | `{text}` |
+| `POST /v1/ai/transcribe` | `{model, media_id}` | `{text}` |
+| `POST /v1/ai/hear` | `{model, language, audio}`: a wav file in base64, at most 8 MB | `{text}` |
+
 ### Storage
 
 | Route | Answer |

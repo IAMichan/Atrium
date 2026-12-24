@@ -73,7 +73,9 @@ Ask your messages, help with writing, translations, GIFs and voice messages as t
 speech model that you set up in the app. The browser does not get those: it asks the computer, and
 the app there does it with your settings. That needs the window of Atrium to be running on it, also
 when it is hidden. With your chats in the cloud, voice messages as text need a computer that shows
-the same chats.
+the same chats, or an AI key in the cloud.
+
+A key that you [saved in the cloud](cloud.md#keys-and-settings) needs no computer: the cloud does it then.
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
 
@@ -83,7 +85,7 @@ These only work in the app on the computer, and the computer refuses them when a
 
 - connecting, signing in to or removing networks, and importing accounts
 - adding, removing and signing in to mailboxes, and the page of a web mailbox
-- the keys of the AI service and GIF search, and the speech model
+- the keys of the AI service and GIF search, unless your chats are in the cloud, and the speech model
 - AI agents, hands-free, backups and cleaning up files
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 

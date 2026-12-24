@@ -162,6 +162,7 @@ type Server struct {
 	beeper        *beeper.Importer
 	mailSent      sendLimit
 	webPlaces     webPlaces
+	outside       outside
 }
 
 // New creates a Server; an empty token is refused so the API can never be
@@ -171,7 +172,7 @@ func New(o Options) (*Server, error) {
 		return nil, errors.New("api: token is too short")
 	}
 	o.AllowedOrigins = append([]string{AppOrigin}, o.AllowedOrigins...)
-	s := &Server{Options: o, started: time.Now(), beeper: beeper.New()}
+	s := &Server{Options: o, started: time.Now(), beeper: beeper.New(), outside: theInternet()}
 	s.agentRequests = agent.NewRequests(func(r agent.Request) { o.Hub.Publish("agent.request", r) })
 	return s, nil
 }
@@ -318,6 +319,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.triggerRoutes(route)
 	s.mailRoutes(mux, route)
 	s.pushRoutes(route)
+	s.keyRoutes(route)
 	mux.HandleFunc("GET /v1/media/{id}", s.serveMedia)
 	route("PUT /v1/media/{id}/poster", s.putPoster)
 	mux.HandleFunc("GET /v1/stream", s.stream)

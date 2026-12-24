@@ -1,9 +1,11 @@
 import { create } from 'zustand'
+import { base64 } from '@shared/office/zip'
 import type { SpeechState } from '@shared/ipc'
 import type { Attachment, Chat, Message, VoiceLanguage } from '@/api/types'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
 import { bridgeError, transcribe } from './ai'
+import { inCloud } from './cloudKeys'
 import { SAMPLE_RATE } from './mic'
 import { isNoise } from './speech'
 
@@ -118,6 +120,10 @@ export async function textOfSaid(samples: Float32Array, language: VoiceLanguage)
     return clean(await transcribeHere(samples, undefined, true))
   }
   const { aiUrl, transcribeModel } = useStore.getState().prefs
+  if (await inCloud('ai')) {
+    const audio = base64(new Uint8Array(wavOf(samples)))
+    return clean((await getClient().aiHear({ model: transcribeModel, language, audio })).text)
+  }
   const text = await window
     .atrium!.aiHear({ baseUrl: aiUrl, model: transcribeModel, audio: wavOf(samples), language })
     .catch((e: unknown) => {

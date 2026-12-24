@@ -29,6 +29,8 @@ func TestSettingAllowedIsClosedByDefault(t *testing.T) {
 		"chatpref:c":        `{"proxy":"x"}`,
 		"draft:c":           `{"text":1,"at":1}`,
 		"setting:x":         `1`,
+		"hidden:a b":        `true`,
+		"hidden:a1":         `false`,
 		"noprefix":          `1`,
 		":x":                `1`,
 		"pref:":             `1`,
@@ -49,6 +51,8 @@ func TestSettingAllowedIsClosedByDefault(t *testing.T) {
 		"snippet:s1":          `{"name":"hi","text":"hello","pos":0}`,
 		"chatpref:c":          `{"incognito":true,"hideAgents":true,"sound":"pop"}`,
 		"draft:c":             `{"text":"hi","at":5}`,
+		"pref:mailInInbox":    `true`,
+		"hidden:a1":           `true`,
 		"pref:theme\x00":      ``,
 	}
 	delete(good, "pref:theme\x00")

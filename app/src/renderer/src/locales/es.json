@@ -4107,5 +4107,12 @@
   "Add link": "Añadir enlace",
   "Picture in the text": "Imagen en el texto",
   "Clear formatting": "Borrar formato",
-  "Address of the link": "Dirección del enlace"
+  "Address of the link": "Dirección del enlace",
+  "Use on all devices": "Usar en todos los dispositivos",
+  "Key saved in the cloud, for all your devices": "Clave guardada en la nube, para todos tus dispositivos",
+  "This key is only on this computer.": "Esta clave solo está en este ordenador.",
+  "Atrium in the cloud has an older version, so this key stays on this computer.": "Atrium en la nube tiene una versión anterior, así que esta clave se queda en este ordenador.",
+  "Kept in the cloud with your chats, for the service address you chose. Your questions go to the service from there. If you change the address, save the key again. It is never shown again.": "Se guarda en la nube con tus chats, para la dirección del servicio que elegiste. Tus preguntas van al servicio desde allí. Si cambias la dirección, vuelve a guardar la clave. No se muestra nunca más.",
+  "In the cloud the AI service needs an https:// address on the internet.": "En la nube, el servicio de IA necesita una dirección https:// en internet.",
+  "Could not save this.": "No se pudo guardar."
 }

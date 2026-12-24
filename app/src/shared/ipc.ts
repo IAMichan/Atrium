@@ -404,6 +404,8 @@ export interface AtriumBridge {
    * to the origin of `address` and is refused for any other address.
    */
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
+  /** Moves a key to the always-on Atrium that the chats come from, and forgets it here. */
+  shareSecret(name: SecretName, address?: string): Promise<void>
   aiChat(params: AiChatParams): Promise<string>
   aiTranscribe(params: AiTranscribeParams): Promise<string>
   getSpeechState(): Promise<SpeechState>
@@ -525,6 +527,7 @@ export const IPC = {
   setDesktopSettings: 'atrium:set-desktop-settings',
   hasSecret: 'atrium:has-secret',
   setSecret: 'atrium:set-secret',
+  shareSecret: 'atrium:share-secret',
   aiChat: 'atrium:ai-chat',
   aiTranscribe: 'atrium:ai-transcribe',
   getSpeechState: 'atrium:get-speech-state',

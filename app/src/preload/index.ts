@@ -41,6 +41,7 @@ const bridge: AtriumBridge = {
   setDesktopSettings: (patch) => ipcRenderer.invoke(IPC.setDesktopSettings, patch),
   hasSecret: (name) => ipcRenderer.invoke(IPC.hasSecret, name),
   setSecret: (name, value, address) => ipcRenderer.invoke(IPC.setSecret, name, value, address),
+  shareSecret: (name, address) => ipcRenderer.invoke(IPC.shareSecret, name, address),
   aiChat: (params) => ipcRenderer.invoke(IPC.aiChat, params),
   aiTranscribe: (params) => ipcRenderer.invoke(IPC.aiTranscribe, params),
   getSpeechState: () => ipcRenderer.invoke(IPC.getSpeechState),

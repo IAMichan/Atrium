@@ -40,6 +40,7 @@ var prefKinds = map[string]int{
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
 	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 	"notifyReactions": kindBool, "copyCodes": kindBool, "playNextVoice": kindBool, "readOnArchive": kindBool,
+	"channelsInInbox": kindBool, "mailInInbox": kindBool,
 }
 
 var (
@@ -86,6 +87,8 @@ func settingAllowed(key string, v json.RawMessage) bool {
 		}
 		return json.Unmarshal(v, &s) == nil && s.Name != nil && s.Text != nil &&
 			len(*s.Name) <= 200 && len(*s.Text) <= maxSnippetText
+	case "hidden": // an account whose chats stay out of All chats; computers without it ignore it
+		return idPattern.MatchString(rest) && (remove || string(v) == "true")
 	case "chatpref":
 		if len(rest) > 200 {
 			return false

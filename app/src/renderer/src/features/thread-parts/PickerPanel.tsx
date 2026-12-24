@@ -4,6 +4,7 @@ import type { Attachment, Chat } from '@/api/types'
 import type { Gif } from '@shared/ipc'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
+import { useCloudKeys } from '@/lib/cloudKeys'
 import { downloadGif, searchGifs } from '@/lib/helper'
 import { isWebVersion } from '@/lib/web'
 import { useSecret } from './hooks'
@@ -69,6 +70,7 @@ function GifTab({
   onPick: (file: File, size: { width: number; height: number }) => void
 }) {
   const hasKey = useSecret('giphy')
+  const cloud = useCloudKeys((s) => s.where === 'cloud')
   const [query, setQuery] = useState('')
   const [gifs, setGifs] = useState<Gif[] | null>(null)
   const [error, setError] = useState('')
@@ -97,7 +99,7 @@ function GifTab({
     }
   }, [hasKey, query])
 
-  if (!hasKey && isWebVersion)
+  if (!hasKey && isWebVersion && !cloud)
     return (
       <div className="picker-empty">
         <p>

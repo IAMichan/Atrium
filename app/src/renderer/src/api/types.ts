@@ -963,6 +963,14 @@ export interface SyncMoveChoice {
 }
 
 /** Another Atrium of the account: a computer that is on, or an always-on one. */
+/** Which keys an always-on Atrium has. The keys themselves never come back. */
+export interface CloudKeys {
+  giphy: boolean
+  ai: boolean
+  /** The address of the AI service that the key is for. */
+  ai_url: string
+}
+
 export interface SyncSource {
   id: string
   name: string

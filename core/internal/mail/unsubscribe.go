@@ -411,6 +411,12 @@ func publicClient() *http.Client {
 	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+// PublicClient is for other requests to an address that a person typed: it reaches the internet only.
+func PublicClient() *http.Client { return publicClient() }
+
+// PublicAddress says why such an address cannot be used. Check it before every request.
+func PublicAddress(u *url.URL) error { return publicAddress(u) }
+
 // oneClick sends the request of RFC 8058. It says nothing about the person except what is in the
 // address itself: no cookies, no referrer, nothing about this program.
 func (s *Service) oneClick(ctx context.Context, address string) error {
