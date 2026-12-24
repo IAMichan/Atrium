@@ -62,8 +62,8 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/messages/{id}/pictures` | | The message, with the pictures inside it from the page of its web mailbox, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/mark` | `{ids, unread?, starred?}` | |
 | `POST /v1/mail/move` | `{ids, role?, folder_id?}` | `role` is `archive`, `trash`, `junk` or `inbox`. For Outlook on the web also a `folder_id`, which is the path of the folder, such as `Inbox > Clients > Ann`. |
-| `POST /v1/mail/send` | `Outgoing` | |
-| `POST /v1/mail/drafts` | `Outgoing` | |
+| `POST /v1/mail/send` | `Outgoing`, `reply_all?` | For a web mailbox the app does it in the page, see [web mail](#reading-web-mail) |
+| `POST /v1/mail/drafts` | `Outgoing`, `reply_all?` | The same |
 | `POST /v1/mail/jobs/{id}` | `{data}` or `{error}`, at most 44 MB | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
 
 - Without `folder` and `role` the list is the inbox. With `q` it looks everywhere except in junk and trash.
@@ -85,6 +85,8 @@ Mail of Outlook on the web can be read with the same routes: `GET /messages/{id}
 - `hidden_pictures` is true when there are pictures inside the mail that are not here. `POST /messages/{id}/pictures` gets them from the page, once for each conversation; they are kept in memory with the text, at most 12 MB, and are then in `/frame`. It stays true for what the page did not show.
 - `attachments` has names and sizes. `/files/{part}` gets the file from the page each time, at most 30 MB. It answers `400` when the conversation has two files with that name. `/invite` answers `404`.
 - A sender without a mail address, which happens inside an organisation, has only a `name`.
+- The list with `mailbox` and `folder` (the path) gives the lines of a folder that were read before. `refresh` with the same query returns at once and reads the top again; `mail.changed` tells when that is done.
+- `send` and `drafts` write in the page: plain text without files. With a `reply_to_id` the page fills in the people and the subject. `send` then needs `to` and `cc` as the person saw them, and refuses when the page has others.
 
 These kinds of `mail.job` have an answer of their own:
 

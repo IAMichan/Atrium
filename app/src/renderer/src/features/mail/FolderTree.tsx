@@ -231,6 +231,7 @@ function useFolderMenu() {
     </button>
   )
   const f = menu?.folder
+  const web = useStore((s) => s.mail.boxes.find((b) => b.id === f?.mailbox_id)?.kind === 'web')
   return {
     onMenu: ((folder, x, y) => setMenu({ folder, x, y })) as OpenMenu,
     menu: menu && f && (
@@ -243,11 +244,12 @@ function useFolderMenu() {
         {item(pinned ? PinOff : Pin, pinned ? 'Unpin from the top' : 'Pin to the top', () =>
           togglePin({ mailbox: f.mailbox_id, folder: f.id }),
         )}
-        {item(FolderPlus, 'New folder in here…', () =>
-          useStore
-            .getState()
-            .openDialog({ type: 'mail-folder', mailbox: f.mailbox_id, parent: f.id }),
-        )}
+        {!web &&
+          item(FolderPlus, 'New folder in here…', () =>
+            useStore
+              .getState()
+              .openDialog({ type: 'mail-folder', mailbox: f.mailbox_id, parent: f.id }),
+          )}
         {anyOpen &&
           item(ChevronsDownUp, 'Close all folders', () => {
             const { open } = useFolders.getState()

@@ -910,6 +910,12 @@ button.mail-file:hover:not(:disabled) {
   user-select: text;
 }
 
+.mail-field > output {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mail-field select:disabled {
   appearance: none;
   opacity: 1;

@@ -244,7 +244,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 		return nil, err
 	}
 	if !anew {
-		rows, err := s.db.r.QueryContext(ctx, `SELECT path, name, max(total, 0) FROM web_folders WHERE mailbox_id = ? ORDER BY path COLLATE NOCASE`, mailboxID)
+		rows, err := s.db.r.QueryContext(ctx, `SELECT path, name, max(total, 0), (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path AND l.unread = 1) FROM web_folders f WHERE mailbox_id = ? ORDER BY path COLLATE NOCASE`, mailboxID)
 		if err != nil {
 			return nil, err
 		}
@@ -252,7 +252,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 		var out []Folder
 		for rows.Next() {
 			f := Folder{MailboxID: mailboxID}
-			if err = rows.Scan(&f.ID, &f.Name, &f.Total); err != nil {
+			if err = rows.Scan(&f.ID, &f.Name, &f.Total, &f.Unread); err != nil {
 				return nil, err
 			}
 			out = append(out, f)

@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { hasMod } from '@/lib/keys'
-import { addPeople, mailPeople, parseAddresses } from '@/lib/mail'
+import { addPeople, formatAddress, inAtrium, mailPeople, parseAddresses } from '@/lib/mail'
 import { firstGap } from '@/lib/mailAnswers'
 import { draftText, draftWords, isUntouched, type MailDraft } from '@/lib/mailDrafts'
 import { QUOTE_ID, SIGN_ID, draftHtml, elementText, escapeHtml, readHtml } from '@/lib/mailRich'
@@ -76,7 +76,7 @@ export function Composer({ id }: { id: string }) {
 
 function Form({ draft: d }: { draft: MailDraft }) {
   const all = useStore((s) => s.mail.boxes)
-  const boxes = useMemo(() => all.filter((b) => b.kind === 'imap'), [all])
+  const boxes = useMemo(() => all.filter(inAtrium), [all])
   const known = useKnownPeople()
   const { patchDraft, dropDraft, closeComposer, openDialog } = useStore.getState()
   const [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' })
@@ -91,6 +91,10 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const [slash, setSlash] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
   const { planned } = d
+  // The computer writes this one in the page of the mailbox: only text, and for an answer that page
+  // decides who gets it and what it is about.
+  const web = boxes.find((b) => b.id === d.mailboxId)?.kind === 'web'
+  const fixed = web && !!d.replyTo
 
   const change = (patch: Partial<MailDraft>): void => {
     setError(null)
@@ -390,13 +394,19 @@ function Form({ draft: d }: { draft: MailDraft }) {
               </option>
             ))}
           </select>
-          {!copies && (
+          {!copies && !fixed && (
             <button className="link-btn" onClick={() => setCopies(true)}>
               Cc and Bcc
             </button>
           )}
         </div>
-        {(copies ? KINDS : (['to'] as Kind[])).map((kind) => (
+        {fixed && (
+          <div className="mail-field">
+            <label htmlFor="mail-goes-to">To</label>
+            <output id="mail-goes-to">{[...d.to, ...d.cc].map(formatAddress).join(', ')}</output>
+          </div>
+        )}
+        {(fixed ? [] : copies ? KINDS : (['to'] as Kind[])).map((kind) => (
           <AddressField
             key={kind}
             label={kind === 'to' ? 'To' : kind === 'cc' ? 'Cc' : 'Bcc'}
@@ -417,6 +427,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
             id="mail-subject"
             type="text"
             value={d.subject}
+            readOnly={fixed}
             maxLength={500}
             dir="auto"
             onChange={(e) => change({ subject: e.target.value })}
@@ -429,7 +440,13 @@ function Form({ draft: d }: { draft: MailDraft }) {
           />
         </div>
       </div>
-      {textOnly && (
+      {web && (
+        <p className="mail-notice">
+          Your computer sends this from the page of the mailbox, as plain text and with the
+          signature you have there.
+        </p>
+      )}
+      {textOnly && !web && (
         <p className="mail-notice">
           Atrium on your computer is an older version, which sends this mail without formatting.
           Update it there.
@@ -554,21 +571,25 @@ function Form({ draft: d }: { draft: MailDraft }) {
             <Send size={15} aria-hidden="true" />{' '}
             {busy ? 'One moment…' : planned?.waiting ? 'Save' : 'Send'}
           </button>
-          <LaterMenu
-            disabled={busy || boxes.length === 0}
-            planned={!!planned?.waiting}
-            onAt={later}
-            onNow={() => checked(() => void finish(savePlanned(d.id, 'now')))}
-          />
+          {!web && (
+            <LaterMenu
+              disabled={busy || boxes.length === 0}
+              planned={!!planned?.waiting}
+              onAt={later}
+              onNow={() => checked(() => void finish(savePlanned(d.id, 'now')))}
+            />
+          )}
         </span>
-        <button
-          className="icon-btn"
-          aria-label="Add files"
-          title="Add files"
-          onClick={() => picker.current?.click()}
-        >
-          <Paperclip size={17} />
-        </button>
+        {!web && (
+          <button
+            className="icon-btn"
+            aria-label="Add files"
+            title="Add files"
+            onClick={() => picker.current?.click()}
+          >
+            <Paperclip size={17} />
+          </button>
+        )}
         <input
           ref={picker}
           type="file"
@@ -591,14 +612,16 @@ function Form({ draft: d }: { draft: MailDraft }) {
           }}
         />
         <TemplateMenu templates={templates} draft={d} onPick={fill} />
-        <RemindMenu
-          label="Remind me when nobody answers"
-          side="top"
-          days={d.remindDays}
-          onPick={(days) => change({ remindDays: days || undefined })}
-        >
-          {d.remindDays ? afterDays(d.remindDays) : null}
-        </RemindMenu>
+        {!web && (
+          <RemindMenu
+            label="Remind me when nobody answers"
+            side="top"
+            days={d.remindDays}
+            onPick={(days) => change({ remindDays: days || undefined })}
+          >
+            {d.remindDays ? afterDays(d.remindDays) : null}
+          </RemindMenu>
+        )}
         <WriteHelp draft={d} editor={editor} />
         <span className="mail-tools-gap" />
         {!planned && (

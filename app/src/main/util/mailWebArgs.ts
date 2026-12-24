@@ -241,8 +241,10 @@ export function parseJob(value: unknown): MailWebJob | null {
     if (!mail) return null
     const people = mail.to.length + mail.cc.length + mail.bcc.length
     if (value.key) {
-      // An answer is only ever a draft, and the page says who gets it and what it is about.
-      if (action === 'send' || people > 0 || mail.subject || !mail.text.trim()) return null
+      // The page says who gets an answer and what it is about. To send one, the people have to be told
+      // too: it only goes out when the page has the same ones.
+      if (mail.subject || !mail.text.trim() || people > MAX_RECIPIENTS) return null
+      if (action === 'send' ? people === 0 : people > 0) return null
       if (!isText(value.key, 2048)) return null
       return { ...job, mail, key: value.key, reply_all: value.reply_all === true }
     }

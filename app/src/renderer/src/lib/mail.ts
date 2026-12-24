@@ -10,6 +10,7 @@ import type {
 import type { Contact } from '@/api/types'
 import { initials } from './colors'
 import { LABEL_COLORS } from './labels'
+import { isWebVersion } from './web'
 
 export type MailFilter = 'all' | 'unread' | 'starred'
 
@@ -38,6 +39,13 @@ export function webMailOf(id: string): { mailbox: string; key: string } | null {
 /** Whether the page of this mailbox can give files, move mail to a folder and flag it: Outlook, not Gmail. */
 export const pageDoesMore = (box: Pick<Mailbox, 'provider'> | undefined): boolean =>
   !!box && box.provider !== 'gmail-web'
+
+/**
+ * Whether Atrium itself shows the mail and folders of a mailbox and writes from it. The app shows a web
+ * mailbox in its own page. A browser cannot, so there the computer does the work in that page.
+ */
+export const inAtrium = (box: Pick<Mailbox, 'kind' | 'provider'> | undefined): boolean =>
+  box?.kind === 'imap' || (isWebVersion && pageDoesMore(box))
 
 /** What a list has for a mail: an older mail in the page of a web mailbox goes with its conversation. */
 export function listedMail(id: string): string {

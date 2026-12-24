@@ -4103,5 +4103,7 @@
   "Add link": "Ajouter un lien",
   "Picture in the text": "Image dans le texte",
   "Clear formatting": "Effacer la mise en forme",
-  "Address of the link": "Adresse du lien"
+  "Address of the link": "Adresse du lien",
+  "The files of this mail cannot go along from here. Forward it on your computer.": "Les fichiers de ce mail ne peuvent pas être joints d’ici. Transférez-le depuis votre ordinateur.",
+  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Votre ordinateur envoie ceci depuis la page de la boîte mail, en texte brut et avec la signature que vous y avez."
 }

@@ -28,7 +28,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { getClient } from '@/api/session'
 import type { Mailbox, MailRole } from '@/api/mail'
 import { td } from '@/lib/i18n'
-import { ALL_INBOXES } from '@/lib/mail'
+import { ALL_INBOXES, inAtrium } from '@/lib/mail'
 import { isReadyAnswer } from '@/lib/mailAnswers'
 import { inboxHasFolders } from '@/lib/mailFolders'
 import type { MailPageId } from '@/store/mail'
@@ -150,10 +150,10 @@ export function Mailboxes() {
                 }}
                 onMenu={(x, y) => setMenu({ box, x, y })}
               />
-              {(place[0] === box.id || target === box.id) && box.kind === 'imap' && (
+              {(place[0] === box.id || target === box.id) && inAtrium(box) && (
                 <Folders mailbox={box.id} current={place[0] === box.id ? place[1] : null} />
               )}
-              {place[0] === box.id && box.kind === 'web' && <WebFolders box={box} />}
+              {place[0] === box.id && !inAtrium(box) && <WebFolders box={box} />}
             </div>
           ))}
         </div>
@@ -320,7 +320,7 @@ function BoxRow({
       className="box-row"
       draggable
       aria-current={current || undefined}
-      aria-expanded={box.kind === 'imap' ? open : undefined}
+      aria-expanded={inAtrium(box) ? open : undefined}
       title={`${box.email} · ${boxStatus(box, web)}`}
       onPointerEnter={() => {
         // Not for a pointer that only passes by.
@@ -348,7 +348,7 @@ function BoxRow({
       </span>
       {busy && <span className="status-dot syncing" aria-hidden="true" />}
       {problem && <span className="status-dot warn" aria-hidden="true" />}
-      {box.kind === 'imap' && (
+      {inAtrium(box) && (
         <ChevronRight
           className={`box-chevron${open ? ' open' : ''}`}
           size={13}

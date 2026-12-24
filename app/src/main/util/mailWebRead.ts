@@ -725,6 +725,22 @@ function missingPeople(field: FieldFact, wanted: { email: string }[]): boolean {
   return seen.size !== asked.size || [...asked].some((email) => !seen.has(email))
 }
 
+/** Whether an answer that the page addressed goes to these people, whichever field they are in. */
+export function goesTo(page: ComposeFacts, mail: Pick<Mail, 'to' | 'cc' | 'bcc'>): boolean {
+  if (missingPeople(page.bcc, mail.bcc)) return false
+  const fields = [page.to, page.cc]
+  // One field with only names in it would be missed beside another one with addresses.
+  if (fields.some((f) => f.people > f.emails.length) && fields.some((f) => f.emails.length > 0)) {
+    return !missingPeople(page.to, mail.to) && !missingPeople(page.cc, mail.cc)
+  }
+  const both = {
+    found: true,
+    emails: fields.flatMap((f) => f.emails),
+    people: page.to.people + page.cc.people,
+  }
+  return !missingPeople(both, [...mail.to, ...mail.cc])
+}
+
 /** What on the page is not yet as asked. Nothing is sent while this is not empty. */
 export function notAsAsked(
   page: ComposeFacts,
