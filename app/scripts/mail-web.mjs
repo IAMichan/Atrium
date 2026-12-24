@@ -1226,6 +1226,20 @@ const testInbox = jobPart(
         'the mail',
       )
     })
+    await step('new mail in a page that is awake but out of sight', async () => {
+      const { inbox } = server.user('tabs')
+      await page.evaluate('window.atrium.mailWebHide()')
+      await sleep(3000) // the first look out of sight is over
+      await clear()
+      const from = Date.now()
+      inbox.unshift({ ...inbox[0], key: 'AAQkADunseen0000000000', subject: 'Unseen', unread: true })
+      await page.poll(() => told('tabs', 'focused', 'Unseen'), 'the new mail', 45_000)
+      const took = Date.now() - from
+      inbox.shift()
+      await page.show('tabs')
+      assert(took < 15_000, `it took ${took} ms`)
+      return `${took} ms`
+    })
     await step('the open page tells what came in, but not what a search shows', async () => {
       const { inbox } = server.user('tabs')
       const target = (await targets(9359)).find((t) => t.url.includes('/mail/inbox/id/'))

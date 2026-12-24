@@ -58,8 +58,13 @@ import {
   viewBounds,
 } from './util/mailWebUrls'
 
-/** How often to look at a page: while it opens, on the screen, and awake but out of sight. */
-const LOOK_MS = { loading: 600, visible: 4000, hidden: 20_000 }
+/**
+ * How often to look at a page: while it opens, right after its list changed, on the screen, and
+ * awake but out of sight.
+ */
+const LOOK_MS = { loading: 600, changed: 1000, visible: 4000, hidden: 8000 }
+/** A page out of sight with more unread mail may draw this long, to put the new mail in its list. */
+const NEWS_MS = 5000
 /** Atrium starts a stuck sign-in again by itself at most once in this time. */
 const RESTART_MS = 30_000
 /** Choosing the account at the sign-in: not over and over when the page keeps asking. */
@@ -157,6 +162,9 @@ interface Helper extends JobPage {
   /** A mail may still be on its way out until then. */
   restUntil: number
 }
+
+const moreUnread = (before: MailWebState, unread: number | null): boolean =>
+  (unread ?? 0) > (before.unread ?? 0)
 
 /** A new name is no reason to open the page again. */
 const samePage = (a: MailWebBox | undefined, b: MailWebBox): boolean =>
@@ -1042,6 +1050,7 @@ export class MailWeb {
     const here = (): boolean => this.awake.get(box.id) === page
     if (this.visible?.id !== box.id) await this.backToPart(page)
     const facts = await page.page.facts()
+    let changed = false
     if (!here()) return
     if (!page.page.alive) {
       // Its place in the window goes back to Atrium, which can say what is wrong.
@@ -1066,6 +1075,8 @@ export class MailWeb {
         status = stays ? 'signed_out' : 'loading'
       }
       if (status === 'loading' && Date.now() - page.openedAt > OPEN_MS) status = 'ready'
+      const before = this.state(box.id)
+      const news = status === 'ready' && before.status === 'ready' && moreUnread(before, unread)
       // No number in a page that is still opening says nothing about the one of before.
       this.set(box.id, status === 'loading' ? { status } : { status, unread, folders })
       if (status === 'ready') {
@@ -1074,7 +1085,8 @@ export class MailWeb {
           page.treeOpened = await openTree(page.page, facts)
         }
         this.signedIn(box)
-        await this.readList(page, facts)
+        if (news) void this.drawNews(page)
+        changed = await this.readList(page, facts)
         if (!here() || page.timer) return
       }
     }
@@ -1084,32 +1096,44 @@ export class MailWeb {
       this.makeRoom()
       if (!here()) return
     }
-    this.look(page, loading ? LOOK_MS.loading : visible ? LOOK_MS.visible : LOOK_MS.hidden)
+    const { loading: opens, changed: again, visible: seen, hidden } = LOOK_MS
+    const soon = changed || (!visible && page.drawing > 0)
+    this.look(page, loading ? opens : soon ? again : visible ? seen : hidden)
   }
 
-  /** Passes on the start of the inbox while that is on the screen. */
-  private async readList(page: Awake, facts: PageFacts): Promise<void> {
-    if (facts.composing || !showsInbox(page.box, facts)) return
+  /** Out of sight a page counts its new mail, but only puts it in the list when it draws. */
+  private async drawNews(page: Awake): Promise<void> {
+    if (this.visible?.id === page.box.id || page.drawing > 0 || !this.draw(page)) return
+    await wait(NEWS_MS)
+    this.drawn(page)
+  }
+
+  /**
+   * Passes on the start of the inbox while that is on the screen. True when the list just changed:
+   * it counts when it is still the same at the next look, so that one should come soon.
+   */
+  private async readList(page: Awake, facts: PageFacts): Promise<boolean> {
+    if (facts.composing || !showsInbox(page.box, facts)) return false
     const parts = inboxTabs(facts)
     if (!parts) {
       // Perhaps parts of the inbox in a language that Atrium does not know: then only the first one,
       // or mail would seem to come and go with every click.
       const { all, selected } = tabsOf(facts)
       if (!page.tabs.has(all)) page.tabs.set(all, selected)
-      if (page.tabs.get(all) !== selected) return
+      if (page.tabs.get(all) !== selected) return false
     }
     // Between two parts, neither is selected.
-    if (parts && !parts.selected) return
+    if (parts && !parts.selected) return false
     const [top, raw, extent] = await Promise.all([
       page.page.call<boolean>('atTop', page.page.kind),
       page.page.call<RawRow[]>('rows', page.page.kind),
       page.page.call<Extent>('extent', page.page.kind),
     ])
-    if (!top || !raw || !extent) return
+    if (!top || !raw || !extent) return false
     const complete = wholeInbox(page.box, facts, raw.length, extent)
     if (complete === null) {
       page.list = ''
-      return
+      return false
     }
     const messages = await page.page.exact(raw.map((row) => parseRow(row, facts.lang)))
     const tab = parts?.selected ?? ''
@@ -1118,11 +1142,12 @@ export class MailWeb {
     const same = page.list === list
     if (!same) page.listSince = Date.now()
     page.list = list
-    if (!same || (raw.length === 0 && Date.now() - page.listSince < EMPTY_MS)) return
+    if (!same || (raw.length === 0 && Date.now() - page.listSince < EMPTY_MS)) return true
     page.inboxAt.set(tab, Date.now())
-    if (page.told === list) return
+    if (page.told === list) return false
     page.told = list
     this.options.recent({ id: page.box.id, tab, complete, messages })
+    return false
   }
 
   /** Shared mailboxes use the same sign-in, so new mail can be looked for there again. */

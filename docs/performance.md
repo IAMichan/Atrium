@@ -295,6 +295,9 @@ takes 2 s to answer. The real one differs with the connection and the mailbox.
 | Open a mailbox | 2 s and more | 36 ms |
 | Trash one mail from the list | 3.0 s | 0.3 s |
 
+- New mail in a page that is awake but out of sight was in Atrium after 6.9 s, and after 20.9 s before
+  (`ATRIUM_ONLY=inbox`, one run each). Atrium looks every 8 s instead of 20, and again after 1 s when
+  the list changed. A page with more unread mail than before may draw for 5 s, to put it in its list.
 - The check for new mail opens the page a person would get and keeps it, while there is room.
 - After a start the pages load side by side, one second apart, and are read one after another. With
   three mailboxes the last one was ready after 10.6 s instead of 21.7 s, of which 5 s is the wait
