@@ -9,8 +9,33 @@ import { askForComputer, chooseComputer, chosenComputer, loadSession } from './s
 /** The settings page "Account and sync" in the browser. The account itself is managed on a computer. */
 export default function WebAccount() {
   const [session] = useState(loadSession)
-  const [list, setList] = useState<Computer[]>([])
   const [busy, setBusy] = useState(false)
+  return (
+    <Group title="Account">
+      <Row
+        title={session?.name ?? 'Signed in'}
+        hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
+      >
+        <button
+          className="btn"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            void signOutOfBrowser()
+          }}
+        >
+          Sign out
+        </button>
+      </Row>
+    </Group>
+  )
+}
+
+/** The settings page "Cloud and browser" in the browser: where its chats come from. */
+export function WebCloud() {
+  const [session] = useState(loadSession)
+  const [list, setList] = useState<Computer[]>([])
   const current = chosenComputer()
   useEffect(() => {
     if (session) computers(session).then(setList, () => undefined)
@@ -29,24 +54,6 @@ export default function WebAccount() {
   const others = list.filter((c) => c.id !== current)
   return (
     <>
-      <Group title="Account">
-        <Row
-          title={session?.name ?? 'Signed in'}
-          hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
-        >
-          <button
-            className="btn"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true)
-              void signOutOfBrowser()
-            }}
-          >
-            Sign out
-          </button>
-        </Row>
-      </Group>
       <Group title="Computer">
         <Row
           title={mine?.name ?? 'Your computer'}
