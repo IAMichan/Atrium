@@ -167,11 +167,9 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 			return nil, err
 		}
 	}
-	signature, err := s.Signature(ctx, c.box.ID)
-	if err != nil {
+	if out.signature, err = s.Signature(ctx, c.box.ID); err != nil {
 		return nil, err
 	}
-	out.picture = signature.Picture
 	from := Address{c.box.Sender, c.box.Email}
 	if c.raw, err = build(from, out, inReplyTo, refs, files, draft); err != nil {
 		return nil, err

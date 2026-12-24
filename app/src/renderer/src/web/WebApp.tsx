@@ -8,7 +8,7 @@ import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
 import { EmailFlow } from '@/features/sync/EmailFlow'
 import { syncError } from '@/features/sync/forms'
 import { CloudTerms } from '@/features/sync/Cloud'
-import type { Health, SyncCloud } from '@/api/types'
+import type { SyncCloud } from '@/api/types'
 import { reopen, watchWebUpdate } from '@/lib/webUpdate'
 import { useStore } from '@/store'
 import {
@@ -22,8 +22,10 @@ import {
   type AuthInfo,
   type Computer,
 } from './account'
+import { followCopy, startFromCopy } from './copy'
 import { Home } from './home'
 import { Arcade } from './Arcade'
+import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
 import { followNotifications } from './push'
@@ -44,7 +46,8 @@ import { followKeyboard } from './viewport'
 /** Atrium in the browser: sign in, reach one of your computers, and then the app itself. */
 export function WebApp() {
   const [session, setSession] = useState(loadSession)
-  const [ready, setReady] = useState(false)
+  // With a list from last time the app is there at once, and connects behind it.
+  const [ready, setReady] = useState(() => !!session && startFromCopy(session))
   // Only for who has to sign in; it stays until the app is there, so that nothing jumps.
   const [arcade] = useState(!session)
   useEffect(followKeyboard, [])
@@ -326,31 +329,30 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
   const busy = useRef(false)
+  const ready = useRef(false)
 
-  const join = async (id: string): Promise<void> => {
+  const join = async (id: string, begun?: Promise<Line>): Promise<void> => {
     if (busy.current) return
     busy.current = true
     setJoining(true)
     try {
       // It may be the cloud, which waits for its key after it started again.
-      const tunnel = new Tunnel(
-        session,
-        id,
-        sessionEnded,
-        () => void keepCloud(session).catch(() => undefined),
-      )
+      const tunnel = new Tunnel(session, id, begun)
+      tunnel.onSignedOut = sessionEnded
+      tunnel.onUnreachable = () => void keepCloud(session).catch(() => undefined)
       await tunnel.connect()
       chooseComputer(id)
-      const health = (await (await tunnel.fetch('/v1/health', { method: 'GET' })).json()) as Health
-      const home = new Home(session, tunnel, health.always_on ?? false)
+      const home = new Home(session, tunnel)
       await serveMedia(home.tunnelFor)
       const client = createHttpClient(
         { baseUrl: MEDIA_BASE, token: '', version: '' },
         home.transport,
       )
       await useStore.getState().connect(client)
+      followCopy(session, id)
       void home.look()
       reopen()
+      ready.current = true
       onReady()
     } catch (e) {
       setError(syncError(e))
@@ -388,7 +390,14 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
       }
       if (alive) timer = setTimeout(() => void look(), LOOK_AGAIN)
     }
-    void look()
+    // The computer of last time needs no list. When it is not there, the list says what is.
+    const early = window.atriumEarly
+    delete window.atriumEarly
+    if (early)
+      void joinRef
+        .current(early.host, early.line)
+        .then(() => (alive && !ready.current ? look() : undefined))
+    else void look()
     return () => {
       alive = false
       clearTimeout(timer)

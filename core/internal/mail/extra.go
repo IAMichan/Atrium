@@ -153,6 +153,10 @@ CREATE TABLE IF NOT EXISTS signatures (
 	mailbox_id TEXT PRIMARY KEY REFERENCES mailboxes(id) ON DELETE CASCADE,
 	text TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS signature_html (
+	mailbox_id TEXT PRIMARY KEY REFERENCES mailboxes(id) ON DELETE CASCADE,
+	html TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS signature_pictures (
 	mailbox_id TEXT PRIMARY KEY REFERENCES mailboxes(id) ON DELETE CASCADE,
 	name TEXT NOT NULL,
@@ -171,8 +175,17 @@ CREATE TABLE IF NOT EXISTS settings (
 	value TEXT NOT NULL
 ) WITHOUT ROWID;
 UPDATE messages SET sort = date WHERE sort = 0;
--- The name used to be the sender too. Who gets mail keeps seeing the same.
-UPDATE mailboxes SET sender = CASE WHEN kind = 'imap' AND name != email THEN name ELSE '' END WHERE sender IS NULL;
+-- The name used to be the sender too. Who gets mail keeps seeing the same. A mailbox that nobody gave
+-- a name has its address there; that gets the name that the mail from it had most often lately, such as
+-- from the mail program before Atrium.
+UPDATE mailboxes SET sender = CASE WHEN kind != 'imap' THEN '' WHEN lower(name) != lower(substr(email, 1, 60)) THEN name ELSE COALESCE((
+	SELECT from_name FROM (
+		SELECT x.from_name, x.date FROM messages x JOIN folders f ON f.id = x.folder_id
+		WHERE x.mailbox_id = mailboxes.id AND f.role = 'sent' AND lower(x.from_email) = lower(mailboxes.email)
+			AND x.from_name = trim(x.from_name) AND x.from_name != '' AND length(x.from_name) <= 60
+			AND instr(x.from_name, '@') = 0 AND x.from_name NOT GLOB '*[' || char(1) || '-' || char(31) || char(127) || ']*'
+		ORDER BY x.date DESC LIMIT 50)
+	GROUP BY from_name ORDER BY COUNT(*) DESC, MAX(date) DESC LIMIT 1), '') END WHERE sender IS NULL;
 UPDATE messages SET indexed = 1 WHERE indexed = 0 AND has_body = 1;
 UPDATE outbox SET state = 'unsure' WHERE state = 'sending';
 `

@@ -22,6 +22,25 @@ is in the list of your computers in the app, where you can sign it out. That als
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.
 
+## The chat list right away
+
+Settings, Account and sync, **Show the chat list right away** makes the page open with the list of
+last time, while it connects behind it. It is off until you turn it on in that browser, and only
+works with **Stay signed in**.
+
+- The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
+  accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
+  with disappearing messages the last message is left out.
+- What you do before the connection is there, such as opening a chat, waits for it. When your computer
+  cannot be reached the list goes away again and the page says so.
+- The copy is encrypted with a key made from the one of your account. That key is in the same browser,
+  so this does not stop somebody who can use the browser: they could see the list, also while your
+  computer is off.
+- It goes when you turn this off, sign out or choose another computer. After a week without use, or
+  after an update of the page, it is not shown any more and removed the next time the page opens. When
+  you sign the browser out from another computer, it goes as soon as that browser opens Atrium with a
+  connection; until then the list can show for a moment, and stays on that device.
+
 ## Mail
 
 Mail is off in the browser until you turn on **Mail in the browser too** on the computer with your
@@ -129,9 +148,14 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 
 - The computer keeps one WebSocket open to the server (`/v1/relay/host`). It never listens for
   connections from outside, so nothing has to be opened in a router or firewall.
-- A signed-in browser asks for a ticket that works once (`/v1/relay/ticket`) and opens
-  `/v1/relay/client`. The server tells the computer, which answers with a second WebSocket for that
-  browser (`/v1/relay/accept/{id}`). From then on the server only copies bytes between the two.
+- A signed-in browser opens `/v1/relay/client` and says in its first message who it is and which
+  computer it wants. Its first sealed message follows right behind it. The server joins it to a
+  WebSocket that the computer keeps ready for the next browser (`/v1/relay/spare`), and from then on
+  only copies bytes between the two. When there is none ready, the server asks the computer for one
+  (`/v1/relay/accept/{id}`). Older browsers first ask for a ticket that works once
+  (`/v1/relay/ticket`); that still works, and so does an older app on the computer.
+- A small script of its own (`app/src/renderer/src/web/start.ts`) connects to the computer of last
+  time while the browser still loads the app.
 - The two agree on fresh keys with X25519 for every connection. The exchange is confirmed with a
   key made from the data key of the account, which the server does not have. A server that puts
   itself in between fails that check. Messages are sealed with XChaCha20-Poly1305 and numbered, so
@@ -148,13 +172,22 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 - Photos and videos go through a service worker (`app/src/renderer/web-public/sw.js`) that asks
   the page for them, so they use the same sealed connection.
 
+- Photos and files have places of their own in the connection, and little of them is on its way at
+  once, so a message you send does not wait behind them. Lists go packed (deflate).
+- When the connection breaks, what only reads is asked once more over a new one. So is a message you
+  send: it has a number, so it cannot arrive twice.
+
+The copy of the chat list is in `app/src/renderer/src/web/copy.ts`.
+
 The code: `core/internal/webaccess` (computer), `core/internal/syncserver/relay.go` (server),
 `core/internal/sync/crypt/channel.go` and `app/src/renderer/src/web` (browser).
 
 ## What you trust
 
 The server cannot read what passes through. It does see that a browser and a computer of your
-account are connected, when, from which addresses and how much they send.
+account are connected, when, from which addresses and how much they send. Lists are packed before they
+are sealed, so the length of an answer also says a little about how much its text repeats itself.
+Photos, files and small answers are not packed.
 
 One thing is different from the app. **The page itself comes from the sync server.** Whoever runs
 that server, or breaks into it, could serve a changed page that reads your password, your recovery
@@ -165,6 +198,8 @@ server whose owner you trust, or use the app.
 While you are signed in, the browser keeps the session and the key of your account in its storage:
 for the tab, or until you sign out if you ticked **Stay signed in**. Anyone who can use that browser
 profile can read your chats, and your mail when you allowed it. Do not sign in on a computer that is not yours.
+Your chats themselves are not kept, unless you turn on
+[Show the chat list right away](#the-chat-list-right-away).
 
 ## Running it on your own server
 
