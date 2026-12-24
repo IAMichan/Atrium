@@ -509,6 +509,8 @@ type ReplyRef struct {
 	ChatID     string `json:"chat_id,omitempty"`
 	SenderName string `json:"sender_name"`
 	Text       string `json:"text"`
+	// Attachment is the first file of the message, to show what the answer is about.
+	Attachment *Attachment `json:"attachment,omitempty"`
 }
 
 type Message struct {

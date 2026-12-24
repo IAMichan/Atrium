@@ -662,4 +662,17 @@ describe('sending from old messages', () => {
     void actions.sendText('c1', 'yes', { reply_to: 'old' })
     expect(list()[0]?.reply_to?.text).toBe('back then')
   })
+
+  it('shows the picture that is answered at once, but not one that opens once', async () => {
+    state.prefs = { ...state.prefs, undoSend: 5 }
+    const picture = { id: 'p', kind: 'image', mime: 'image/png', name: '', url: '/v1/media/p' }
+    const photo = { ...quoted, id: 'photo', text: '', attachments: [picture] } as Message
+    const once = { ...photo, id: 'once', kind: 'view_once' } as Message
+    state.messages = { ...state.messages, c1: [photo, once] }
+    const answer = (id: string) => list().find((m) => m.reply_to?.id === id)?.reply_to
+    void actions.sendText('c1', 'nice', { reply_to: 'photo' })
+    void actions.sendText('c1', 'nice', { reply_to: 'once' })
+    expect(answer('photo')).toMatchObject({ attachment: picture })
+    expect(answer('once')).toMatchObject({ attachment: undefined })
+  })
 })

@@ -22,7 +22,8 @@ import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
 import { codeIn } from '@/lib/facts'
 import { keysOf, showCombo } from '@/lib/hotkeys'
-import { tcore } from '@/lib/i18n'
+import { tcore, twho } from '@/lib/i18n'
+import { fileGist } from '@/lib/moments'
 import { firstNames } from '@/lib/people'
 import { favourites } from '@/lib/prefs'
 import { createSwipe, known, MESSAGE_ACTIONS, SWIPE_AT, type MessageGesture } from '@/lib/quick'
@@ -48,6 +49,7 @@ import { HoverCard, useHoverCard, type CardPerson } from './thread-parts/HoverCa
 import { DeletedMessage } from './thread-parts/Deleted'
 import { CodeButton, factsOf } from './thread-parts/Facts'
 import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
+import { QuotePicture } from './thread-parts/QuotePicture'
 import { PollView } from './thread-parts/PollView'
 import { ReactionList } from './thread-parts/ReactionList'
 import { AgentLabel } from './thread-parts/Agents'
@@ -536,22 +538,25 @@ function useReacted(row: RefObject<HTMLElement | null>): [boolean, () => void] {
 function Quote({ message, standalone = false }: { message: Message; standalone?: boolean }) {
   const quoted = message.reply_to
   if (!quoted) return null
+  const file = quoted.attachment
+  const name = twho(displayName(quoted.sender_name))
   return (
     <button
       type="button"
       className={`quote ${standalone ? 'standalone' : ''}`}
-      aria-label={`Go to the message from ${displayName(quoted.sender_name)}`}
+      aria-label={`Go to the message from ${name}`}
       onClick={() =>
         void useStore
           .getState()
           .openMessage({ id: quoted.id, chat_id: quoted.chat_id ?? message.chat_id })
       }
     >
+      {file && <QuotePicture key={file.url} attachment={file} />}
       <b className="truncate">
-        <bdi>{displayName(quoted.sender_name)}</bdi>
+        <bdi>{name}</bdi>
       </b>
       <span className="truncate">
-        <bdi>{tcore(displayName(quoted.text)) || 'Attachment'}</bdi>
+        <bdi>{tcore(displayName(quoted.text || (file ? fileGist(file) : ''))) || 'Attachment'}</bdi>
       </span>
     </button>
   )

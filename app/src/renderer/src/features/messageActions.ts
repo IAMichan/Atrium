@@ -13,9 +13,11 @@ import {
 } from 'lucide-react'
 import type { ChatCapabilities, Message } from '@/api/types'
 import { T3Icon } from '@/components/T3Icon'
+import { NARROW_QUERY } from '@/hooks/useNarrow'
 import type { HotkeyId } from '@/lib/hotkeys'
 import type { MessageAction } from '@/lib/quick'
 import { useStore } from '@/store'
+import { conversationByKey } from '@/store/selectors'
 import { quickT3 } from './t3Actions'
 import { isViewOnce } from './thread-parts/ViewOnce'
 
@@ -123,6 +125,17 @@ export function runAction(
     case 't3':
       return void quickT3(message, options.selection)
   }
+}
+
+/** Answers a message from outside its chat, such as from the viewer: the chat opens when needed. */
+export function replyInChat(message: Message): void {
+  const s = useStore.getState()
+  const open = s.view === 'inbox' && s.activeKey
+  const chats = open ? conversationByKey(s, open, Date.now())?.chatIds : undefined
+  if (!chats?.includes(message.chat_id)) s.openChat(message.chat_id)
+  // In a narrow window a panel lies over the message field.
+  if (window.matchMedia(NARROW_QUERY).matches) useStore.setState({ panelOpen: false, side: null })
+  s.setReplyTo(message)
 }
 
 /** What a key asks of a row: an action, or the reaction with this number. */

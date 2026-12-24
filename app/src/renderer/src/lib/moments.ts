@@ -1,4 +1,4 @@
-import type { Message } from '@/api/types'
+import type { Attachment, Message } from '@/api/types'
 import type { TimelineItem } from './timeline'
 import { termsOf, topicsOf } from './topics'
 
@@ -35,15 +35,20 @@ export function gist(m: Message): string {
   const first = m.attachments[0]
   if (!first) return 'Message'
   const more = m.attachments.length > 1 ? ` and ${m.attachments.length - 1} more` : ''
-  if (first.voice) return 'Voice message'
+  return first.voice ? fileGist(first) : fileGist(first) + more
+}
+
+/** What a file is, in a word or two. */
+export function fileGist(a: Attachment): string {
+  if (a.voice) return 'Voice message'
   const names = {
     image: 'Photo',
     video: 'Video',
     audio: 'Audio',
-    file: first.name || 'File',
+    file: a.name || 'File',
     sticker: 'Sticker',
   }
-  return names[first.kind] + more
+  return names[a.kind]
 }
 
 const who = (m: Message): string => (m.sender.is_me ? 'You' : m.sender.name.split(' ')[0] || '')

@@ -27,6 +27,20 @@ const badgeSize = (avatar: number): number => Math.min(24, Math.max(14, Math.rou
 const failedUrls = new Map<string, number>()
 const RETRY_AFTER = 60_000
 
+/**
+ * Photos that were on the screen, by address. While a loaded picture is held the browser has it at
+ * hand, so a list that comes back shows its photos at once instead of empty circles first.
+ */
+const seen = new Map<string, HTMLImageElement>()
+const MOST_SEEN = 500
+
+function keep(src: string, image: HTMLImageElement): void {
+  seen.delete(src)
+  seen.set(src, image)
+  const oldest = seen.size > MOST_SEEN ? seen.keys().next().value : undefined
+  if (oldest !== undefined) seen.delete(oldest)
+}
+
 /** The address of a profile photo, null while it cannot be loaded, and what to do when that fails. */
 export function usePhoto(
   url: string | undefined,
@@ -69,8 +83,9 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
             src={src}
             alt=""
             draggable={false}
-            loading="lazy"
-            decoding="async"
+            loading={seen.has(src) ? 'eager' : 'lazy'}
+            decoding={seen.has(src) ? 'sync' : 'async'}
+            onLoad={(e) => keep(src, e.currentTarget)}
             onError={onError}
           />
         ) : (

@@ -456,7 +456,14 @@ export interface Message {
   html?: string
   attachments: Attachment[]
   /** `chat_id` when the message is in another chat: a private answer to something in a group. */
-  reply_to?: { id: string; chat_id?: string; sender_name: string; text: string }
+  reply_to?: {
+    id: string
+    chat_id?: string
+    sender_name: string
+    text: string
+    /** The first file of that message. */
+    attachment?: Attachment
+  }
   reactions: Reaction[]
   edited_at?: number
   deleted?: boolean

@@ -205,6 +205,14 @@
   font-size: var(--fs-sm);
 }
 
+.composer-context .quote-pic {
+  flex-shrink: 0;
+}
+
+.composer-context > .truncate {
+  flex: 1;
+}
+
 .composer-context b {
   color: var(--text);
 }
