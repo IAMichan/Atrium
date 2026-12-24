@@ -188,3 +188,22 @@ func TestSearchFiltersFindTheSame(t *testing.T) {
 		t.Fatalf("only %d hits in all: the searches test too little", found)
 	}
 }
+
+// Searching for a community finds its groups. The group with the name of the community does not
+// repeat it.
+func TestSearchFindsTheGroupsOfACommunity(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	for room, title := range map[string]string{"!lead:x": "Lead", "!all:x": "Infaris"} {
+		must[*model.Chat](t)(s.ResolveChat(ctx, room, ChatMeta{
+			AccountID: "whatsapp:me", Network: "whatsapp", Kind: "group", Title: title, Community: "Infaris",
+		}))
+	}
+	found := must[[]*model.Chat](t)(s.SearchChats(ctx, "infar", 10))
+	got := map[string]string{}
+	for _, c := range found {
+		got[c.Title] = c.Community
+	}
+	if len(got) != 2 || got["Lead"] != "Infaris" || got["Infaris"] != "" {
+		t.Fatalf("got %v", got)
+	}
+}

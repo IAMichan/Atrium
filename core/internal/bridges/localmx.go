@@ -729,11 +729,12 @@ func (mx *localMX) resolveStatus(ctx context.Context, receiver networkid.UserLog
 	}
 }
 
-// sharesPhoto has the networks where a group without a photo of its own shows the one of the
-// community it is in, such as the announcements of a WhatsApp community.
-var sharesPhoto = map[string]bool{"whatsapp": true}
+// hasCommunities has the networks where groups can be in a community. The list of chats tells
+// which one, and a group without a photo of its own, such as the announcements, shows that of its
+// community.
+var hasCommunities = map[string]bool{"whatsapp": true}
 
-// queueChildren brings the groups of a community up to date, which may show its photo.
+// queueChildren brings the groups of a community up to date, which show its name and may show its photo.
 func (mx *localMX) queueChildren(ctx context.Context, community *bridgev2.Portal) {
 	children, err := mx.br.GetChildPortals(ctx, community.PortalKey)
 	if err != nil {
@@ -810,7 +811,7 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 	case database.RoomTypeSpace:
 		meta.Kind = "space"
 		mx.resolveTeamChannels(ctx, portal)
-		if sharesPhoto[mx.network] {
+		if hasCommunities[mx.network] {
 			mx.queueChildren(ctx, portal)
 		}
 	default:
@@ -821,7 +822,10 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		if mx.network == "teams" && isTeamsChannel(portal.ID) {
 			meta.StartLow, meta.Title = true, teamsChannelTitle(portal)
 		}
-		if sharesPhoto[mx.network] && portal.AvatarMXC == "" {
+		if hasCommunities[mx.network] && portal.Parent != nil {
+			meta.Community = portal.Parent.Name
+		}
+		if hasCommunities[mx.network] && portal.AvatarMXC == "" {
 			if portal.Parent != nil && portal.Parent.AvatarMXC != "" {
 				meta.AvatarID = mx.portalPhoto(ctx, portal.Parent)
 			} else if err := mx.m.store.ClearChatAvatar(ctx, string(roomID)); err != nil {

@@ -665,6 +665,10 @@ ALTER TABLE reactions ADD COLUMN chat_id TEXT NOT NULL DEFAULT '';
 UPDATE reactions SET chat_id = COALESCE((SELECT chat_id FROM messages WHERE id = message_id), '');
 CREATE INDEX IF NOT EXISTS reactions_chat_ts ON reactions(chat_id, ts);
 `,
+	// The community a group is in, for the list of chats.
+	`
+ALTER TABLE chats ADD COLUMN community TEXT NOT NULL DEFAULT '';
+`,
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {

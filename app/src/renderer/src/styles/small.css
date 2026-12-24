@@ -297,6 +297,27 @@
     white-space: normal;
   }
 
+  /* A group in a community: that name on top, and one line of the message, in the same height. */
+  .inbox-chats .in-community .row-community {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    line-height: calc(var(--line) - 2px);
+  }
+
+  .inbox-chats .in-community .row-community svg {
+    flex-shrink: 0;
+  }
+
+  :root .inbox-chats .row-wrap:not(.compact) .in-community .row-line:last-child {
+    height: var(--line);
+  }
+
+  :root .inbox-chats .row-wrap:not(.compact) .in-community .row-preview {
+    -webkit-line-clamp: 1;
+  }
+
   /* The signs stand beside the first line, below the time. */
   :root .inbox-chats .row-wrap:not(.compact) .row-line:last-child > :not(.row-preview, .count) {
     margin-top: calc((var(--line) - 12px) / 2);

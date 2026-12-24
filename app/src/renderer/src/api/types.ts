@@ -196,6 +196,8 @@ export interface Chat {
   snoozed_until?: number | null
   capabilities: ChatCapabilities
   low_priority: boolean
+  /** The community this group is in, when its name does not say so already. */
+  community?: string
   /** A name only this user sees; `title` already includes it. */
   custom_title?: string
   mentions_only: boolean

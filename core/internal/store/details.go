@@ -205,7 +205,7 @@ func (s *Store) MessagesFrom(ctx context.Context, chatID string, offset, limit i
 
 // RoomsToResolve lists an account's chats to bring up to date when it connects: those stored while it was
 // not connected, so what is possible in them is not known yet, those with a photo that was never
-// fetched, and communities, whose photo their groups may show.
+// fetched, and communities, whose name and photo their groups show.
 func (s *Store) RoomsToResolve(ctx context.Context, accountID string) ([]string, error) {
 	rows, err := s.r.QueryContext(ctx, `SELECT room_id FROM chats WHERE account_id = ?
 		AND ((caps = '' AND hidden = 0) OR avatar LIKE 'later-%' OR kind = 'space') ORDER BY last_activity_at DESC`, accountID)

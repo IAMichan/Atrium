@@ -695,7 +695,7 @@ func ftsQuery(q string) string {
 	return strings.Join(terms, " ")
 }
 
-// SearchChats matches chat titles and contact names.
+// SearchChats matches chat titles, the communities of groups and contact names.
 func (s *Store) SearchChats(ctx context.Context, q string, limit int) ([]*model.Chat, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -705,6 +705,6 @@ func (s *Store) SearchChats(ctx context.Context, q string, limit int) ([]*model.
 	return s.queryChats(ctx, s.r, chatCols+` FROM (
 		SELECT c.* FROM chats c
 		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = c.other_remote_id AND c.kind = 'dm'
-		WHERE c.hidden = 0 AND (c.title LIKE ? ESCAPE '\' OR c.custom_title LIKE ? ESCAPE '\' OR i.name LIKE ? ESCAPE '\')
-		ORDER BY c.last_activity_at DESC LIMIT ?) c `+chatJoins+` ORDER BY c.last_activity_at DESC`, like, like, like, limit)
+		WHERE c.hidden = 0 AND (c.title LIKE ? ESCAPE '\' OR c.custom_title LIKE ? ESCAPE '\' OR c.community LIKE ? ESCAPE '\' OR i.name LIKE ? ESCAPE '\')
+		ORDER BY c.last_activity_at DESC LIMIT ?) c `+chatJoins+` ORDER BY c.last_activity_at DESC`, like, like, like, like, limit)
 }

@@ -27,7 +27,7 @@ SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.ot
 	COALESCE(i.contact_id, ''), COALESCE(i.name, ''), COALESCE(i.avatar, ''),
 	c.unread_count, c.mentions, c.last_activity_at, c.archived, c.pinned, c.low_priority,
 	COALESCE(c.muted_until, 0), COALESCE(c.snoozed_until, 0),
-	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only, c.agents,
+	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only, c.agents, c.community,
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
 	lm.sender_name, lm.is_me, lm.text, lm.ts, lm.kind, lm.attachments, lm.deleted, lm.status,
 	COALESCE(NULLIF(ri.name, ''), lr.sender_name), lr.is_me, lr.key, lr.ts, rm.text, rm.attachments`
@@ -59,7 +59,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		&c.ContactID, &contactName, &contactAvatar,
 		&c.UnreadCount, &c.Mentions, &c.LastActivityAt, &archived, &pinned, &low,
 		&c.MutedUntil, &c.SnoozedUntil,
-		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &labels,
+		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &c.Community, &labels,
 		&lmSender, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
 		&lrSender, &lrMe, &lrKey, &lrTS, &rmText, &rmAtt)
 	if err != nil {
@@ -79,6 +79,9 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		if avatar == "" {
 			avatar = contactAvatar
 		}
+	}
+	if c.Community == c.Title {
+		c.Community = ""
 	}
 	if c.CustomTitle != "" {
 		c.Title = c.CustomTitle
@@ -285,6 +288,7 @@ type ChatMeta struct {
 	Title         string
 	AvatarID      string
 	OtherRemoteID string
+	Community     string // the name of the community a group is in
 	// Caps is nil when the account is not connected, which keeps the old value.
 	Caps         *model.ChatCapabilities
 	Request      bool
@@ -314,11 +318,11 @@ func (s *Store) ResolveChat(ctx context.Context, roomID string, m ChatMeta) (*mo
 	_, err = s.w.ExecContext(ctx, `
 		UPDATE chats SET account_id = ?, network = ?, kind = ?,
 			title = COALESCE(NULLIF(?, ''), title), avatar = COALESCE(NULLIF(?, ''), avatar),
-			other_remote_id = ?, hidden = ?, request = ?, blocked = ?, disappearing = ?, read_only = ?,
+			other_remote_id = ?, hidden = ?, request = ?, blocked = ?, disappearing = ?, read_only = ?, community = ?,
 			caps = COALESCE(NULLIF(?, ''), caps),
 			low_priority = CASE WHEN ? AND account_id = '' THEN 1 ELSE low_priority END
 		WHERE id = ?`, m.AccountID, m.Network, m.Kind, m.Title, m.AvatarID, m.OtherRemoteID, hidden,
-		b2i(m.Request), b2i(m.Blocked), m.Disappearing, b2i(m.ReadOnly), caps, b2i(m.StartLow), id)
+		b2i(m.Request), b2i(m.Blocked), m.Disappearing, b2i(m.ReadOnly), m.Community, caps, b2i(m.StartLow), id)
 	if err != nil {
 		return nil, err
 	}

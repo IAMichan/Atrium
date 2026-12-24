@@ -15,11 +15,11 @@ import (
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
-// A group without a photo shows the one of its community, and photos that a connector hands out
+// A group tells which community it is in. Without a photo it shows the one of its community, and photos that a connector hands out
 // for later end up as files that exist.
-func TestCommunityPhoto(t *testing.T) {
-	sharesPhoto["signal"] = true
-	t.Cleanup(func() { delete(sharesPhoto, "signal") })
+func TestCommunity(t *testing.T) {
+	hasCommunities["signal"] = true
+	t.Cleanup(func() { delete(hasCommunities, "signal") })
 	m, _, client, _ := startLater(t)
 	ctx := context.Background()
 	br := client.login.Bridge
@@ -92,6 +92,28 @@ func TestCommunityPhoto(t *testing.T) {
 	shows(group.MXID, "third")
 	setPhoto(community, "")
 	shows(group.MXID, "")
+
+	in := func(room id.RoomID, want string) {
+		t.Helper()
+		eventually(t, "community "+want, func() (bool, bool) {
+			chat, err := m.store.GetChat(ctx, store.ChatIDFromRoom(string(room)))
+			return err == nil, err == nil && chat.Community == want
+		})
+	}
+	change := func(p *bridgev2.Portal, info *bridgev2.ChatInfo) {
+		t.Helper()
+		p.UpdateInfo(ctx, info, client.login, nil, time.Time{})
+	}
+	in(group.MXID, "Community")
+	change(community, &bridgev2.ChatInfo{Name: ptr.Ptr("Neighbours")})
+	in(group.MXID, "Neighbours")
+	// The announcements have the name of the community: once is enough.
+	change(group, &bridgev2.ChatInfo{Name: ptr.Ptr("Neighbours")})
+	in(group.MXID, "")
+	change(group, &bridgev2.ChatInfo{Name: ptr.Ptr("Garden")})
+	in(group.MXID, "Neighbours")
+	change(group, &bridgev2.ChatInfo{ParentID: ptr.Ptr(networkid.PortalID(""))})
+	in(group.MXID, "")
 }
 
 func mediaOf(chat *model.Chat) (string, bool) {
