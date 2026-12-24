@@ -1617,6 +1617,142 @@ details.sgroup > .srows {
   margin-top: 8px;
 }
 
+/* ---- Today ---- */
+.mail-page.today {
+  container: today / inline-size;
+}
+
+.today-cols,
+.today-main,
+.today-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+
+.today-side:empty {
+  display: none;
+}
+
+.today .mail-section {
+  scroll-margin-top: 16px;
+}
+
+.today-glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.today-glance button {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.today-glance button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.today-glance b {
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+}
+
+.mail-line-at {
+  flex-shrink: 0;
+  min-width: 42px;
+  color: var(--soft);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line between two rows starts at the text, and here the time comes before the picture. */
+.today-lines .mail-line + .mail-line::before {
+  left: 110px;
+}
+
+.today-lines q {
+  quotes: none;
+}
+
+.mail-mark.now {
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+  color: var(--link);
+}
+
+.today-day + .today-day {
+  margin-top: 14px;
+}
+
+.today-day h3 {
+  margin: 4px 0 2px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.today-day h3::first-letter {
+  text-transform: uppercase;
+}
+
+.today-reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 2px 0 10px 46px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--field);
+}
+
+.today-reply:focus-within {
+  border-color: var(--link);
+}
+
+.today-reply textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  padding: 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+
+.today-photos {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  margin: 4px 0 8px;
+}
+
+@container today (min-width: 1040px) {
+  .mail-page-in:has(.today-side:not(:empty)) {
+    max-width: 1240px;
+  }
+
+  .today-cols:has(> .today-side:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 44px;
+  }
+}
+
 /* ---- Ask your messages ---- */
 .ask-page {
   display: block;
