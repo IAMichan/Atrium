@@ -107,11 +107,14 @@ export function ChatMenu({
   conversation: c,
   close,
   inList = false,
+  top,
 }: {
   conversation: Conversation
   close: () => void
   /** Opened from the inbox, where chats can be selected. */
   inList?: boolean
+  /** Shown above the list, such as what does not fit in the header. */
+  top?: ReactNode
 }) {
   const [view, setView] = useState<View>('main')
   const root = useRef<HTMLDivElement>(null)
@@ -286,6 +289,7 @@ export function ChatMenu({
 
   return (
     <div ref={root}>
+      {top}
       {c.request && (
         <Item icon={UserCheck} label="Accept request" onClick={done(() => acceptRequest(c))} />
       )}
