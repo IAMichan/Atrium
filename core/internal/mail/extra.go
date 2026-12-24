@@ -37,6 +37,7 @@ var folderColumns = [][2]string{
 
 var mailboxColumns = [][2]string{
 	{"logo", "TEXT NOT NULL DEFAULT ''"},
+	{"sender", "TEXT"}, // nothing: from an older version, see extraSchema
 }
 
 const extraSchema = `
@@ -170,6 +171,8 @@ CREATE TABLE IF NOT EXISTS settings (
 	value TEXT NOT NULL
 ) WITHOUT ROWID;
 UPDATE messages SET sort = date WHERE sort = 0;
+-- The name used to be the sender too. Who gets mail keeps seeing the same.
+UPDATE mailboxes SET sender = CASE WHEN kind = 'imap' AND name != email THEN name ELSE '' END WHERE sender IS NULL;
 UPDATE messages SET indexed = 1 WHERE indexed = 0 AND has_body = 1;
 UPDATE outbox SET state = 'unsure' WHERE state = 'sending';
 `

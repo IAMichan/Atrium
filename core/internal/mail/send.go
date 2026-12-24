@@ -172,10 +172,7 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 		return nil, err
 	}
 	out.picture = signature.Picture
-	from := Address{Email: c.box.Email}
-	if c.box.Name != c.box.Email {
-		from.Name = c.box.Name
-	}
+	from := Address{c.box.Sender, c.box.Email}
 	if c.raw, err = build(from, out, inReplyTo, refs, files, draft); err != nil {
 		return nil, err
 	}
