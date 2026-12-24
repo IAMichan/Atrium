@@ -532,6 +532,7 @@
   "Could not read the accounts. Try again.": "De accounts konden niet worden gelezen. Probeer het opnieuw.",
   "Could not read the storage use.": "Het opslaggebruik kon niet worden gelezen.",
   "Could not read this setting.": "Deze instelling kon niet worden gelezen.",
+  "Your chats come from an Atrium with an older version, which does not have this setting yet. Update that one first.": "Je chats komen van een Atrium met een oudere versie, die deze instelling nog niet heeft. Werk die eerst bij.",
   "Could not read this voice message. Try again.": "Dit spraakbericht kon niet worden gelezen. Probeer het opnieuw.",
   "Could not reconnect": "Opnieuw verbinden is niet gelukt",
   "Could not reconnect. Try again.": "Opnieuw verbinden is niet gelukt. Probeer het nog eens.",
