@@ -68,6 +68,7 @@ const bridge: AtriumBridge = {
   setHandsfree: (on) => ipcRenderer.invoke(IPC.setHandsfree, on),
   onTalk: (listener) => subscribe<void>(IPC.talk, listener),
   searchGifs: (query) => ipcRenderer.invoke(IPC.searchGifs, query),
+  gifPreview: (from) => ipcRenderer.invoke(IPC.gifPreview, from),
   downloadGif: (id, video) => ipcRenderer.invoke(IPC.downloadGif, id, video),
   saveMedia: (files) => ipcRenderer.invoke(IPC.saveMedia, files),
   openFile: (file) => ipcRenderer.invoke(IPC.openFile, file),

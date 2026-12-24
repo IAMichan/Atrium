@@ -18,7 +18,7 @@ import { makeBackup, restoreBackup } from './backup'
 import type { CoreSupervisor } from './core'
 import type { DesktopSettingsStore } from './desktop'
 import { mt, setLanguage } from './lang'
-import { downloadGif, searchGifs } from './giphy'
+import { downloadGif, gifPreview, searchGifs } from './giphy'
 import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
@@ -253,6 +253,7 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle(IPC.setHandsfree, (event, on: unknown) => setHandsfree(event.sender, on === true))
   handle(IPC.searchGifs, (_event, query: unknown) => searchGifs(secrets, query))
+  handle(IPC.gifPreview, (_event, from: unknown) => gifPreview(from))
   handle(IPC.downloadGif, (_event, id: unknown, video: unknown) => downloadGif(secrets, id, video))
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),

@@ -22,7 +22,7 @@ import { useStore } from '@/store'
 import type { Gif } from '@shared/ipc'
 import { useSecretAnswer } from './hooks'
 import { KeyboardPanel } from './KeyboardPanel'
-import { NoGifKey, StickerTab, useGifSender, type SendGif } from './PickerPanel'
+import { GifPicture, NoGifKey, StickerTab, useGifSender, type SendGif } from './PickerPanel'
 import type { PackSticker } from './stickerPack'
 
 type Group = { id: string; label: string; icon: LucideIcon } & (
@@ -258,7 +258,7 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
                 keep(g)
               }}
             >
-              <img src={g.preview} alt="" draggable={false} />
+              <GifPicture gif={g} />
               {busy === g.id && <span className="spinner" />}
             </button>
           ))}

@@ -531,6 +531,16 @@
   object-fit: cover;
 }
 
+.gif-blank {
+  display: grid;
+  width: 100%;
+  place-items: center;
+  overflow: hidden;
+  padding: 4px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
 .gif-grid .spinner {
   position: absolute;
   inset: 0;

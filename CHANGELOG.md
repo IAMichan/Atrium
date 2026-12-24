@@ -194,6 +194,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- GIFs show much sooner. Each one appears as soon as it is there, where Atrium waited for all 24 before, and the previews are several times smaller. A search you just did shows at once.
 - Search in the list of keyboard shortcuts, by what a shortcut does or by its keys.
 - The lists where you pick a person or a chat show more names at once, and a screen reader says which one you are on.
 - On a phone, small buttons such as **See all**, a switch, the star of a mail and the code of a sign-in react to a wider touch.

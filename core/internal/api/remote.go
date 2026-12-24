@@ -243,11 +243,12 @@ var mailRoutes = map[string]bool{
 // webWindow is what a browser can let the window of the app do: things that need the keys of the
 // person, which never leave the computer.
 var webWindow = map[string]time.Duration{
-	"can":        appWait,
-	"ai":         2 * time.Minute,
-	"transcribe": 5 * time.Minute, // a long voice message, on this computer itself
-	"gifs":       appWait,
-	"gif":        time.Minute,
+	"can":         appWait,
+	"ai":          2 * time.Minute,
+	"transcribe":  5 * time.Minute, // a long voice message, on this computer itself
+	"gifs":        appWait,
+	"gif-preview": appWait,
+	"gif":         time.Minute,
 }
 
 type remoteKey struct{}

@@ -116,8 +116,10 @@ export interface AiHearParams {
 export interface Gif {
   id: string
   title: string
-  /** Small preview as a data URL. */
+  /** Small preview as a data URL. Empty until it is fetched, see `from`. */
   preview: string
+  /** Where GIPHY has the preview, when it is not here yet. */
+  from?: string
   width: number
   height: number
 }
@@ -448,8 +450,9 @@ export interface AtriumBridge {
   setHandsfree(on: boolean): Promise<boolean>
   /** The key to talk was pressed, in any app. */
   onTalk(listener: () => void): () => void
-  /** Trending GIFs for an empty query. */
+  /** Trending GIFs for an empty query. The previews come one by one, with gifPreview. */
   searchGifs(query: string): Promise<Gif[]>
+  gifPreview(from: string): Promise<string>
   /** With `video` it is an MP4, when GIPHY has one. */
   downloadGif(id: string, video?: boolean): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
@@ -562,6 +565,7 @@ export const IPC = {
   setHandsfree: 'atrium:set-handsfree',
   talk: 'atrium:talk',
   searchGifs: 'atrium:search-gifs',
+  gifPreview: 'atrium:gif-preview',
   downloadGif: 'atrium:download-gif',
   saveMedia: 'atrium:save-media',
   openFile: 'atrium:open-file',

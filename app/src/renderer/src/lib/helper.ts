@@ -104,7 +104,17 @@ export const canSearchGifs = (): boolean => isWebVersion || !!window.atrium
 export async function searchGifs(query: string): Promise<Gif[]> {
   if (await inCloud('giphy')) return getClient().gifs(query)
   if (window.atrium) return window.atrium.searchGifs(query)
-  return getClient().webWindow<Gif[]>('gifs', { query })
+  return getClient().webWindow<Gif[]>('gifs', { query, later: true })
+}
+
+/** The preview of a GIF that was found, as a data URL. */
+export async function gifPreview(from: string): Promise<string> {
+  const cloud = await inCloud('giphy')
+  if (!cloud && window.atrium) return window.atrium.gifPreview(from)
+  const { preview } = cloud
+    ? await getClient().gifPreview(from)
+    : await getClient().webWindow<{ preview: string }>('gif-preview', { from })
+  return preview
 }
 
 export async function downloadGif(id: string, video: boolean): Promise<Blob> {
