@@ -5,6 +5,7 @@ import type { Message } from '@/api/types'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat, message } from '@/testing/fixtures'
 import { createConversationActions } from './conversations'
+import { dayTarget } from './jump'
 import { applyEvents, emptyData, showMessage } from './reducers'
 import type { Get, Set } from './slice'
 import type { AppState } from './types'
@@ -247,5 +248,49 @@ describe('other jumps', () => {
     await under
     expect(state.past).toBeNull()
     expect(state.activeKey).toBe('chat:c3')
+  })
+})
+
+describe('going to a day', () => {
+  beforeEach(() => actions.openChat('c1'))
+
+  it('shows the first message from that moment on', async () => {
+    await actions.openDate(1100)
+    expect(state.highlightId).toBe('m100')
+    expect(ids(state.past?.messages)).toEqual(ids(stored.slice(50, 150)))
+    expect(toasts()).toEqual([])
+  })
+
+  it('shows the first message of the chat for a day before it', async () => {
+    await actions.openDate(1)
+    expect(state.highlightId).toBe('m0')
+  })
+
+  it('shows the last message, and says so, for a day after it', async () => {
+    await actions.openDate(5000)
+    expect(state.highlightId).toBe('m999')
+    expect(toasts()).toEqual(['Nothing since that day. This is the last message.'])
+  })
+
+  it('says so when the next message is on a later day', async () => {
+    await actions.openDate(1100 - 2 * 86_400_000)
+    expect(state.highlightId).toBe('m0')
+    expect(toasts()).toEqual(['Nothing on that day. This is what came after it.'])
+  })
+})
+
+describe('dayTarget', () => {
+  const list = [message('a', { timestamp: 10 }), message('b', { timestamp: 20 })]
+
+  it('skips answers in a thread', () => {
+    const answer = message('r', { timestamp: 15, thread_root: 'a' })
+    const page = { messages: [list[0]!, answer, list[1]!], has_more: false, has_newer: false }
+    expect(dayTarget(page, 12)?.id).toBe('b')
+  })
+
+  it('finds nothing in the newest page of a core without windows, when the day is before it', () => {
+    expect(dayTarget({ messages: list, has_more: true }, 5)).toBeUndefined()
+    expect(dayTarget({ messages: list, has_more: false }, 5)?.id).toBe('a')
+    expect(dayTarget({ messages: [], has_more: false }, 5)).toBeUndefined()
   })
 })

@@ -199,6 +199,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   },
   { id: 'hide-deleted', section: 'privacy', title: 'Hide deleted messages', words: 'removed' },
   {
+    id: 'privacy-screen',
+    section: 'privacy',
+    title: 'Hide Atrium when it is not in front',
+    words: 'blur screen share sharing presentation meeting shoulder look away unfocused window',
+  },
+  {
     id: 'keep-vanishing',
     section: 'privacy',
     title: 'Keep view-once and disappearing messages',
@@ -248,6 +254,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: 'pause quiet silence mute focus',
   },
   {
+    id: 'quiet-hours',
+    section: 'notifications',
+    title: 'Quiet hours',
+    words: 'night sleep schedule every day do not disturb silence evening weekend',
+  },
+  {
     id: 'enter-sends',
     section: 'writing',
     title: 'Send with Enter or Ctrl and Enter',
@@ -265,6 +277,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'writing',
     title: 'Turn smileys into emoji',
     words: 'emoticon convert automatic',
+  },
+  {
+    id: 'clean-links',
+    section: 'writing',
+    title: 'Clean links',
+    words: 'tracking tracker utm fbclid paste url privacy follow',
   },
   { id: 'undo-send', section: 'writing', title: 'Undo send', words: 'take back delay' },
   {

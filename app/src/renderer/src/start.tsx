@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
 import { watchLongPress } from '@/lib/longPress'
+import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
 import { watchSpeech } from '@/lib/voiceText'
 import { applyTheme } from '@/lib/theme'
@@ -11,6 +12,7 @@ import { App } from './App'
 
 applyTheme(useStore.getState().prefs.theme)
 startAppearance()
+startPrivacyScreen()
 watchLongPress()
 watchSpeech()
 if (window.atrium) document.documentElement.dataset.chrome = 'desktop'

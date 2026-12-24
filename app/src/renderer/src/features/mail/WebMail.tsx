@@ -12,7 +12,10 @@ const ABOVE = '.scrim, .lightbox, .menu, .float, .toast, .update-notice, [role="
 const touches = (a: DOMRect, b: DOMRect): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-/** Keeps the page of a web mailbox exactly over an element, and away while something covers it. */
+/**
+ * Keeps the page of a web mailbox exactly over an element, and away while something covers it. The
+ * blur of the privacy screen does not reach the page, so it goes away for that too.
+ */
 function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean): void {
   useEffect(() => {
     const el = ref.current
@@ -23,11 +26,12 @@ function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean)
     const place = (): void => {
       frame = 0
       const box = el.getBoundingClientRect()
+      const away = document.documentElement.dataset.away !== undefined
       const covered = [...document.querySelectorAll(ABOVE)].some((other) =>
         touches(box, other.getBoundingClientRect()),
       )
       const next =
-        covered || box.width < 1 || box.height < 1
+        away || covered || box.width < 1 || box.height < 1
           ? 'hidden'
           : [box.x, box.y, box.width, box.height, window.devicePixelRatio].join()
       if (next === shown) return
@@ -44,6 +48,9 @@ function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean)
     // Menus and dialogs come and go anywhere; this only watches while the page is on screen.
     const tree = new MutationObserver(soon)
     tree.observe(document.body, { childList: true, subtree: true })
+    // Right away: a window that is not in front may get no next frame.
+    const privacy = new MutationObserver(place)
+    privacy.observe(document.documentElement, { attributeFilter: ['data-away'] })
     window.addEventListener('resize', soon)
     window.addEventListener('scroll', soon, true)
     // Things that slide in reach their place after the frame in which they appear.
@@ -53,6 +60,7 @@ function useWebPage(ref: RefObject<HTMLElement | null>, id: string, on: boolean)
       cancelAnimationFrame(frame)
       size.disconnect()
       tree.disconnect()
+      privacy.disconnect()
       window.removeEventListener('resize', soon)
       window.removeEventListener('scroll', soon, true)
       document.removeEventListener('animationend', soon, true)

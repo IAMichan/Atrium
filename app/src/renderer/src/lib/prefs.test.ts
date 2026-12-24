@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   defaultPrefs,
   isQuiet,
+  quietHoursEnd,
   loadDrafts,
   loadPrefs,
   privacyOf,
@@ -214,5 +215,31 @@ describe('isQuiet', () => {
     expect(isQuiet(prefs({ quietUntil: 101 }), 100)).toBe(true)
     expect(isQuiet(prefs({ quietUntil: 100 }), 100)).toBe(false)
     expect(isQuiet(prefs({ quietUntil: -1 }), 100)).toBe(true)
+  })
+
+  const at = (hours: number, minutes = 0): number =>
+    new Date(2026, 11, 24, hours, minutes).getTime()
+  const night = { quietHours: true, quietFrom: '22:00', quietTo: '07:00' }
+
+  it('is quiet in the quiet hours, also past midnight', () => {
+    expect(isQuiet(prefs(night), at(21, 59))).toBe(false)
+    expect(isQuiet(prefs(night), at(22))).toBe(true)
+    expect(isQuiet(prefs(night), at(3))).toBe(true)
+    expect(isQuiet(prefs(night), at(7))).toBe(false)
+    expect(isQuiet(prefs({ ...night, quietHours: false }), at(3))).toBe(false)
+  })
+
+  it('knows hours within one day, and ignores times that are none', () => {
+    const lunch = { quietHours: true, quietFrom: '12:00', quietTo: '13:30' }
+    expect(isQuiet(prefs(lunch), at(12, 45))).toBe(true)
+    expect(isQuiet(prefs(lunch), at(13, 30))).toBe(false)
+    expect(isQuiet(prefs({ ...night, quietTo: 'soon' }), at(3))).toBe(false)
+    expect(isQuiet(prefs({ ...night, quietTo: '22:00' }), at(3))).toBe(false)
+  })
+
+  it('tells when the quiet hours end', () => {
+    expect(quietHoursEnd(prefs(night), at(23))).toBe(new Date(2026, 11, 25, 7).getTime())
+    expect(quietHoursEnd(prefs(night), at(3))).toBe(at(7))
+    expect(quietHoursEnd(prefs(night), at(12))).toBe(0)
   })
 })

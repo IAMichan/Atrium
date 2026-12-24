@@ -88,7 +88,7 @@ PDF, Word, Excel and csv files open in the browser itself, without a service in 
 These only work in the app on the computer, and the computer refuses them when a browser asks:
 
 - connecting, signing in to or removing networks, and importing accounts
-- adding, removing and signing in to mailboxes, and showing the page of a web mailbox itself
+- adding, removing and signing in to mailboxes, and the page of a web mailbox
 - the keys of the AI service and GIF search, and the speech model
 - AI agents, hands-free, backups and cleaning up files
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
@@ -153,7 +153,7 @@ that the app beside it shows ([ai-agents.md](ai-agents.md#with-atrium-in-the-clo
 
 It is the same interface as the desktop app, and both adapt to the width they get. On a phone, or
 in a narrow window, you see one thing at a time: the list, one chat, or a page. The pages are
-in a bar along the bottom, and the networks and labels in a row above the chats. The Back button or
+in a bar along the bottom. Tap **Inbox** above the chats to pick a network or label. The Back button or
 gesture of the phone goes back a step inside Atrium. Enter starts a new line; the button sends.
 
 - Hold a chat or message for its menu. It comes up from the bottom; pull it down to close it.

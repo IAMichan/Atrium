@@ -107,6 +107,13 @@ WhatsApp, Messenger and X only tell who is typing to somebody who has a chat ope
 
 **Also when no chat is open** goes further. WhatsApp and the encrypted chats of Messenger tell who is typing in every chat, but only while you are online, so Atrium then keeps you online for as long as you use your computer. Others can see that, also in chats you read privately, unless you hide in WhatsApp itself when you are online. Your phone stays quiet meanwhile, because WhatsApp thinks you are reading here. It ends when nobody touched the computer for two minutes, when you lock it and when you quit Atrium. A browser only says that you are there while the page is in front, and so does a Linux desktop that does not tell when a computer is not used.
 
+## On your screen
+
+Two settings are about who can look along, not about what leaves your computer.
+
+- **Hide Atrium when it is not in front** (Settings, Privacy, off by default) blurs the whole window while another window has the keys: for somebody behind you, or a meeting where you share your screen. It is back when you click Atrium. A screenshot or a recording of the screen made in that time shows the blur too. After you worked in the page of a web mailbox it can take two seconds.
+- **Clean links** (Settings, Writing and labels, on by default) takes the parts out of a link you paste that only tell a site who clicked it and where they came from, such as `utm_source`, `fbclid` and the `si` of a YouTube or Spotify link. Atrium knows a fixed list of such names and asks nothing on the internet for it. What makes the link work stays as it was.
+
 ## Removing your data
 
 - **One account:** remove it in Settings, Accounts. This logs it out and deletes the local data of that account, its chats and messages.
