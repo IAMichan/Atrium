@@ -109,8 +109,12 @@ type ChatCapabilities struct {
 	// Contacts says that a contact card can go as a file with the numbers below it. Without it the
 	// card goes as text.
 	Contacts bool `json:"contacts"`
-	Threads  bool `json:"threads"`
-	Polls    bool `json:"polls"`
+	// ViewOnce lists the kinds of files ("image", "video") that can go so that they open once.
+	ViewOnce []string `json:"view_once,omitempty"`
+	// ViewOncePlain says that such a file goes without a text and is not a reply.
+	ViewOncePlain bool `json:"view_once_plain,omitempty"`
+	Threads       bool `json:"threads"`
+	Polls         bool `json:"polls"`
 	// PollMaxOptions is 0 when the network sets no limit.
 	PollMaxOptions int `json:"poll_max_options,omitempty"`
 	// PollMultipleOnly networks cannot limit voters to one answer.
@@ -713,6 +717,7 @@ type Upload struct {
 
 	Voice      bool
 	Sticker    bool
+	ViewOnce   bool
 	DurationMS int
 	Waveform   []int
 	Width      int

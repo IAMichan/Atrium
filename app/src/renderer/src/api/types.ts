@@ -101,6 +101,10 @@ export interface ChatCapabilities {
   location: boolean
   /** Contacts go as a contact file; without it as text. */
   contacts?: boolean
+  /** The kinds of files that can go so that they open once. */
+  view_once?: string[]
+  /** Such a file goes without a caption, and is not a reply. */
+  view_once_plain?: boolean
   threads: boolean
   polls: boolean
   poll_max_options?: number
@@ -823,6 +827,7 @@ export interface SendMessageBody extends Outgoing {
 export interface FileOptions {
   voice?: boolean
   sticker?: boolean
+  view_once?: boolean
   duration_ms?: number
   waveform?: number[]
   width?: number

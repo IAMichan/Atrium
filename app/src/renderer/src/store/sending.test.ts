@@ -82,6 +82,25 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('a file that opens once', () => {
+  it('is a card at once, and its words do not become a draft', () => {
+    setup(5)
+    const file = new File(['x'], 'p.jpg', { type: 'image/jpeg' })
+    void actions.sendFile('c1', file, 'Look', {}, { view_once: true })
+    expect(list()[0]).toMatchObject({ kind: 'view_once', attachments: [], status: 'pending' })
+    expect(actions.undoSend()).toBe(true)
+    expect(state.setDraft).not.toHaveBeenCalled()
+  })
+
+  it('goes to the core with its caption', async () => {
+    client.sendFile?.mockResolvedValueOnce(served('t', { kind: 'view_once', sender: mine }))
+    const file = new File(['x'], 'p.jpg', { type: 'image/jpeg' })
+    await actions.sendFile('c1', file, 'Look', {}, { view_once: true })
+    expect(client.sendFile?.mock.calls[0]?.[2]).toBe('Look')
+    expect(client.sendFile?.mock.calls[0]?.[4]).toMatchObject({ view_once: true })
+  })
+})
+
 describe('sendText', () => {
   it('shows the message at once and swaps it for the real one', async () => {
     let finish: (m: Message) => void = () => undefined

@@ -215,9 +215,10 @@ func (s *Server) toThere(r *http.Request, call agentCall, body []byte) (*http.Re
 	}
 	var in struct {
 		outgoing
-		Text    string `json:"text"`
-		MediaID string `json:"media_id"`
-		Sticker bool   `json:"sticker"`
+		Text     string `json:"text"`
+		MediaID  string `json:"media_id"`
+		Sticker  bool   `json:"sticker"`
+		ViewOnce bool   `json:"view_once"`
 	}
 	if json.Unmarshal(body, &in) != nil || in.MediaID == "" {
 		return r, nothing, nil
@@ -247,6 +248,9 @@ func (s *Server) toThere(r *http.Request, call agentCall, body []byte) (*http.Re
 	}
 	if in.Sticker {
 		fields["sticker"] = "true"
+	}
+	if in.ViewOnce {
+		fields["view_once"] = "true"
 	}
 	read, write := io.Pipe()
 	form := multipart.NewWriter(write)

@@ -538,6 +538,7 @@ var sendTools = []tool{
 		params: []param{
 			chatID, text("path", "The full path of a file on this computer."), text("media_id", "The id of an attachment of a message."),
 			text("caption", "Optional: text with the file."), asAgent, replyTo, thread, yesNo("sticker", "Send it as a sticker."),
+			yesNo("view_once", "The other person can open it once. Only for the kinds of files in \"view_once\" of get_chat. With \"view_once_plain\" in \"can\" it goes without a caption or reply_to."),
 		},
 		run: func(ctx context.Context, c *client, a args) (any, error) {
 			if a.has("path") == a.has("media_id") {
@@ -550,7 +551,7 @@ var sendTools = []tool{
 				}
 				a["media_id"] = stored
 			}
-			return sending("/chats/%s/messages", "chat_id", "media_id", "caption:text", "as_agent:agent", "reply_to", "thread_root", "sticker")(ctx, c, a)
+			return sending("/chats/%s/messages", "chat_id", "media_id", "caption:text", "as_agent:agent", "reply_to", "thread_root", "sticker", "view_once")(ctx, c, a)
 		},
 	},
 	{

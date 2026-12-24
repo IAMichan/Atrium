@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, File as FileIcon, Play, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { render } from './edits'
+import { OnceMark } from './OnceMark'
 import type { PendingFile } from './pendingFile'
 
 const THUMB_PX = 112
@@ -65,6 +66,7 @@ function Thumb(props: {
         ) : (
           <img src={changed ?? item.preview} alt="" onError={() => setBroken(true)} />
         )}
+        {item.once && <OnceMark />}
       </button>
       <button
         type="button"

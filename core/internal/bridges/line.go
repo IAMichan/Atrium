@@ -131,13 +131,17 @@ func (m *Manager) Prepare(chat *model.Chat) {
 			return
 		}
 		l := lineOf(ul.Client)
-		if l == nil {
-			return
-		}
-		for !l.up() {
+		for l != nil && !l.up() {
 			if !pause(ctx, lineTick) {
 				return
 			}
+		}
+		// A new version can do more in a chat than the one that stored it.
+		if connected(ul) {
+			nb.mx.ensureResolved(id.RoomID(chat.RoomID))
+		}
+		if l == nil {
+			return
 		}
 		m.checkLine(ctx, chat.AccountID, l, openedFor)
 		portal, err := nb.br.GetPortalByMXID(ctx, id.RoomID(chat.RoomID))

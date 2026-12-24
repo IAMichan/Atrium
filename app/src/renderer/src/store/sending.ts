@@ -170,18 +170,17 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         duration_ms: options.duration_ms,
         voice: options.voice,
         waveform: options.waveform,
-        url: URL.createObjectURL(file),
+        url: options.view_once ? '' : URL.createObjectURL(file),
       }
+      // Opens once, so here it is a card right away. The core writes the same.
+      const partial: Partial<Message> = options.view_once
+        ? { kind: 'view_once', text: 'View-once message' }
+        : { kind: 'media', text: caption, attachments: [attachment] }
       // The size of a photo is read while it is on its way, so it shows at once.
-      await deliver(
-        chat,
-        out,
-        { kind: 'media', text: caption, attachments: [attachment] },
-        async (o) => {
-          const size = options.width ? null : await imageSize(file)
-          return getClient().sendFile(chatId, file, caption, o, { ...options, ...size })
-        },
-      )
+      await deliver(chat, out, partial, async (o) => {
+        const size = options.width ? null : await imageSize(file)
+        return getClient().sendFile(chatId, file, caption, o, { ...options, ...size })
+      })
     },
 
     async sendSticker(chatId, sticker) {
@@ -324,7 +323,8 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         messages: message ? removeMessage(s.messages, message.chat_id, message.id) : s.messages,
       }))
       const key = message ? conversationKeyOfChat(get(), message.chat_id) : null
-      if (key && message?.text && !get().drafts[key]) get().setDraft(key, message.text)
+      const own = message?.kind === 'view_once' ? '' : message?.text // not the words on the card
+      if (key && own && !get().drafts[key]) get().setDraft(key, own)
       return true
     },
 
