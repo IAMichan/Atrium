@@ -649,6 +649,30 @@ func TestAnAgentDoesNotRepeatADoubtfulSend(t *testing.T) {
 	}
 }
 
+// A person approves the text, so what an agent hides in the formatting may not go out.
+func TestAnAgentSendsNoFormatting(t *testing.T) {
+	t.Parallel()
+	ts, dir, _ := serveMail(t)
+	setAgent(t, ts, "ask")
+	req, _ := http.NewRequest("POST", ts.URL+"/v1/agent/mail/drafts", strings.NewReader(`{"mailbox_id":"mdemo-work","to":[{"email":"x@example.com"}],"subject":"Hidden","text":"Hello","html":"<p>Something else</p>"}`))
+	req.Header.Set("Authorization", "Bearer "+agentKey(t, dir))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	var page mailPage
+	call(t, ts, "GET", "/v1/mail/messages?role=drafts", nil, &page)
+	if res.StatusCode >= 300 || len(page.Messages) != 1 {
+		t.Fatalf("the draft: %d %+v", res.StatusCode, page.Messages)
+	}
+	var edit struct{ HTML string }
+	call(t, ts, "GET", "/v1/mail/messages/"+page.Messages[0].ID+"/edit", nil, &edit)
+	if strings.Contains(edit.HTML, "Something else") {
+		t.Errorf("the formatting of an agent was kept: %q", edit.HTML)
+	}
+}
+
 func TestAnAgentSearchesWithFiltersAndChangesItsDraft(t *testing.T) {
 	t.Parallel()
 	ts, dir, _ := serveMail(t)

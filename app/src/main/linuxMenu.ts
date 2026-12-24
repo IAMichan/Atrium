@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -25,4 +26,6 @@ export async function addToMenu(): Promise<void> {
   await mkdir(dirname(entry), { recursive: true })
   await writeFile(entry, wanted)
   await writeFile(made, '')
+  // Desktops find the files that Atrium opens in a list that this makes. Not every system has it.
+  execFile('update-desktop-database', [dirname(entry)], () => undefined)
 }

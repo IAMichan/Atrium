@@ -3,8 +3,7 @@ import { useMemo } from 'react'
 import { useNow } from '@/hooks/useNow'
 import { formatAddress, personName } from '@/lib/mail'
 import { gapParts, isReadyAnswer } from '@/lib/mailAnswers'
-import type { MailDraft } from '@/lib/mailDrafts'
-import { ownWords } from '@/lib/mailText'
+import { draftWords, type MailDraft } from '@/lib/mailDrafts'
 import { td } from '@/lib/i18n'
 import { formatRelative } from '@/lib/time'
 import { isWebVersion } from '@/lib/web'
@@ -98,7 +97,7 @@ function Answer({ draft: d }: { draft: MailDraft }) {
   const answered = useStore((s) => !!d.replyTo && !!s.mail.messages[d.replyTo]?.answered)
   const { resumeMail, dropDraft, keepDraft, openMessageMail, showToast } = useStore.getState()
   const from = d.ai?.from ?? { email: '' }
-  const parts = gapParts(ownWords(d.text, d.signature).words)
+  const parts = gapParts(draftWords(d))
   const gaps = parts.filter((p) => p.gap).length
   // The whole address: an answer can go to another one than the name says.
   const to = d.to.map(formatAddress).join(', ')

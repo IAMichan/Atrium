@@ -4,6 +4,7 @@ import { later } from '@/lib/later'
 import { Dialog } from '@/components/Dialog'
 import { useStore } from '@/store'
 import { closeDialog } from '../dialogs/kit'
+import { PasteDialog } from '../PasteDialog'
 import { SampleOnly } from '../Sample'
 import { AddMailbox } from './AddMailbox'
 import { EditMailbox } from './EditMailbox'
@@ -43,6 +44,8 @@ export function MailDialogs() {
       return <FolderDialog mailbox={dialog.mailbox} parent={dialog.parent} />
     case 'mail-share':
       return <ShareDialog share={dialog.share} />
+    case 'mail-paste':
+      return <PasteDialog />
     case 'mail-document':
       return (
         <Dialog label={dialog.name} width={1100} onClose={closeDialog}>

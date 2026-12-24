@@ -107,6 +107,27 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
 
 The code: `core/internal/push`, `app/src/renderer/src/web/push.ts` and `sw.js`.
 
+## Sharing to Atrium
+
+Share a screenshot, photo or file from another app and choose a chat. It opens there in the message
+field; you send it yourself.
+
+- **Android** with Chrome, and **Windows** with Edge: install Atrium from the menu of the browser. It
+  is then in the share menu. What you share stays in the browser until you choose a chat, for at
+  most an hour.
+- **iPhone and iPad**: Apple does not let web apps in the share menu, but a shortcut can be in it.
+  Settings, System, **Share to Atrium** has the steps: a shortcut in the share sheet that copies what
+  you share and opens `https://<your address>/#paste`. That opens in Safari, which has a sign-in of
+  its own, so sign in there once with **Stay signed in**. Then it is Share, Atrium, Paste, and the chat.
+
+The desktop app does not need the browser: it is in the share menu of a Mac (turn it on once in
+System Settings, Login Items & Extensions, Sharing), under **Send to** on Windows after installing
+with the .exe, and under **Open with** on Linux. The Share button of Windows itself only takes
+programs from a signed package, which Atrium is not yet; the version of Edge is there.
+
+The code: `sw.js`, `app/src/renderer/src/web/shared.ts`, `app/src/main/shared.ts` and
+`app/build/mac-share`.
+
 ## On your other computers
 
 The Atrium app on another computer can show the same accounts and chats too, over the same sealed

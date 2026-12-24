@@ -37,6 +37,23 @@ const manifest = named(
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#ffffff',
+    // Android, and Edge on Windows, then show Atrium in their share menu. sw.js takes the form.
+    share_target: {
+      action: '/share',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: {
+        title: 'title',
+        text: 'text',
+        url: 'url',
+        files: [
+          {
+            name: 'files',
+            accept: ['image/*', 'video/*', 'audio/*', 'text/*', 'application/*', '*/*'],
+          },
+        ],
+      },
+    },
     icons: icons.map(({ size, fileName }) => ({
       src: `/${fileName}`,
       sizes: `${size}x${size}`,

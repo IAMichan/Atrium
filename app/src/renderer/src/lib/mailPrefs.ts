@@ -3,9 +3,9 @@ import type { MailWebSettings } from '@shared/ipc'
 /** How web mailboxes behave on this computer. It depends on its memory, so it does not sync. */
 const KEY = 'atrium.mail'
 
-export const defaultMailWeb: MailWebSettings = { awake: 0, checkMinutes: 15 }
+export const defaultMailWeb: MailWebSettings = { awake: 0, checkMinutes: 5 }
 
-export const CHECK_MINUTES = [0, 5, 15, 60] as const
+export const CHECK_MINUTES = [0, 1, 5, 15, 60] as const
 
 export function loadMailWeb(): MailWebSettings {
   try {

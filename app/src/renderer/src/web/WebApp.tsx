@@ -32,6 +32,7 @@ import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
 import { followMoved } from './moved'
 import { followNotifications } from './push'
+import { followShared } from './shared'
 import { sessionEnded, signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -60,6 +61,7 @@ export function WebApp() {
   useEffect(watchWebUpdate, [])
   useEffect(() => (ready ? followBackButton() : undefined), [ready])
   useEffect(() => (ready ? followNotifications() : undefined), [ready])
+  useEffect(() => (ready ? followShared() : undefined), [ready])
   useEffect(() => (ready ? followAhead() : undefined), [ready])
   useEffect(() => (ready ? followMoved(picked.current) : undefined), [ready])
   if (ready) return <App />

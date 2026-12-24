@@ -41,7 +41,7 @@ func webPolicy(others ...string) string {
 		}
 	}
 	return strings.Join([]string{
-		"default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self' data:",
+		"default-src 'none'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'", "font-src 'self' data:",
 		"img-src 'self' data: blob:", "media-src 'self' data: blob:", "connect-src " + connect,
 		"worker-src 'self'", "frame-src 'self' blob:", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 	}, "; ")

@@ -1,17 +1,18 @@
 import { app, type WebContents } from 'electron'
 import { IPC } from '../shared/ipc'
+import { Handover } from './handover'
 import { isMailto, mailtoFrom } from './util/mailto'
 
-/** Mail addresses that were clicked in other programs, kept until the window can take them. */
+/** Mail addresses that were clicked in other programs. */
 export class Mailto {
-  private waiting: string | null = null
-  private listener: WebContents | null = null
+  private readonly page = new Handover<string>(IPC.mailto)
 
   constructor(private readonly showWindow: () => void) {}
 
   /** From the start of the app. macOS says it with an event, which can come before it is ready. */
   start(): void {
-    this.waiting = mailtoFrom(process.argv)
+    const url = mailtoFrom(process.argv)
+    if (url) this.page.give(url)
     app.on('open-url', (event, url) => {
       event.preventDefault()
       this.open(url)
@@ -25,30 +26,12 @@ export class Mailto {
 
   private open(url: string | null): void {
     if (!isMailto(url)) return
-    this.waiting = url
     if (app.isReady()) this.showWindow()
-    this.pass()
+    this.page.give(url)
   }
 
-  /** The page of the main window listens now; it says so again after a reload. */
   listens(contents: WebContents): void {
-    if (this.listener !== contents) {
-      this.listener = contents
-      const gone = (): void => {
-        if (this.listener === contents) this.listener = null
-      }
-      contents.on('did-start-navigation', (details) => {
-        if (details.isMainFrame && !details.isSameDocument) gone()
-      })
-      contents.on('destroyed', gone)
-    }
-    this.pass()
-  }
-
-  private pass(): void {
-    if (!this.waiting || !this.listener || this.listener.isDestroyed()) return
-    this.listener.send(IPC.mailto, this.waiting)
-    this.waiting = null
+    this.page.listens(contents)
   }
 
   /** Whether mail addresses open in Atrium. Changes that only when a person chose it. */

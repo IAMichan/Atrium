@@ -9,7 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
+- Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
 - Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
+- Write mail with formatting, as in Outlook: fonts, sizes, colors, lists, links and pictures between the text, with the editor that Microsoft made for Outlook. Your signature with its logo and the mail you answer or forward are shown as they are, and no longer as text. Drafts and mail in the outbox keep it too. Not yet tested with a real account ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Voice and video calls on WhatsApp and Telegram, with one person at a time: the phone and the camera above a chat. Calls to you ring in Atrium, also in the browser. Group calls are not there yet. Not yet tested with a real account.
 - Calls in your chats: a card says who called, how long it took or that you missed it, with a button to call back. A missed call counts as unread and gives a notification.
 - A **Calls** page with the calls of all your chats, under More in the side bar: search, only the missed ones, or one network.
@@ -157,6 +159,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- New mail shows up sooner. A web mailbox that is not on the screen shows it after about 7 seconds instead of 20, and mailboxes whose page sleeps are looked at every 5 minutes instead of 15 (or every minute: “Look for new mail in the others” in Settings, Accounts). Coming back to Atrium, or getting the internet back, looks for new mail at once. Other mailboxes get the inbox first after connecting, before their list of folders ([docs/mail.md](docs/mail.md)).
 - While Atrium starts its logo draws itself instead of a turning circle. In the browser it is there at once, where the page was empty until everything had come in. With reduced motion it does so slower, and nothing grows or shrinks.
 - Searching with `from:` or `in:` is much faster when few or no messages match, and typing on stops the earlier search.
 - Status opens much faster with Instagram stories. Atrium shows who posted something right away, gets small previews as you scroll, and the photo or video itself when you open it, with the next one ahead. Before, it downloaded every story and video whole, one after another. Not yet tested with a real account.

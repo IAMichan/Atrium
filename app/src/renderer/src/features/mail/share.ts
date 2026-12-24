@@ -33,7 +33,7 @@ export const shareMailFile = (message: string, file: MailAttachment): void =>
 
 /** Opens the chat with it in the message field. The person sends it. */
 export async function putInChat(share: MailShare, chat: Chat): Promise<void> {
-  let files: File[] = []
+  let files: File[] = 'files' in share ? share.files : []
   if ('file' in share) {
     const { part, name, type } = share.file
     const blob = await getClient().mail.file(share.message, part)
@@ -42,7 +42,8 @@ export async function putInChat(share: MailShare, chat: Chat): Promise<void> {
   const s = useStore.getState()
   const key = conversationKeyOfChat(s, chat.id)
   if (!key) throw new Error('This chat is not here any more')
-  if ('text' in share) s.setDraft(key, addToDraft(s.drafts[key]?.text, share.text))
+  if ('text' in share && share.text.trim())
+    s.setDraft(key, addToDraft(s.drafts[key]?.text, share.text))
   s.openChat(chat.id)
   s.dropFiles(key, files, chat.id)
 }

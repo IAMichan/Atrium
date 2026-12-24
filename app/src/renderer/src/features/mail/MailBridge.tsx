@@ -2,10 +2,13 @@ import { useEffect } from 'react'
 import type { MailWebBox } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { flushMailDrafts } from '@/lib/mailDrafts'
-import { loadMailFiles } from '@/lib/mailFiles'
+import { loadMailFiles, loadMailPages } from '@/lib/mailFiles'
 import { useStore } from '@/store'
 import { openMailto } from './compose'
 import { mailArrived } from './ready'
+
+/** Coming back to Atrium looks for new mail, but not again within this time. */
+const BACK_MS = 60_000
 
 /** Keeps the web mailboxes in the desktop shell in step. Only in the main window. */
 export function MailBridge(): null {
@@ -52,6 +55,30 @@ export function MailBridge(): null {
     [],
   )
 
+  useEffect(() => {
+    let last = Date.now()
+    const look = (): void => {
+      last = Date.now()
+      const { boxes, webSettings } = useStore.getState().mail
+      if (boxes.some((b) => b.kind === 'imap'))
+        getClient()
+          .mail.refresh({ role: 'inbox' })
+          .catch(() => undefined)
+      // Who chose "Never" wants no pages that open by themselves.
+      if (webSettings.checkMinutes > 0 && boxes.some((b) => b.kind === 'web'))
+        window.atrium?.mailWebCheck?.()
+    }
+    const back = (): void => {
+      if (Date.now() - last >= BACK_MS) look()
+    }
+    window.addEventListener('focus', back)
+    window.addEventListener('online', look)
+    return () => {
+      window.removeEventListener('focus', back)
+      window.removeEventListener('online', look)
+    }
+  }, [])
+
   useEffect(
     () =>
       useStore.subscribe((s, old) => {
@@ -89,6 +116,18 @@ export function MailBridge(): null {
           ...s.mail,
           drafts: s.mail.drafts.map((d) =>
             found.has(d.id) && d.files.length === 0 ? { ...d, files: found.get(d.id) ?? [] } : d,
+          ),
+        },
+      }))
+    })
+    void loadMailPages(drafts.map((d) => d.id)).then((found) => {
+      if (!drafts.some((d) => d.rich)) return
+      useStore.setState((s) => ({
+        mail: {
+          ...s.mail,
+          // Without its page a draft goes on with its text.
+          drafts: s.mail.drafts.map((d) =>
+            d.rich && d.html === undefined ? { ...d, html: found.get(d.id), rich: false } : d,
           ),
         },
       }))

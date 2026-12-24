@@ -110,7 +110,7 @@ func (s *Service) demoSend(ctx context.Context, c *composed) error {
 // demoKeep puts a mail that was written in a folder.
 func (s *Service) demoKeep(ctx context.Context, c *composed, role string) error {
 	uid := uint32(time.Now().UnixMilli() % 1_000_000_000)
-	m := Message{Subject: c.mail.Subject, From: Address{c.box.Sender, c.box.Email}, To: c.mail.To, Cc: c.mail.Cc, Date: time.Now().UnixMilli(), Text: c.mail.Text, messageID: c.messageID}
+	m := Message{Subject: c.mail.Subject, From: Address{c.box.Sender, c.box.Email}, To: c.mail.To, Cc: c.mail.Cc, Date: time.Now().UnixMilli(), Text: c.mail.Text, html: c.mail.HTML, HasHTML: c.mail.HTML != "", messageID: c.messageID}
 	if role == RoleDrafts {
 		m.Bcc = c.mail.Bcc
 	}

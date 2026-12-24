@@ -89,7 +89,10 @@ func (s *Service) Validate(ctx context.Context, out Outgoing, draft bool) (Outgo
 		return out, invalid("Send to at most %d people at once", maxRecipients)
 	}
 	out.Subject = clip(oneLine(out.Subject), 500)
-	size := len(out.Text)
+	if out.HTML != "" && strings.TrimSpace(out.Text) == "" {
+		out.Text = htmlText(out.HTML)
+	}
+	size := len(out.Text) + len(out.HTML)
 	for _, f := range out.Files {
 		size += len(f.Data)
 	}
@@ -301,7 +304,7 @@ func (s *Service) afterSend(ctx context.Context, c *composed) {
 // SaveDraft puts a mail with the drafts, also on the server, so every program shows it. It gives the
 // id of the draft, or nothing when the server did not show it.
 func (s *Service) SaveDraft(ctx context.Context, out Outgoing) (id string, err error) {
-	if strings.TrimSpace(out.Subject+out.Text) == "" && len(out.To)+len(out.Files) == 0 {
+	if strings.TrimSpace(out.Subject+out.Text+out.HTML) == "" && len(out.To)+len(out.Files) == 0 {
 		return "", invalid("There is nothing to keep yet")
 	}
 	c, err := s.compose(ctx, out, true)
@@ -368,6 +371,9 @@ func (s *Service) ReplaceDraft(ctx context.Context, id string, out Outgoing) (sa
 	out.Subject = cmp.Or(out.Subject, old.Subject)
 	if strings.TrimSpace(out.Text) == "" {
 		out.Text = old.Text
+		if out.HTML, err = s.EditHTML(ctx, old.ID); err != nil {
+			return out, "", err
+		}
 	}
 	if old.HasFiles {
 		out.Forward = old.ID

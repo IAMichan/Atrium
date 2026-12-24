@@ -17,6 +17,8 @@ const PIECE = 2 << 20
 /** The page and its files. src/lib/webUpdate.ts knows this name too. */
 const APP = 'atrium-app'
 const AT_ONCE = 6
+/** What was shared to Atrium, until the page takes it (src/web/shared.ts). */
+const SHARED = 'atrium-shared'
 
 self.addEventListener('install', (event) => {
   void self.skipWaiting()
@@ -24,6 +26,7 @@ self.addEventListener('install', (event) => {
   // the others `kept` below does the same.
   event
     .addRoutes?.([
+      { condition: { urlPattern: '/share', requestMethod: 'POST' }, source: 'fetch-event' },
       { condition: { requestMode: 'navigate', urlPattern: '/' }, source: { cacheName: APP } },
       { condition: { urlPattern: '/assets/*' }, source: { cacheName: APP } },
       { condition: { requestMode: 'navigate' }, source: 'network' },
@@ -97,11 +100,41 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (url.origin !== location.origin) return
   const { method, mode } = event.request
+  if (method === 'POST' && url.pathname === '/share')
+    return event.respondWith(shared(event.request))
   const app = url.pathname.startsWith('/assets/') || (mode === 'navigate' && url.pathname === '/')
   if (app && method === 'GET') return event.respondWith(kept(event.request))
   if (!FILE.test(url.pathname)) return
   event.respondWith(method === 'GET' ? media(event, url) : new Response(null, { status: 405 }))
 })
+
+/**
+ * The share menu of the phone or computer sends a form here (share_target in the manifest). It
+ * stays in this browser: the page asks for a chat and only then does it go anywhere.
+ */
+async function shared(request) {
+  try {
+    const form = await request.formData()
+    await caches.delete(SHARED)
+    const cache = await caches.open(SHARED)
+    const at = String(Date.now())
+    const files = form.getAll('files').filter((f) => typeof f !== 'string')
+    for (const [i, file] of files.entries()) {
+      const headers = {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Name': encodeURIComponent(file.name),
+        'X-At': at,
+      }
+      await cache.put(`/share/${i}`, new Response(file, { headers }))
+    }
+    const text = ['title', 'text', 'url'].map((k) => form.get(k)).filter(Boolean)
+    if (text.length)
+      await cache.put('/share/text', new Response(text.join('\n'), { headers: { 'X-At': at } }))
+  } catch {
+    // No room, or not a form. Atrium opens all the same.
+  }
+  return Response.redirect('/', 303)
+}
 
 self.addEventListener('push', (event) => event.waitUntil(notify(event)))
 
