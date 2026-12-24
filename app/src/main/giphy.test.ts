@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickGif } from './giphy'
+import { pickGif, toGif } from './giphy'
 
 const at = (name: string): string => `https://media1.giphy.com/media/x/${name}`
 const images = {
@@ -8,6 +8,20 @@ const images = {
   fixed_height: { url: at('h.gif'), size: '300000', mp4: at('h.mp4'), mp4_size: '30000' },
 }
 const huge = String(16 * 1024 * 1024)
+
+describe('toGif', () => {
+  const small = { url: at('p.gif'), webp: at('p.webp'), width: '200', height: '113' }
+  const item = (image: object) => ({ id: 'abc1', images: { fixed_width_downsampled: image } })
+  it('has the small preview, to fetch later', () => {
+    expect(toGif(item(small))).toMatchObject({ preview: '', from: at('p.webp'), width: 200 })
+    expect(toGif(item({ ...small, webp: undefined }))?.from).toBe(at('p.gif'))
+  })
+  it('takes no preview from another host', () => {
+    expect(toGif(item({ ...small, webp: 'https://evil.example/p.webp' }))?.from).toBe(at('p.gif'))
+    expect(toGif(item({ ...small, webp: '', url: 'https://evil.example/p.gif' }))).toBeNull()
+    expect(toGif(null)).toBeNull()
+  })
+})
 
 describe('pickGif', () => {
   it('takes the original', () => {

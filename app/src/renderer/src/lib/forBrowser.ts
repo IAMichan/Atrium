@@ -1,8 +1,18 @@
+import type { Gif } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
 import { isLocalService } from './ask'
-import { downloadGif, hasSecret, searchGifs, type Can } from './helper'
+import { previewOf } from './gifs'
+import { downloadGif, gifPreview, hasSecret, searchGifs, type Can } from './helper'
 import { hereReady } from './voiceText'
+
+/** A page from before the previews came one by one wants them all at once. */
+async function gifsFor(query: string, later: boolean): Promise<Gif[]> {
+  const gifs = await searchGifs(query)
+  if (later) return gifs
+  await Promise.allSettled(gifs.map((gif) => previewOf(gif)))
+  return gifs.filter((gif) => gif.preview)
+}
 
 /** The other side of lib/helper.ts: what a browser asks of this window. Only in the desktop app. */
 export async function doForBrowser(call: string, data: Record<string, unknown>): Promise<unknown> {
@@ -28,7 +38,9 @@ export async function doForBrowser(call: string, data: Record<string, unknown>):
       return { text: await textOf(getClient().mediaUrl(`/v1/media/${media}`)) }
     }
     case 'gifs':
-      return searchGifs(String(data.query ?? '').slice(0, 200))
+      return gifsFor(String(data.query ?? '').slice(0, 200), data.later === true)
+    case 'gif-preview':
+      return { preview: await gifPreview(String(data.from ?? '')) }
     case 'gif': {
       const { base64 } = await import('@shared/office/zip')
       const gif = await downloadGif(String(data.id ?? ''), data.video === true)

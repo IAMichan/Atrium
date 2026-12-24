@@ -9,10 +9,10 @@ const API_TIMEOUT_MS = 15_000
 const API_MAX_BYTES = 2 * 1024 * 1024
 const PREVIEW_MAX_BYTES = 700 * 1024
 const GIF_MAX_BYTES = 15 * 1024 * 1024
-const PARALLEL = 6
 
 interface Rendition {
   url?: unknown
+  webp?: unknown
   width?: unknown
   height?: unknown
   size?: unknown
@@ -65,32 +65,30 @@ const dimension = (value: unknown): number => {
   return Number.isFinite(n) && n > 0 && n < 5000 ? Math.round(n) : 0
 }
 
-async function preview(item: Item): Promise<Gif | null> {
-  if (!isGiphyId(item.id)) return null
+/** What to show of a GIF. As WebP the preview is several times smaller than as a GIF. */
+export function toGif(item: Item | null): Gif | null {
+  const id = item?.id
+  if (!item || !isGiphyId(id)) return null
   const image = item.images?.fixed_width_downsampled ?? item.images?.fixed_width_small
-  if (!image || !isGiphyMediaUrl(image.url)) return null
-  const width = dimension(image.width)
-  const height = dimension(image.height)
-  if (!width || !height) return null
-  try {
-    const result = await httpRequest({
-      url: image.url as string,
-      timeoutMs: API_TIMEOUT_MS,
-      maxBytes: PREVIEW_MAX_BYTES,
-    })
-    if (result.status !== 200 || !result.headers['content-type']?.startsWith('image/')) return null
-    const type = result.headers['content-type'].split(';')[0] ?? 'image/gif'
-    return {
-      id: item.id,
-      title: typeof item.title === 'string' ? item.title.slice(0, 200) : '',
-      preview: `data:${type};base64,${result.body.toString('base64')}`,
-      width,
-      height,
-    }
-  } catch {
-    // One broken preview must not hide the others.
-    return null
-  }
+  const from = [image?.webp, image?.url].find(isGiphyMediaUrl) as string | undefined
+  const width = dimension(image?.width)
+  const height = dimension(image?.height)
+  if (!from || !width || !height) return null
+  const title = typeof item.title === 'string' ? item.title.slice(0, 200) : ''
+  return { id, title, preview: '', from, width, height }
+}
+
+export async function gifPreview(from: unknown): Promise<string> {
+  if (!isGiphyMediaUrl(from)) throw new Error('That GIF is not valid.')
+  const result = await httpRequest({
+    url: from as string,
+    timeoutMs: API_TIMEOUT_MS,
+    maxBytes: PREVIEW_MAX_BYTES,
+  })
+  const type = result.headers['content-type']?.split(';')[0] ?? ''
+  if (result.status !== 200 || !type.startsWith('image/'))
+    throw new Error('That GIF is no longer available.')
+  return `data:${type};base64,${result.body.toString('base64')}`
 }
 
 export async function searchGifs(secrets: Secrets, query: unknown): Promise<Gif[]> {
@@ -107,13 +105,8 @@ export async function searchGifs(secrets: Secrets, query: unknown): Promise<Gif[
     },
     key,
   )) as { data?: unknown }
-  const items = Array.isArray(json.data) ? (json.data as Item[]) : []
-  const gifs: Gif[] = []
-  for (let i = 0; i < items.length; i += PARALLEL) {
-    const batch = await Promise.all(items.slice(i, i + PARALLEL).map((item) => preview(item ?? {})))
-    for (const gif of batch) if (gif) gifs.push(gif)
-  }
-  return gifs
+  const items = Array.isArray(json.data) ? (json.data as (Item | null)[]) : []
+  return items.map(toGif).filter((gif) => gif !== null)
 }
 
 /** The version to send: as an MP4 for networks that show a GIF as a video that loops. */

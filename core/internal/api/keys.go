@@ -51,6 +51,7 @@ var keyRoutes = map[string]bool{
 	"PUT /v1/keys/{name}":    true,
 	"GET /v1/gifs":           true,
 	"GET /v1/gifs/{id}":      true,
+	"GET /v1/gif-preview":    true,
 	"POST /v1/ai/chat":       true,
 	"POST /v1/ai/transcribe": true,
 	"POST /v1/ai/hear":       true,
@@ -88,6 +89,7 @@ func (s *Server) keyRoutes(all func(string, handlerFunc)) {
 	route("PUT /v1/keys/{name}", s.putKey)
 	route("GET /v1/gifs", s.searchGifs)
 	route("GET /v1/gifs/{id}", s.gif)
+	route("GET /v1/gif-preview", s.oneGifPreview)
 	route("POST /v1/ai/chat", s.aiChat)
 	route("POST /v1/ai/transcribe", s.aiTranscribe)
 	route("POST /v1/ai/hear", s.aiHear)
@@ -215,6 +217,7 @@ var (
 
 type rendition struct {
 	URL     string `json:"url"`
+	WebP    string `json:"webp"`
 	Width   string `json:"width"`
 	Height  string `json:"height"`
 	Size    string `json:"size"`
@@ -260,9 +263,11 @@ func (i giphyItem) toSend(video bool) string {
 }
 
 type gifPreview struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Preview is empty when it was left for later: From is its address then, for oneGifPreview.
 	Preview string `json:"preview"`
+	From    string `json:"from,omitempty"`
 	Width   int    `json:"width"`
 	Height  int    `json:"height"`
 }
@@ -298,12 +303,16 @@ func (s *Server) askGiphy(ctx context.Context, path string, params url.Values, o
 	return nil
 }
 
-func (s *Server) gifFile(ctx context.Context, address string, limit int64) (typ string, data []byte, err error) {
+func isGifAddress(address string) bool {
 	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "https" || u.User != nil || !gifHosts.MatchString(u.Host) {
+	return err == nil && u.Scheme == "https" && u.User == nil && gifHosts.MatchString(u.Host)
+}
+
+func (s *Server) gifFile(ctx context.Context, address string, limit int64) (typ string, data []byte, err error) {
+	if !isGifAddress(address) {
 		return "", nil, errNoAnswer
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return "", nil, errNoAnswer
 	}
@@ -314,6 +323,8 @@ func (s *Server) gifFile(ctx context.Context, address string, limit int64) (typ 
 	return typ, data, err
 }
 
+// searchGifs gives the GIFs with their previews, or with previews=later only where those are: then
+// the first ones show while the others are still on their way.
 func (s *Server) searchGifs(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, cancel := context.WithTimeout(r.Context(), gifWait)
 	defer cancel()
@@ -332,41 +343,74 @@ func (s *Server) searchGifs(_ http.ResponseWriter, r *http.Request) (any, error)
 	if err := s.askGiphy(ctx, path, params, &found); err != nil {
 		return nil, err
 	}
-	items := found.Data[:min(len(found.Data), 24)]
-	previews := make([]*gifPreview, len(items))
+	previews := []*gifPreview{}
+	for _, item := range found.Data[:min(len(found.Data), 24)] {
+		if p := item.preview(); p != nil {
+			previews = append(previews, p)
+		}
+	}
+	if r.URL.Query().Get("previews") == "later" {
+		return previews, nil
+	}
 	places := make(chan struct{}, gifsAtOnce)
 	var all gosync.WaitGroup
-	for i, item := range items {
+	for _, p := range previews {
 		all.Go(func() {
 			places <- struct{}{}
 			defer func() { <-places }()
-			previews[i] = s.gifPreview(ctx, item)
+			p.Preview, _ = s.gifPreview(ctx, p.From)
+			p.From = ""
 		})
 	}
 	all.Wait()
 	out := []*gifPreview{}
 	for _, p := range previews {
-		if p != nil { // one broken preview must not hide the others
+		if p.Preview != "" { // one broken preview must not hide the others
 			out = append(out, p)
 		}
 	}
 	return out, nil
 }
 
-func (s *Server) gifPreview(ctx context.Context, item giphyItem) *gifPreview {
-	image := item.first("fixed_width_downsampled", "fixed_width_small")
+// preview says where the preview is. As WebP it is several times smaller than as a GIF.
+func (i giphyItem) preview() *gifPreview {
+	image := i.first("fixed_width_downsampled", "fixed_width_small")
 	width, _ := strconv.Atoi(image.Width)
 	height, _ := strconv.Atoi(image.Height)
-	if !gifID.MatchString(item.ID) || width <= 0 || height <= 0 || width >= 5000 || height >= 5000 {
+	if !gifID.MatchString(i.ID) || width <= 0 || height <= 0 || width >= 5000 || height >= 5000 {
 		return nil
 	}
-	typ, data, err := s.gifFile(ctx, image.URL, maxGifPreview)
+	from := image.WebP
+	if !isGifAddress(from) {
+		from = image.URL
+	}
+	if !isGifAddress(from) {
+		return nil
+	}
+	title := []rune(i.Title)
+	return &gifPreview{ID: i.ID, Title: string(title[:min(len(title), 200)]), From: from, Width: width, Height: height}
+}
+
+func (s *Server) gifPreview(ctx context.Context, from string) (string, error) {
+	typ, data, err := s.gifFile(ctx, from, maxGifPreview)
 	if err != nil || !strings.HasPrefix(typ, "image/") {
-		return nil
+		return "", failed("That GIF is no longer available.")
 	}
-	title := []rune(item.Title)
-	return &gifPreview{ID: item.ID, Title: string(title[:min(len(title), 200)]), Width: width, Height: height,
-		Preview: "data:" + typ + ";base64," + base64.StdEncoding.EncodeToString(data)}
+	return "data:" + typ + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+func (s *Server) oneGifPreview(_ http.ResponseWriter, r *http.Request) (any, error) {
+	from := r.URL.Query().Get("from")
+	if !isGifAddress(from) {
+		return nil, badRequest("That GIF is not valid.")
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), gifWait)
+	defer cancel()
+	preview, err := s.gifPreview(ctx, from)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"preview": preview}, nil
 }
 
 func (s *Server) gif(_ http.ResponseWriter, r *http.Request) (any, error) {

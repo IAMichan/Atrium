@@ -197,6 +197,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- GIFs show much sooner. Each one appears as soon as it is there, where Atrium waited for all 24 before, and the previews are several times smaller. A search you just did shows at once.
 - The top of a chat is calmer and leaves room for the name, also on a phone. In a merged chat, the button beside the name lets you choose all messages or those of one account, with the same menu as above the inbox on a phone. A phone shows one button and the **…** menu, with search, video calls, details and agent messages on top of it. A small eye next to the network shows that you read privately; turn that off in the menu.
 - Search in the list of keyboard shortcuts, by what a shortcut does or by its keys.
 - The lists where you pick a person or a chat show more names at once, and a screen reader says which one you are on.

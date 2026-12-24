@@ -188,7 +188,9 @@ export function createHttpClient(
     keys: () => get<CloudKeys>('/v1/keys'),
     setKey: (name: string, change: { value?: string; url?: string }) =>
       put<CloudKeys>(`/v1/keys/${enc(name)}`, change),
-    gifs: (q: string) => get<Gif[]>('/v1/gifs', { q }),
+    /** An older Atrium ignores `previews` and gives them right away. */
+    gifs: (q: string) => get<Gif[]>('/v1/gifs', { q, previews: 'later' }),
+    gifPreview: (from: string) => get<{ preview: string }>('/v1/gif-preview', { from }),
     gif: (id: string, video: boolean) =>
       get<{ data: string }>(`/v1/gifs/${enc(id)}`, { video: video ? 'true' : undefined }),
     aiChat: (model: string, messages: AiChatParams['messages']) =>

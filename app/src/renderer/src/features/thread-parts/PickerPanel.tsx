@@ -5,8 +5,8 @@ import type { Gif } from '@shared/ipc'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
 import { useCloudKeys } from '@/lib/cloudKeys'
-import { noteGif } from '@/lib/gifs'
-import { downloadGif, searchGifs } from '@/lib/helper'
+import { findGifs, noteGif, previewOf } from '@/lib/gifs'
+import { downloadGif } from '@/lib/helper'
 import { isWebVersion } from '@/lib/web'
 import { useSecret } from './hooks'
 import { srcOf } from './save'
@@ -97,6 +97,28 @@ export function useGifSender(video: boolean, onPick: SendGif) {
   return { busy, choose }
 }
 
+/** The preview of a GIF. Its place is there at once; without a preview it has the name. */
+export function GifPicture({ gif }: { gif: Gif }) {
+  const [src, setSrc] = useState<string | null>(gif.preview || null)
+  useEffect(() => {
+    let live = true
+    previewOf(gif, () => live).then(
+      (preview) => live && setSrc(preview),
+      () => live && setSrc(''),
+    )
+    return () => {
+      live = false
+    }
+  }, [gif])
+  const style = { aspectRatio: `${gif.width} / ${gif.height}` }
+  if (src) return <img src={src} alt="" draggable={false} style={style} />
+  return (
+    <span className="gif-blank" style={style}>
+      {src === '' && (gif.title || 'GIF')}
+    </span>
+  )
+}
+
 /** GIPHY wants a key: that of the cloud, or in a browser of the computer that has it. */
 export function NoGifKey() {
   const cloud = useCloudKeys((s) => s.where === 'cloud')
@@ -136,7 +158,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
     const timer = setTimeout(
       () => {
         setError('')
-        searchGifs(query.trim()).then(
+        findGifs(query.trim()).then(
           (list) => alive && setGifs(list),
           (e: unknown) => {
             if (!alive) return
@@ -180,12 +202,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
               aria-label={g.title || 'GIF'}
               onClick={() => void choose(g)}
             >
-              <img
-                src={g.preview}
-                alt=""
-                loading="lazy"
-                style={{ aspectRatio: `${g.width} / ${g.height}` }}
-              />
+              <GifPicture gif={g} />
               {busy === g.id && <span className="spinner" />}
             </button>
           ))

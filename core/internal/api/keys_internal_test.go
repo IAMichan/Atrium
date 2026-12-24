@@ -125,6 +125,8 @@ func TestGifsOfTheCloud(t *testing.T) {
 		switch {
 		case r.URL.String() == "https://media1.giphy.com/b.mp4":
 			return answer(200, "video/mp4", "MP4")
+		case r.URL.String() == "https://media1.giphy.com/a.webp":
+			return answer(200, "image/webp", "RIFF")
 		case r.URL.Host == "media1.giphy.com":
 			return answer(200, "image/gif", "GIF89a")
 		case r.URL.Host != "api.giphy.com" || r.URL.Query().Get("api_key") != gifKey:
@@ -135,6 +137,7 @@ func TestGifsOfTheCloud(t *testing.T) {
 				return `"images":{"fixed_width_small":{"url":"` + u + `","width":"100","height":"80"}}`
 			}
 			return answer(200, "application/json", `{"data":[{"id":"abc1","title":"Cat",`+image("https://media1.giphy.com/a.gif")+`},
+				{"id":"abc3","images":{"fixed_width_downsampled":{"url":"https://media1.giphy.com/a.gif","webp":"https://media1.giphy.com/a.webp","width":"200","height":"80"}}},
 				{"id":"abc2",`+image("https://evil.example/a.gif")+`}]}`)
 		case r.URL.Path == "/v1/gifs/abc1":
 			return answer(200, "application/json", `{"data":{"id":"abc1","images":{"original":{"url":"https://media9.evil.example/x","size":"99999999"},
@@ -148,8 +151,23 @@ func TestGifsOfTheCloud(t *testing.T) {
 	code, out := ask(t, h, "GET", "/v1/gifs?q=cat", "")
 	var list []gifPreview
 	want := base64.StdEncoding.EncodeToString([]byte("GIF89a"))
-	if json.Unmarshal([]byte(out), &list) != nil || code != 200 || len(list) != 1 || list[0].Preview != "data:image/gif;base64,"+want || list[0].Width != 100 {
+	if json.Unmarshal([]byte(out), &list) != nil || code != 200 || len(list) != 2 || list[0].Preview != "data:image/gif;base64,"+want || list[0].Width != 100 ||
+		list[1].Preview != "data:image/webp;base64,"+base64.StdEncoding.EncodeToString([]byte("RIFF")) {
 		t.Errorf("%d %s", code, out)
+	}
+	var later []gifPreview
+	code, out = ask(t, h, "GET", "/v1/gifs?q=cat&previews=later", "")
+	if json.Unmarshal([]byte(out), &later) != nil || code != 200 || len(later) != 2 || later[0].Preview != "" ||
+		later[0].From != "https://media1.giphy.com/a.gif" || later[1].From != "https://media1.giphy.com/a.webp" {
+		t.Fatalf("previews later: %d %s", code, out)
+	}
+	if code, out = ask(t, h, "GET", "/v1/gif-preview?from="+url.QueryEscape(later[0].From), ""); code != 200 || !strings.Contains(out, "data:image/gif;base64,"+want) {
+		t.Errorf("one preview: %d %s", code, out)
+	}
+	for _, from := range []string{"", "https://evil.example/a.gif", "http://media1.giphy.com/a.gif", "https://media1.giphy.com:8080/a.gif"} {
+		if code, _ = ask(t, h, "GET", "/v1/gif-preview?from="+url.QueryEscape(from), ""); code != 400 {
+			t.Errorf("a preview from %q: %d", from, code)
+		}
 	}
 	if code, out = ask(t, h, "GET", "/v1/gifs/abc1", ""); code != 200 || !strings.Contains(out, want) {
 		t.Errorf("%d %s", code, out)

@@ -1,5 +1,5 @@
 import type { Gif } from '@shared/ipc'
-import { searchGifs } from './helper'
+import { gifPreview, searchGifs } from './helper'
 import { localDb } from './localDb'
 
 /**
@@ -7,7 +7,7 @@ import { localDb } from './localDb'
  * forgets them; the pictures are too large for that and have a database of their own.
  */
 export type Shelf = 'recent' | 'favourites'
-type Known = Omit<Gif, 'preview'>
+type Known = Omit<Gif, 'preview' | 'from'>
 type Shelves = Record<Shelf, Known[]>
 
 const KEY = 'atrium.gifs'
@@ -44,7 +44,11 @@ async function save(next: Shelves, added?: Gif): Promise<void> {
   } catch {
     return // full or blocked: then nothing is kept
   }
-  if (added) await run('readwrite', (db) => db.put(added.preview, added.id))
+  if (added) {
+    // You can be faster than the preview.
+    const preview = await previewOf(added).catch(() => '')
+    if (preview) await run('readwrite', (db) => db.put(preview, added.id))
+  }
   const stored = (await run('readonly', (db) => db.getAllKeys())) ?? []
   const now = read()
   for (const id of stored)
@@ -89,7 +93,7 @@ export async function shelfOf(shelf: Shelf): Promise<Gif[]> {
 
 /** The last few answers: going back to a group of GIFs must not ask the computer again. */
 const FRESH_MS = 10 * 60_000
-const ANSWERS = 4
+const ANSWERS = 12
 const answers = new Map<string, { at: number; gifs: Promise<Gif[]> }>()
 
 export function findGifs(query: string): Promise<Gif[]> {
@@ -104,6 +108,28 @@ export function findGifs(query: string): Promise<Gif[]> {
     answers.delete(oldest)
   }
   return gifs
+}
+
+const AT_ONCE = 6
+let loading = 0
+const waiting: (() => void)[] = []
+
+/**
+ * The preview of a GIF, which stays with it. A few come at once, in the order they were asked for.
+ * One that is no longer wanted when its turn comes is not fetched.
+ */
+export async function previewOf(gif: Gif, wanted = (): boolean => true): Promise<string> {
+  if (gif.preview || !gif.from) return gif.preview
+  if (loading >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve))
+  else loading += 1
+  try {
+    if (!gif.preview && wanted()) gif.preview = await gifPreview(gif.from)
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else loading -= 1
+  }
+  return gif.preview
 }
 
 /** Columns that end at about the same height, in the order of the list. */
