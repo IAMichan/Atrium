@@ -298,6 +298,10 @@ takes 2 s to answer. The real one differs with the connection and the mailbox.
 - New mail in a page that is awake but out of sight was in Atrium after 6.9 s, and after 20.9 s before
   (`ATRIUM_ONLY=inbox`, one run each). Atrium looks every 8 s instead of 20, and again after 1 s when
   the list changed. A page with more unread mail than before may draw for 5 s, to put it in its list.
+- New mail in the part of the inbox that is not open (Focused or Other) waited for the check, every 5
+  minutes. Now it was in Atrium 8.2 s after the page counted it when Atrium could use the page itself,
+  and after 12.8 s from the hidden page while somebody looked at the other part (`ATRIUM_ONLY=other`,
+  one run each).
 - The check for new mail opens the page a person would get and keeps it, while there is room.
 - After a start the pages load side by side, one second apart, and are read one after another. With
   three mailboxes the last one was ready after 10.6 s instead of 21.7 s, of which 5 s is the wait

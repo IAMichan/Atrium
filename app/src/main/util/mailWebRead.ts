@@ -240,6 +240,22 @@ export function inboxTabs(
   return { focused: focused.name, other: other.name, selected }
 }
 
+/** How much is unread in the inbox, and which rows of its list are. */
+export interface Unread {
+  count: number
+  rows: string[]
+}
+
+/** A new mail in a conversation keeps its key. The same time can come with and without its seconds. */
+export const unreadRows = (rows: Pick<MailRow, 'key' | 'unread' | 'date'>[]): string[] =>
+  rows.filter((row) => row.unread).map((row) => `${row.key} ${Math.floor(row.date / 60_000)}`)
+
+/** How much of the new unread mail did not come in the list. */
+export function missingIn(before: Unread, now: Unread): number {
+  const known = new Set(before.rows)
+  return now.count - before.count - now.rows.filter((row) => !known.has(row)).length
+}
+
 /** The tabs that are selected, without counts. The same names give the same `all`. */
 export function tabsOf(facts: PageFacts): { all: string; selected: string } {
   const names = (tabs: PageFacts['tabs']): string =>

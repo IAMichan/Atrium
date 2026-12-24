@@ -39,14 +39,17 @@ import {
 import { pagesFor, pagesNow, pagesToEnd } from './util/mailWebPool'
 import {
   inboxTabs,
+  missingIn,
   parseRow,
   readFacts,
   showsInbox,
   tabsOf,
+  unreadRows,
   wholeInbox,
   type Extent,
   type PageFacts,
   type RawRow,
+  type Unread,
 } from './util/mailWebRead'
 import {
   isAdvertisement,
@@ -65,6 +68,8 @@ import {
 const LOOK_MS = { loading: 600, changed: 1000, visible: 4000, hidden: 8000 }
 /** A page out of sight with more unread mail may draw this long, to put the new mail in its list. */
 const NEWS_MS = 5000
+/** The hidden page looks for new mail that a page does not list at most once in this time. */
+const NEWS_AGAIN_MS = 60_000
 /** Atrium starts a stuck sign-in again by itself at most once in this time. */
 const RESTART_MS = 30_000
 /** Choosing the account at the sign-in: not over and over when the page keeps asking. */
@@ -140,6 +145,14 @@ interface Awake {
   listSince: number
   /** When each part of the inbox was last seen here. */
   inboxAt: Map<string, number>
+  /** The unread mail in each part of the inbox, as it was last seen here. */
+  unreadIn: Map<string, string[]>
+  /** What was unread when nothing was missing in the list. */
+  known: Unread | null
+  /** Atrium is looking for mail that the page counts but does not list. */
+  finding: boolean
+  /** When the hidden page last had to do that. */
+  foundAt: number
   /** Which tabs were selected when the page first had these. */
   tabs: Map<string, string>
   /** A person has seen it. Until then Atrium may switch its tabs to read them. */
@@ -758,6 +771,12 @@ export class MailWeb {
     }
   }
 
+  /** Whether Atrium may go through the inbox of a page: nobody looks at it or left something there. */
+  private async isFree(page: Awake): Promise<boolean> {
+    const taken = (): boolean => this.visible?.id === page.box.id || this.inUse(page)
+    return !taken() && (await this.isLeft(page)) && !taken()
+  }
+
   /** Whether a page shows only the top of the inbox, so that a search there takes nothing away. */
   private async isLeft(page: Awake): Promise<boolean> {
     if (page.used && Date.now() - page.lastUsed < LEFT_MS) return false
@@ -904,6 +923,10 @@ export class MailWeb {
       told: '',
       listSince: 0,
       inboxAt: new Map(),
+      unreadIn: new Map(),
+      known: null,
+      finding: false,
+      foundAt: 0,
       tabs: new Map(),
       used: false,
       reading: false,
@@ -968,11 +991,16 @@ export class MailWeb {
    */
   private draw(page: Awake): boolean {
     const win = this.options.mainWindow()
-    if (!win?.isVisible() || win.isMinimized()) return false
+    if (!win || !this.canDraw()) return false
     this.watch(win)
     page.drawing += 1
     this.putAway(page)
     return true
+  }
+
+  private canDraw(): boolean {
+    const win = this.options.mainWindow()
+    return !!win?.isVisible() && !win.isMinimized()
   }
 
   private drawn(page: Awake): void {
@@ -1090,7 +1118,9 @@ export class MailWeb {
         this.signedIn(box)
         if (news) void this.drawNews(page)
         changed = await this.readList(page, facts)
-        if (!here() || page.timer) return
+        if (!here()) return
+        this.follow(page)
+        if (page.timer) return
       }
     }
     const loading = this.state(box.id).status === 'loading'
@@ -1109,6 +1139,59 @@ export class MailWeb {
     if (this.visible?.id === page.box.id || page.drawing > 0 || !this.draw(page)) return
     await wait(NEWS_MS)
     this.drawn(page)
+  }
+
+  private unreadOf(page: Awake): Unread | null {
+    const { unread } = this.state(page.box.id)
+    // The number can come later than the folders, but not later than the list.
+    if (unread === null || page.inboxAt.size === 0) return null
+    return { count: unread, rows: [...page.unreadIn.values()].flat() }
+  }
+
+  /**
+   * Outlook counts the unread mail of the whole inbox, but lists one part of it, and nothing new while
+   * it cannot draw or shows another folder. So more unread mail than came in the list is somewhere else.
+   */
+  private follow(page: Awake): void {
+    if (page.finding || page.page.kind === 'gmail') return
+    const now = this.unreadOf(page)
+    if (page.known && now && now.count > page.known.count) {
+      void this.findNews(page, page.known).catch(() => undefined)
+    } else if (now) page.known = now
+  }
+
+  private async findNews(page: Awake, known: Unread): Promise<void> {
+    const { box } = page
+    const here = (): boolean => this.awake.get(box.id) === page
+    const listed = (): boolean => {
+      const now = this.unreadOf(page)
+      return !!now && missingIn(known, now) <= 0
+    }
+    page.finding = true
+    let now: Unread | null = known
+    try {
+      const done = await page.page.poll(async () => !here() || listed(), Date.now() + NEWS_MS)
+      if (done || !here()) {
+        now = this.unreadOf(page)
+        return
+      }
+      const free = this.canDraw() && (await this.isFree(page))
+      if (!free) {
+        // Somebody who wants no pages that open by themselves does not get one for this either.
+        if (this.settings.checkMinutes <= 0) {
+          now = this.unreadOf(page)
+          return
+        }
+        await wait(Math.max(0, page.foundAt + NEWS_AGAIN_MS - Date.now()))
+        page.foundAt = Date.now()
+      }
+      // Mail that comes from now on may be too late for this look.
+      now = this.unreadOf(page)
+      if (here() && net.isOnline()) await this.checkInTurn(box.id)
+    } finally {
+      page.known = now
+      page.finding = false
+    }
   }
 
   /**
@@ -1147,6 +1230,7 @@ export class MailWeb {
     page.list = list
     if (!same || (raw.length === 0 && Date.now() - page.listSince < EMPTY_MS)) return true
     page.inboxAt.set(tab, Date.now())
+    page.unreadIn.set(tab, unreadRows(messages))
     if (page.told === list) return false
     page.told = list
     this.options.recent({ id: page.box.id, tab, complete, messages })
@@ -1253,11 +1337,15 @@ export class MailWeb {
     await this.wakeAll()
     for (const { id } of [...this.boxes.values()]) {
       if (!net.isOnline() || !this.checkTimer) return
-      // Jobs go first; the same mailbox gets its turn after them.
-      for (let left = 5; left > 0; left -= 1) {
-        while (this.jobsWaiting > 0) await wait(500)
-        if (await this.inTurn(() => this.check(id))) break
-      }
+      await this.checkInTurn(id)
+    }
+  }
+
+  /** Jobs go first; the same mailbox gets its turn after them. */
+  private async checkInTurn(id: string): Promise<void> {
+    for (let left = 5; left > 0; left -= 1) {
+      while (this.jobsWaiting > 0) await wait(500)
+      if (await this.inTurn(() => this.check(id))) return
     }
   }
 
@@ -1266,9 +1354,12 @@ export class MailWeb {
     if (win?.isVisible() && !win.isMinimized()) await this.wake(box, true)
   }
 
-  /** Reads the inbox in a page that nobody has used yet. False when a job came in between. */
+  /** Reads the inbox in a page that nobody uses. False when a job came in between. */
   private async readAhead(page: Awake): Promise<boolean> {
     const { id } = page.box
+    const { used } = page
+    // From here on it tells whether somebody came meanwhile.
+    page.used = false
     const left = (): boolean => page.used || this.awake.get(id) !== page
     page.reading = true
     try {
@@ -1289,11 +1380,27 @@ export class MailWeb {
         .recent(RECENT)
         .catch(() => [])
       if (this.boxes.has(id)) for (const part of parts) this.options.recent({ id, ...part })
+      if (page.used) await this.toFirstPart(page)
       return true
     } finally {
+      page.used ||= used
       page.reading = false
       this.drawn(page)
     }
+  }
+
+  /** For somebody who came while Atrium was reading the other part of the inbox. */
+  private async toFirstPart(page: Awake): Promise<void> {
+    const [facts, rows] = await Promise.all([
+      page.page.facts(),
+      page.page.call<RawRow[]>('rows', page.page.kind),
+    ])
+    // Never away from a mail that is open.
+    if (facts?.composing !== false || !rows || rows.some((row) => row.selected)) return
+    if (this.awake.get(page.box.id) !== page) return
+    const state: JobPage = { page: page.page, at: 'inbox', pressedSend: false }
+    const work = new MailJob(page.box, state, Date.now() + BACK_MS)
+    await work.toPart('focused').catch(() => undefined)
   }
 
   /**
@@ -1317,11 +1424,13 @@ export class MailWeb {
       this.signedOutAt.set(id, Date.now())
     }
     const own = this.awake.get(id)
-    if (own?.used && this.keepsUp(own)) return true
-    if (!own?.used && (own || this.hasRoom(id))) {
+    const news = !!own?.finding
+    if (own?.used && !news && this.keepsUp(own)) return true
+    const free = !!own?.used && (await this.isFree(own))
+    if (free || (!own?.used && (own || this.hasRoom(id)))) {
       await this.wakeAhead(box)
       const page = this.awake.get(id)
-      if (!page || page.used) return true
+      if (!page || (page.used && !free)) return true
       // Without a window on the screen it draws nothing, and the hidden page has to look.
       if (this.draw(page)) return this.readAhead(page)
     }
