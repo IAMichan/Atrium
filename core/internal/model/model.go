@@ -109,6 +109,10 @@ type ChatCapabilities struct {
 	// Contacts says that a contact card can go as a file with the numbers below it. Without it the
 	// card goes as text.
 	Contacts bool `json:"contacts"`
+	// ViewOnce lists the kinds of files ("image", "video") that can go so that they open once.
+	ViewOnce []string `json:"view_once,omitempty"`
+	// ViewOncePlain says that such a file goes without a text and is not a reply.
+	ViewOncePlain bool `json:"view_once_plain,omitempty"`
 	// GIFVideo says that a GIF should go as an MP4 that loops (Upload.GIF), not as a GIF picture.
 	GIFVideo bool `json:"gif_video,omitempty"`
 	Threads  bool `json:"threads"`
@@ -713,8 +717,9 @@ type Upload struct {
 	Mime    string
 	Size    int64
 
-	Voice   bool
-	Sticker bool
+	Voice    bool
+	Sticker  bool
+	ViewOnce bool
 	// GIF marks a video that loops without sound.
 	GIF        bool
 	DurationMS int

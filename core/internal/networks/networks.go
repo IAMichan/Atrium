@@ -34,11 +34,16 @@ var full = model.ChatCapabilities{
 // cards is for the messengers of a phone, where a contact file opens in the address book.
 var cards = with(full, func(c *model.ChatCapabilities) { c.Contacts = true })
 
+// once is what can be sent so that it opens once.
+var once = []string{"image", "video"}
+
 // Catalogue, in the order shown in the UI.
 var Catalogue = []Info{
-	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) { c.ReplyPrivately, c.GIFVideo = true, true })},
-	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: cards},
-	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) { c.GIFVideo = true })},
+	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) {
+		c.ReplyPrivately, c.ViewOnce, c.GIFVideo = true, once, true
+	})},
+	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: with(cards, func(c *model.ChatCapabilities) { c.ViewOnce, c.ViewOncePlain = once, true })},
+	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) { c.ViewOnce, c.GIFVideo = once, true })},
 	{ID: "instagram", Name: "Instagram", Letter: "I", Color: "#D6336C", Caps: with(full, func(c *model.ChatCapabilities) {
 		c.Edit, c.Location, c.Polls, c.PollMaxOptions, c.Disappearing, c.Report = false, false, false, 0, nil, true
 	})},
@@ -88,6 +93,9 @@ func Caps(id, kind string) model.ChatCapabilities {
 		c.Rename, c.SetAvatar, c.Invite, c.RemoveMembers, c.Leave = false, false, false, false, false
 	} else {
 		c.Block, c.Report = false, false
+		if id == "telegram" { // only in direct chats
+			c.ViewOnce = nil
+		}
 	}
 	return c
 }

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Find any setting from the command bar: press Ctrl or Cmd+K and type for example “gif api key” or “proxy”. Enter goes to that setting, with the cursor in its field.
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
+- Send photos and videos that the other person can open once, on WhatsApp, Signal and in direct chats on Telegram: click the **1** in the message field before you send. In your chat it is a small card, and Atrium does not keep the file. AI agents can do it too. Not yet tested with a real account.
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Go to a date in a chat: click the label of a day, press Ctrl or Cmd+G, or choose **Go to a date…** in the command bar. Pick yesterday, a week, a month or a year ago, the first message, or any day. While you scroll through older messages, the day you are looking at stays above them.
 - Quiet hours: no sounds or notifications between two times, every day, such as 22:00 to 07:00. In Settings, Notifications, Do not disturb. Messages still arrive.

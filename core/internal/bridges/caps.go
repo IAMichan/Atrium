@@ -36,6 +36,9 @@ func (mx *localMX) chatCaps(ctx context.Context, portal *bridgev2.Portal) *model
 	if f == nil {
 		return nil
 	}
+	if once := onceClient(ul.Client); once != nil {
+		f = once.GetCapabilities(ctx, portal)
+	}
 	_, polls := ul.Client.(bridgev2.PollHandlingNetworkAPI)
 	_, blocks := ul.Client.(bridgev2.UserBlockingNetworkAPI)
 	_, deletes := ul.Client.(bridgev2.DeleteChatHandlingNetworkAPI)
@@ -66,8 +69,9 @@ func (mx *localMX) chatCaps(ctx context.Context, portal *bridgev2.Portal) *model
 		// Only WhatsApp quotes across chats: others look the quoted message up in the chat itself.
 		ReplyPrivately: mx.network == "whatsapp" && !group && f.Reply.Partial(),
 		Contacts:       takesContacts(f),
-		GIFVideo:       loopsGIFs(f),
-		Location:       f.LocationMessage.Partial(), Threads: f.Thread.Partial(),
+		ViewOnce:       viewOnceKinds(f), ViewOncePlain: mx.network == "signal",
+		GIFVideo: loopsGIFs(f),
+		Location: f.LocationMessage.Partial(), Threads: f.Thread.Partial(),
 		Polls: polls && f.Poll.Partial(), PollMaxOptions: f.PollMaxOptions, PollMultipleOnly: f.PollMultipleChoiceOnly,
 		Rename:        group && renames && state(event.StateRoomName),
 		SetAvatar:     group && avatars && state(event.StateRoomAvatar),

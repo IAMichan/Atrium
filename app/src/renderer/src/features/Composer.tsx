@@ -50,7 +50,8 @@ import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
 import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
-import { pendingFile, release, type PendingFile } from './staging/pendingFile'
+import { OnceMark } from './staging/OnceMark'
+import { pendingFile, release, takesOnce, type PendingFile } from './staging/pendingFile'
 import { Stage } from './staging/Stage'
 import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
@@ -539,6 +540,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
   const setEdits = (item: PendingFile, edits: History): void =>
     setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, edits } : f)))
+  const toggleOnce = (item: PendingFile): void =>
+    setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, once: !f.once } : f)))
   const moveFile = (item: PendingFile, delta: -1 | 1): void =>
     setFiles((current) => {
       const i = current.findIndex((f) => f.id === item.id)
@@ -562,6 +565,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     const queue = withCaption()
     const long = queue.find((f) => maxLength > 0 && [...f.caption].length > maxLength)
     if (long) return showFile(long)
+    // Changed to another account meanwhile: never send it as an ordinary photo without a word.
+    if (queue.some((f) => f.once && !takesOnce(chat, f.file))) {
+      setFiles(queue.map((f) => ({ ...f, once: f.once && takesOnce(chat, f.file) })))
+      showToast('View once is not possible in this chat', { tone: 'error' })
+      return
+    }
     const reply = replyTo
     const outs = queue.map((f, i) => ({
       reply_to: i === 0 ? reply?.id : undefined,
@@ -574,7 +583,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now)))
       ready.forEach(({ file, size }, i) => {
         const item = queue[i] as PendingFile
-        void sendFile(chat.id, file, item.caption.trim(), outs[i], size ?? item.size)
+        const caption = item.caption.trim()
+        const options = { ...(size ?? item.size), view_once: item.once || undefined }
+        if (item.once && caps.view_once_plain) {
+          // Such a file goes alone on this network, so its caption follows as a message.
+          void sendFile(chat.id, file, '', {}, options)
+          if (caption) void sendText(chat.id, caption, outs[i])
+        } else void sendFile(chat.id, file, caption, outs[i], options)
       })
       release(queue)
     } catch {
@@ -1014,6 +1029,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
               />
               {over > 0 && <span className="composer-over">{over} too long</span>}
               {help.button}
+              {active && !editing && takesOnce(chat, active.file) && (
+                <button
+                  type="button"
+                  className="tool-btn once-btn"
+                  aria-label="View once"
+                  title="View once"
+                  aria-pressed={active.once}
+                  onClick={() => toggleOnce(active)}
+                >
+                  <OnceMark />
+                </button>
+              )}
               <button
                 ref={emojiButton}
                 type="button"

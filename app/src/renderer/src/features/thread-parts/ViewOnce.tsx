@@ -32,5 +32,5 @@ export function ViewOnceCard({ message }: { message: Message }) {
 
 function subtitle(message: Message): string {
   if (message.kept) return 'Kept by Atrium'
-  return message.sender.is_me ? 'Sent from your phone' : 'Open it on your phone'
+  return message.sender.is_me ? 'Sent by you' : 'Open it on your phone'
 }

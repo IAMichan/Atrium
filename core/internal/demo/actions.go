@@ -19,6 +19,9 @@ func (s *Sim) SendMedia(ctx context.Context, ch *model.Chat, up model.Upload, ou
 	if err != nil {
 		return nil, err
 	}
+	if up.ViewOnce {
+		return s.send(ctx, ch, out, store.NewMessage{Kind: model.KindViewOnce, Text: model.ViewOnceText})
+	}
 	return s.send(ctx, ch, out, store.NewMessage{Kind: "media", Text: out.Text, Attachments: []model.Attachment{*att}})
 }
 

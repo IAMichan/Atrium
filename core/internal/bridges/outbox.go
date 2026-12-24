@@ -63,6 +63,8 @@ type outbox struct {
 	flying map[id.EventID]*outItem
 	failed map[id.EventID]*outItem
 	order  []id.EventID // of failed, oldest first
+	// once counts the view-once messages that still need a file, see viewonce.go.
+	once map[string]int
 }
 
 // queue hands a synthetic Matrix event from the local user to the bridge.
@@ -154,6 +156,9 @@ func (m *Manager) handOver(o *outItem) {
 	}
 	if m.calledOff(ctx, o) {
 		m.finish(o.evt.ID, nil)
+		if o.tries == 0 {
+			m.doneWithOnce(o, false)
+		}
 		m.settle(o.evt.ID, true) // it may have been with the bridge before
 		return
 	}
@@ -169,8 +174,14 @@ func (m *Manager) handOver(o *outItem) {
 		}
 	}
 	evt := *o.evt // the bridge may change it, and it may have to go again
-	if _, ul, err := m.findLogin(ctx, o.chat.AccountID); err == nil {
-		nb.fit(ctx, ul, &evt)
+	if m.sendOnce(ctx, nb, o, &evt) {
+		return
+	}
+	// A file that opens once never goes as an ordinary document instead: then the network refuses it.
+	if onceContent(&evt) == nil {
+		if _, ul, err := m.findLogin(ctx, o.chat.AccountID); err == nil {
+			nb.fit(ctx, ul, &evt)
+		}
 	}
 	res := nb.br.QueueMatrixEvent(ctx, &evt)
 	if res.Queued {
@@ -285,9 +296,14 @@ func (m *Manager) settle(evtID id.EventID, ok bool) {
 		return
 	}
 	close(o.done)
-	if !ok {
+	if ok {
+		go m.doneWithOnce(o, true)
+	} else {
 		b.failed[evtID] = o
 		if b.order = append(b.order, evtID); len(b.order) > keptFailures {
+			if old := b.failed[b.order[0]]; old != nil {
+				go m.doneWithOnce(old, false)
+			}
 			delete(b.failed, b.order[0])
 			b.order = b.order[1:]
 		}

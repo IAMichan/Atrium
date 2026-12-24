@@ -101,6 +101,10 @@ export interface ChatCapabilities {
   location: boolean
   /** Contacts go as a contact file; without it as text. */
   contacts?: boolean
+  /** The kinds of files that can go so that they open once. */
+  view_once?: string[]
+  /** Such a file goes without a caption, and is not a reply. */
+  view_once_plain?: boolean
   /** A GIF goes as an MP4 that loops. An older core does not say. */
   gif_video?: boolean
   threads: boolean
@@ -825,6 +829,7 @@ export interface SendMessageBody extends Outgoing {
 export interface FileOptions {
   voice?: boolean
   sticker?: boolean
+  view_once?: boolean
   /** A video that loops without sound. */
   gif?: boolean
   duration_ms?: number
