@@ -25,7 +25,6 @@ export function NetworkMenu({ title, all, onAll }: Props) {
   const { setNetworkFilter, setLabelFilter } = useStore.getState()
   if (networkList.length + labelList.length < 2) return <h1 className="truncate">{title}</h1>
 
-  const warn = networkList.some((n) => n.problem)
   return (
     <h1 className="inbox-pick">
       <Popover
@@ -35,7 +34,6 @@ export function NetworkMenu({ title, all, onAll }: Props) {
           <button type="button" {...p}>
             <span className="truncate">{title}</span>
             <ChevronDown size={18} aria-hidden="true" />
-            {warn && <span className="inbox-pick-warn" role="img" aria-label="needs attention" />}
           </button>
         )}
       >
