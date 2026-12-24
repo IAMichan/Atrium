@@ -142,6 +142,14 @@ func (s *Server) webRole(ctx context.Context, ids []string, role string) (mail.J
 	case mail.RoleArchive:
 		return mail.Job{Action: mail.JobArchive}, nil
 	case mail.RoleTrash:
+		for _, id := range ids {
+			box, key, _ := mail.SplitWebID(id)
+			if there, err := s.Mail.WebInTrash(ctx, box, key); err != nil {
+				return mail.Job{}, err
+			} else if there { // there it would be gone for good
+				return mail.Job{}, badRequest("That mail is in the trash already. Remove it for good in the page of the mailbox")
+			}
+		}
 		return mail.Job{Action: mail.JobTrash}, nil
 	case mail.RoleInbox, mail.RoleJunk:
 		return mail.Job{Action: mail.JobMove, Folder: role}, s.onlyOutlook(ctx, ids)

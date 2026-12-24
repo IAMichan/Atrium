@@ -228,8 +228,14 @@ export interface MailWebJob {
   path?: string
   /** Where the message of `key` was seen, to find it again when it is not in the inbox. */
   near?: MailWebNear
-  /** For a draft that answers the message of `key`: to everybody, not only to the sender. */
+  /** For an answer to the message of `key`: to everybody, not only to the sender. */
   reply_all?: boolean
+  /** Sends the message of `key` on instead. The page takes its files along; `with` has their names. */
+  forward?: boolean
+  with?: string[]
+  /** The text of the mail with its formatting, and the pictures in it, as with a signature. */
+  body?: MailWebNode[]
+  body_pictures?: NonNullable<MailWebJob['pictures']>
   /** Goes under a new mail or an answer when the page puts no signature there by itself. */
   signature?: string
   /** A logo or photo in it. The line `[image: name]` of the signature says where it goes. */
@@ -248,6 +254,8 @@ export interface MailWebJob {
     bcc: { name?: string; email: string }[]
     subject: string
     text: string
+    /** `data` is base64. */
+    files?: { name: string; type: string; data: string }[]
   }
 }
 

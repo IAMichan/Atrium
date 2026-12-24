@@ -63,15 +63,18 @@ the switch on, and turning **Open this computer elsewhere** off turns it off too
 - An Outlook web mailbox opens with its inbox and folders. You read, answer, write, move and archive there; the
   computer does it in the page where you are signed in, so you do not sign in on your phone. That
   sign-in, with its cookies, never leaves the computer. It takes a few seconds, and the app has to be open there.
-  - Mail you write goes out as plain text, with the signature of Outlook, and without files. An
-    answer is only sent when the page addresses it to the same people as you see.
+  - Mail you write keeps its formatting and gets the signature of Outlook. Up to 10 files, 25 MB
+    together, can go along, and a mail that you forward keeps its files. Nothing is sent when the page does
+    not show every file, or addresses an answer to other people than you see.
   - A folder shows what Atrium has read of it, and its newest 100 conversations are read again when you open
-    it. Trash and junk are not there.
+    it. Trash and junk are only read when you open them, which takes a few seconds the first time. A search
+    leaves them out.
 - Of a Gmail web mailbox you only see the newest mail of its inbox. Its page only opens in the app.
 - When your chats are in the [cloud](cloud.md) or on an [always-on Atrium](always-on.md), your mail is
   still on your computer. The browser then connects to both. While no computer with mail is on, the
   Mail page says so and the chats go on.
-- New mail shows while the page is open. The notifications below are for chats only.
+- New mail shows while the page is open. For a notification while it is closed, turn on **Also for new
+  mail**, see [below](#notifications).
 
 ## What your computer does for the browser
 
@@ -107,6 +110,9 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   Atrium in the cloud your computers can be off.
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. What you read elsewhere within a few seconds does not come.
+- **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
+  mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
+  the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.
 - **Do not disturb** in the app is about that computer. Use the one of your phone here.
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
   sealed for your browser, so that service cannot read it. It does see that something came, when,

@@ -80,8 +80,8 @@ func (d *db) olderInbox(ctx context.Context, q Query) ([]Message, error) {
 	return list, err
 }
 
-// RefreshWeb reads the top of a folder of a web mailbox again, or of its inbox. Nobody waits for it:
-// what came in is told as a change.
+// RefreshWeb reads the top of a folder of a web mailbox again, or of its inbox. What came in is told as a
+// change, and only for a folder that was never read this waits until it is.
 func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) error {
 	box, err := s.db.mailbox(ctx, mailboxID)
 	if err != nil {
@@ -104,14 +104,32 @@ func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) erro
 		return nil
 	}
 	// The same folder is read once at a time.
-	s.talks.reading.DoChan("folder "+mailboxID+" "+folder, func() (any, error) {
+	done := s.talks.reading.DoChan("folder "+mailboxID+" "+folder, func() (any, error) {
 		err := s.readTop(s.ctx, mailboxID, folder)
 		if err != nil {
 			s.log.Debug().Err(err).Str("mailbox", mailboxID).Msg("A folder of a web mailbox was not read again")
 		}
 		return nil, err
 	})
-	return nil
+	if at > 0 {
+		return nil
+	}
+	// Junk and trash have nothing to show until now, so this once the answer is worth the wait.
+	select {
+	case r := <-done:
+		return r.Err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// WebInTrash says whether a message of a web mailbox is nowhere else than in the trash.
+func (s *Service) WebInTrash(ctx context.Context, mailboxID, key string) (bool, error) {
+	var there bool
+	err := s.db.r.QueryRowContext(ctx, `SELECT NOT EXISTS (SELECT 1 FROM web_messages WHERE mailbox_id = ?1 AND key = ?2 AND tab != ?4)
+		AND COALESCE((SELECT MIN(EXISTS (SELECT 1 FROM web_folders t WHERE t.mailbox_id = ?1 AND t.role = ?3 AND (l.path = t.path OR substr(l.path, 1, length(t.path) + 3) = t.path || ' > ')))
+			FROM web_lines l WHERE l.mailbox_id = ?1 AND l.key = ?2), 0)`, mailboxID, key, RoleTrash, tabFound).Scan(&there)
+	return there, err
 }
 
 func (s *Service) readTop(ctx context.Context, mailboxID, path string) error {

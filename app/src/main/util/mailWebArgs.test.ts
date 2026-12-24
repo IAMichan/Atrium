@@ -72,6 +72,18 @@ describe('parseJob', () => {
     }
     expect(parseJob({ ...send, mail: { ...mail, subject: 'a\nb' } })).toBeNull()
   })
+  it('takes files, formatting and a mail to send on', () => {
+    const file = { name: 'a.pdf', type: 'application/pdf', data: 'aGk=' }
+    expect(parseJob({ ...send, mail: { ...mail, files: [file] } })?.mail?.files).toEqual([file])
+    for (const wrong of [{ name: 'a/b' }, { name: '' }, { data: '' }, { data: '<b>' }])
+      expect(parseJob({ ...send, mail: { ...mail, files: [{ ...file, ...wrong }] } })).toBeNull()
+    expect(parseJob({ ...send, mail, body: [['b', {}, 'x']] })?.body).toEqual([['b', {}, 'x']])
+    expect(parseJob({ ...send, mail, body: [['script', {}, 'x']] })).toBeNull()
+    const on = { ...send, key: 'k', forward: true, with: ['a.pdf'], mail: { ...mail, subject: '' } }
+    expect(parseJob(on)).toMatchObject({ forward: true, with: ['a.pdf'] })
+    expect(parseJob({ ...on, with: [5] })).toBeNull()
+    expect(parseJob({ ...on, mail: { ...mail, subject: '', to: [] } })).toBeNull()
+  })
   it('leaves the people of a draft to the page, and sends an answer only to people who are named', () => {
     const answer = { ...mail, to: [], subject: '' }
     const job = { ...send, action: 'draft', key: 'k', mail: answer }

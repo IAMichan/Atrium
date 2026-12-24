@@ -28,6 +28,7 @@ const body: MailBody = {
   ...{ id: 'web:w1:k', mailbox_id: 'w1', folder_id: '', subject: 'Plan', date: 1000, snippet: '' },
   ...{ from: { email: 'ann@example.com' }, to: [{ email: 'w1@example.com' }], text: 'Hello' },
   cc: [{ email: 'bob@example.com' }],
+  attachments: [{ part: '1', name: 'plan.pdf', type: 'application/pdf', size: 5, inline: false }],
   ...{ unread: false, starred: false, has_files: false, has_html: false, remote_images: false },
 }
 const list = vi.fn(async (_: MailQuery) => ({ messages: [], more: false }))
@@ -73,6 +74,19 @@ describe('web mailboxes in a browser', () => {
     const { drafts } = useStore.getState().mail
     expect(drafts).toHaveLength(1)
     expect(drafts[0]).toMatchObject({ replyAll: false, cc: [] })
+  })
+  it('sends a mail on with the files that its page has', async () => {
+    await answerMail('web:w1:k', 'forward')
+    const [draft] = useStore.getState().mail.drafts
+    expect(draft).toMatchObject({ forward: 'web:w1:k', forwardFiles: ['plan.pdf'], text: '' })
+  })
+  it('says that it reads a folder until the page did', async () => {
+    let done = (): void => undefined
+    refresh.mockImplementationOnce(() => new Promise((r) => (done = () => r(undefined))))
+    useStore.getState().openMail({ mailbox: 'w1', folder: 'Deleted Items' })
+    expect(useStore.getState().mail.reading).toBe(useStore.getState().mail.showing)
+    done()
+    await vi.waitFor(() => expect(useStore.getState().mail.reading).toBeNull())
   })
   it('opens the page of the mailbox in the browser itself', () => {
     useStore.getState().openInPage('web:w1:k')

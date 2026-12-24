@@ -31,12 +31,22 @@ async function subscription(): Promise<PushSubscription | null> {
   return (await registration?.pushManager?.getSubscription()) ?? null
 }
 
-/** How it is now: whether this Atrium sends to this browser, and with the text or without. */
-export async function pushState(): Promise<{ on: boolean; preview: boolean }> {
+export interface PushState {
+  on: boolean
+  /** With the text of the message. */
+  preview: boolean
+  /** Also for new mail. null when the Atrium that sends them has no mail. */
+  mail: boolean | null
+}
+
+/** How it is now: whether this Atrium sends to this browser, and what. */
+export async function pushState(): Promise<PushState> {
   const sub = await subscription()
-  if (!sub) return { on: false, preview: true }
-  const state = await getClient().pushDevice(sub.endpoint)
-  return state.on ? state : { on: false, preview: true }
+  // Without an address of this browser it still tells whether it has mail.
+  const state = await getClient().pushDevice(sub?.endpoint ?? '')
+  const able = state.has_mail === true
+  if (!sub || !state.on) return { on: false, preview: true, mail: able || null }
+  return { on: true, preview: state.preview, mail: able ? state.mail === true : null }
 }
 
 const bytesOf = (base64url: string): Uint8Array<ArrayBuffer> =>
@@ -48,7 +58,7 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => {
 }
 
 /** Turns it on, or changes it. Has to follow a click: the browser asks the person. */
-export async function pushOn(preview: boolean): Promise<void> {
+export async function pushOn(want: Pick<PushState, 'preview' | 'mail'>): Promise<void> {
   const session = loadSession()
   if (!session) throw new Error('Sign in again first')
   if ((await Notification.requestPermission()) !== 'granted')
@@ -62,21 +72,27 @@ export async function pushOn(preview: boolean): Promise<void> {
     sub = null
   }
   sub ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-  await tell(sub, session.deviceId, preview)
+  await tell(sub, session.deviceId, want)
 }
 
-const tell = (sub: PushSubscription, session: string, preview: boolean): Promise<void> =>
-  getClient().setPushDevice({ ...sub.toJSON(), session, preview, lang: uiLanguage })
+const tell = (
+  sub: PushSubscription,
+  session: string,
+  { preview, mail }: Pick<PushState, 'preview' | 'mail'>,
+): Promise<void> =>
+  getClient().setPushDevice({
+    ...{ ...sub.toJSON(), session, preview, mail: mail === true, lang: uiLanguage },
+  })
 
 /** After another language was chosen: Atrium writes "New message" while this page is closed. */
 async function followLanguage(): Promise<void> {
   const session = loadSession()
   const sub = await subscription()
   if (!session || !sub) return
-  const { on, preview, lang } = await getClient().pushDevice(sub.endpoint)
+  const { on, preview, lang, mail = false } = await getClient().pushDevice(sub.endpoint)
   // An older Atrium knows no languages and tells none.
   if (on && lang !== undefined && (lang || 'en') !== uiLanguage)
-    await tell(sub, session.deviceId, preview)
+    await tell(sub, session.deviceId, { preview, mail })
 }
 
 /** Turns it off here, and says so to the computer when that can be reached. */
@@ -100,33 +116,50 @@ export async function testPush(): Promise<void> {
   if (sub) await getClient().testPush(sub.endpoint)
 }
 
-/** Opens the chat of a notification that was pressed, also one that started this page. */
+/** Opens the chat or mail of a notification that was pressed, also one that started this page. */
 export function followNotifications(): () => void {
   followLanguage().catch(() => undefined) // the next start tries again
   const open = (chat: unknown): void => {
     if (typeof chat === 'string' && chat) useStore.getState().openChat(chat)
   }
-  const wanted = /^#chat=(.+)$/.exec(location.hash)?.[1]
+  const openMail = (link: unknown): void => {
+    if (typeof link === 'string' && /^mail(box)?:./.test(link))
+      useStore.getState().openMailLink(link)
+  }
+  const [, kind, wanted] = /^#(chat|open)=(.+)$/.exec(location.hash) ?? []
   if (wanted) {
     history.replaceState(history.state, '', location.pathname)
-    openWhenLoaded(decodeURIComponent(wanted), open)
+    const id = decodeURIComponent(wanted)
+    if (kind === 'chat')
+      whenLoaded(
+        (s) => !!s.chats[id],
+        () => open(id),
+      )
+    else
+      whenLoaded(
+        (s) => s.mail.loaded && s.mail.boxes.length > 0,
+        () => openMail(id),
+      )
   }
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
-  const onMessage = (e: MessageEvent<{ type?: string; chat?: unknown }>): void => {
+  const onMessage = (e: MessageEvent<{ type?: string; chat?: unknown; mail?: unknown }>): void => {
     if (e.data?.type === 'open-chat') open(e.data.chat)
+    if (e.data?.type === 'open-mail') openMail(e.data.mail)
   }
   workers?.addEventListener('message', onMessage)
   return () => workers?.removeEventListener('message', onMessage)
 }
 
-/** The chats come in after the page: this waits until the one that is wanted is there. */
-function openWhenLoaded(chat: string, open: (chat: string) => void): void {
-  if (useStore.getState().chats[chat]) return open(chat)
+type State = ReturnType<typeof useStore.getState>
+
+/** The chats and mailboxes come in after the page: this waits until what is wanted is there. */
+function whenLoaded(there: (s: State) => boolean, open: () => void): void {
+  if (there(useStore.getState())) return open()
   const stop = useStore.subscribe((s) => {
-    if (!s.chats[chat]) return
+    if (!there(s)) return
     stop()
     clearTimeout(timer)
-    open(chat)
+    open()
   })
   const timer = setTimeout(stop, 60_000)
 }

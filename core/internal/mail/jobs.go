@@ -32,6 +32,7 @@ const (
 const (
 	jobWait   = 60 * time.Second
 	quietWait = 3 * time.Minute
+	filesWait = 4 * time.Minute // the page sends each file to its server first
 )
 
 // ErrNoApp is for when nobody picks up a job.
@@ -57,7 +58,14 @@ type Job struct {
 	ReplyAll bool   `json:"reply_all,omitempty"`
 	// Quiet is for work that nobody waits for. It stops when somebody needs a page.
 	Quiet bool      `json:"quiet,omitempty"`
-	Mail  *Outgoing `json:"mail,omitempty"` // with a Key it answers that message, as a draft
+	Mail  *Outgoing `json:"mail,omitempty"` // with a Key it answers that message
+	// Forward sends the message of Key on instead of answering it. With are the names of its files,
+	// which the page takes along by itself.
+	Forward bool     `json:"forward,omitempty"`
+	With    []string `json:"with,omitempty"`
+	// Body is the text of Mail with its formatting, as Formatted is that of the signature.
+	Body         []any        `json:"body,omitempty"`
+	BodyPictures []JobPicture `json:"body_pictures,omitempty"`
 	// Signature goes under a mail when the page puts none there by itself.
 	Signature string   `json:"signature,omitempty"`
 	Picture   *Picture `json:"picture,omitempty"` // of the signature
@@ -94,9 +102,12 @@ type Jobs struct {
 	publish func(Job)
 	mu      sync.Mutex
 	open    map[string]chan answer
+	files   map[string][]OutputFile // of the open ones
 }
 
-func newJobs(publish func(Job)) *Jobs { return &Jobs{publish: publish, open: map[string]chan answer{}} }
+func newJobs(publish func(Job)) *Jobs {
+	return &Jobs{publish: publish, open: map[string]chan answer{}, files: map[string][]OutputFile{}}
+}
 
 // Run gives a job to the app and waits for what comes back.
 func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
@@ -104,17 +115,31 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 	ch := make(chan answer, 1)
 	q.mu.Lock()
 	q.open[j.ID] = ch
-	q.mu.Unlock()
-	defer func() {
-		q.mu.Lock()
-		delete(q.open, j.ID)
-		q.mu.Unlock()
-	}()
-	q.publish(j)
 	wait := jobWait
 	if j.Quiet {
 		wait = quietWait
 	}
+	if j.Mail != nil && len(j.Mail.Files)+len(j.With) > 0 {
+		wait = filesWait
+	}
+	if j.Mail != nil && len(j.Mail.Files) > 0 {
+		// An event only names them: the app gets each one with File.
+		q.files[j.ID] = j.Mail.Files
+		out := *j.Mail
+		out.Files = make([]OutputFile, len(j.Mail.Files))
+		for i, f := range j.Mail.Files {
+			out.Files[i] = OutputFile{Name: f.Name, Type: f.Type}
+		}
+		j.Mail = &out
+	}
+	q.mu.Unlock()
+	defer func() {
+		q.mu.Lock()
+		delete(q.open, j.ID)
+		delete(q.files, j.ID)
+		q.mu.Unlock()
+	}()
+	q.publish(j)
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	select {
@@ -127,6 +152,16 @@ func (q *Jobs) Run(ctx context.Context, j Job) (json.RawMessage, error) {
 		}
 		return nil, ErrNoApp
 	}
+}
+
+// File gives a file that goes along with the mail of a job, while that is not done.
+func (q *Jobs) File(id string, n int) (OutputFile, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if list := q.files[id]; n >= 0 && n < len(list) {
+		return list[n], nil
+	}
+	return OutputFile{}, ErrNotFound
 }
 
 // Finish passes on the answer of the app. A job that nobody waits for any more is not found.

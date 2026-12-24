@@ -151,24 +151,30 @@ async function notify(event) {
   const safari = /^((?!chrome|android|firefox).)*safari/i.test(self.navigator.userAgent)
   if (!safari && open.some((c) => c.focused && c.visibilityState === 'visible')) return
   const chat = typeof note.chat === 'string' ? note.chat : ''
+  const mail = typeof note.mail === 'string' ? note.mail : ''
   await self.registration.showNotification(String(note.title || 'Atrium'), {
     body: String(note.body || 'New message'),
     // One for each chat: a newer message takes the place of the one before, and does make a sound.
-    tag: chat || 'atrium',
+    tag: chat || mail || 'atrium',
     renotify: true,
-    data: { chat },
+    data: { chat, mail },
   })
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  event.waitUntil(openChat(event.notification.data?.chat ?? ''))
+  event.waitUntil(openNote(event.notification.data ?? {}))
 })
 
-async function openChat(chat) {
+async function openNote({ chat, mail }) {
   const [client] = await self.clients.matchAll({ type: 'window' })
-  if (!client) return self.clients.openWindow(chat ? `/#chat=${encodeURIComponent(chat)}` : '/')
-  client.postMessage({ type: 'open-chat', chat })
+  if (!client) {
+    const place = mail
+      ? `/#open=${encodeURIComponent(mail)}`
+      : chat && `/#chat=${encodeURIComponent(chat)}`
+    return self.clients.openWindow(place || '/')
+  }
+  client.postMessage(mail ? { type: 'open-mail', mail } : { type: 'open-chat', chat })
   return client.focus()
 }
 

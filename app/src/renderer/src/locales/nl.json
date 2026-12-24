@@ -3216,8 +3216,6 @@
   "Waiting for your answer": "Wacht op jouw antwoord",
   "Somebody mentioned you": "Iemand noemde je",
   "Name of the chat": "Naam van de chat",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "De bestanden van deze mail kunnen vanaf hier niet mee. Stuur hem door op je computer.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Je computer verstuurt dit vanuit de pagina van de mailbox, als platte tekst en met de handtekening die je daar hebt.",
   "football, web shop": "voetbal, webshop",
   "Say which messages this is about": "Zeg over welke berichten dit gaat",
   "Say what should happen": "Zeg wat er moet gebeuren",
@@ -3252,6 +3250,8 @@
   "This Atrium cannot send notifications yet": "Deze Atrium kan nog geen meldingen sturen",
   "On this device": "Op dit apparaat",
   "Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer.": "Ook als Atrium hier niet open is. Gedempte chats blijven stil, en wat je elders meteen leest komt niet. Je Atrium moet wel aan staan: die in de cloud, op een server of op je computer.",
+  "Also for new mail": "Ook voor nieuwe mail",
+  "Of every mailbox that has its notifications on. Your computer looks for the mail, so it has to be on with Atrium open.": "Van elke mailbox waarvan de meldingen aanstaan. Je computer kijkt of er mail is, dus die moet aanstaan met Atrium open.",
   "Show message text on this device": "Berichttekst tonen op dit apparaat",
   "The text is sealed on the way: the notification service of your phone or browser cannot read it. Anyone who sees this screen can.": "De tekst is onderweg versleuteld: de meldingsdienst van je telefoon of browser kan hem niet lezen. Wie dit scherm ziet wel.",
   "Sends one notification to this device.": "Stuurt één melding naar dit apparaat.",
@@ -4173,5 +4173,6 @@
   "Go to a date in this chat": "Ga naar een datum in deze chat",
   "Could not go that far back": "Zo ver terug lukte niet",
   "Nothing on that day. This is what came after it.": "Niets op die dag. Dit kwam erna.",
-  "Nothing since that day. This is the last message.": "Niets sinds die dag. Dit is het laatste bericht."
+  "Nothing since that day. This is the last message.": "Niets sinds die dag. Dit is het laatste bericht.",
+  "Your computer sends this from the page of the mailbox, with the signature you have there.": "Je computer verstuurt dit vanaf de pagina van de mailbox, met de handtekening die je daar hebt."
 }

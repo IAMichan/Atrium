@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -51,6 +52,10 @@ func (d *doubt) Is(target error) bool { return target == errUnsure }
 
 // MaybeSent says whether an error leaves open that the mail went out.
 func MaybeSent(err error) bool { return errors.Is(err, errUnsure) }
+
+// maxPageFiles is how many files go along with a mail that is sent from the page of a web mailbox: they are
+// added one by one.
+const maxPageFiles = 10
 
 // Validate checks a mail and gives it with clean addresses, without sending anything.
 func (s *Service) Validate(ctx context.Context, out Outgoing, draft bool) (Outgoing, error) {
@@ -100,7 +105,30 @@ func (s *Service) Validate(ctx context.Context, out Outgoing, draft bool) (Outgo
 		return out, &Invalid{sentence(errTooLarge)}
 	}
 	if m.Kind == KindWeb && len(out.Files) > 0 {
-		return out, invalid("Add files in the web mail itself: %s runs in its own page", m.Name)
+		if m.Provider == ProviderGmailWeb {
+			return out, invalid("Add files in the web mail itself: %s runs in its own page", m.Name)
+		}
+		if len(out.Files) > maxPageFiles {
+			return out, invalid("From this mailbox at most %d files can go along with a mail", maxPageFiles)
+		}
+		names := map[string]bool{}
+		for i := range out.Files {
+			f := &out.Files[i]
+			f.Name = clip(strings.TrimSpace(strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) || strings.ContainsRune(`/\\:*?"<>|`, r) {
+					return ' '
+				}
+				return r
+			}, f.Name)), 150)
+			// The page is looked at for each name, to know that the file is there.
+			if f.Name == "" || len(f.Data) == 0 {
+				return out, invalid("There is nothing in one of the files")
+			}
+			if names[strings.ToLower(f.Name)] {
+				return out, invalid("Two files have the name %q. Give one of them another name", f.Name)
+			}
+			names[strings.ToLower(f.Name)] = true
+		}
 	}
 	if m.Kind == KindWeb && out.RemindDays > 0 {
 		return out, invalid("Atrium cannot see the answers in %s, because it runs in its own page", m.Name)

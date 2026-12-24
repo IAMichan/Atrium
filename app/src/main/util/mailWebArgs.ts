@@ -109,10 +109,31 @@ function parseMail(value: unknown): MailWebJob['mail'] | null {
   if (!to || !cc || !bcc) return null
   if (!isText(value.subject, 1000) || /[\r\n]/.test(value.subject)) return null
   if (!isText(value.text, MAX_TEXT)) return null
+  const files = parseFiles(value.files)
+  if (!files) return null
   // The page cannot take these from here, and leaving them out in silence would be worse.
-  if (Array.isArray(value.files) && value.files.length > 0) return null
   if (value.reply_to_id || value.forward_id) return null
-  return { to, cc, bcc, subject: value.subject, text: value.text }
+  const mail = { to, cc, bcc, subject: value.subject, text: value.text }
+  return files.length > 0 ? { ...mail, files } : mail
+}
+
+const MAX_FILES = 10
+/** 25 MB as base64. */
+const MAX_FILES_TEXT = 35_000_000
+
+function parseFiles(value: unknown): NonNullable<NonNullable<MailWebJob['mail']>['files']> | null {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > MAX_FILES) return null
+  const out: NonNullable<NonNullable<MailWebJob['mail']>['files']> = []
+  let size = 0
+  for (const file of value as unknown[]) {
+    if (!isObject(file) || !isText(file.name, 300) || !file.name.trim()) return null
+    if (/[\p{Cc}/\\]/u.test(file.name) || !isText(file.type, 200)) return null
+    if (!isText(file.data, MAX_FILES_TEXT) || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) return null
+    if ((size += file.data.length) > MAX_FILES_TEXT) return null
+    out.push({ name: file.name, type: file.type, data: file.data })
+  }
+  return out
 }
 
 /** Only what every mail program shows, as base64: it becomes a file in the page. */
@@ -240,6 +261,21 @@ export function parseJob(value: unknown): MailWebJob | null {
     const mail = parseMail(value.mail)
     if (!mail) return null
     const people = mail.to.length + mail.cc.length + mail.bcc.length
+    if (value.body) {
+      const body = parseNodes(value.body)
+      const pictures = parsePictures(value.body_pictures ?? [])
+      if (!body || !pictures) return null
+      Object.assign(job, { body, body_pictures: pictures })
+    }
+    if (value.key && value.forward === true) {
+      const names = (value.with ?? []) as unknown[]
+      if (!Array.isArray(names) || names.length > 100) return null
+      if (!names.every((name) => isText(name, 300) && !!name)) return null
+      if (mail.subject || people > MAX_RECIPIENTS || (action === 'send' && people === 0))
+        return null
+      if (!isKey(value.key)) return null
+      return { ...job, mail, key: value.key, forward: true, with: names as string[] }
+    }
     if (value.key) {
       // The page says who gets an answer and what it is about. To send one, the people have to be told
       // too: it only goes out when the page has the same ones.

@@ -160,7 +160,7 @@ func TestFindingAFolderOfAWebMailbox(t *testing.T) {
 		}
 	}
 	list, err := s.WebFolders(ctx, box, false)
-	if err != nil || len(list) != 6 {
+	if err != nil || len(list) != 7 {
 		t.Errorf("known: %v %+v", err, list)
 	}
 	before, _ := app.count(JobFolders)

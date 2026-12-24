@@ -20,40 +20,63 @@ func (s *Server) isWebBox(ctx context.Context, id string) bool {
 // puts its own signature under it. For an answer the page fills in the people and the subject; it
 // only goes out when those are the people of out.
 func (s *Server) writeWeb(ctx context.Context, out mail.Outgoing, all bool, action string) (bool, error) {
-	boxID, key, answer := mail.SplitWebID(out.ReplyTo)
+	forward := out.ReplyTo == "" && out.Forward != ""
+	about := out.ReplyTo
+	if forward {
+		about = out.Forward
+	}
+	boxID, key, answer := mail.SplitWebID(about)
 	if !answer {
 		boxID = out.MailboxID
 	}
 	if !s.isWebBox(ctx, boxID) {
 		return false, nil
 	}
-	if out.MailboxID != "" && out.MailboxID != boxID || out.ReplyTo != "" && !answer {
-		return true, badRequest("An answer goes out from the mailbox that the message is in")
+	if out.MailboxID != "" && out.MailboxID != boxID || about != "" && !answer {
+		return true, badRequest("In a web mailbox you can only answer and forward the mail of that mailbox")
 	}
-	if out.Forward != "" {
-		return true, badRequest("The files of a mail can only be forwarded in the page of its mailbox")
+	if out.ReplyTo != "" && out.Forward != "" {
+		return true, badRequest("Answer a mail or forward it, not both")
 	}
 	if answer {
-		if err := s.onlyOutlook(ctx, []string{out.ReplyTo}); err != nil {
+		if err := s.onlyOutlook(ctx, []string{about}); err != nil {
 			return true, err
 		}
-		if strings.TrimSpace(out.Text) == "" {
+		if !forward && strings.TrimSpace(out.Text) == "" {
 			return true, badRequest("Write something first")
 		}
 	}
-	out.MailboxID, out.ReplyTo = boxID, ""
+	out.MailboxID, out.ReplyTo, out.Forward = boxID, "", ""
 	out, err := s.Mail.Validate(ctx, out, action == mail.JobDraft)
 	if err != nil {
 		return true, err
 	}
-	out.HTML = ""
 	j := mail.Job{MailboxID: boxID, Action: action, Mail: &out}
+	if box, err := s.Mail.Mailbox(ctx, boxID); err != nil {
+		return true, err
+	} else if box.Provider != mail.ProviderGmailWeb && out.HTML != "" {
+		if j.Body, j.BodyPictures, err = mail.BodyNodes(out.HTML); err != nil {
+			return true, err
+		}
+	}
+	out.HTML = ""
+	if forward {
+		m, err := s.Mail.Get(ctx, about)
+		if err != nil {
+			return true, err
+		}
+		for _, a := range m.Attachments {
+			if !a.Inline {
+				j.With = append(j.With, a.Name)
+			}
+		}
+	}
 	if answer {
 		out.Subject = ""
-		if action == mail.JobDraft {
+		if action == mail.JobDraft && !forward {
 			out.To, out.Cc, out.Bcc = nil, nil, nil
 		}
-		j.Key, j.Near, j.ReplyAll = key, s.near(ctx, boxID, key), all
+		j.Key, j.Near, j.ReplyAll, j.Forward = key, s.near(ctx, boxID, key), all && !forward, forward
 	}
 	if _, err = s.signedJob(ctx, j); err == nil && answer {
 		s.Mail.ForgetTalk(boxID, key)

@@ -88,17 +88,14 @@ async function answerWeb(id: string, kind: AnswerKind): Promise<void> {
   if (!m) return s.showToast('This mail could not be opened', { tone: 'error' })
   const box = s.mail.boxes.find((b) => b.id === m.mailbox_id)
   if (kind === 'forward') {
-    if (m.attachments?.some((a) => !a.inline))
-      return s.showToast(
-        'The files of this mail cannot go along from here. Forward it on your computer.',
-        {
-          tone: 'error',
-        },
-      )
+    const going = s.mail.drafts.find((d) => d.state === 'writing' && d.forward === id)
+    if (going) return s.resumeMail(going.id)
+    // The page puts the old mail and its files under it by itself.
     s.startMail({
       mailboxId: m.mailbox_id,
       subject: forwardSubject(m.subject),
-      text: forwardText(m, mailWhen(m.date)),
+      forward: id,
+      forwardFiles: (m.attachments ?? []).filter((a) => !a.inline).map((a) => a.name),
     })
     return
   }

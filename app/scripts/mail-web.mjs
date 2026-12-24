@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,archive,data,gmail,inbox,send,silent,refuse,lost,memory to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,archive,data,gmail,inbox,send,files,silent,refuse,lost,memory to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -804,7 +804,7 @@ const testLists = jobPart(
       await page.refused(page.run('gone', 'list'), /not in Atrium any more/)
       const two = mail(12, { to: [{ email: 'a@example.com,b@example.com' }] })
       await page.refused(page.run('en', 'send', two), /cannot do this/)
-      const file = mail(13, { files: [{ name: 'a' }] })
+      const file = mail(13, { files: [{ name: 'a/b', type: '', data: 'aGk=' }] })
       await page.refused(page.run('en', 'send', file), /cannot do this/)
     })
   },
@@ -1452,7 +1452,9 @@ async function testAhead(display) {
 const testSend = jobPart(
   'send',
   9355,
-  { en: {}, nocc: { cc: 'never' }, from: { from: 'me' }, closes: { sent: 'closes' } },
+  {
+    ...{ en: {}, nocc: { cc: 'never' }, from: { from: 'me' }, closes: { sent: 'closes' } },
+  },
   [team('en'), { ...team('from'), id: 'wrong' }],
   async ({ page, server, step, last }) => {
     await step('send, with Cc and Bcc, exactly once', async () => {
@@ -1496,6 +1498,58 @@ const testSend = jobPart(
       const text = Array.from({ length: 200 }, (_, i) => `Line ${i} of a long mail`).join('\n')
       await page.run('en', 'send', mail(8, { text }))
       assert(last().body.replace(/\n+/g, '\n').startsWith(text), 'the text is not the same')
+    })
+  },
+)
+
+const testFiles = jobPart(
+  'files',
+  9371,
+  { en: {}, drops: { paste: 'no' }, nofiles: { noFiles: true }, data: { data: true } },
+  [],
+  async ({ page, server, step, last }) => {
+    await step('files go along, and nothing goes out without them', async () => {
+      const file = (name, type, size) => ({
+        ...{ name, type },
+        data: Buffer.alloc(size, 'atrium').toString('base64'),
+      })
+      const large = file('Plan 2027.pdf', 'application/pdf', 2_500_000)
+      const files = [large, file('photo.png', 'image/png', 900)]
+      await page.run('en', 'send', mail(20, { files }))
+      const want = files.map((f) => [f.name, Buffer.from(f.data, 'base64').length])
+      same(last().files, want, 'files')
+      await page.run('drops', 'send', mail(21, { files: [large] }))
+      same(last().files, want.slice(0, 1), 'dropped')
+      const before = server.sends.length
+      await page.refused(
+        page.run('nofiles', 'send', mail(22, { files: [large] })),
+        /did not take the file “Plan 2027.pdf”. Nothing was sent/,
+      )
+      same(server.sends.length, before, 'sent')
+    })
+    await step('the formatting of a mail stays', async () => {
+      const body = [
+        ['div', {}, ['p', {}, 'Dear ', ['b', {}, 'Ann'], ','], ['ul', {}, ['li', {}, 'one']]],
+      ]
+      const text = 'Dear Ann,\n- one'
+      await page.run('en', 'send', { ...mail(23, { text }), body })
+      same(last().bold, ['Ann', 'one'], 'formatting')
+      assert(/Dear Ann,\s+one\s+Kind regards, Me/.test(last().body), `text: ${last().body}`)
+    })
+    await step('a mail goes on with its files, to who was asked for', async () => {
+      const [{ key, subject }] = server.user('data').inbox
+      const job = {
+        ...{ key, forward: true, with: ['report.pdf'], near: { subject } },
+        ...mail(24, { subject: '', text: 'See this' }),
+      }
+      await page.run('data', 'send', job)
+      const { to, files, answers, body } = last()
+      same([to, files, answers], [['jan@example.com'], [['report.pdf', 1]], key], 'forwarded')
+      assert(body.includes('See this'), 'the text is there')
+      const before = server.sends.length
+      const more = { ...job, with: ['report.pdf', 'other.pdf'] }
+      await page.refused(page.run('data', 'send', more), /does not show all files/)
+      same(server.sends.length, before, 'sent')
     })
   },
 )
@@ -1678,7 +1732,7 @@ const watchdog = setTimeout(() => void abort('the test took longer than six minu
 console.log(`on ${display.name}`)
 const only = process.env.ATRIUM_ONLY?.split(',')
 const parts = Object.entries({
-  ...{ memory: testMemory, silent: testSilent, send: testSend },
+  ...{ memory: testMemory, silent: testSilent, send: testSend, files: testFiles },
   ...{
     pages: testPages,
     ahead: testAhead,

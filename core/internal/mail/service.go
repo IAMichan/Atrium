@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -46,6 +47,8 @@ type Options struct {
 
 // Service is the mail of this person.
 type Service struct {
+	onNew atomic.Pointer[func(box Mailbox, single bool, list []Message)]
+
 	log     zerolog.Logger
 	hub     *events.Hub
 	db      *db
@@ -286,6 +289,9 @@ func (s *Service) publishNew(ctx context.Context, mailboxID string, list []Messa
 	tell := func(notify bool, list []Message) {
 		if len(list) > 0 {
 			s.hub.Publish("mail.new", map[string]any{"mailbox_id": mailboxID, "notify": notify, "messages": list[max(0, len(list)-20):]})
+			if notify {
+				s.heard(ctx, m, list)
+			}
 		}
 	}
 	if m.Notify || len(loud) == 0 {
@@ -302,6 +308,29 @@ func (s *Service) publishNew(ctx context.Context, mailboxID string, list []Messa
 	}
 	tell(false, silent)
 	tell(true, sound)
+}
+
+// OnNew sets what hears of the mail that gives a notification. single is true when there are no other
+// mailboxes.
+func (s *Service) OnNew(hear func(box Mailbox, single bool, list []Message)) { s.onNew.Store(&hear) }
+
+func (s *Service) heard(ctx context.Context, m Mailbox, list []Message) {
+	hear := s.onNew.Load()
+	if hear == nil {
+		return
+	}
+	all, err := s.db.mailboxes(ctx)
+	(*hear)(m, err == nil && len(all) == 1, list)
+}
+
+// IsUnread says whether a message is still unread, in the inbox when it is of a web mailbox.
+func (s *Service) IsUnread(ctx context.Context, id string) bool {
+	var unread bool
+	query, args := `SELECT unread FROM messages WHERE id = ?`, []any{id}
+	if box, key, web := SplitWebID(id); web {
+		query, args = `SELECT unread FROM web_messages WHERE mailbox_id = ? AND key = ?`, []any{box, key}
+	}
+	return s.db.r.QueryRowContext(ctx, query, args...).Scan(&unread) == nil && unread
 }
 
 // --- mailboxes --------------------------------------------------------------

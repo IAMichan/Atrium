@@ -259,7 +259,7 @@ func TestAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
 	line("late", time.Now())
 	w.expect()
 	fill("late", "Dinner?")
-	w.expect(note{"Friends", "Bob: Dinner?", w.bob.ID})
+	w.expect(note{Title: "Friends", Body: "Bob: Dinner?", Chat: w.bob.ID})
 
 	line("old", time.Now().Add(-time.Hour))
 	fill("old", "Lunch?")
@@ -274,11 +274,11 @@ func TestNotifications(t *testing.T) {
 
 	w.add(w.phone.device("phone", true))
 	w.says("Hello")
-	w.expect(note{"Friends", "Bob: Hello", chat})
+	w.expect(note{Title: "Friends", Body: "Bob: Hello", Chat: chat})
 	w.says("one")
 	w.says("two")
 	w.says("three")
-	w.expect(note{"Friends", "Bob: three (+2)", chat})
+	w.expect(note{Title: "Friends", Body: "Bob: three (+2)", Chat: chat})
 
 	w.says("read at once")
 	if _, err := w.Store.MarkChatRead(ctx, chat); err != nil {
@@ -288,13 +288,13 @@ func TestNotifications(t *testing.T) {
 
 	w.add(w.phone.device("phone", false))
 	w.says("secret")
-	w.expect(note{"Friends", "New message", chat})
+	w.expect(note{Title: "Friends", Body: "New message", Chat: chat})
 
 	dutch := w.phone.device("phone", false)
 	dutch.Lang = "nl"
 	w.add(dutch)
 	w.says("secret")
-	w.expect(note{"Friends", "Nieuw bericht", chat})
+	w.expect(note{Title: "Friends", Body: "Nieuw bericht", Chat: chat})
 	w.add(w.phone.device("phone", false))
 
 	forever := int64(-1)
@@ -307,10 +307,10 @@ func TestNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.says("er is een storing")
-	w.expect(note{"Friends", "New message", chat})
+	w.expect(note{Title: "Friends", Body: "New message", Chat: chat})
 	w.add(w.phone.device("phone", true))
 	w.says("weer een storing")
-	w.expect(note{"Friends · storing", "Bob: weer een storing", chat})
+	w.expect(note{Title: "Friends · storing", Body: "Bob: weer een storing", Chat: chat})
 }
 
 func TestABrowserThatWasSignedOutHearsNothing(t *testing.T) {
@@ -411,17 +411,44 @@ func TestCalls(t *testing.T) {
 		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
 	}
 	c := ring()
-	w.expect(note{"Friends", "Incoming call", w.bob.ID})
+	w.expect(note{Title: "Friends", Body: "Incoming call", Chat: w.bob.ID})
 	c.Close(calls.NoAnswer)
 	n := store.NewMessage{ID: "call", ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true}
 	n.SetCall(c.Record())
 	if _, err := w.Store.InsertMessage(ctx, n); err != nil {
 		t.Fatal(err)
 	}
-	w.expect(note{"Friends", "Missed call", w.bob.ID})
+	w.expect(note{Title: "Friends", Body: "Missed call", Chat: w.bob.ID})
 
 	if err := ring().Answer(ctx, "this-app"); err != nil {
 		t.Fatal(err)
 	}
 	w.expect()
+}
+
+func TestMail(t *testing.T) {
+	w := start(t)
+	read := map[string]bool{}
+	w.Unread = func(_ context.Context, id string) bool { return !read[id] }
+	one := Letter{ID: "a", From: "Ann", Subject: "Plan", Unread: true}
+	w.add(w.phone.device("phone", true))
+	w.Mail("b1", "", []Letter{one})
+	w.expect() // only for who asked
+
+	d := w.phone.device("phone", true)
+	d.Mail = true
+	w.add(d)
+	w.Mail("b1", "Work", []Letter{one})
+	w.expect(note{Title: "Ann · Work", Body: "Plan", Mail: "mail:a"})
+	w.Mail("b1", "", []Letter{one})
+	w.Mail("b1", "", []Letter{{ID: "b", From: "Bob", Unread: true}, {ID: "c", From: "Ann", Unread: true}})
+	w.expect(note{Title: "3 new mails", Body: "Ann, Bob", Mail: "mailbox:b1"})
+	read["a"] = true
+	w.Mail("b1", "", []Letter{one})
+	w.expect()
+
+	d.Preview, d.Lang = false, "nl"
+	w.add(d)
+	w.Mail("b1", "", []Letter{{ID: "b", From: "Bob", Subject: "secret", Unread: true}})
+	w.expect(note{Title: "Bob", Body: "Nieuwe mail", Mail: "mail:b"})
 }
