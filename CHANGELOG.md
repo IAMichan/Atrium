@@ -8,8 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Send photos and videos that the other person can open once, on WhatsApp, Signal and in direct chats on Telegram: click the **1** in the message field before you send. In your chat it is a small card, and Atrium does not keep the file. AI agents can do it too. Not yet tested with a real account.
+- Find any setting from the command bar: press Ctrl or Cmd+K and type for example “gif api key” or “proxy”. Enter goes to that setting, with the cursor in its field.
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
+- Send photos and videos that the other person can open once, on WhatsApp, Signal and in direct chats on Telegram: click the **1** in the message field before you send. In your chat it is a small card, and Atrium does not keep the file. AI agents can do it too. Not yet tested with a real account.
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
 - Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
@@ -162,7 +163,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Picking a chat in the list puts the cursor in its message field right away, also with Enter and when that chat was open already.
+- The Status page is about what is new: the newest first, what you have seen folded away below it, and **Mark all as seen**. Someone whose updates you open counts as seen when you close them, also when you skip the rest. After the last new one it closes instead of going on with what you saw before. Stories and updates that you watched in Instagram or WhatsApp on your phone, or in Atrium on another screen, no longer show as new. Nobody is told what you look at in Atrium. Not yet tested with a real phone.
 - ↑ in an empty message field goes to the messages instead of editing your last one. To edit, press I on a message of yours. Ctrl or Cmd+R replies and no longer loads the window again; F5 still does.
+- On a phone, the networks and the filters above your chats scroll along with the list, so you see more chats. The search field stays in place.
 - New mail shows up sooner. A web mailbox that is not on the screen shows it after about 7 seconds instead of 20, and mailboxes whose page sleeps are looked at every 5 minutes instead of 15 (or every minute: “Look for new mail in the others” in Settings, Accounts). Coming back to Atrium, or getting the internet back, looks for new mail at once. Other mailboxes get the inbox first after connecting, before their list of folders ([docs/mail.md](docs/mail.md)).
 - While Atrium starts its logo draws itself instead of a turning circle. In the browser it is there at once, where the page was empty until everything had come in. With reduced motion it does so slower, and nothing grows or shrinks.
 - Searching with `from:` or `in:` is much faster when few or no messages match, and typing on stops the earlier search.
@@ -180,7 +183,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium in the browser loads two to three times as fast, with a third of the data, and a message you send no longer waits for photos that are still loading. After sleep or a lost connection it goes on sooner. For all of it the sync server and the app on your computer both need this version.
 - Atrium in the cloud, moving your accounts there, which chats the app shows and Atrium in the browser have a page of their own: Settings, Cloud and browser. Account and sync keeps your account, what syncs, your computers and the recovery key.
 - Settings, Cloud and browser says what locking Atrium in the cloud and turning it off do, before you press the button. In the browser, “Show the chat list right away” is on that page too, instead of in Account and sync.
-- Moving your accounts to the cloud shows how far it is: a bar with a percentage while the chats are copied and while they are sent.
+- Moving your accounts to the cloud shows how far it is: a bar with a percentage while the chats are copied, while they are sent and while they are put in their place there.
+- Moving accounts with many chats is faster: putting the chats in their place on the other side takes about a third of the work it did.
 - The message field looks like the one you know from WhatsApp, on a phone and on a computer: round buttons with the field between them. A new button takes a photo on a phone, or picks a photo or video on a computer. It makes room as soon as you type. In the browser on an iPhone the field is now right above the keyboard, without an empty strip.
 - Signing in to Atrium in the browser has a new look, on a computer and on a phone. The recovery key is typed in the groups it was shown in, with what is still missing visible.
 - Approving a new computer or browser is quicker: Atrium asks right away, wherever you are in the app and with a notification when it is in the background, and the code is sent as soon as you typed it. With Atrium open on two computers the second one no longer cancels the request, and a short loss of connection no longer ends the waiting.
@@ -223,8 +227,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.
+- A message could fail with “Unexpected end of JSON input” when your chats come from Atrium in the cloud or another computer. A request that came right after another one on the same connection was stopped without an answer. If a request is ever stopped again, Atrium says so.
 - Ctrl+Shift+R records a voice message again in the desktop app; it loaded the window again. Ctrl+↑ in an empty message field picks the message to answer, also when the last message is yours.
 - An update on Windows no longer stops with “Atrium cannot be closed” when another program, such as a virus scanner, holds a file of Atrium for a moment. The installer now waits up to a minute for it, and after that says which file is in use.
 - A setting under Privacy said “Could not read this setting” when your chats come from an Atrium with an older version, such as one in the cloud. It now says that this Atrium has to be updated first.

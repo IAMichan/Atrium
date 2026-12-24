@@ -113,8 +113,10 @@ type ChatCapabilities struct {
 	ViewOnce []string `json:"view_once,omitempty"`
 	// ViewOncePlain says that such a file goes without a text and is not a reply.
 	ViewOncePlain bool `json:"view_once_plain,omitempty"`
-	Threads       bool `json:"threads"`
-	Polls         bool `json:"polls"`
+	// GIFVideo says that a GIF should go as an MP4 that loops (Upload.GIF), not as a GIF picture.
+	GIFVideo bool `json:"gif_video,omitempty"`
+	Threads  bool `json:"threads"`
+	Polls    bool `json:"polls"`
 	// PollMaxOptions is 0 when the network sets no limit.
 	PollMaxOptions int `json:"poll_max_options,omitempty"`
 	// PollMultipleOnly networks cannot limit voters to one answer.
@@ -715,9 +717,11 @@ type Upload struct {
 	Mime    string
 	Size    int64
 
-	Voice      bool
-	Sticker    bool
-	ViewOnce   bool
+	Voice    bool
+	Sticker  bool
+	ViewOnce bool
+	// GIF marks a video that loops without sound.
+	GIF        bool
 	DurationMS int
 	Waveform   []int
 	Width      int

@@ -267,6 +267,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("DELETE /v1/messages/{id}/bookmark", s.bookmark)
 	route("GET /v1/bookmarks", s.bookmarks)
 	route("POST /v1/statuses/refresh", s.refreshStatuses)
+	route("GET /v1/statuses/seen", s.statusSeen)
+	route("POST /v1/statuses/seen", s.seeStatuses)
 	route("DELETE /v1/messages/{id}", s.deleteMessage)
 	route("POST /v1/messages/{id}/reactions", s.react)
 	route("DELETE /v1/messages/{id}/reactions/{key}", s.unreact)
@@ -411,6 +413,7 @@ func (s *Server) respond(w http.ResponseWriter, r *http.Request, fn handlerFunc)
 		case errors.Is(err, store.ErrBusy):
 			writeError(w, http.StatusConflict, "busy", "That is being sent right now")
 		case errors.Is(err, context.Canceled):
+			cancelled(w)
 		default:
 			s.Log.Warn().Err(err).Str("method", r.Method).Str("route", r.Pattern).Msg("Request failed")
 			writeError(w, http.StatusUnprocessableEntity, "failed", sentence(err.Error()))
@@ -439,6 +442,14 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": msg}})
+}
+
+// cancelled answers a request that was stopped. Mostly nobody waits for it any more, but without an
+// answer net/http says 200 with nothing in it, and the app would take that for one. What cancelled it
+// can be the connection, so that is not used again.
+func cancelled(w http.ResponseWriter) {
+	w.Header().Set("Connection", "close")
+	writeError(w, http.StatusServiceUnavailable, "cancelled", "This was stopped before it was done. Try again")
 }
 
 func decode(w http.ResponseWriter, r *http.Request, v any) error {

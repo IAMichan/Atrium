@@ -70,6 +70,7 @@ func (mx *localMX) chatCaps(ctx context.Context, portal *bridgev2.Portal) *model
 		ReplyPrivately: mx.network == "whatsapp" && !group && f.Reply.Partial(),
 		Contacts:       takesContacts(f),
 		ViewOnce:       viewOnceKinds(f), ViewOncePlain: mx.network == "signal",
+		GIFVideo: loopsGIFs(f),
 		Location: f.LocationMessage.Partial(), Threads: f.Thread.Partial(),
 		Polls: polls && f.Poll.Partial(), PollMaxOptions: f.PollMaxOptions, PollMultipleOnly: f.PollMultipleChoiceOnly,
 		Rename:        group && renames && state(event.StateRoomName),

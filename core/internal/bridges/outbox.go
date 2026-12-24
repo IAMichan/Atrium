@@ -177,6 +177,12 @@ func (m *Manager) handOver(o *outItem) {
 	if m.sendOnce(ctx, nb, o, &evt) {
 		return
 	}
+	// A file that opens once never goes as an ordinary document instead: then the network refuses it.
+	if onceContent(&evt) == nil {
+		if _, ul, err := m.findLogin(ctx, o.chat.AccountID); err == nil {
+			nb.fit(ctx, ul, &evt)
+		}
+	}
 	res := nb.br.QueueMatrixEvent(ctx, &evt)
 	if res.Queued {
 		return

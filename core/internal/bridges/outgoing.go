@@ -116,7 +116,7 @@ func mediaContent(att model.Attachment, rel *event.RelatesTo) (event.Type, *even
 	}
 	content := &event.MessageEventContent{
 		MsgType: msgType, FileName: att.Name, URL: contentURI(att.ID), RelatesTo: rel,
-		Info: &event.FileInfo{MimeType: att.Mime, Size: int(att.Size), Width: att.Width, Height: att.Height, Duration: att.DurationMS},
+		Info: &event.FileInfo{MimeType: att.Mime, Size: int(att.Size), Width: att.Width, Height: att.Height, Duration: att.DurationMS, MauGIF: att.GIF},
 	}
 	if att.Voice {
 		content.MSC3245Voice = &event.MSC3245Voice{}

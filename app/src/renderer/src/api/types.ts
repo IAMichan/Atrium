@@ -105,6 +105,8 @@ export interface ChatCapabilities {
   view_once?: string[]
   /** Such a file goes without a caption, and is not a reply. */
   view_once_plain?: boolean
+  /** A GIF goes as an MP4 that loops. An older core does not say. */
+  gif_video?: boolean
   threads: boolean
   polls: boolean
   poll_max_options?: number
@@ -828,6 +830,8 @@ export interface FileOptions {
   voice?: boolean
   sticker?: boolean
   view_once?: boolean
+  /** A video that loops without sound. */
+  gif?: boolean
   duration_ms?: number
   waveform?: number[]
   width?: number
@@ -947,6 +951,8 @@ export interface SyncMove {
   copied: number
   sent: number
   total: number
+  /** How much the other Atrium has put in its place, in percent. Missing or 0: it does not tell. */
+  placed?: number
   /** Why the last move did not happen. */
   error?: string
   moved: string[]

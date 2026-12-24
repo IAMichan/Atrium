@@ -40,10 +40,10 @@ var once = []string{"image", "video"}
 // Catalogue, in the order shown in the UI.
 var Catalogue = []Info{
 	{ID: "whatsapp", Name: "WhatsApp", Letter: "W", Color: "#1FA855", Caps: with(withMax(cards, 65536), func(c *model.ChatCapabilities) {
-		c.ReplyPrivately, c.ViewOnce = true, once
+		c.ReplyPrivately, c.ViewOnce, c.GIFVideo = true, once, true
 	})},
 	{ID: "signal", Name: "Signal", Letter: "S", Color: "#3A76F0", Caps: with(cards, func(c *model.ChatCapabilities) { c.ViewOnce, c.ViewOncePlain = once, true })},
-	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) { c.ViewOnce = once })},
+	{ID: "telegram", Name: "Telegram", Letter: "T", Color: "#2AA3DF", Caps: with(withMax(cards, 4096), func(c *model.ChatCapabilities) { c.ViewOnce, c.GIFVideo = once, true })},
 	{ID: "instagram", Name: "Instagram", Letter: "I", Color: "#D6336C", Caps: with(full, func(c *model.ChatCapabilities) {
 		c.Edit, c.Location, c.Polls, c.PollMaxOptions, c.Disappearing, c.Report = false, false, false, 0, nil, true
 	})},

@@ -96,8 +96,8 @@ export const canSearchGifs = (): boolean => isWebVersion || !!window.atrium
 export const searchGifs = (query: string): Promise<Gif[]> =>
   window.atrium ? window.atrium.searchGifs(query) : getClient().webWindow<Gif[]>('gifs', { query })
 
-export async function downloadGif(id: string): Promise<Blob> {
-  if (window.atrium) return new Blob([await window.atrium.downloadGif(id)])
-  const { data } = await getClient().webWindow<{ data: string }>('gif', { id })
+export async function downloadGif(id: string, video: boolean): Promise<Blob> {
+  if (window.atrium) return new Blob([await window.atrium.downloadGif(id, video)])
+  const { data } = await getClient().webWindow<{ data: string }>('gif', { id, video })
   return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))])
 }

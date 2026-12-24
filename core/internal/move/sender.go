@@ -58,6 +58,9 @@ type Status struct {
 	Copied int   `json:"copied"`
 	Sent   int64 `json:"sent"`
 	Total  int64 `json:"total"`
+	// Placed is how much the other side has put in its place, in percent. It stays 0 when that has a
+	// version that does not tell.
+	Placed int `json:"placed"`
 	// Error is why the last move did not happen.
 	Error string `json:"error,omitempty"`
 	// Moved are the networks that went over since the program started.
@@ -348,7 +351,7 @@ func (s *Sender) Start(ctx context.Context, h Host, networks []string) error {
 	mctx, stop := context.WithCancel(s.ctx)
 	s.mu.Lock()
 	s.stop, s.force = stop, false
-	s.st.State, s.st.Networks, s.st.To, s.st.Copied, s.st.Sent, s.st.Total, s.st.Error = Sending, networks, h.Name, 0, 0, 0, ""
+	s.st.State, s.st.Networks, s.st.To, s.st.Copied, s.st.Sent, s.st.Total, s.st.Placed, s.st.Error = Sending, networks, h.Name, 0, 0, 0, 0, ""
 	s.mu.Unlock()
 	started = true
 	s.work.Go(func() {
@@ -509,7 +512,7 @@ func (s *Sender) settle(j *journal) {
 			s.giveUp(j, &Refused{rep.Error})
 			return
 		default:
-			s.set(func(st *Status) { st.State = Finishing })
+			s.set(func(st *Status) { st.State, st.Placed = Finishing, rep.Percent })
 		}
 		if j.Phase == Finishing {
 			sleep(s.ctx, pause, s.wake)
@@ -559,7 +562,7 @@ func (s *Sender) end(fn func(st *Status)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.busy = false
-	s.st.State, s.st.Networks, s.st.Copied, s.st.Sent, s.st.Total = "", []string{}, 0, 0, 0
+	s.st.State, s.st.Networks, s.st.Copied, s.st.Sent, s.st.Total, s.st.Placed = "", []string{}, 0, 0, 0, 0
 	fn(&s.st)
 }
 

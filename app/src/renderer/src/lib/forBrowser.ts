@@ -32,7 +32,8 @@ export async function doForBrowser(call: string, data: Record<string, unknown>):
       return bridge.searchGifs(String(data.query ?? '').slice(0, 200))
     case 'gif': {
       const { base64 } = await import('@shared/office/zip')
-      return { data: base64(new Uint8Array(await bridge.downloadGif(String(data.id ?? '')))) }
+      const gif = await bridge.downloadGif(String(data.id ?? ''), data.video === true)
+      return { data: base64(new Uint8Array(gif)) }
     }
   }
   throw new Error('This version of Atrium cannot do that')
