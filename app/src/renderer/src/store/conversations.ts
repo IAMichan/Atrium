@@ -2,6 +2,7 @@ import { getClient } from '@/api/session'
 import type { Chat, ChatPatch } from '@/api/types'
 import { newTxnId } from '@/lib/id'
 import { privacyOf } from '@/lib/prefs'
+import { NONE_SHOWN } from '@/lib/shownDeleted'
 import { formatWake } from '@/lib/time'
 import { cancelJump, chatKey, chatsMark, createJumpActions } from './jump'
 import { omit, upsertMessages } from './reducers'
@@ -132,6 +133,7 @@ export function createConversationActions(
         view: 'inbox',
         replyTo: null,
         selection: null,
+        ...(!reopened && { shownDeleted: NONE_SHOWN }),
         editing: null,
         dialog: null,
         // Files follow you from chat to chat; a search stays while its own hit is opened.
@@ -159,6 +161,7 @@ export function createConversationActions(
         highlightId: null,
         replyTo: null,
         selection: null,
+        shownDeleted: NONE_SHOWN,
         editing: null,
         side: null,
       }))

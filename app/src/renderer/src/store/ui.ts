@@ -1,6 +1,7 @@
 import { getClient } from '@/api/session'
 import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
 import { isPhone } from '@/lib/screen'
+import { toggleShown } from '@/lib/shownDeleted'
 import { applyTheme, resolveTheme } from '@/lib/theme'
 import { mailOfRow } from '@/lib/mixed'
 import { conversationByKey, inboxKeys, visibleConversations } from './selectors'
@@ -30,6 +31,8 @@ type UiActions = Pick<
   | 'setLightbox'
   | 'setReplyTo'
   | 'setSelection'
+  | 'toggleDeleted'
+  | 'showAllDeleted'
   | 'setEditing'
   | 'setCursor'
   | 'showToast'
@@ -93,6 +96,8 @@ export function createUiActions(set: Set, get: Get): UiActions {
     setSide: (side) => set({ side }),
     setLightbox: (lightbox) => set({ lightbox }),
     setSelection: (selection) => set({ selection }),
+    toggleDeleted: (id) => set((s) => ({ shownDeleted: toggleShown(s.shownDeleted, id) })),
+    showAllDeleted: (all) => set({ shownDeleted: { all, except: [] } }),
     setReplyTo: (replyTo) => set({ replyTo, editing: null }),
     setEditing: (editing) => set({ editing, replyTo: null }),
     setCursor: (cursorKey) => set({ cursorKey }),

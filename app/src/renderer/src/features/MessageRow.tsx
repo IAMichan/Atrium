@@ -1,5 +1,5 @@
 import { t3Installed, useT3 } from '@/lib/t3'
-import { Ban, MessagesSquare, MoreHorizontal } from 'lucide-react'
+import { MessagesSquare, MoreHorizontal } from 'lucide-react'
 import { displayName } from '@/lib/files'
 import {
   memo,
@@ -44,6 +44,7 @@ import { CallCard } from './thread-parts/CallCard'
 import { ContactCards, ForwardedLabel } from './thread-parts/Contacts'
 import { fullDate } from './thread-parts/format'
 import { HoverCard, useHoverCard, type CardPerson } from './thread-parts/HoverCard'
+import { DeletedMessage } from './thread-parts/Deleted'
 import { CodeButton, factsOf } from './thread-parts/Facts'
 import { MessageMenu, type MenuMode, type MenuState } from './thread-parts/MessageMenu'
 import { PollView } from './thread-parts/PollView'
@@ -77,6 +78,8 @@ export interface MessageRowProps {
   readAt?: number
   /** Group chats: who has read up to this message. */
   seenBy?: Receipt[]
+  /** More deleted messages here can be read, so there is a button for all of them. */
+  severalDeleted?: boolean
   onReply?: (message: Message) => void
 }
 
@@ -99,6 +102,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     showStatus: withStatus = false,
     readAt,
     seenBy,
+    severalDeleted = false,
     onReply,
   } = props
   const me = m.sender.is_me
@@ -412,21 +416,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
               >
                 {m.reply_to && !m.deleted && <Quote message={m} />}
                 {m.deleted ? (
-                  <>
-                    <Ban size={13} aria-hidden="true" /> Message deleted
-                    {m.kept && (
-                      <button
-                        type="button"
-                        className="show-deleted"
-                        aria-label="Show the deleted message"
-                        onClick={() =>
-                          useStore.getState().openDialog({ type: 'deleted', message: m })
-                        }
-                      >
-                        Show
-                      </button>
-                    )}
-                  </>
+                  <DeletedMessage message={m} several={severalDeleted} />
                 ) : (
                   <Foldable id={m.id} text={m.text} open={highlighted}>
                     {content}

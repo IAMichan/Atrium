@@ -168,6 +168,10 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     setOpenAgents((open) => new Set([...open, ...run.map((m) => m.id)]))
   }, [])
 
+  const severalDeleted = useMemo(
+    () => messages.filter((m) => m.deleted && m.kept).length > 1,
+    [messages],
+  )
   const last = messages.findLast((m) => !(hideDeleted && m.deleted))
   const statusId = !detached && last?.sender.is_me && !last.deleted ? last.id : undefined
   // When the other person read your last message; a group shows its faces instead.
@@ -572,6 +576,7 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
                 highlighted={holds(item, highlightId)}
                 dm={conversation.kind === 'dm'}
                 onOpenAgents={openRun}
+                severalDeleted={severalDeleted}
                 showStatus={holds(item, statusId)}
                 readAt={holds(item, statusId) ? readAt : undefined}
                 seenBy={
@@ -645,12 +650,14 @@ interface ItemProps {
   highlighted: boolean
   dm: boolean
   onOpenAgents: (run: Message[]) => void
+  severalDeleted: boolean
   showStatus: boolean
   readAt?: number
   seenBy?: Receipt[]
 }
 
-function Item({ item, highlighted, dm, onOpenAgents, showStatus, readAt, seenBy }: ItemProps) {
+function Item(props: ItemProps) {
+  const { item, highlighted, dm, onOpenAgents, severalDeleted, showStatus, readAt, seenBy } = props
   switch (item.type) {
     case 'day':
       return (
@@ -705,6 +712,7 @@ function Item({ item, highlighted, dm, onOpenAgents, showStatus, readAt, seenBy 
           showStatus={showStatus}
           readAt={readAt}
           seenBy={seenBy}
+          severalDeleted={severalDeleted}
         />
       )
   }

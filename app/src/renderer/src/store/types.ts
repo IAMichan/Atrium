@@ -26,6 +26,7 @@ import type {
 import type { MailRule, MailTemplate, NewMailRule } from '@/api/mail'
 import type { InboxTab } from '@/lib/merge'
 import type { ChatPrefs, Draft, Prefs } from '@/lib/prefs'
+import type { ShownDeleted } from '@/lib/shownDeleted'
 import type { MailShare } from '@/lib/share'
 import type { MailActions, MailState } from './mail'
 import type { DataState } from './reducers'
@@ -250,6 +251,8 @@ export interface UiState {
   replyTo: Message | null
   /** Ids of the messages that are ticked; null when nothing is being selected. */
   selection: string[] | null
+  /** Deleted messages of the open chat that show what they said. */
+  shownDeleted: ShownDeleted
   editing: Message | null
   timelines: Record<string, TimelineMeta>
   /** Chats of which the network has nothing older than what is here. */
@@ -292,6 +295,8 @@ export interface Actions {
   setLightbox(lightbox: Lightbox | null): void
   setReplyTo(message: Message | null): void
   setSelection(ids: string[] | null): void
+  toggleDeleted(id: string): void
+  showAllDeleted(all: boolean): void
   setEditing(message: Message | null): void
   showToast(text: string, options?: Partial<Pick<Toast, 'tone' | 'undo' | 'action'>>): void
   dismissToast(): void
