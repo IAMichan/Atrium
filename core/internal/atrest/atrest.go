@@ -27,7 +27,8 @@ import (
 	"sync"
 
 	"golang.org/x/crypto/xts"
-	_ "modernc.org/sqlite" // the driver of the databases
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 	sqlitexts "modernc.org/sqlite/vfs/xts"
 
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
@@ -196,6 +197,57 @@ const sqliteMagic = "SQLite format 3\x00"
 
 func isPlainDB(head []byte) bool {
 	return len(head) >= 100 && string(head[:len(sqliteMagic)]) == sqliteMagic
+}
+
+// DBKind is what there is in the place of a database.
+type DBKind int
+
+const (
+	NoDB DBKind = iota // nothing, or an empty file
+	PlainDB
+	SealedDB
+)
+
+// LookDB says whether the database at path is sealed. It does not need the key.
+func LookDB(path string) (DBKind, error) {
+	f, err := os.Open(path) // #nosec G304 -- in the data folder
+	if errors.Is(err, os.ErrNotExist) {
+		return NoDB, nil
+	}
+	if err != nil {
+		return NoDB, err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 100)
+	n, err := io.ReadFull(f, head)
+	switch {
+	case err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF):
+		return NoDB, err
+	case n == 0:
+		return NoDB, nil
+	case isPlainDB(head[:n]):
+		return PlainDB, nil
+	}
+	return SealedDB, nil
+}
+
+// TryDB gives ErrDamaged when a sealed database does not open with this key.
+func (v *Vault) TryDB(ctx context.Context, name, path string) error {
+	dsn, err := v.DSN(name, path, url.Values{})
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return err
+	}
+	var n int
+	err = errors.Join(db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master`).Scan(&n), db.Close())
+	var failed *sqlite.Error
+	if errors.As(err, &failed) && failed.Code()&0xff == sqlite3.SQLITE_NOTADB {
+		return ErrDamaged
+	}
+	return err
 }
 
 // SealDB seals a database that nothing uses and that was kept as it is until now. It does nothing

@@ -209,7 +209,8 @@ an account with a password" on the first step leads to that form.
   `credentials.json` in the `sync` folder of the core's data folder. On Windows the file is sealed with DPAPI
   (bound to your Windows user; Atrium adds a fixed value that is
   in its source code and is not a secret, so DPAPI is the only protection), so a copy
-  of the folder on another account or computer is useless. On Linux the app seals it with a random key
+  of the folder on another account or computer is useless. The network sessions there have a key of their
+  own (`core-key.json`, see [privacy.md](privacy.md#network-sign-ins)). On Linux the app seals it with a random key
   that your keyring protects (`core-key.json`, through Electron `safeStorage`); the core gets that key
   over a pipe. When the keyring is locked, Atrium says so and leaves the file alone. Without a keyring, and
   on macOS, it is only readable by your user (mode 0600), the same as other secrets Atrium keeps. An
@@ -499,7 +500,8 @@ everything that computer has. For sync that is the session and the data key: the
 can read all synced data, change it, change the password, make a new recovery
 key, delete the account and approve other computers, because the data key proves
 the account. The app has no extra lock of its own. The same device also holds
-the network sessions (`core/bridges`) and the message history in clear, so the
+the message history in clear and the network sessions (`core/bridges`), which the
+app opens by itself, so the
 networks and the local messages are exposed too, and sync is the smaller part of
 it. What to do if it happens: from another computer remove the lost one with the
 password ("Your computers", Sign out, which replaces the key so the copy cannot read

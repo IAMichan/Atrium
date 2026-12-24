@@ -187,13 +187,13 @@ func TestKeyFromApp(t *testing.T) {
 	t.Cleanup(func() { _ = sync.SetFileKey(nil) })
 	good := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{3}, 32))
 	in := strings.NewReader(good + "\nrest")
-	if err := keyFromApp(in); err != nil || in.Len() != len("rest") {
+	if v, err := keyFromApp(in); v == nil || err != nil || in.Len() != len("rest") {
 		t.Fatal(err, in.Len())
 	}
-	if err := keyFromApp(strings.NewReader("\n")); err != nil {
+	if v, err := keyFromApp(strings.NewReader("\n")); v != nil || err != nil {
 		t.Fatal(err)
 	}
-	if err := keyFromApp(strings.NewReader("no key\n")); err == nil {
+	if _, err := keyFromApp(strings.NewReader("no key\n")); err == nil {
 		t.Fatal("took anything for a key")
 	}
 }

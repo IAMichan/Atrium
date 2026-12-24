@@ -102,6 +102,9 @@ func (m *Manager) Release(network string) error {
 		return nil
 	}
 	defer close(done)
+	if !m.readySignIn(m.ctx, network) {
+		return errLocked
+	}
 	return m.startNetwork(m.ctx, m.bridgesDir(), registry[i])
 }
 
@@ -136,7 +139,11 @@ func (m *Manager) Movable() []string {
 }
 
 func (m *Manager) openDB(network, path string) (*sql.DB, error) {
-	dsn, err := bridgeDSN(m.Vault, network, path)
+	vault, err := m.vaultFor(path)
+	if err != nil {
+		return nil, err
+	}
+	dsn, err := bridgeDSN(vault, network, path)
 	if err != nil {
 		return nil, err
 	}
