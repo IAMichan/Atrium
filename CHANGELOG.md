@@ -138,6 +138,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Chats open at once in Atrium in the browser and on your phone: the newest messages of the 20 chats at the top of the list are fetched before you open one. Coming back to the page reconnects sooner too.
 - The list of all versions in Settings, About shows ten at a time, with buttons to go further, so it does not get very long.
 - Atrium in the browser loads two to three times as fast, with a third of the data, and a message you send no longer waits for photos that are still loading. After sleep or a lost connection it goes on sooner. For all of it the sync server and the app on your computer both need this version.
 - Atrium in the cloud, moving your accounts there, which chats the app shows and Atrium in the browser have a page of their own: Settings, Cloud and browser. Account and sync keeps your account, what syncs, your computers and the recovery key.
@@ -184,6 +185,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A chat on an iPhone could open empty, for a moment or until you scrolled, while its messages were already there.
 - The last mail that you moved or deleted in Outlook or Gmail on the web stayed in All inboxes, for up to days. An inbox that is empty there is now empty in Atrium too, and a mailbox whose page is at another folder, or at one part of the inbox, is still looked at for what came in and what went.
 - The letters of a sender with a company in the name: “Noor Visser | Halden” is NV, not NH.
 - Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
