@@ -3,7 +3,7 @@
 // provider and the app needs no switch to test it. Needs a build (npm run build), the core
 // (make core) and openssl. Exit code 1 on any failure.
 //   node scripts/mail-web.mjs            ATRIUM_OUT=out-x for a build in another folder,
-//   ATRIUM_ONLY=pages,ahead,lists,archive,data,gmail,inbox,send,files,silent,refuse,lost,memory to run a part
+//   ATRIUM_ONLY=pages,ahead,lists,archive,data,gmail,inbox,other,send,files,silent,refuse,lost,memory to run a part
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -1309,6 +1309,111 @@ const testInbox = jobPart(
   },
 )
 
+// New mail in the part of the inbox that is not open: the page counts it, and does not list it.
+const testOther = jobPart(
+  'other',
+  9363,
+  { a: { lang: 'nl', tabs: true, count: 12 }, b: { lang: 'nl', tabs: true, count: 12 } },
+  [],
+  async ({ page, server, step }) => {
+    const port = 9363
+    const told = (id, tab, subject) =>
+      page.evaluate(
+        `window.recent.some((r) => r.id === '${id}' && r.tab === '${tab}' && r.messages.some((m) => m.subject === '${subject}'))`,
+      )
+    let made = 0
+    const arrives = (id, subject, other) => {
+      const { inbox } = server.user(id)
+      made += 1
+      const key = `AAQkADarrives${String(made).padStart(10, '0')}`
+      inbox.unshift({ ...inbox[0], key, subject, other, unread: true })
+    }
+    /** The part that is open in the page on the screen, or in the only one with two parts. */
+    const open = async (id) => {
+      for (const target of await targets(port)) {
+        const [who, tab] = await inTarget(
+          target,
+          `[document.documentElement.innerHTML.includes(' of ${id}'), document.querySelector('[role=tab][aria-selected=true]')?.textContent]`,
+        )
+        if (who) return tab
+      }
+      return null
+    }
+    /** How many pages there were at most while something was done. */
+    const most = async (task) => {
+      let count = 0
+      let busy = true
+      const watch = (async () => {
+        while (busy) {
+          count = Math.max(count, (await targets(port)).length)
+          await sleep(100)
+        }
+      })()
+      try {
+        return [await task(), count]
+      } finally {
+        busy = false
+        await watch
+      }
+    }
+    const until = async (id, subject, ms) => {
+      const from = Date.now()
+      await page.poll(() => told(id, 'other', subject), `${subject} in the other part`, ms)
+      return Date.now() - from
+    }
+    let hidden = 0
+    await step('the first check reads both parts', async () => {
+      await page.sync([box('a'), box('b')], { awake: 2, checkMinutes: 30 })
+      for (const id of ['a', 'b']) {
+        await page.show(id)
+        await page.until(id, 'ready')
+        await page.poll(() => told(id, 'other', `Subject 11 of ${id}`), id, 60_000)
+      }
+      await page.poll(async () => (await targets(port)).length === 2, 'the hidden page to go')
+      await sleep(5000) // the count of before is known
+    })
+    await step('while somebody looks at the first part, which stays open', async () => {
+      arrives('b', 'Seen from b', true)
+      const took = await until('b', 'Seen from b', 40_000)
+      same(await open('b'), 'Prioriteit', 'the part that is open')
+      return `${took} ms`
+    })
+    await step('mail that is in the list opens no other page', async () => {
+      await page.show('a')
+      await page.poll(async () => (await targets(port)).length === 2, 'the hidden page to go')
+      await sleep(5000)
+      const [, count] = await most(async () => {
+        arrives('a', 'In the list', false)
+        await page.poll(() => told('a', 'focused', 'In the list'), 'the new mail')
+        await sleep(9000)
+      })
+      same(count, 2, 'pages')
+      await page.evaluate('window.atrium.mailWebHide()')
+      hidden = Date.now()
+    })
+    await step('out of sight the page itself looks, and goes back', async () => {
+      await sleep(Math.max(0, hidden + 62_000 - Date.now())) // somebody left it a minute ago
+      const { unread } = await page.state('a')
+      arrives('a', 'Out of sight', true)
+      // This page asks for its mail by a timer, which Chromium lets go once a minute out of sight.
+      await page.poll(async () => (await page.state('a')).unread > unread, 'the count', 75_000)
+      const [took, count] = await most(() => until('a', 'Out of sight', 20_000))
+      same(count, 2, 'pages')
+      await page.poll(async () => (await open('a')) === 'Prioriteit', 'the first part')
+      return `${took} ms`
+    })
+    await step('somebody who comes back halfway sees the first part', async () => {
+      await sleep(5000)
+      arrives('a', 'Halfway', true)
+      await page.poll(async () => (await open('a')) === 'Overige', 'the other part', 90_000)
+      await page.show('a')
+      await page.poll(async () => (await open('a')) === 'Prioriteit', 'the first part', 6000)
+      await sleep(2000)
+      same(await open('a'), 'Prioriteit', 'the part that is open')
+    })
+  },
+)
+
 // Pages that open before somebody asks for them, and what that saves with a slow web mail.
 async function testAhead(display) {
   const port = 9360
@@ -1741,6 +1846,7 @@ const parts = Object.entries({
     data: testData,
     gmail: testGmail,
     inbox: testInbox,
+    other: testOther,
   },
   ...{ refuse: testUnseen('refuse', 9357, 'refuse', 0), lost: testUnseen('lost', 9358, 'lost', 1) },
 }).filter(([name]) => !only || only.includes(name))

@@ -6,6 +6,7 @@ import {
   countIn,
   inboxKey,
   inboxTabs,
+  missingIn,
   notAsAsked,
   parseRow,
   readFacts,
@@ -13,6 +14,7 @@ import {
   saysSent,
   showsInbox,
   unreadIn,
+  unreadRows,
   wholeInbox,
   type ComposeFacts,
   type FolderFact,
@@ -31,6 +33,28 @@ const facts = (more: Partial<PageFacts>): PageFacts => ({
   ...{ url: box.url, title: 'Mail', asksSignIn: false, app: true, composing: false, folders: [] },
   ...{ lang: 'en', searching: false, tabs: [] },
   ...more,
+})
+
+describe('new mail that is not in the list', () => {
+  const at = Date.parse('2026-12-24T10:15:00Z')
+  const row = (key: string, date = at, unread = true) => ({ key, date, unread })
+  const now = (count: number, ...rows: ReturnType<typeof row>[]) => ({
+    ...{ count, rows: unreadRows(rows) },
+  })
+
+  it('is what the count has more than the list', () => {
+    const before = now(1, row('a'))
+    expect(missingIn(before, now(2, row('b'), row('a')))).toBe(0)
+    expect(missingIn(before, now(2, row('a')))).toBe(1)
+    expect(missingIn(before, now(3, row('b'), row('a')))).toBe(1)
+  })
+  it('knows a new mail in a conversation, and one that was marked as unread', () => {
+    expect(missingIn(now(1, row('a')), now(2, row('a', at + 3600_000)))).toBe(0)
+    expect(missingIn(now(0, row('a', at, false)), now(1, row('a')))).toBe(0)
+  })
+  it('does not take a time with seconds for another mail', () => {
+    expect(missingIn(now(1, row('a')), now(2, row('a', at + 27_000)))).toBe(1)
+  })
 })
 
 describe('unread', () => {
