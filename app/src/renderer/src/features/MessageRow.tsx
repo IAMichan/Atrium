@@ -27,6 +27,7 @@ import { firstNames } from '@/lib/people'
 import { favourites } from '@/lib/prefs'
 import { createSwipe, known, MESSAGE_ACTIONS, SWIPE_AT, type MessageGesture } from '@/lib/quick'
 import { plainText, richText } from '@/lib/richtext'
+import { isTouch } from '@/lib/screen'
 import { formatClock, formatSpan } from '@/lib/time'
 import { createTouchSwipe } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
@@ -180,7 +181,9 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const onContextMenu = (event: ReactMouseEvent): void => {
     const target = event.target as HTMLElement
     // Events of the floating menu bubble through React, but it is not part of the row.
-    if (!row.current?.contains(target) || target.closest('a, input, audio, video')) return
+    if (!row.current?.contains(target) || target.closest('input, audio, video')) return
+    // With a mouse a link has a menu of its own. A finger has no other way to this one.
+    if (target.closest('a') && !isTouch()) return
     if (m.deleted && m.status !== 'failed') return
     event.preventDefault()
     setAbout((target.closest('[data-of]') as HTMLElement | null)?.dataset.of ?? m.id)
