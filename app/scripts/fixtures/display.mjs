@@ -21,13 +21,14 @@ const until = async (ok, what) => {
   throw new Error(`${what} did not start`)
 }
 
-export async function openDisplay() {
+/** `at`: another number for each screen of one test. A window behind another one is not drawn. */
+export async function openDisplay(at = 0) {
   const { DISPLAY, WAYLAND_DISPLAY } = process.env
   if (process.platform !== 'linux' || DISPLAY || WAYLAND_DISPLAY) {
     return { env: {}, args: [], name: 'the screen of this computer', stop: () => undefined }
   }
   if (which('Xvfb')) {
-    const number = 90 + (process.pid % 100)
+    const number = 90 + (process.pid % 100) + at * 100
     const child = spawn('Xvfb', [`:${number}`, '-screen', '0', '1440x900x24', '-nolisten', 'tcp'], {
       stdio: 'ignore',
     })

@@ -176,7 +176,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Status page is about what is new: the newest first, what you have seen folded away below it, and **Mark all as seen**. Someone whose updates you open counts as seen when you close them, also when you skip the rest. After the last new one it closes instead of going on with what you saw before. Stories and updates that you watched in Instagram or WhatsApp on your phone, or in Atrium on another screen, no longer show as new. Nobody is told what you look at in Atrium. Not yet tested with a real phone.
 - ↑ in an empty message field goes to the messages instead of editing your last one. To edit, press I on a message of yours. Ctrl or Cmd+R replies and no longer loads the window again; F5 still does.
 - On a phone, the search field and the filters above your chats scroll along with the list, so you see more chats.
-- New mail under Other in Outlook on the web shows up within seconds too, in All inboxes, in Today and as a notification. While its page showed Focused that took up to 5 minutes. Not yet tested with a real account ([docs/mail.md](docs/mail.md)).
+- New mail under Other in Outlook on the web shows up within seconds too, in All inboxes, in Today and as a notification. While its page showed Focused that took up to 5 minutes ([docs/mail.md](docs/mail.md)).
 - New mail shows up sooner. A web mailbox that is not on the screen shows it after about 7 seconds instead of 20, and mailboxes whose page sleeps are looked at every 5 minutes instead of 15 (or every minute: “Look for new mail in the others” in Settings, Accounts). Coming back to Atrium, or getting the internet back, looks for new mail at once. Other mailboxes get the inbox first after connecting, before their list of folders ([docs/mail.md](docs/mail.md)).
 - While Atrium starts its logo draws itself instead of a turning circle. In the browser it is there at once, where the page was empty until everything had come in. With reduced motion it does so slower, and nothing grows or shrinks.
 - Searching with `from:` or `in:` is much faster when few or no messages match, and typing on stops the earlier search.
@@ -239,6 +239,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- New mail of Outlook on the web stayed away, and mail that was there disappeared from All inboxes, while the screen was off or locked or Atrium was on another workspace. Its page shows an empty inbox then, and Atrium believed that. Now it reads the inbox out of sight instead.
 - Settings sync between your devices again after you turned on Mail or Channels among your chats. Those two were refused, and held up all other settings.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - On a phone the bar along the bottom stays on the screen in Mail and on Today. A long page pushed it off, so there was no way back.

@@ -302,6 +302,9 @@ takes 2 s to answer. The real one differs with the connection and the mailbox.
   minutes. Now it was in Atrium 8.2 s after the page counted it when Atrium could use the page itself,
   and after 12.8 s from the hidden page while somebody looked at the other part (`ATRIUM_ONLY=other`,
   one run each).
+- With the screen off or locked, or on another workspace, the window counts as visible but draws nothing,
+  and Outlook then shows an empty list. So a list only counts while the page draws. Otherwise the hidden
+  page reads the inbox, and not again within 30 minutes while the page counts the same mail.
 - The check for new mail opens the page a person would get and keeps it, while there is room.
 - After a start the pages load side by side, one second apart, and are read one after another. With
   three mailboxes the last one was ready after 10.6 s instead of 21.7 s, of which 5 s is the wait

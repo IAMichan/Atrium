@@ -767,7 +767,7 @@
         // Like the real list: only the rows in view exist, and only once the list has a size.
         function drawRows() {
           tellList()
-          const all = lazy ? visible().slice(0, loaded) : visible()
+          const all = window.dark ? [] : lazy ? visible().slice(0, loaded) : visible()
           const from = Math.max(0, Math.floor(list.scrollTop / 70) - 2)
           const to = Math.min(all.length, from + Math.ceil(list.clientHeight / 70) + 4)
           const want = new Map(all.slice(from, to).map((m, i) => [m.key, [m, from + i]]))
