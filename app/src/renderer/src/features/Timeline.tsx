@@ -678,6 +678,7 @@ function Item(props: ItemProps) {
         <NetworkSeparator
           network={item.network}
           accountId={item.accountId}
+          from={item.from}
           dayLabel={item.newDay ? item.dayLabel : null}
         />
       )
@@ -718,16 +719,36 @@ function Item(props: ItemProps) {
   }
 }
 
-function NetworkSeparator(props: { network: string; accountId: string; dayLabel: string | null }) {
-  const { network, accountId, dayLabel } = props
+function Via({ network, accountId }: { network: string; accountId: string }) {
   const { name: networkName } = useNetwork(network)
   const name = useStore((s) => viaName(s.accounts, accountId, networkName))
+  return (
+    <span className="net-via">
+      <NetworkBadge id={network} size={14} />
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
+
+/** Where the conversation goes on, and where it was before that. */
+function NetworkSeparator(props: {
+  network: string
+  accountId: string
+  from?: { network: string; accountId: string }
+  dayLabel: string | null
+}) {
+  const { network, accountId, from, dayLabel } = props
   const day = dayLabel && /^(Today|Yesterday)$/.test(dayLabel) ? dayLabel.toLowerCase() : dayLabel
   return (
     <div className="separator net">
-      <NetworkBadge id={network} size={14} />
-      {name}
-      {day ? ` · ${day}` : ''}
+      {from && (
+        <>
+          <Via {...from} />
+          <span>→</span>
+        </>
+      )}
+      <Via network={network} accountId={accountId} />
+      {day && <span>· {day}</span>}
     </div>
   )
 }

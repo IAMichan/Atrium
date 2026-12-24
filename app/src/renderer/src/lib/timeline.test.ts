@@ -164,6 +164,9 @@ describe('buildTimeline: dividers', () => {
     )
     expect(shape(items)).toEqual(['network', 'm:1', 'network', 'm:2', 'm:3', 'network', 'm:4'])
     expect(items[0]).toMatchObject({ network: 'whatsapp', dayLabel: 'Today' })
+    expect(items[0]).toHaveProperty('from', undefined)
+    expect(items[2]).toMatchObject({ network: 'telegram', from: { network: 'whatsapp' } })
+    expect(items[5]).toMatchObject({ network: 'whatsapp', from: { network: 'telegram' } })
   })
 
   it('separates two accounts of one network in a merged timeline', () => {
@@ -175,7 +178,11 @@ describe('buildTimeline: dividers', () => {
       options({ separateNetworks: true }),
     )
     expect(shape(items)).toEqual(['network', 'm:1', 'network', 'm:2'])
-    expect(items[2]).toMatchObject({ network: 'whatsapp', accountId: 'a2' })
+    expect(items[2]).toMatchObject({
+      network: 'whatsapp',
+      accountId: 'a2',
+      from: { network: 'whatsapp', accountId: 'a1' },
+    })
   })
 
   it('a system line is a notice and ends the group', () => {

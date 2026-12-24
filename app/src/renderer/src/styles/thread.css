@@ -307,7 +307,16 @@
 }
 
 .separator.net {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.net-via {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .msg:focus-visible {
