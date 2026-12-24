@@ -269,6 +269,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On Windows, Atrium no longer flashes white when you bring it back after closing its window: it shows once your chats are drawn.
 - On a phone, mail that you snoozed or wait for shows who it is from again, signatures are as wide as the screen, and the search and the list of mailboxes on the Files page fit.
 - The tabs above your chats keep their whole names in a narrow list, in every language: they slide sideways instead of ending as “A…”.
 - In German, the field for a time suggests German words, which it already understood.
