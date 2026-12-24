@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -256,6 +257,20 @@ func run(o options) error {
 		}}
 	pusher.Start(ctx)
 	st.OnIncoming = pusher.Incoming
+	if mails != nil {
+		pusher.Unread = mails.IsUnread
+		mails.OnNew(func(box mail.Mailbox, single bool, list []mail.Message) {
+			letters := make([]push.Letter, 0, len(list))
+			for _, m := range list {
+				letters = append(letters, push.Letter{ID: m.ID, From: cmp.Or(m.From.Name, m.From.Email), Subject: cmp.Or(m.Subject, m.Snippet), Unread: m.Unread})
+			}
+			name := box.Name
+			if single {
+				name = ""
+			}
+			pusher.Mail(box.ID, name, letters)
+		})
+	}
 
 	var backend api.Backend
 	var moveOut *move.Sender

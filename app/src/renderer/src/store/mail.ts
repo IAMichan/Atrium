@@ -99,6 +99,8 @@ export interface MailState {
   signs: Record<string, string>
   /** The core only sends the text of a mail, because it is an older one. */
   textOnly: boolean
+  /** The folder of a web mailbox that its page is reading now, as the key of its list. */
+  reading: string | null
   /** The list on screen. While someone types a search this is the one before it, so nothing flickers. */
   showing: string
   /** The search that the servers do or did. */
@@ -224,6 +226,7 @@ export function initialMail(): MailState {
     signatures: {},
     signs: {},
     textOnly: false,
+    reading: null,
     showing: viewKey(view),
     server: null,
     openId: null,
@@ -489,9 +492,21 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   /** Asks the servers for news. What they have comes back as events. */
   function refresh(place: MailPlace): void {
     if (isWeb(place) || !(place.mailbox || mail().boxes.some((b) => b.kind === 'imap'))) return
+    const key = viewKey({ ...place, filter: 'all', search: '' })
+    // The trash of a web mailbox is only read now, which takes seconds. Until then it is not empty.
+    const slow = boxOf(place)?.kind === 'web' && !!place.folder
+    if (slow) patch({ reading: key })
     getClient()
       .mail.refresh(queryOf({ ...place, filter: 'all', search: '' }))
       .catch(() => undefined)
+      .finally(() => {
+        if (!slow || mail().reading !== key) return
+        const done = (): void => {
+          if (mail().reading === key) patch({ reading: null })
+        }
+        if (mail().showing !== key) return done()
+        void read(mail().view).finally(done)
+      })
   }
 
   function show(view: MailView): void {
@@ -704,6 +719,16 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     moreChanged()
   }
 
+  async function withFiles(job: MailWebJob): Promise<MailWebJob> {
+    const files = job.mail?.files
+    if (!job.mail || !files?.length) return job
+    const { jobFile } = getClient().mail
+    const whole = await Promise.all(
+      files.map(async (f, n) => ({ ...f, data: await jobFile(job.id, n) })),
+    )
+    return { ...job, mail: { ...job.mail, files: whole } }
+  }
+
   /** The page of a web mailbox is in this window, so this window does the work there. */
   async function runJob(job: MailWebJob, late: boolean): Promise<void> {
     // An event can come twice, and a mail must never go out twice.
@@ -714,11 +739,13 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       ? { error: LATE_JOB }
       : !run
         ? { error: 'This version of Atrium cannot work in web mailboxes.' }
-        : await run(job).then(
-            (data) =>
-              isDoubt(data) ? { error: data.error, maybe_sent: true } : { data: data ?? null },
-            (e: unknown) => ({ error: reason(e, 'The page did not do what was asked.') }),
-          )
+        : await withFiles(job)
+            .then(run)
+            .then(
+              (data) =>
+                isDoubt(data) ? { error: data.error, maybe_sent: true } : { data: data ?? null },
+              (e: unknown) => ({ error: reason(e, 'The page did not do what was asked.') }),
+            )
     await getClient()
       .mail.finishJob(job.id, answer)
       .catch(() => undefined)

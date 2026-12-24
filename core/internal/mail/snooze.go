@@ -217,6 +217,9 @@ func (s *Service) wake(ctx context.Context, now time.Time) (next int64, err erro
 		s.changedList(messages)
 		if m, err := s.db.mailbox(ctx, box); err == nil {
 			s.hub.Publish("mail.new", map[string]any{"mailbox_id": box, "notify": m.Notify, "returned": true, "messages": messages[max(0, len(messages)-20):]})
+			if m.Notify {
+				s.heard(ctx, m, messages)
+			}
 		}
 	}
 	var at sql.NullInt64

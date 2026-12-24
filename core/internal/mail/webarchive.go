@@ -67,6 +67,15 @@ CREATE TRIGGER IF NOT EXISTS web_lines_gone AFTER DELETE ON web_lines BEGIN
 END;
 `
 
+// placeColumns came later. away is for junk and trash with all folders in them: those are only read when
+// somebody opens them, and no search, count or list of other mail has what is in there.
+var placeColumns = [][2]string{{"role", "TEXT NOT NULL DEFAULT ''"}, {"away", "INTEGER NOT NULL DEFAULT 0"}}
+
+// notAway leaves out the lines of a table that are in junk or trash.
+func notAway(line string) string {
+	return `NOT EXISTS (SELECT 1 FROM web_folders g WHERE g.away = 1 AND g.mailbox_id = ` + line + `.mailbox_id AND g.path = ` + line + `.path)`
+}
+
 // WebFolder is a folder as the page shows it.
 type WebFolder struct {
 	Key    string `json:"key"` // its name after those of the folders it is in
@@ -77,7 +86,7 @@ type WebFolder struct {
 }
 
 // toRead is for a folder that has to be read: never done, changed since, or a while ago.
-const toRead = `(tries < ? AND total != 0 AND (read_total != total OR read_at < ?))`
+const toRead = `(away = 0 AND tries < ? AND total != 0 AND (read_total != total OR read_at < ?))`
 
 func toReadArgs() []any {
 	return []any{archiveTries, time.Now().Add(-archiveAnew).UnixMilli()}
@@ -177,17 +186,21 @@ func (s *Service) PutWebFolders(ctx context.Context, mailboxID string, folders [
 	return s.db.tx(ctx, func(tx *sql.Tx) error {
 		var kept []string
 		for _, f := range folders {
-			if f.Key == "" || len(f.Key) > 1000 || len(kept) >= maxFolders ||
-				slices.ContainsFunc(away, func(a string) bool { return f.Key == a || strings.HasPrefix(f.Key, a+" > ") }) {
+			if f.Key == "" || len(f.Key) > 1000 || len(kept) >= maxFolders {
 				continue
+			}
+			gone := slices.ContainsFunc(away, func(a string) bool { return f.Key == a || strings.HasPrefix(f.Key, a+" > ") })
+			role := ""
+			if f.Role == RoleJunk || f.Role == RoleTrash {
+				role = f.Role
 			}
 			total := -1
 			if f.Total != nil {
 				total = max(0, *f.Total)
 			}
 			kept = append(kept, f.Key)
-			if _, err := tx.ExecContext(ctx, `INSERT INTO web_folders (mailbox_id, path, name, total) VALUES (?, ?, ?, ?)
-				ON CONFLICT (mailbox_id, path) DO UPDATE SET tries = 0, total = excluded.total`, mailboxID, f.Key, clip(oneLine(f.Name), 200), total); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO web_folders (mailbox_id, path, name, total, role, away) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT (mailbox_id, path) DO UPDATE SET tries = 0, total = excluded.total, role = excluded.role, away = excluded.away`, mailboxID, f.Key, clip(oneLine(f.Name), 200), total, role, gone); err != nil {
 				return err
 			}
 		}
@@ -325,14 +338,14 @@ func (s *Service) putWebLines(ctx context.Context, mailboxID, path string, total
 // WebArchived says whether everything in a web mailbox was read, so that a search here means something.
 func (s *Service) WebArchived(ctx context.Context, mailboxID string) (bool, error) {
 	var folders, never int
-	err := s.db.r.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(read_total = -2 AND tries < ?), 0) FROM web_folders WHERE mailbox_id = ?`, archiveTries, mailboxID).Scan(&folders, &never)
+	err := s.db.r.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(read_total = -2 AND tries < ?), 0) FROM web_folders WHERE mailbox_id = ? AND away = 0`, archiveTries, mailboxID).Scan(&folders, &never)
 	return folders > 0 && never == 0, err
 }
 
 // webIndex says how far the archives of web mailboxes are, counted in mail of the folders.
 func (s *Service) webIndex(ctx context.Context) ([]Indexed, error) {
 	rows, err := s.db.r.QueryContext(ctx, `SELECT m.id, m.name, SUM(MAX(f.total, 0)), SUM(CASE WHEN f.read_total = -2 THEN 0 ELSE MAX(f.total, 0) END), SUM(f.read_total = -2 AND f.tries < ?)
-		FROM web_folders f JOIN mailboxes m ON m.id = f.mailbox_id GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
+		FROM web_folders f JOIN mailboxes m ON m.id = f.mailbox_id WHERE f.away = 0 GROUP BY m.id ORDER BY m.position, m.id`, archiveTries)
 	if err != nil {
 		return nil, err
 	}
@@ -350,8 +363,9 @@ func (s *Service) webIndex(ctx context.Context) ([]Indexed, error) {
 	return out, rows.Err()
 }
 
-// deepest gives the folder of a message that says most. A conversation can be in several.
-const deepest = `(SELECT p.path FROM web_lines p WHERE p.mailbox_id = %s.mailbox_id AND p.key = %s.key ORDER BY LENGTH(p.path) - LENGTH(REPLACE(p.path, ' > ', '')) DESC, p.path LIMIT 1)`
+// deepest gives the folder of a message that says most. A conversation can be in several, and what is
+// left of it in the trash says the least.
+const deepest = `(SELECT p.path FROM web_lines p LEFT JOIN web_folders g ON g.mailbox_id = p.mailbox_id AND g.path = p.path WHERE p.mailbox_id = %s.mailbox_id AND p.key = %s.key ORDER BY COALESCE(g.away, 0), LENGTH(p.path) - LENGTH(REPLACE(p.path, ' > ', '')) DESC, p.path LIMIT 1)`
 
 func deepestOf(table string) string { return strings.ReplaceAll(deepest, "%s", table) }
 
@@ -371,6 +385,8 @@ func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 	}
 	if q.FolderID != "" {
 		add(`l.path = ?`, q.FolderID)
+	} else {
+		add(notAway("l"))
 	}
 	if !search.After.IsZero() {
 		add(`l.date >= ?`, search.After.UnixMilli())

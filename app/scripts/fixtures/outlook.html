@@ -250,7 +250,28 @@
           links: [...body.querySelectorAll('a')].map((a) => [a.href, !!a.querySelector('img')]),
           fonts: [...body.querySelectorAll('[style*=color]')].map((e) => e.style.color),
           answers: answer?.key,
+          files: [...chips.querySelectorAll('[data-size]')].map((f) => [
+            f.title,
+            Number(f.dataset.size),
+          ]),
+          bold: [...body.querySelectorAll('b,strong,li')].map((e) => e.textContent),
         })
+        // Like the real one: a file first goes to the server, and the page says so meanwhile.
+        const chips = el('div', { role: 'listbox', class: 'files', 'aria-label': 'attachments' })
+        const attach = (name, size, ms = 700) => {
+          if (settings.noFiles) {
+            status.textContent = `We couldn't attach ${name} right now.`
+            return
+          }
+          const busy = el('div', { role: 'progressbar' }, '…')
+          const chip = el('div', { role: 'option', title: name }, el('span', {}, name), busy)
+          chips.append(chip)
+          setTimeout(() => {
+            busy.remove()
+            chip.dataset.size = size
+            changed()
+          }, ms)
+        }
         const form = el(
           'div',
           { role: 'main' },
@@ -293,6 +314,7 @@
           to,
           extra,
           subject,
+          chips,
           body,
           status,
         )
@@ -308,10 +330,29 @@
           const file = event.clipboardData.files[0]
           if (!file) return
           event.preventDefault()
+          if (!file.type.startsWith('image/')) {
+            if (settings.paste !== 'no') attach(file.name, file.size)
+            return
+          }
           const picture = el('img', { src: URL.createObjectURL(file) })
           getSelection().getRangeAt(0).insertNode(picture)
           changed()
         }
+        // A place to drop files comes over the text while one is above it.
+        body.ondragenter = () => {
+          if (form.querySelector('.drop')) return
+          const { x, y, width, height } = body.getBoundingClientRect()
+          const over = el('div', {
+            class: 'drop',
+            style: `position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px`,
+          })
+          over.ondrop = (event) => {
+            for (const file of event.dataTransfer.files) attach(file.name, file.size)
+            over.remove()
+          }
+          form.append(over)
+        }
+        for (const name of answer?.files ?? []) attach(name, 1, 1500)
         let timer
         const changed = () => {
           clearTimeout(timer)
@@ -945,6 +986,7 @@
                             subject: `${about}: ${m.subject}`,
                             key: m.key,
                             pane,
+                            files: about === 'Fw' && settings.data ? ['report.pdf'] : [],
                           }),
                       },
                       '\uE97A',

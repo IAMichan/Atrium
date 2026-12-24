@@ -22,6 +22,7 @@ import {
   COMMANDS,
   SAVED_WORDS,
   bodyHas,
+  bodyHolds,
   goesTo,
   foldersNamed,
   foldersOf,
@@ -69,6 +70,12 @@ const SENT_AGAIN_MS = 2000
 /** A signature can come a moment after the mail opens. */
 const SIGN_MS = 2500
 const PICTURE_MS = 8000
+/** How long a page may take to show a file that was given to it, before it gets it another way. */
+const FILE_SHOWN_MS = 8000
+/** How long it may take to send that file to its server. */
+const FILE_SENT_MS = 150_000
+/** Less than a script can be, and whole bytes in base64. */
+const FILE_PIECE = 1_000_000
 /** Opening all folders of a mailbox with hundreds of them. */
 const TREE_MS = 25_000
 /** So few mails fit in the page at once. */
@@ -114,6 +121,8 @@ type Several = NonNullable<MailWebJob['keys']>
 export type Part = NonNullable<MailWebNear['tab']>
 type Mail = NonNullable<MailWebJob['mail']>
 type Signature = Pick<MailWebJob, 'signature' | 'picture' | 'formatted' | 'pictures'>
+type Formatted = Pick<MailWebJob, 'body' | 'body_pictures'>
+type Answer = Signature & Formatted & Pick<MailWebJob, 'reply_all' | 'forward' | 'with' | 'near'>
 /**
  * Who put the signature under a mail. text: Atrium, but the page did not take the picture in it.
  * unknown: the page does not show whether it did.
@@ -170,7 +179,7 @@ export class MailJob {
       case 'draft':
         if (!job.mail) throw new Error('There is no mail to write.')
         if (job.key) {
-          return this.reply(job.key, job.mail, job.action, !!job.reply_all, job.near, job)
+          return this.reply(job.key, job.mail, job.action, job)
         }
         return this.write(job.mail, job.action, job)
       case 'pictures':
@@ -1319,16 +1328,21 @@ export class MailJob {
   private async write(
     mail: Mail,
     action: 'send' | 'draft',
-    signature: Signature,
+    more: Signature & Formatted,
   ): Promise<{ done: true; signature: Signed }> {
     const folder = action === 'send' ? 'sent' : 'drafts'
     // What is there now, to know the new one by when the page itself says nothing.
     const before = await this.withSubject(folder, mail.subject)
-    this.go(composeUrl(this.box, mail, this.page.url))
+    // Formatting does not go in the address, so then only the rest does.
+    const plain = more.body ? { ...mail, text: '' } : mail
+    this.go(composeUrl(this.box, plain, this.page.url))
     await this.leave()
     await this.ready()
-    await this.fill(mail, action === 'draft')
-    const signed = await this.sign(mail.text, signature, false)
+    await this.fill(plain, action === 'draft')
+    const text = await this.putText(mail.text, more)
+    await this.attachAll(mail.files ?? [])
+    const signed = await this.sign(text, more, false)
+    if (action === 'send') await this.sameFiles((mail.files ?? []).map(({ name }) => name))
     const done = { done: true, signature: signed } as const
 
     if (action === 'draft') {
@@ -1338,6 +1352,80 @@ export class MailJob {
 
     await this.press(() => this.appeared(folder, mail.subject, before))
     return done
+  }
+
+  /** Puts a text with formatting in the mail. Gives the words to know it by, or the plain text. */
+  private async putText(text: string, { body, body_pictures = [] }: Formatted): Promise<string> {
+    if (!body) return text
+    await this.page.call('putBody', JSON.stringify(body))
+    const words = nodeWords(body)
+    const there = await this.page.poll(async () => {
+      const page = await this.page.call<ComposeFacts>('compose')
+      return !!page && bodyHolds(page.body, words)
+    }, this.by(5000))
+    if (!there) {
+      throw new Error(`The page of ${this.box.name} did not take the text. Nothing was sent.`)
+    }
+    for (const picture of body_pictures) {
+      if (await this.addPicture(picture)) continue
+      throw new Error(
+        `The page of ${this.box.name} did not take a picture in the text. Nothing was sent.`,
+      )
+    }
+    return body_pictures.reduce((left, { name }) => left.replace(pictureLine(name), ''), words)
+  }
+
+  /** The names that the mail shows as a file, once nothing is on its way any more. */
+  private async shownFiles(names: string[], ms: number): Promise<string[]> {
+    let seen: string[] = []
+    let calm = 0
+    await this.page.poll(async () => {
+      const now = await this.page.call<{ names: string[]; busy: boolean }>(
+        'attached',
+        JSON.stringify(names),
+      )
+      seen = now?.names ?? []
+      calm = now && !now.busy && seen.length === names.length ? calm + 1 : 0
+      // Twice, because a page can show the name before it says that it is busy.
+      return calm > 1
+    }, this.by(ms))
+    return calm > 1 ? seen : seen.slice(0, names.length - 1)
+  }
+
+  /** Adds the files one by one. A mail without one of them must not go out. */
+  private async attachAll(files: NonNullable<Mail['files']>): Promise<void> {
+    for (const { name, type, data } of files) {
+      const problem = new Error(
+        `The page of ${this.box.name} did not take the file “${name}”. Nothing was sent.`,
+      )
+      for (let at = 0; at < data.length; at += FILE_PIECE) {
+        await this.page.call('filePiece', name, data.slice(at, at + FILE_PIECE))
+      }
+      const seen = async (): Promise<boolean> =>
+        !!(await this.page.call<{ names: string[] }>('attached', JSON.stringify([name])))?.names
+          .length
+      if (await seen()) throw problem // the page says that name already, so nothing would be sure
+      // A picture that is pasted goes in the text.
+      const ways = type.startsWith('image/') ? ['drop'] : ['paste', 'drop']
+      let there = false
+      for (const how of ways) {
+        await this.page.call('attach', name, type, how)
+        there = !!(await this.page.poll(seen, this.by(FILE_SHOWN_MS)))
+        if (there) break
+      }
+      await this.page.call('dropFiles')
+      if (!there || (await this.shownFiles([name], FILE_SENT_MS)).length === 0) throw problem
+    }
+  }
+
+  /** Looks once more, right before sending, whether every file is in the mail. */
+  private async sameFiles(names: string[], ms = 10_000): Promise<void> {
+    if (names.length === 0) return
+    const seen = await this.shownFiles(names, ms)
+    if (seen.length === names.length) return
+    throw new Error(
+      `The page of ${this.box.name} does not show all files in this mail. Nothing was sent.`,
+    )
   }
 
   /**
@@ -1384,12 +1472,10 @@ export class MailJob {
     key: string,
     mail: Mail,
     action: 'send' | 'draft',
-    everybody: boolean,
-    near: MailWebJob['near'],
-    signature: Signature,
+    more: Answer,
   ): Promise<{ done: true; to: string[]; signature: Signed }> {
     const { kind } = this.page
-    const { text } = mail
+    const { near, forward } = more
     if (kind === 'gmail') {
       await this.openByAddress(key)
       await this.message(key, false)
@@ -1405,15 +1491,19 @@ export class MailJob {
       this.page.poll(() => this.page.call<boolean>('button', pattern), this.by(4000))
     this.state.at = 'elsewhere'
     // A mail to one person can have no button to answer everybody.
-    const pressed = (everybody && (await press(COMMANDS.replyAll))) || (await press(COMMANDS.reply))
+    const pressed = forward
+      ? await press(COMMANDS.forward)
+      : (more.reply_all && (await press(COMMANDS.replyAll))) || (await press(COMMANDS.reply))
     if (!pressed) {
       throw new Error(`Atrium did not find the button to answer in the page of ${this.box.name}.`)
     }
     const opened = await this.page.poll(async () => {
       const page = await look()
-      return page?.open && (page.to.people > 0 || page.to.emails.length > 0) ? page : null
+      if (!page?.open) return null
+      return forward || page.to.people > 0 || page.to.emails.length > 0 ? page : null
     }, this.by(FIND_MS))
     if (!opened) throw new Error(`${this.box.name} did not open an answer. Nothing was saved.`)
+    if (forward) await this.address(mail)
     if (action === 'send') {
       // The names can come a moment after the answer opens.
       const right = await this.page.poll(async () => {
@@ -1422,24 +1512,28 @@ export class MailJob {
       }, this.by(3000))
       if (!right) {
         throw new Error(
-          `${this.box.name} would send this answer to other people than you see here. Nothing was sent. Answer it in the page of the mailbox.`,
+          `${this.box.name} would send this ${forward ? 'mail' : 'answer'} to other people than you see here. Nothing was sent. Answer it in the page of the mailbox.`,
         )
       }
     }
-    await this.page.call('setBody', text)
+    if (!more.body && mail.text.trim()) await this.page.call('setBody', mail.text)
+    const text = await this.putText(mail.text, more)
+    const holds = (body: string): boolean =>
+      more.body ? bodyHolds(body, text) : bodyHas(body, text)
     const filled = await this.page.poll(async () => {
       const page = await look()
-      return page && bodyHas(page.body, text) ? page : null
+      return page && holds(page.body) ? page : null
     }, this.by(5000))
     if (!filled) {
       throw new Error(`The page of ${this.box.name} did not take the text of the answer.`)
     }
-    const signed = await this.sign(text, signature, true)
+    await this.attachAll(mail.files ?? [])
+    const signed = await this.sign(text, more, true)
     const to = [...new Set([...filled.to.emails, ...filled.cc.emails])]
     if (action === 'send') {
       const last = await look()
       const shared = sharedAddress(this.box)
-      if (!last || !goesTo(last, mail) || !bodyHas(last.body, text)) {
+      if (!last || !goesTo(last, mail) || !holds(last.body)) {
         throw new Error(`The answer in ${this.box.name} changed meanwhile. Nothing was sent.`)
       }
       if (shared && !last.emails.includes(shared)) {
@@ -1447,6 +1541,8 @@ export class MailJob {
           `The page does not show that this mail goes out from ${shared}. Nothing was sent. Write it in Atrium yourself.`,
         )
       }
+      const own = (mail.files ?? []).map(({ name }) => name)
+      await this.sameFiles([...new Set([...own, ...(more.with ?? [])])], 30_000)
       await this.press()
       return { done: true, to, signature: signed }
     }
@@ -1484,6 +1580,18 @@ export class MailJob {
     return [...(await this.withSubject(folder, subject))].some((key) => !before.has(key))
   }
 
+  /** Fills in who gets the mail that is open, as far as that is not there yet. */
+  private async address(mail: Mail, missing: string[] = ['to', 'cc', 'bcc']): Promise<void> {
+    for (const kind of ['to', 'cc', 'bcc'] as const) {
+      if (!missing.includes(kind) || mail[kind].length === 0) continue
+      const page = await this.page.call<ComposeFacts>('compose')
+      // Only an empty field: adding to a half filled one could address someone twice.
+      if (page && (page[kind].people > 0 || page[kind].emails.length > 0)) continue
+      const people = `${mail[kind].map((p) => p.email).join('; ')};`
+      await this.page.poll(() => this.page.call<boolean>('addPeople', kind, people), this.by(2000))
+    }
+  }
+
   /** Makes the page hold exactly this mail, or gives up before anything is sent. */
   private async fill(mail: Mail, touch: boolean): Promise<void> {
     const look = (): Promise<ComposeFacts | null> => this.page.call<ComposeFacts>('compose')
@@ -1503,14 +1611,7 @@ export class MailJob {
     }
     await this.page.poll(good, this.by(2500))
 
-    for (const kind of ['to', 'cc', 'bcc'] as const) {
-      if (!wrong.includes(kind) || mail[kind].length === 0) continue
-      const page = await look()
-      // Only an empty field: adding to a half filled one could address someone twice.
-      if (page && (page[kind].people > 0 || page[kind].emails.length > 0)) continue
-      const people = `${mail[kind].map((p) => p.email).join('; ')};`
-      await this.page.poll(() => this.page.call<boolean>('addPeople', kind, people), this.by(2000))
-    }
+    await this.address(mail, wrong)
     // A page keeps a draft only after a change.
     if (touch || wrong.includes('subject')) await this.page.call('setSubject', mail.subject)
     if (wrong.includes('body')) await this.page.call('setBody', mail.text)

@@ -69,3 +69,70 @@ func TestFoldersOfAWebMailboxInAtrium(t *testing.T) {
 		}
 	}
 }
+
+func TestTrashOfAWebMailbox(t *testing.T) {
+	s := open(t, t.TempDir())
+	box := webBox(t, s)
+	app := &webApp{lines: map[string][]WebRow{}}
+	s.jobs.publish = func(j Job) { go app.answer(s, j) }
+	now := time.Now().Add(-time.Hour).UnixMilli()
+	row := func(key string) WebRow { return WebRow{Key: key, From: "Noor", Subject: key, Date: now} }
+	app.set("Inbox", "Inbox", "", row("here"), row("both"))
+	app.set("Deleted Items", "Deleted Items", RoleTrash, row("both"), row("old"))
+	app.set("Deleted Items > Ann", "Ann", "", row("inside"))
+	at := &archiveState{}
+	for range 4 {
+		if _, err := s.archiveStep(t.Context(), box, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trash := Query{MailboxID: box, FolderID: "Deleted Items"}
+	if got := subjectsOf(s.mustList(t, trash)); got != "" {
+		t.Errorf("read without anybody asking: %s", got)
+	}
+	if done, err := s.WebArchived(t.Context(), box); err != nil || !done {
+		t.Errorf("the trash keeps the archive from being done: %v %v", done, err)
+	}
+	// The first time it waits for the page.
+	if err := s.RefreshWeb(t.Context(), box, "Deleted Items"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(s.mustList(t, trash)); got != 2 {
+		t.Errorf("trash: %d", got)
+	}
+	if got := subjectsOf(s.mustList(t, Query{MailboxID: box, Text: "old"})); got != "" {
+		t.Errorf("a search found what was thrown away: %s", got)
+	}
+	for key, want := range map[string]bool{"here": false, "both": false, "old": true, "inside": false} {
+		if got, err := s.WebInTrash(t.Context(), box, key); err != nil || got != want {
+			t.Errorf("%s in the trash: %v %v", key, got, err)
+		}
+	}
+	list, err := s.WebFolders(t.Context(), box, false)
+	if err != nil || len(list) != 3 {
+		t.Fatalf("folders: %+v %v", list, err)
+	}
+	for _, f := range list {
+		if want := map[string]string{"Deleted Items": RoleTrash}[f.ID]; f.Role != want {
+			t.Errorf("%s: role %q", f.ID, f.Role)
+		}
+	}
+}
+
+func TestBodyNodes(t *testing.T) {
+	font := `<div id="m" style="font-family:Aptos;font-size:12pt">`
+	for page, looks := range map[string]bool{
+		font + `<p>Hi</p><p><br></p><p>Ann</p></div>`:            false,
+		font + `<p>Hi <strong>Ann</strong></p></div>`:            true,
+		font + `<p><span style="color: red">Hi</span></p></div>`: true,
+		font + `<ul><li>one</li></ul></div>`:                     true,
+	} {
+		nodes, _, err := BodyNodes(page)
+		if err != nil || (nodes != nil) != looks {
+			t.Errorf("%s: %v %v", page, nodes, err)
+		}
+	}
+	if _, _, err := BodyNodes(`<p><img src="data:image/png;base64,AAAA"></p>`); err == nil {
+		t.Error("a picture was left out in silence")
+	}
+}

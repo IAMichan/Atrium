@@ -244,7 +244,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 		return nil, err
 	}
 	if !anew {
-		rows, err := s.db.r.QueryContext(ctx, `SELECT path, name, max(total, 0), (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path AND l.unread = 1) FROM web_folders f WHERE mailbox_id = ? ORDER BY path COLLATE NOCASE`, mailboxID)
+		rows, err := s.db.r.QueryContext(ctx, `SELECT path, name, max(total, 0), (SELECT COUNT(*) FROM web_lines l WHERE l.mailbox_id = f.mailbox_id AND l.path = f.path AND l.unread = 1), role FROM web_folders f WHERE mailbox_id = ? ORDER BY path COLLATE NOCASE`, mailboxID)
 		if err != nil {
 			return nil, err
 		}
@@ -252,7 +252,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 		var out []Folder
 		for rows.Next() {
 			f := Folder{MailboxID: mailboxID}
-			if err = rows.Scan(&f.ID, &f.Name, &f.Total, &f.Unread); err != nil {
+			if err = rows.Scan(&f.ID, &f.Name, &f.Total, &f.Unread, &f.Role); err != nil {
 				return nil, err
 			}
 			out = append(out, f)
@@ -273,7 +273,7 @@ func (s *Service) WebFolders(ctx context.Context, mailboxID string, anew bool) (
 	}
 	out := make([]Folder, 0, len(in.Folders))
 	for _, f := range in.Folders {
-		folder := Folder{ID: f.Key, MailboxID: mailboxID, Name: f.Name, Unread: f.Unread}
+		folder := Folder{ID: f.Key, MailboxID: mailboxID, Name: f.Name, Unread: f.Unread, Role: f.Role}
 		if f.Total != nil {
 			folder.Total = *f.Total
 		}
@@ -305,11 +305,19 @@ func (s *Service) WebFolder(ctx context.Context, mailboxID, asked string) (strin
 			func(f Folder) bool { return bare(f.Name) == want },
 			func(f Folder) bool { return strings.HasSuffix(bare(f.ID), " > "+want) },
 		} {
-			var found []string
+			var found, away []string
 			for _, f := range list {
-				if fits(f) {
+				if !fits(f) {
+					continue
+				}
+				if slices.ContainsFunc(list, func(t Folder) bool { return t.Role != "" && strings.HasPrefix(f.ID, t.ID+" > ") }) {
+					away = append(away, f.ID) // thrown away: only when nothing else has that name
+				} else {
 					found = append(found, f.ID)
 				}
+			}
+			if len(found) == 0 {
+				found = away
 			}
 			if len(found) == 1 {
 				return found[0], nil

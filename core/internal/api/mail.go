@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -79,7 +80,7 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		list, err := s.Mail.WebFolders(r.Context(), id, false)
 		for i := range list {
 			first, rest, inside := strings.Cut(list[i].ID, " > ")
-			list[i].Role = mail.WebFolderRole(list[i].ID)
+			list[i].Role = cmp.Or(list[i].Role, mail.WebFolderRole(list[i].ID))
 			if mail.WebFolderRole(first) == mail.RoleInbox {
 				first = "Inbox" // in any language, as the app knows it
 			}
@@ -206,6 +207,13 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		return nil, err
 	})
 	route("POST /v1/mail/jobs/{id}", s.finishMailJob)
+	route("GET /v1/mail/jobs/{id}/files/{n}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil {
+			return nil, mail.ErrNotFound
+		}
+		return s.Mail.Jobs().File(r.PathValue("id"), n)
+	})
 	s.mailExtraRoutes(route)
 }
 

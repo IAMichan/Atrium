@@ -57,6 +57,7 @@ const AHEAD = 900
 export function MailList() {
   const list = useStore((s) => s.mail.lists[s.mail.showing])
   const view = useStore((s) => s.mail.view)
+  const reading = useStore((s) => s.mail.reading !== null && s.mail.reading === s.mail.showing)
   const cursorId = useStore((s) => s.mail.cursorId)
   const openId = useStore((s) => s.mail.openId)
   const selecting = useStore((s) => s.mail.selected.length > 0)
@@ -142,7 +143,7 @@ export function MailList() {
         )}
       </div>
       {searching && <ServerSearch />}
-      {(!list || (list.status === 'loading' && count === 0)) && <Skeleton />}
+      {(!list || (count === 0 && (list.status === 'loading' || reading))) && <Skeleton />}
       {list?.status === 'error' && (
         <div className="empty">
           <h2>Could not load your mail</h2>
@@ -151,7 +152,7 @@ export function MailList() {
           </button>
         </div>
       )}
-      {list?.status === 'ready' && count === 0 && <Empty searching={searching} />}
+      {list?.status === 'ready' && count === 0 && !reading && <Empty searching={searching} />}
       {count > 0 && (
         <VList
           ref={handle}

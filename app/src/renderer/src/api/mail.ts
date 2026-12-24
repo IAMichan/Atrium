@@ -652,6 +652,9 @@ export function mailClient(http: Http) {
         body,
       ),
 
+    /** A file that goes along with the mail of a job, as base64: the event only names it. */
+    jobFile: (id: string, n: number) =>
+      get<{ data: string }>(`/v1/mail/jobs/${enc(id)}/files/${n}`).then((f) => f.data),
     finishJob: (id: string, answer: { data: unknown } | { error: string; maybe_sent?: boolean }) =>
       post<void>(`/v1/mail/jobs/${enc(id)}`, answer),
   }

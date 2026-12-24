@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
-import { pushOff, pushOn, pushState, pushSupport, testPush, type PushSupport } from '@/web/push'
+import {
+  pushOff,
+  pushOn,
+  pushState,
+  pushSupport,
+  testPush,
+  type PushState,
+  type PushSupport,
+} from '@/web/push'
 import { errorMessage } from '../dialogs/kit'
 import { Group, Problem, Row, Switch } from './kit'
 
@@ -16,7 +24,7 @@ const WHY: Record<Exclude<PushSupport, 'ok'>, string> = {
 /** Notifications of a phone or browser, also when Atrium is not open in it. */
 export function PushSettings() {
   const [support, setSupport] = useState(pushSupport)
-  const [state, setState] = useState<{ on: boolean; preview: boolean } | null>(null)
+  const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -32,7 +40,7 @@ export function PushSettings() {
     }
   }, [support])
 
-  const change = (work: () => Promise<void>, next: { on: boolean; preview: boolean }): void => {
+  const change = (work: () => Promise<void>, next: PushState): void => {
     setBusy(true)
     setError(null)
     work()
@@ -52,7 +60,7 @@ export function PushSettings() {
         <Row id="push" title="Notifications on this device" hint={WHY[support]} />
       </Group>
     )
-  const now = state ?? { on: false, preview: true }
+  const now: PushState = state ?? { on: false, preview: true, mail: null }
   return (
     <Group title="On this device">
       <Switch
@@ -61,16 +69,23 @@ export function PushSettings() {
         hint="Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer."
         checked={now.on}
         disabled={busy || !state}
-        onChange={(on) =>
-          change(() => (on ? pushOn(now.preview) : pushOff()), { on, preview: now.preview })
-        }
+        onChange={(on) => change(() => (on ? pushOn(now) : pushOff()), { ...now, on })}
       />
+      {now.mail !== null && (
+        <Switch
+          title="Also for new mail"
+          hint="Of every mailbox that has its notifications on. Your computer looks for the mail, so it has to be on with Atrium open."
+          checked={now.mail}
+          disabled={busy || !now.on}
+          onChange={(mail) => change(() => pushOn({ ...now, mail }), { ...now, mail })}
+        />
+      )}
       <Switch
         title="Show message text on this device"
         hint="The text is sealed on the way: the notification service of your phone or browser cannot read it. Anyone who sees this screen can."
         checked={now.preview}
         disabled={busy || !now.on}
-        onChange={(preview) => change(() => pushOn(preview), { on: true, preview })}
+        onChange={(preview) => change(() => pushOn({ ...now, preview }), { ...now, preview })}
       />
       {now.on && (
         <Row title="Try it" hint="Sends one notification to this device.">

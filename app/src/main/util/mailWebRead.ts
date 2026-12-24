@@ -672,6 +672,12 @@ export function bodyHas(body: string, text: string): boolean {
   return shown.some((_, at) => wanted.every((line, i) => shown[at + i] === line))
 }
 
+/** The same for a text with formatting, where the page shows its lines in its own way. */
+export function bodyHolds(body: string, words: string): boolean {
+  const bare = (value: string): string => value.replace(/[\s\u200b\ufeff]+/g, '').toLowerCase()
+  return bare(body).includes(bare(words))
+}
+
 /**
  * Whether there is a signature under the text. Below an answer is the old mail as well, so there it
  * can only be told when the page shows where that starts.

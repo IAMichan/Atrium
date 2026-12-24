@@ -90,6 +90,8 @@ const RECENT = 30
 const RECENT_MS = 25_000
 /** The core waits 60 s for a job. Later than that nobody hears the answer, so nothing may start. */
 const JOB_MS = 55_000
+/** With files: the page sends each of them to its server first. The core waits a little longer. */
+const FILES_JOB_MS = 225_000
 /** Reading one folder for the archive. The core waits a little longer. */
 const QUIET_MS = 2 * 60_000
 /** Finding a mail of the archive in the page of a person. */
@@ -510,7 +512,8 @@ export class MailWeb {
     if (known) return known
 
     if (job.quiet) return this.runQuiet(box, job)
-    const until = Date.now() + JOB_MS
+    const files = !!job.mail?.files?.length || !!job.with?.length
+    const until = Date.now() + (files ? FILES_JOB_MS : JOB_MS)
     const answer = this.answerTo(box, job, until).then((done) => {
       this.changed(job, done)
       return done

@@ -152,6 +152,27 @@ function typeAt(body, range, text) {
   if (!range.collapsed) document.execCommand('delete')
   return document.execCommand('insertText', false, text)
 }
+/** A text, or an element with its attributes and what is in it, as util/mailWebArgs.ts let through. */
+function makeNode(node) {
+  if (typeof node === 'string') return document.createTextNode(node)
+  const [name, attributes, ...inside] = node
+  const el = document.createElement(name)
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === 'style') el.style.cssText = value
+    else el.setAttribute(key, value)
+  }
+  el.append(...inside.map(makeNode))
+  return el
+}
+/** The files that are on their way into the page, in pieces. */
+const files = new Map()
+/** The part of the page with the mail that is being written: its text, its files and who gets it. */
+function formOf(body) {
+  const to = recipientInput('to')
+  let el = body.parentElement
+  while (el && el !== document.body && !(to && el.contains(to))) el = el.parentElement
+  return el
+}
 function subjectField() {
   const inputs = all('input').filter((el) => shown(el) && ['', 'text'].includes(attr(el, 'type')) && !el.closest('[role=search]'))
   return (
@@ -590,6 +611,70 @@ return {
     if (!body) return false
     return typeAt(body, rangeOf(body, text), text)
   },
+  /** Puts a text with formatting above everything, made of elements like a signature. */
+  putBody(json) {
+    const body = bodyEditor()
+    if (!body) return false
+    const text = document.createElement('div')
+    text.append(...JSON.parse(json).map(makeNode))
+    body.prepend(text)
+    body.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    return true
+  },
+  /** A file for the mail comes in pieces, because it can be larger than one script. */
+  filePiece(name, data) {
+    const pieces = files.get(name) || []
+    files.set(name, pieces)
+    pieces.push(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+    return true
+  },
+  /** Gives the file to the mail that is open, the way a person drops or pastes one. */
+  async attach(name, type, how) {
+    const body = bodyEditor()
+    if (!body || !files.has(name)) return false
+    const items = new DataTransfer()
+    items.items.add(new File(files.get(name), name, { type }))
+    const last = { bubbles: true, cancelable: true, composed: true }
+    body.focus()
+    if (how === 'paste') {
+      body.dispatchEvent(new ClipboardEvent('paste', { ...last, clipboardData: items }))
+      return true
+    }
+    const r = body.getBoundingClientRect()
+    const at = { ...last, dataTransfer: items, clientX: r.x + r.width / 2, clientY: r.y + Math.min(r.height, 200) / 2 }
+    const under = () => {
+      const el = document.elementFromPoint(at.clientX, at.clientY)
+      return el && el !== document.documentElement ? el : body
+    }
+    body.dispatchEvent(new DragEvent('dragenter', at))
+    body.dispatchEvent(new DragEvent('dragover', at))
+    // Now the page shows where to drop it, over the text.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const place = under()
+    place.dispatchEvent(new DragEvent('dragenter', at))
+    place.dispatchEvent(new DragEvent('dragover', at))
+    place.dispatchEvent(new DragEvent('drop', at))
+    return true
+  },
+  dropFiles: () => files.clear(),
+  /**
+   * Which of these names the mail shows as a file, as JSON, and whether something is still on its way.
+   * What the page says about a file is no file: "We could not add report.pdf".
+   */
+  attached(json) {
+    const body = bodyEditor()
+    const form = body && formOf(body)
+    if (!form) return { names: [], busy: true }
+    const says = (el) => [clean(attr(el, 'title')), clean(attr(el, 'aria-label')), el.children.length ? '' : clean(el.textContent)]
+    const texts = all('*', form)
+      .filter((el) => el !== body && !body.contains(el) && !el.contains(body) && shown(el) && !el.closest(LIVE + ',[role=alertdialog],[role=dialog],[role=menu],[role=tooltip]') && !/^(INPUT|TEXTAREA)$/.test(el.tagName))
+      .flatMap(says)
+      .filter(Boolean)
+    return {
+      names: JSON.parse(json).filter((name) => texts.some((text) => text === clean(name) || text.startsWith(clean(name) + ' ') || text.includes(' ' + clean(name) + ' ') || text.endsWith(' ' + clean(name)))),
+      busy: all('[role=progressbar],[aria-busy=true]', form).some((el) => shown(el) && !body.contains(el)),
+    }
+  },
   /** Puts more right below a text that is there already. */
   addBelow(text, more) {
     const body = bodyEditor()
@@ -608,20 +693,9 @@ return {
     if (!body) return false
     const range = rangeOf(body, text)
     if (range.collapsed && text.trim()) return false
-    const make = (node) => {
-      if (typeof node === 'string') return document.createTextNode(node)
-      const [name, attributes, ...inside] = node
-      const el = document.createElement(name)
-      for (const [key, value] of Object.entries(attributes)) {
-        if (key === 'style') el.style.cssText = value
-        else el.setAttribute(key, value)
-      }
-      el.append(...inside.map(make))
-      return el
-    }
     const signature = document.createElement('div')
     signature.id = 'Signature'
-    signature.append(...JSON.parse(json).map(make))
+    signature.append(...JSON.parse(json).map(makeNode))
     const space = document.createElement('div')
     space.append(document.createElement('br'))
     // Below the whole line of the text, but above an old mail that is in the same element.
@@ -753,6 +827,11 @@ export type MailCall =
   | 'setSubject'
   | 'setBody'
   | 'addBelow'
+  | 'putBody'
+  | 'filePiece'
+  | 'attach'
+  | 'attached'
+  | 'dropFiles'
   | 'addPicture'
   | 'addFormatted'
   | 'sizePicture'

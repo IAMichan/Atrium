@@ -85,8 +85,9 @@ Mail of Outlook on the web can be read with the same routes: `GET /messages/{id}
 - `hidden_pictures` is true when there are pictures inside the mail that are not here. `POST /messages/{id}/pictures` gets them from the page, once for each conversation; they are kept in memory with the text, at most 12 MB, and are then in `/frame`. It stays true for what the page did not show.
 - `attachments` has names and sizes. `/files/{part}` gets the file from the page each time, at most 30 MB. It answers `400` when the conversation has two files with that name. `/invite` answers `404`.
 - A sender without a mail address, which happens inside an organisation, has only a `name`.
-- The list with `mailbox` and `folder` (the path) gives the lines of a folder that were read before. `refresh` with the same query returns at once and reads the top again; `mail.changed` tells when that is done.
-- `send` and `drafts` write in the page: plain text without files. With a `reply_to_id` the page fills in the people and the subject. `send` then needs `to` and `cc` as the person saw them, and refuses when the page has others.
+- The list with `mailbox` and `folder` (the path) gives the lines of a folder that were read before. `refresh` with the same query returns at once and reads the top again; `mail.changed` tells when that is done. For a folder that was never read, such as the trash, it waits until it is.
+- The event of a job names the files of a mail without their data. The app gets each with `GET /v1/mail/jobs/{id}/files/{n}`, which gives `{name, type, data}` until the job is done.
+- `send` and `drafts` write in the page, with the formatting of `html` and at most 10 `files`. With a `reply_to_id` the page fills in the people and the subject. A `forward_id` sends that mail on: the page takes its files along. `send` then needs `to` and `cc` as the person saw them, and refuses when the page has others.
 
 These kinds of `mail.job` have an answer of their own:
 
@@ -144,7 +145,7 @@ These kinds of `mail.job` have an answer of their own:
 - `rev` refuses the change when the mail is not that version any more.
 - What a mail answers and the files it forwards are looked up when it is planned, so the original can move in the meantime.
 - Atrium has to be open at `send_at`. Otherwise the mail goes out at the next start.
-- Web mailboxes work too, without files: the app gets a `mail.job` with the action `send`.
+- Web mailboxes work too: the app gets a `mail.job` with the action `send`.
 
 A `send_at` a few seconds ahead is an "undo send".
 

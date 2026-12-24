@@ -290,11 +290,50 @@ func (s Signature) Nodes() ([]any, []JobPicture) {
 	if s.HTML == "" {
 		return nil, nil
 	}
-	list, err := html.ParseFragment(strings.NewReader(s.HTML), &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
-	if err != nil {
-		return nil, nil
+	nodes, pictures, _ := nodesOf(s.HTML, "signature")
+	return nodes, pictures
+}
+
+// BodyNodes does the same for a mail that somebody wrote. Nil without an error is a mail that is no more
+// than its text, which goes into the page as a person types it.
+func BodyNodes(page string) ([]any, []JobPicture, error) {
+	nodes, pictures, missed := nodesOf(page, "picture")
+	if missed {
+		return nil, nil, invalid("A picture in the text is too large to send from here, or there are too many. Add it as a file")
 	}
-	var pictures []JobPicture
+	if len(pictures) == 0 && !hasLooks(nodes, 0) {
+		return nil, nil, nil
+	}
+	return nodes, pictures, nil
+}
+
+var (
+	plainElement = regexp.MustCompile(`^(div|p|br|span)$`)
+	looks        = regexp.MustCompile(`(?i)(^|;)\s*(color|background|font|text-|border|padding|margin-left)`)
+)
+
+// hasLooks says whether there is formatting. What is around the whole mail only says its font.
+func hasLooks(nodes []any, depth int) bool {
+	for _, n := range nodes {
+		el, ok := n.([]any)
+		if !ok {
+			continue
+		}
+		name, _ := el[0].(string)
+		attributes, _ := el[1].(map[string]string)
+		if !plainElement.MatchString(name) || (depth > 0 || name != "div") && looks.MatchString(attributes["style"]) || hasLooks(el[2:], depth+1) {
+			return true
+		}
+	}
+	return false
+}
+
+// nodesOf names the pictures after what they are of. missed says that one was left out.
+func nodesOf(page, of string) (out []any, pictures []JobPicture, missed bool) {
+	list, err := html.ParseFragment(strings.NewReader(page), &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
+	if err != nil {
+		return nil, nil, false
+	}
 	var node func(n *html.Node, link string, depth int) any
 	node = func(n *html.Node, link string, depth int) any {
 		if n.Type == html.TextNode {
@@ -309,8 +348,9 @@ func (s Signature) Nodes() ([]any, []JobPicture) {
 		if n.DataAtom == atom.Img {
 			_, data, _ := strings.Cut(attr(n, "src"), ";base64,")
 			raw, _ := base64.StdEncoding.DecodeString(data)
-			p := JobPicture{Picture: Picture{Name: fmt.Sprintf("signature-%d", len(pictures)+1), Width: shownWidth(n), Data: raw}}
+			p := JobPicture{Picture: Picture{Name: fmt.Sprintf("%s-%d", of, len(pictures)+1), Width: shownWidth(n), Data: raw}}
 			if len(pictures) >= maxSignaturePictures || checkPicture(&p.Picture) != nil {
+				missed = true
 				return nil
 			}
 			if allowedLink(link) && !strings.HasPrefix(link, "#") && len(link) <= 2000 {
@@ -340,13 +380,13 @@ func (s Signature) Nodes() ([]any, []JobPicture) {
 		}
 		return out
 	}
-	out := []any{}
+	out = []any{}
 	for _, n := range list {
 		if v := node(n, "", 0); v != nil {
 			out = append(out, v)
 		}
 	}
-	return out, pictures
+	return out, pictures, missed
 }
 
 // shownWidth is how wide a picture is in the signature, in pixels. 0 is as it is.

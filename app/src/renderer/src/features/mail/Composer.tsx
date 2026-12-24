@@ -91,10 +91,11 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const [slash, setSlash] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
   const { planned } = d
-  // The computer writes this one in the page of the mailbox: only text, and for an answer that page
-  // decides who gets it and what it is about.
+  // The computer writes this one in the page of the mailbox. For an answer that page decides who gets it
+  // and what it is about, and it takes the files of a mail that is forwarded.
   const web = boxes.find((b) => b.id === d.mailboxId)?.kind === 'web'
   const fixed = web && !!d.replyTo
+  const kept = web && !!d.forward
 
   const change = (patch: Partial<MailDraft>): void => {
     setError(null)
@@ -427,7 +428,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
             id="mail-subject"
             type="text"
             value={d.subject}
-            readOnly={fixed}
+            readOnly={fixed || kept}
             maxLength={500}
             dir="auto"
             onChange={(e) => change({ subject: e.target.value })}
@@ -442,8 +443,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
       </div>
       {web && (
         <p className="mail-notice">
-          Your computer sends this from the page of the mailbox, as plain text and with the
-          signature you have there.
+          Your computer sends this from the page of the mailbox, with the signature you have there.
         </p>
       )}
       {textOnly && !web && (
@@ -526,7 +526,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
                   <small>From the old mail</small>
                 </span>
               </span>
-              {i === 0 && (
+              {i === 0 && !kept && (
                 <button
                   className="icon-btn small"
                   aria-label="Leave out the files of the old mail"
@@ -580,16 +580,14 @@ function Form({ draft: d }: { draft: MailDraft }) {
             />
           )}
         </span>
-        {!web && (
-          <button
-            className="icon-btn"
-            aria-label="Add files"
-            title="Add files"
-            onClick={() => picker.current?.click()}
-          >
-            <Paperclip size={17} />
-          </button>
-        )}
+        <button
+          className="icon-btn"
+          aria-label="Add files"
+          title="Add files"
+          onClick={() => picker.current?.click()}
+        >
+          <Paperclip size={17} />
+        </button>
         <input
           ref={picker}
           type="file"

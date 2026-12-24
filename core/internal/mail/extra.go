@@ -240,6 +240,9 @@ func upgrade(ctx context.Context, w *sql.DB) error {
 			return err
 		}
 	}
+	if err = addColumns(ctx, tx, "web_folders", placeColumns); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

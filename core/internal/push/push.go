@@ -53,6 +53,8 @@ type Device struct {
 	Session string `json:"session"`
 	// Preview puts the text in the notification. Without it, it only says who wrote.
 	Preview bool `json:"preview"`
+	// Mail also tells of new mail in the mailboxes that give notifications.
+	Mail bool `json:"mail,omitempty"`
 	// Lang is the language of Atrium in that browser, such as "nl". Empty is English.
 	Lang string `json:"lang,omitempty"`
 }
@@ -91,6 +93,8 @@ type note struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	Chat  string `json:"chat,omitempty"`
+	// Mail is what to open instead of a chat: "mail:" with a message, or "mailbox:" with a mailbox.
+	Mail string `json:"mail,omitempty"`
 }
 
 // Service sends the notifications.
@@ -101,6 +105,8 @@ type Service struct {
 	On func() bool
 	// Sessions lists the sign-ins of the account, so a browser that was signed out hears nothing.
 	Sessions func(ctx context.Context) ([]string, error)
+	// Unread says whether a mail is still there and unread; nil without mail here.
+	Unread func(ctx context.Context, id string) bool
 	// HTTP is a variable for the tests.
 	HTTP *http.Client
 
@@ -109,6 +115,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	waiting map[string]*waiting // by chat
+	letters map[string]*letters // by mailbox
 	key     *signer
 	known   []string
 	knownAt time.Time
@@ -124,6 +131,7 @@ type waiting struct {
 // Start makes the service ready; it stops with ctx.
 func (s *Service) Start(ctx context.Context) {
 	s.ctx, s.slots, s.waiting = ctx, make(chan struct{}, atOnce), map[string]*waiting{}
+	s.letters = map[string]*letters{}
 	if s.HTTP == nil {
 		s.HTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
@@ -312,6 +320,14 @@ func (s *Service) tell(chatID string) {
 	if w.msg.Alert == nil && s.labelQuiet(ctx, chat) {
 		return
 	}
+	s.toAll(ctx, list, chatID, func(d Device) *note {
+		n := noteFor(w, chat, d.Preview, wordsIn(d.Lang))
+		return &n
+	})
+}
+
+// toAll sends to every browser that is still signed in what it is to show. nil is nothing.
+func (s *Service) toAll(ctx context.Context, list []Device, topic string, show func(Device) *note) {
 	sessions, err := s.sessions(ctx)
 	if err != nil {
 		s.Log.Debug().Err(err).Msg("Notifications: could not see which browsers are signed in")
@@ -322,12 +338,16 @@ func (s *Service) tell(chatID string) {
 			_ = s.Remove(ctx, d.Endpoint)
 			continue
 		}
+		n := show(d)
+		if n == nil {
+			continue
+		}
 		s.slots <- struct{}{}
 		go func() {
 			defer func() { <-s.slots }()
 			ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 			defer cancel()
-			if err := s.send(ctx, d, noteFor(w, chat, d.Preview, wordsIn(d.Lang)), chatID); err != nil {
+			if err := s.send(ctx, d, *n, topic); err != nil {
 				s.Log.Debug().Err(err).Msg("A notification was not sent")
 			}
 		}()
@@ -390,14 +410,14 @@ func clip(s string, most int) string {
 
 // words are the texts that Atrium itself puts in a notification. The other texts are translated in
 // the app, but it is closed when these are shown.
-type words struct{ one, more, voice, file, works, call, missed string }
+type words struct{ one, more, voice, file, works, call, missed, mail, mails string }
 
 var languages = map[string]words{
-	"en": {"New message", "%d new messages", "Voice message", "Sent an attachment", "Notifications work on this device.", "Incoming call", "Missed call"},
-	"nl": {"Nieuw bericht", "%d nieuwe berichten", "Spraakbericht", "Stuurde een bijlage", "Meldingen werken op dit apparaat.", "Inkomende oproep", "Gemiste oproep"},
-	"de": {"Neue Nachricht", "%d neue Nachrichten", "Sprachnachricht", "Hat einen Anhang gesendet", "Benachrichtigungen funktionieren auf diesem Gerät.", "Eingehender Anruf", "Verpasster Anruf"},
-	"fr": {"Nouveau message", "%d nouveaux messages", "Message vocal", "A envoyé une pièce jointe", "Les notifications fonctionnent sur cet appareil.", "Appel entrant", "Appel manqué"},
-	"es": {"Nuevo mensaje", "%d mensajes nuevos", "Mensaje de voz", "Ha enviado un adjunto", "Las notificaciones funcionan en este dispositivo.", "Llamada entrante", "Llamada perdida"},
+	"en": {"New message", "%d new messages", "Voice message", "Sent an attachment", "Notifications work on this device.", "Incoming call", "Missed call", "New mail", "%d new mails"},
+	"nl": {"Nieuw bericht", "%d nieuwe berichten", "Spraakbericht", "Stuurde een bijlage", "Meldingen werken op dit apparaat.", "Inkomende oproep", "Gemiste oproep", "Nieuwe mail", "%d nieuwe mails"},
+	"de": {"Neue Nachricht", "%d neue Nachrichten", "Sprachnachricht", "Hat einen Anhang gesendet", "Benachrichtigungen funktionieren auf diesem Gerät.", "Eingehender Anruf", "Verpasster Anruf", "Neue E-Mail", "%d neue E-Mails"},
+	"fr": {"Nouveau message", "%d nouveaux messages", "Message vocal", "A envoyé une pièce jointe", "Les notifications fonctionnent sur cet appareil.", "Appel entrant", "Appel manqué", "Nouvel e-mail", "%d nouveaux e-mails"},
+	"es": {"Nuevo mensaje", "%d mensajes nuevos", "Mensaje de voz", "Ha enviado un adjunto", "Las notificaciones funcionan en este dispositivo.", "Llamada entrante", "Llamada perdida", "Correo nuevo", "%d correos nuevos"},
 }
 
 func wordsIn(lang string) words {

@@ -3213,8 +3213,6 @@
   "Waiting for your answer": "Esperando tu respuesta",
   "Somebody mentioned you": "Alguien te ha mencionado",
   "Name of the chat": "Nombre del chat",
-  "The files of this mail cannot go along from here. Forward it on your computer.": "Los archivos de este correo no se pueden enviar desde aquí. Reenvíalo en tu ordenador.",
-  "Your computer sends this from the page of the mailbox, as plain text and with the signature you have there.": "Tu ordenador envía esto desde la página del buzón, como texto sin formato y con la firma que tienes allí.",
   "football, web shop": "fútbol, tienda online",
   "Say which messages this is about": "Di de qué mensajes se trata",
   "Say what should happen": "Di qué tiene que pasar",
@@ -3249,6 +3247,8 @@
   "This Atrium cannot send notifications yet": "Este Atrium todavía no puede enviar notificaciones",
   "On this device": "En este dispositivo",
   "Also when Atrium is not open here. Muted chats stay quiet, and what you read elsewhere at once does not come. Your Atrium has to be on: the one in the cloud, on a server or on your computer.": "También cuando Atrium no está abierto aquí. Los chats silenciados no suenan, y lo que lees enseguida en otro sitio no llega. Tu Atrium tiene que estar encendido: el de la nube, el de un servidor o el de tu ordenador.",
+  "Also for new mail": "También para el correo nuevo",
+  "Of every mailbox that has its notifications on. Your computer looks for the mail, so it has to be on with Atrium open.": "De cada buzón con las notificaciones activadas. Tu ordenador busca el correo, así que tiene que estar encendido y con Atrium abierto.",
   "Show message text on this device": "Mostrar el texto del mensaje en este dispositivo",
   "The text is sealed on the way: the notification service of your phone or browser cannot read it. Anyone who sees this screen can.": "El texto va sellado por el camino: el servicio de notificaciones de tu teléfono o navegador no puede leerlo. Quien vea esta pantalla, sí.",
   "Sends one notification to this device.": "Envía una notificación a este dispositivo.",
@@ -4170,5 +4170,6 @@
   "Go to a date in this chat": "Ir a una fecha en este chat",
   "Could not go that far back": "No se pudo ir tan atrás",
   "Nothing on that day. This is what came after it.": "Nada ese día. Esto es lo que vino después.",
-  "Nothing since that day. This is the last message.": "Nada desde ese día. Este es el último mensaje."
+  "Nothing since that day. This is the last message.": "Nada desde ese día. Este es el último mensaje.",
+  "Your computer sends this from the page of the mailbox, with the signature you have there.": "Tu ordenador envía esto desde la página del buzón, con la firma que tienes allí."
 }
