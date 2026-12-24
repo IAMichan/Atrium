@@ -196,3 +196,58 @@ func TestWhatsAppStillFetchesFilesLater(t *testing.T) {
 		t.Error("files of WhatsApp cannot be fetched later any more")
 	}
 }
+
+// What the user watches on the phone is not new in Atrium either.
+func TestStatusLook(t *testing.T) {
+	hidden, phone := types.NewJID("200", types.HiddenUserServer), types.NewJID("31600000002", types.DefaultUserServer)
+	receipt := func(chat, of types.JID, typ types.ReceiptType, mine bool) *events.Receipt {
+		return &events.Receipt{MessageSource: types.MessageSource{Chat: chat, IsFromMe: mine}, MessageIDs: []string{"A", "B"}, Type: typ, MessageSender: of}
+	}
+	for name, c := range map[string]struct {
+		r    *events.Receipt
+		want bool
+	}{
+		"own phone":      {receipt(types.StatusBroadcastJID, phone, types.ReceiptTypeRead, true), true},
+		"without ticks":  {receipt(types.StatusBroadcastJID, hidden, types.ReceiptTypeReadSelf, true), true},
+		"someone else":   {receipt(types.StatusBroadcastJID, types.EmptyJID, types.ReceiptTypeRead, false), false},
+		"only delivered": {receipt(types.StatusBroadcastJID, phone, types.ReceiptTypeDelivered, true), false},
+		"a chat":         {receipt(phone, phone, types.ReceiptTypeRead, true), false},
+	} {
+		if got := isStatusLook(c.r); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	r := receipt(types.StatusBroadcastJID, phone, types.ReceiptTypeRead, true)
+	if got := statusTargets(r, hidden); len(got) != 4 || got[1] != "status@broadcast:200@lid:A" {
+		t.Errorf("targets: %v", got)
+	}
+	if got := statusTargets(r, types.EmptyJID); len(got) != 2 {
+		t.Errorf("targets without a hidden number: %v", got)
+	}
+
+	m, st, client, _ := startFake(t)
+	ctx := t.Context()
+	client.receive("bob", "bob", "in-1", "Hello")
+	msg := eventually(t, "the message", func() (*model.Message, bool) {
+		chats, _, _ := st.ListChats(ctx, store.ChatFilter{})
+		if len(chats) != 1 {
+			return nil, false
+		}
+		msgs, _, _ := st.ListMessages(ctx, []string{chats[0].ID}, 0, 10)
+		if len(msgs) != 1 {
+			return nil, false
+		}
+		return msgs[0], true
+	})
+	portal, err := client.login.Bridge.GetExistingPortalByKey(ctx, networkid.PortalKey{ID: "bob", Receiver: client.login.ID})
+	if err != nil || portal == nil {
+		t.Fatalf("no portal: %v", err)
+	}
+	eventually(t, "the look", func() (bool, bool) {
+		if err := m.saveStatusLook(ctx, portal, []networkid.MessageID{"unknown", "in-1"}); err != nil {
+			t.Fatal(err)
+		}
+		seen, _ := st.StatusSeen(ctx)
+		return true, seen[msg.Sender.ID] == msg.Timestamp
+	})
+}

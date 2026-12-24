@@ -169,6 +169,9 @@ func (m *Manager) handOver(o *outItem) {
 		}
 	}
 	evt := *o.evt // the bridge may change it, and it may have to go again
+	if _, ul, err := m.findLogin(ctx, o.chat.AccountID); err == nil {
+		nb.fit(ctx, ul, &evt)
+	}
 	res := nb.br.QueueMatrixEvent(ctx, &evt)
 	if res.Queued {
 		return

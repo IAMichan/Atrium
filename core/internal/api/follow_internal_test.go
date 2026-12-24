@@ -166,3 +166,23 @@ func TestConnectingFromElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// A 200 with nothing in it reads as an answer: the app then said "Unexpected end of JSON input".
+func TestACancelledRequestIsNoAnswer(t *testing.T) {
+	t.Parallel()
+	there := &elsewhere{on: true, err: context.Canceled}
+	s, err := New(Options{Log: zerolog.Nop(), Sync: &sync.Engine{}, Hub: events.NewHub(), Token: strings.Repeat("t", 20), Source: there})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passed, here := httptest.NewRecorder(), httptest.NewRecorder()
+	s.followed(s.routes()).ServeHTTP(passed, httptest.NewRequest("POST", "/v1/chats/a/messages", strings.NewReader("{}")))
+	s.respond(here, httptest.NewRequest("GET", "/v1/chats", nil), func(http.ResponseWriter, *http.Request) (any, error) {
+		return nil, context.Canceled
+	})
+	for _, w := range []*httptest.ResponseRecorder{passed, here} {
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"cancelled"`) || w.Header().Get("Connection") != "close" {
+			t.Errorf("%d %q %v", w.Code, w.Body, w.Header())
+		}
+	}
+}

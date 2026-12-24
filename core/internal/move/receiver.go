@@ -55,6 +55,8 @@ type Commit struct {
 type Report struct {
 	State string `json:"state"`
 	Error string `json:"error,omitempty"`
+	// Percent is how much of Applying is done.
+	Percent int `json:"percent,omitempty"`
 }
 
 // Refused is an answer for the person, not a fault.
@@ -92,6 +94,7 @@ type Receiver struct {
 type incoming struct {
 	Begin
 	state, problem string
+	percent        int
 }
 
 func (r *Receiver) dir(id string) string { return filepath.Join(r.Dir, incomingDir, id) }
@@ -247,7 +250,7 @@ func (r *Receiver) Commit(ctx context.Context, id string, in Commit) (Report, er
 func (r *Receiver) report(ctx context.Context, id string) (Report, error) {
 	// The chats can be in while the sign-ins still have to be put in their place.
 	if r.cur != nil && r.cur.ID == id && r.cur.state == Applying {
-		return Report{State: Applying}, nil
+		return Report{State: Applying, Percent: r.cur.percent}, nil
 	}
 	// The database knows best: it says so when the move is really here.
 	if done, err := r.Store.CoreState(ctx, doneKey+id); err != nil {
@@ -294,8 +297,15 @@ func (r *Receiver) apply(cur *incoming, in Commit) {
 
 func (r *Receiver) take(cur *incoming, in Commit) error {
 	ctx, dir := r.Context, r.dir(cur.ID)
+	placed := func(from, to int) func(float64) {
+		return func(part float64) {
+			r.mu.Lock()
+			cur.percent = from + int(part*float64(to-from))
+			r.mu.Unlock()
+		}
+	}
 	data := filepath.Join(dir, "data")
-	parts := &partReader{v: r.Vault, dir: dir, parts: in.Parts, sum: sha256.New()}
+	parts := &partReader{v: r.Vault, dir: dir, parts: in.Parts, sum: sha256.New(), progress: placed(0, 25)}
 	err := unpack(parts, data, r.Vault, func(size int64) error {
 		if r.Media.CheckRoom(size*2) != nil {
 			return refuse("There is not enough room on the disk of that Atrium")
@@ -316,7 +326,9 @@ func (r *Receiver) take(cur *incoming, in Commit) error {
 	if err = r.Store.CheckMoving(ctx, file); err != nil {
 		return err
 	}
-	for _, n := range cur.Networks {
+	checked := placed(25, 40)
+	for i, n := range cur.Networks {
+		checked(float64(i+1) / float64(len(cur.Networks)+1))
 		if err = r.Nets.CheckNetwork(ctx, n, data); err != nil {
 			return refuse("%s", err)
 		}
@@ -336,7 +348,7 @@ func (r *Receiver) take(cur *incoming, in Commit) error {
 		}
 	}()
 	// From here it counts. Whatever happens next, Recover finishes it at the next start.
-	err = r.Store.ImportNetworks(ctx, file, cur.Networks, doneKey+cur.ID)
+	err = r.Store.ImportNetworks(ctx, file, cur.Networks, doneKey+cur.ID, placed(40, 99))
 	if done, serr := r.Store.CoreState(context.WithoutCancel(ctx), doneKey+cur.ID); serr != nil || done == "" {
 		if errors.Is(err, store.ErrTaken) {
 			return refuse("One of these networks is connected there already")
@@ -368,6 +380,7 @@ type partReader struct {
 		io.Writer
 		Sum(b []byte) []byte
 	}
+	progress func(float64) // hears how many of the parts were read, from 0 to 1
 }
 
 func (p *partReader) Read(b []byte) (int, error) {
@@ -390,6 +403,7 @@ func (p *partReader) Read(b []byte) (int, error) {
 					return 0, err
 				}
 			}
+			p.progress(float64(p.next) / float64(p.parts))
 			p.next++
 		}
 		n, err := p.in.Read(b)
