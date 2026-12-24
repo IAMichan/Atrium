@@ -3931,5 +3931,8 @@
   "{0} pages": "{0} pagina's",
   "Saved {0} of {1} files": "{0} van {1} bestanden opgeslagen",
   "Search by person or name": "Zoek op persoon of naam",
-  "Not downloaded yet": "Nog niet gedownload"
+  "Not downloaded yet": "Nog niet gedownload",
+  "Getting the pictures…": "Afbeeldingen ophalen…",
+  "Loading the folders…": "Mappen laden…",
+  "Could not load the folders": "De mappen konden niet worden geladen"
 }

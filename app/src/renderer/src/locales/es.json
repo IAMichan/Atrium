@@ -3931,5 +3931,8 @@
   "{0} pages": "{0} páginas",
   "Saved {0} of {1} files": "{0} de {1} archivos guardados",
   "Search by person or name": "Buscar por persona o nombre",
-  "Not downloaded yet": "Aún no descargado"
+  "Not downloaded yet": "Aún no descargado",
+  "Getting the pictures…": "Obteniendo las imágenes…",
+  "Loading the folders…": "Cargando las carpetas…",
+  "Could not load the folders": "No se pudieron cargar las carpetas"
 }
