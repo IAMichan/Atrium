@@ -655,6 +655,14 @@ describe('mail between the chats', () => {
     expect(get().closeInboxMail()).toBe(false)
   })
 
+  it('leaves no row marked after closing a chat, and the arrows go on from it', () => {
+    get().openConversation('chat:g')
+    expect(get().closeConversation()).toBe(true)
+    expect(get().cursorKey).toBeNull()
+    get().moveCursor(1)
+    expect(get().cursorKey).toBe('mail:m2')
+  })
+
   it('writes the answer beside the list too', () => {
     get().openInboxMail('m1')
     get().startMail({ replyTo: 'm1' })
