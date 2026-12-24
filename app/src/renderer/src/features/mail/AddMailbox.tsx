@@ -265,7 +265,9 @@ export function AddMailbox({ ask, insteadId }: { ask?: AgentRequest; insteadId?:
       title="Add mailbox"
       sub={
         ask
-          ? 'Your AI agent asks for this mailbox. You type the password here; the agent does not see it.'
+          ? asked?.provider === 'microsoft'
+            ? 'Your AI agent asks for this. You sign in on the page of the provider; the agent does not see your password.'
+            : 'Your AI agent asks for this mailbox. You type the password here; the agent does not see it.'
           : instead
             ? 'Mail in Atrium itself opens at once, comes in by itself and can be searched offline.'
             : undefined
