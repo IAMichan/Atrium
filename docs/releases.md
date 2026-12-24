@@ -2,7 +2,7 @@
 
 The app installs an update by itself. It finds the checksums of the files in the same release on
 GitHub, so without more, whoever can change a release could give everybody another program. That is
-why the list `SHA256SUMS` can be signed with an Ed25519 key. The app has the public key and installs
+why the list `SHA256SUMS` is signed with an Ed25519 key. The app has the public key and installs
 nothing that is not in a list with a good signature, for exactly that version.
 
 As long as `app/src/shared/updateKeys.json` is empty, releases are not signed and the app checks only

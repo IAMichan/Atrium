@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A stolen session of a browser can no longer take over your account: the sync server refuses to change the password or recovery key, approve or sign out devices or delete the account from a browser. A browser is signed out after 30 days without use and after 180 days in any case, and a new password ends open connections at once ([docs/web.md](docs/web.md#what-you-trust)).
 - AI agents that have to ask first now also ask before they give a chat or contact another name or merge contacts, and a question shows the name on the network when yours is different. The question to forward a message shows its photo, files, place and phone numbers.
-- Updates can be signed: once there is a key, the app only installs what was signed with it for that version, so somebody who can change a release on GitHub cannot give you another program ([docs/releases.md](docs/releases.md)).
+- Updates are signed: the app only installs what was signed with our key for that version, so somebody who can change a release on GitHub cannot give you another program ([docs/releases.md](docs/releases.md)).
 - Word and Excel files open in a process of their own, so a file that is made to hang or to use up memory no longer takes Atrium down.
 - Styles in a mail can no longer load pictures in a way that the check for addresses in your own network misses.
 - Turning off the proxy asks for your click in a window of the computer, as setting one did already.

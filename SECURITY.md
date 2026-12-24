@@ -27,7 +27,7 @@ Atrium runs on your device. It needs no account and no server of ours. The main 
 - **Process isolation.** The core is a separate process. A crash or compromise of one connector must not take down the app.
 - **Passcode.** Optional, for each device. It guards an open Atrium against somebody at the keyboard. The app keeps only salted PBKDF2 hashes (SHA-256, 600,000 rounds) of the passcode and the recovery code, and slows down guessing. It is no encryption: who can read or change the files of your user account can get around it.
 - **No telemetry.** There are no analytics or crash reports. Network traffic goes to the messaging networks you connect, plus the optional services you set up yourself: GIF search, an AI endpoint, and sync, through a server run by Infaris or your own, which cannot read your records ([docs/sync.md](docs/sync.md)).
-- **Supply chain.** Releases are built in CI, ship with `SHA256SUMS` and a build provenance attestation, the list can be signed with a key that the app checks before it updates ([docs/releases.md](docs/releases.md)), and dependencies are tracked by Dependabot and CodeQL.
+- **Supply chain.** Releases are built in CI, ship with `SHA256SUMS` and a build provenance attestation, the list is signed with a key that the app checks before it updates ([docs/releases.md](docs/releases.md)), and dependencies are tracked by Dependabot and CodeQL.
 
 Out of scope: an attacker with full control of your user account or device, and the security of the messaging networks themselves.
 

@@ -157,4 +157,4 @@ Close a `release-blocker` as completed when it is fixed: only betas made after t
 
 Commit titles since the version before set the version: `feat:` raises the middle number, anything else the last one.
 
-The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. With a key for updates there is also `SHA256SUMS.sig` ([docs/releases.md](docs/releases.md)). A pull request that touches the installers or the updater runs the whole installer build and its tests too.
+The app updates itself from these releases, so a release must carry `latest.yml`, `latest-linux.yml`, `Atrium-win-x64.exe.blockmap` and `SHA256SUMS` beside the installers, and the file names must stay as they are. `SHA256SUMS.sig` is its signature ([docs/releases.md](docs/releases.md)). A pull request that touches the installers or the updater runs the whole installer build and its tests too.
