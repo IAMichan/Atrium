@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
 - See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
 - Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
@@ -159,6 +160,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- ↑ in an empty message field goes to the messages instead of editing your last one. To edit, press I on a message of yours. Ctrl or Cmd+R replies and no longer loads the window again; F5 still does.
 - New mail shows up sooner. A web mailbox that is not on the screen shows it after about 7 seconds instead of 20, and mailboxes whose page sleeps are looked at every 5 minutes instead of 15 (or every minute: “Look for new mail in the others” in Settings, Accounts). Coming back to Atrium, or getting the internet back, looks for new mail at once. Other mailboxes get the inbox first after connecting, before their list of folders ([docs/mail.md](docs/mail.md)).
 - While Atrium starts its logo draws itself instead of a turning circle. In the browser it is there at once, where the page was empty until everything had come in. With reduced motion it does so slower, and nothing grows or shrinks.
 - Searching with `from:` or `in:` is much faster when few or no messages match, and typing on stops the earlier search.
@@ -219,6 +221,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Ctrl+Shift+R records a voice message again in the desktop app; it loaded the window again. Ctrl+↑ in an empty message field picks the message to answer, also when the last message is yours.
 - An update on Windows no longer stops with “Atrium cannot be closed” when another program, such as a virus scanner, holds a file of Atrium for a moment. The installer now waits up to a minute for it, and after that says which file is in use.
 - A setting under Privacy said “Could not read this setting” when your chats come from an Atrium with an older version, such as one in the cloud. It now says that this Atrium has to be updated first.
 - A mail from Outlook on the web with a logo in the signature could stay with the drafts instead of going out, when it was sent from All inboxes or by an AI agent. Outlook closes its window before the mail is really sent; Atrium now keeps it open until then, and looks in the sent mail more than once before it says that it is not sure.

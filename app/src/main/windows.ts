@@ -61,13 +61,13 @@ function settleSize(win: BrowserWindow, wanted: { width: number; height: number 
   }
 }
 
-/** Ctrl+R, Cmd+R and F5 load the page again; the page guard takes care of a bad moment for it. */
+/**
+ * F5 loads the page again; the page guard takes care of a bad moment for it. Ctrl+R and
+ * Ctrl+Shift+R are shortcuts of the page itself: reply, and record a voice message.
+ */
 function installReloadKeys(win: BrowserWindow): void {
   win.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || input.alt) return
-    const reload =
-      input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r')
-    if (!reload) return
+    if (input.type !== 'keyDown' || input.alt || input.key !== 'F5') return
     event.preventDefault()
     if (input.shift) win.webContents.reloadIgnoringCache()
     else win.webContents.reload()

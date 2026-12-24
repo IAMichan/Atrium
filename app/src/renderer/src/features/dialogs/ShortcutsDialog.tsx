@@ -28,7 +28,7 @@ export function ShortcutsDialog() {
     Write: [
       { label: 'Send', keys: showCombo(enter ? 'enter' : 'mod+enter') },
       { label: 'New line', keys: showCombo(enter ? 'shift+enter' : 'enter') },
-      { label: 'Edit your last message', keys: showCombo('arrowup') },
+      { label: 'Pick a message, from an empty field', keys: showCombo('arrowup') },
       { label: 'Bold', keys: showCombo('mod+b') },
       { label: 'Italic', keys: showCombo('mod+i') },
     ],

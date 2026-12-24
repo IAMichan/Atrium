@@ -47,6 +47,7 @@ import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
+import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
 import { pendingFile, release, type PendingFile } from './staging/pendingFile'
 import { Stage } from './staging/Stage'
@@ -596,17 +597,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     clear()
   }
 
-  const editLast = (): boolean => {
-    const last = messages.findLast(
-      (m) =>
-        m.sender.is_me && !m.deleted && m.text && m.status !== 'pending' && m.status !== 'failed',
-    )
-    const target = conversation.chats.find((c) => c.id === last?.chat_id)?.capabilities
-    if (!last || !target?.edit) return false
-    setEditing(last)
-    return true
-  }
-
   const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing) return
     const mod = event.ctrlKey || event.metaKey
@@ -650,8 +640,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
       submit()
-    } else if (event.key === 'ArrowUp' && text === '' && !editing && !active) {
-      if (editLast()) event.preventDefault()
+    } else if (
+      event.key === 'ArrowUp' &&
+      !(mod || event.altKey || event.shiftKey) &&
+      text === '' &&
+      !editing &&
+      !active
+    ) {
+      // From the empty field up into the messages; the arrow keys go on from there.
+      event.preventDefault()
+      hotkeyActions.messages(useStore.getState())
     } else if (event.key === 'Escape') {
       if (editing || replyTo) {
         event.stopPropagation()

@@ -36,7 +36,7 @@ import {
   toggleRead,
   unmute,
 } from './chatActions'
-import { allows, askRow, copyText, isSettled } from './messageActions'
+import { allows, askRow, copyText, isSettled, pointedRow } from './messageActions'
 import { mailHere } from '@/lib/home'
 
 export interface Command {
@@ -227,6 +227,11 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   archiveRead: (s) => s.archiveRead(),
   readAll: confirmReadAll,
   undo: (s) => s.undoLast(),
+  msgReply: (s) => {
+    // Already answering this one: nothing changes, so only the cursor has to go back.
+    if (s.replyTo && pointedRow()?.dataset.message === s.replyTo.id) focusComposer()
+    else askRow({ action: 'reply' })
+  },
   msgReact: () => askRow({ action: 'react' }),
   msgCopy: () => askRow({ action: 'copy' }),
   msgForward: () => askRow({ action: 'forward' }),

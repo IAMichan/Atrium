@@ -30,6 +30,7 @@ import { typedText } from '@/lib/typed'
 import { useStore } from '@/store'
 import type { PastWindow } from '@/store/reducers'
 import type { TimelineMeta } from '@/store/types'
+import { focusComposer } from './commands'
 import { MessageRow } from './MessageRow'
 import { AgentRun } from './thread-parts/Agents'
 import { HistoryStart } from './thread-parts/HistoryStart'
@@ -470,6 +471,11 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     event.preventDefault()
     const at = onRow ? rows.indexOf(target) : -1
     const step = event.key === 'ArrowDown' ? 1 : -1
+    if (step === 1 && at === rows.length - 1 && !detached) {
+      // Below the newest message is the field where you write.
+      focusComposer()
+      return
+    }
     const next = at < 0 ? (step === 1 ? rows[0] : rows.at(-1)) : rows[at + step]
     next?.focus({ preventScroll: false })
   }
