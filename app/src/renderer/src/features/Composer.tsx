@@ -686,7 +686,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const sendGif = (file: File, size: { width: number; height: number }): void => {
     setPicker(false)
-    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, size)
+    const gif = file.type.startsWith('video/')
+    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, { ...size, gif })
     setReplyTo(null)
   }
 

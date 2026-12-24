@@ -16,6 +16,8 @@ interface Rendition {
   width?: unknown
   height?: unknown
   size?: unknown
+  mp4?: unknown
+  mp4_size?: unknown
 }
 interface Item {
   id?: unknown
@@ -114,23 +116,42 @@ export async function searchGifs(secrets: Secrets, query: unknown): Promise<Gif[
   return gifs
 }
 
-export async function downloadGif(secrets: Secrets, id: unknown): Promise<ArrayBuffer> {
+/** The version to send: as an MP4 for networks that show a GIF as a video that loops. */
+export function pickGif(
+  images: Record<string, Rendition | undefined> | undefined,
+  video: boolean,
+): string | null {
+  const versions = [
+    images?.original,
+    images?.downsized_large,
+    images?.downsized,
+    images?.fixed_height,
+  ]
+    .map((r) => (video ? { url: r?.mp4, size: r?.mp4_size } : { url: r?.url, size: r?.size }))
+    .filter((r) => isGiphyMediaUrl(r.url))
+  // The original can be huge: fall back to a smaller version when it is.
+  const chosen = versions.find((r) => !(Number(r.size) > GIF_MAX_BYTES)) ?? versions[0]
+  return (chosen?.url as string | undefined) ?? null
+}
+
+export async function downloadGif(
+  secrets: Secrets,
+  id: unknown,
+  video: unknown,
+): Promise<ArrayBuffer> {
   if (!isGiphyId(id)) throw new Error('That GIF is not valid.')
   const key = await needKey(secrets)
   const json = (await api(`/${id}`, {}, key)) as { data?: Item }
   const images = json.data?.images
-  // The original can be huge: fall back to a smaller version when it is.
-  const original = images?.original
-  const small = images?.downsized_large ?? images?.downsized ?? images?.fixed_height
-  const chosen = Number(original?.size) > GIF_MAX_BYTES ? small : (original ?? small)
-  if (!chosen || !isGiphyMediaUrl(chosen.url)) throw new Error('That GIF is no longer available.')
+  const url = (video === true && pickGif(images, true)) || pickGif(images, false)
+  if (!url) throw new Error('That GIF is no longer available.')
   try {
     const result = await httpRequest({
-      url: chosen.url as string,
+      url,
       timeoutMs: 45_000,
       maxBytes: GIF_MAX_BYTES,
     })
-    if (result.status !== 200 || !result.headers['content-type']?.startsWith('image/')) {
+    if (result.status !== 200 || !/^(image|video)\//.test(result.headers['content-type'] ?? '')) {
       throw new Error('That GIF is no longer available.')
     }
     const { buffer, byteOffset, byteLength } = result.body
