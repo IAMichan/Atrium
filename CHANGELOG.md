@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
+- Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. Your chats only show after a code of 4 or 6 digits, a passcode of your own, or Face ID, a fingerprint or Windows Hello in the browser and Touch ID in the app on a Mac. Not yet tested on a real iPhone or Mac. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Keep Atrium out of screenshots, recordings and the screen you share in a meeting, on Windows and macOS: Settings, Privacy. You still see it yourself.
 - Make the list of chats wider or narrower by dragging its edge. Double-click the edge for the normal width.
 - Your keys for GIFs and the AI service work on every device when your chats are in the cloud: save one once, in the app or the browser, and your computers can be off. A key that you saved on a computer before goes there with **Use on all devices**. The address of the AI service goes along with its key, and which accounts you hide from All chats is now the same everywhere too ([docs/cloud.md](docs/cloud.md#keys-and-settings)).

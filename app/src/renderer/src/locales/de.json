@@ -4252,7 +4252,6 @@
   "Or press {0}.": "Oder drücke {0}.",
   "The two passcodes are not the same.": "Die beiden Codes sind nicht gleich.",
   "That is not your passcode.": "Das ist nicht dein Code.",
-  "Numbers, letters or a whole sentence. Longer is harder to guess.": "Zahlen, Buchstaben oder ein ganzer Satz. Länger ist schwerer zu erraten.",
   "The same again": "Noch einmal dasselbe",
   "Your recovery code": "Dein Wiederherstellungscode",
   "Keep this code": "Bewahre diesen Code auf",
@@ -4269,5 +4268,17 @@
   "Turn off the passcode?": "Code ausschalten?",
   "Whoever uses this device can then open Atrium.": "Wer dieses Gerät benutzt, kann Atrium dann öffnen.",
   "Atrium no longer asks for a passcode": "Atrium fragt nicht mehr nach einem Code",
-  "Turning off…": "Wird ausgeschaltet…"
+  "Turning off…": "Wird ausgeschaltet…",
+  "Unlock with {0}": "Mit {0} entsperren",
+  "Faster than typing. Your passcode keeps working. Your device does the looking, and only tells Atrium yes or no.": "Schneller als tippen. Dein Code funktioniert weiterhin. Dein Gerät übernimmt die Erkennung und sagt Atrium nur ja oder nein.",
+  "Your device did not confirm it. Try again.": "Dein Gerät hat es nicht bestätigt. Versuche es erneut.",
+  "4 digits": "4 Ziffern",
+  "6 digits": "6 Ziffern",
+  "Own choice": "Eigene Wahl",
+  "Kind of passcode": "Art des Codes",
+  "Fill in every digit.": "Gib alle Ziffern ein.",
+  "You type it to see your chats. Six digits are harder to guess than four, and a sentence of your own is harder still.": "Du gibst ihn ein, um deine Chats zu sehen. Sechs Ziffern sind schwerer zu erraten als vier, ein eigener Satz noch schwerer.",
+  "Face ID or Touch ID": "Face ID oder Touch ID",
+  "your face or fingerprint": "Gesicht oder Fingerabdruck",
+  "unlock your chats": "deine Chats zu entsperren"
 }

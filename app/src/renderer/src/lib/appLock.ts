@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { enrollBiometrics, verifyBiometrics } from './biometrics'
 
 /**
  * The passcode of Atrium on this device. It keeps out who walks by, not somebody who can read the
@@ -12,6 +13,8 @@ const OPEN = 'atrium.lock.open'
 const RELOAD_MS = 30_000
 const ROUNDS = 600_000
 export const MIN_LENGTH = 4
+/** A code of 4 or 6 digits, or 0 for a passcode of any kind. */
+export type Digits = 0 | 4 | 6
 /** Wrong tries before you have to wait, and how long: twice as long each time. */
 const FREE = 5
 const WAIT_MS = 30_000
@@ -35,6 +38,9 @@ interface Kept {
   tries: number
   /** No new try before this moment. */
   until: number
+  digits: Digits
+  /** Which key of the device opens it too (lib/biometrics.ts), or ''. */
+  bio: string
 }
 
 interface LockState {
@@ -43,6 +49,11 @@ interface LockState {
   locked: boolean
   after: number
   until: number
+  digits: Digits
+  /** The face or finger of the person opens it too. */
+  bio: boolean
+  /** Locked because Atrium just opened, so the person is there. */
+  starting: boolean
 }
 
 export const useLock = create<LockState>()(() => ({
@@ -50,6 +61,9 @@ export const useLock = create<LockState>()(() => ({
   locked: false,
   after: DEFAULT_AFTER,
   until: 0,
+  digits: 0,
+  bio: false,
+  starting: false,
 }))
 
 export const isLocked = (): boolean => useLock.getState().locked
@@ -107,6 +121,8 @@ export function parseKept(raw: string | null): Kept | null {
         : DEFAULT_AFTER,
       tries: Number.isInteger(k.tries) ? Math.max(0, k.tries as number) : 0,
       until: Number.isFinite(k.until) ? (k.until as number) : 0,
+      digits: k.digits === 4 || k.digits === 6 ? k.digits : 0,
+      bio: typeof k.bio === 'string' ? k.bio : '',
     }
   } catch {
     return null
@@ -133,6 +149,8 @@ function show(): void {
     locked: !!kept && isLocked(),
     after: kept?.after ?? DEFAULT_AFTER,
     until: kept?.until ?? 0,
+    digits: kept?.digits ?? 0,
+    bio: !!kept?.bio,
   })
 }
 
@@ -173,7 +191,11 @@ async function check(text: string): Promise<'pass' | 'code' | null> {
 }
 
 /** Starts asking for a passcode on this device. The code is one from newRecoveryCode. */
-export async function setPasscode(passcode: string, code: string): Promise<void> {
+export async function setPasscode(
+  passcode: string,
+  code: string,
+  digits: Digits = 0,
+): Promise<void> {
   const [passSalt, codeSalt] = [newSalt(), newSalt()]
   const [pass, recovery] = await Promise.all([
     hash(passcode, passSalt, ROUNDS),
@@ -181,26 +203,21 @@ export async function setPasscode(passcode: string, code: string): Promise<void>
   ])
   const after = kept?.after ?? DEFAULT_AFTER
   lastUsed = Date.now()
-  save({
-    v: 1,
-    rounds: ROUNDS,
-    passSalt,
-    pass,
-    codeSalt,
-    code: recovery,
-    after,
-    tries: 0,
-    until: 0,
-  })
+  const fresh = { after, tries: 0, until: 0, digits, bio: '' }
+  save({ v: 1, rounds: ROUNDS, passSalt, pass, codeSalt, code: recovery, ...fresh })
 }
 
 /** Another passcode, with the same recovery code. False when the old one is wrong. */
-export async function changePasscode(old: string, passcode: string): Promise<boolean> {
+export async function changePasscode(
+  old: string,
+  passcode: string,
+  digits: Digits = 0,
+): Promise<boolean> {
   if (!(await check(old))) return false
   const now = read()
   if (!now) return false
   const passSalt = newSalt()
-  save({ ...now, passSalt, pass: await hash(passcode, passSalt, now.rounds) })
+  save({ ...now, passSalt, pass: await hash(passcode, passSalt, now.rounds), digits })
   return true
 }
 
@@ -208,6 +225,15 @@ export async function changePasscode(old: string, passcode: string): Promise<boo
 export async function removePasscode(passcode: string): Promise<boolean> {
   if (!(await check(passcode))) return false
   save(null)
+  return true
+}
+
+/** Opens with a face or finger from now on, or no longer. False when the device said no. */
+export async function setBiometrics(on: boolean): Promise<boolean> {
+  const bio = on ? await enrollBiometrics() : ''
+  const now = read()
+  if (bio === null || !now) return false
+  save({ ...now, bio })
   return true
 }
 
@@ -223,7 +249,7 @@ function close(): void {
   } catch {
     // Nothing was kept there then.
   }
-  useLock.setState({ locked: true })
+  useLock.setState({ locked: true, starting: false })
   // What waits for the window to lose the keys, such as "looks at this chat", stops now.
   window.dispatchEvent(new Event('blur'))
 }
@@ -256,6 +282,18 @@ export async function unlock(text: string): Promise<'pass' | 'code' | null> {
   return found
 }
 
+/** Opens every window when the device knows who is there. Wrong tries before do not matter then. */
+export async function unlockWithBiometrics(): Promise<boolean> {
+  const bio = read()?.bio
+  if (!bio || !(await verifyBiometrics(bio))) return false
+  const now = read()
+  if (now?.bio !== bio) return false
+  save({ ...now, tries: 0, until: 0 })
+  open()
+  channel?.postMessage('open')
+  return true
+}
+
 /** Somebody does something in Atrium. */
 export function markUsed(): void {
   if (!kept || isLocked()) return
@@ -286,7 +324,8 @@ function reopened(): boolean {
 export function startAppLock(busy: () => boolean = () => false): void {
   kept = read()
   lastUsed = Date.now()
-  useLock.setState({ locked: !!kept && !reopened() })
+  const locked = !!kept && !reopened()
+  useLock.setState({ locked, starting: locked })
   show()
 
   if (typeof BroadcastChannel === 'function') {

@@ -1,9 +1,11 @@
-import { CircleAlert, Eye, EyeOff } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CircleAlert, Eye, EyeOff, ScanFace } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Logo } from '@/components/Logo'
-import { unlock, useLock, WaitError } from '@/lib/appLock'
+import { unlock, unlockWithBiometrics, useLock, WaitError } from '@/lib/appLock'
+import { biometricsName } from '@/lib/biometrics'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { DigitField } from './DigitField'
 
 /** Seconds until the next try is allowed. */
 function useWait(until: number): number {
@@ -24,7 +26,7 @@ export function LockScreen() {
 }
 
 function Locked() {
-  const until = useLock((s) => s.until)
+  const { until, digits, bio, starting } = useLock()
   const wait = useWait(until)
   const [text, setText] = useState('')
   const [shown, setShown] = useState(false)
@@ -32,6 +34,8 @@ function Locked() {
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState(false)
   const field = useRef<HTMLInputElement>(null)
+  const looking = useRef(false)
+  const boxes = digits > 0 && !forgot
 
   // Ready to type, also when you come back to the window or the time to wait is over.
   const waiting = wait > 0
@@ -42,7 +46,19 @@ function Locked() {
     return () => window.removeEventListener('focus', focus)
   }, [waiting, busy, forgot])
 
-  const submit = async (): Promise<void> => {
+  const look = useCallback(async (): Promise<void> => {
+    if (looking.current) return
+    looking.current = true
+    await unlockWithBiometrics()
+    looking.current = false
+  }, [])
+  // The person just opened Atrium, so ask at once. After that only when they click: a question that
+  // comes up by itself is in the way of somebody who locked it to leave.
+  useEffect(() => {
+    if (bio && starting && document.hasFocus()) void look()
+  }, [bio, starting, look])
+
+  const submit = async (text: string): Promise<void> => {
     if (busy || waiting || !text) return
     setBusy(true)
     setWrong(false)
@@ -70,7 +86,7 @@ function Locked() {
         className="lock-card"
         onSubmit={(e) => {
           e.preventDefault()
-          void submit()
+          void submit(text)
         }}
       >
         <Logo size={56} />
@@ -81,24 +97,41 @@ function Locked() {
             : 'Your chats go on behind it.'}
         </p>
         <div className="lock-field" data-wrong={wrong || undefined}>
-          <input
-            ref={field}
-            className="input"
-            type={shown || forgot ? 'text' : 'password'}
-            value={text}
-            disabled={busy || waiting}
-            placeholder={forgot ? 'Recovery code' : 'Passcode'}
-            aria-label={forgot ? 'Recovery code' : 'Passcode'}
-            aria-invalid={wrong}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            onChange={(e) => {
-              setText(e.target.value)
-              setWrong(false)
-            }}
-          />
-          {!forgot && (
+          {boxes ? (
+            <DigitField
+              ref={field}
+              digits={digits}
+              value={text}
+              label="Passcode"
+              invalid={wrong}
+              disabled={waiting}
+              onChange={(next) => {
+                if (busy) return
+                setText(next)
+                setWrong(false)
+              }}
+              onFull={(full) => void submit(full)}
+            />
+          ) : (
+            <input
+              ref={field}
+              className="input"
+              type={shown || forgot ? 'text' : 'password'}
+              value={text}
+              disabled={busy || waiting}
+              placeholder={forgot ? 'Recovery code' : 'Passcode'}
+              aria-label={forgot ? 'Recovery code' : 'Passcode'}
+              aria-invalid={wrong}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              onChange={(e) => {
+                setText(e.target.value)
+                setWrong(false)
+              }}
+            />
+          )}
+          {!forgot && !boxes && (
             <button
               type="button"
               className="icon-btn small"
@@ -112,9 +145,17 @@ function Locked() {
             </button>
           )}
         </div>
-        <button className="btn primary" type="submit" disabled={busy || waiting || !text}>
-          {busy ? 'Unlocking…' : 'Unlock'}
-        </button>
+        {!boxes && (
+          <button className="btn primary" type="submit" disabled={busy || waiting || !text}>
+            {busy ? 'Unlocking…' : 'Unlock'}
+          </button>
+        )}
+        {bio && !forgot && (
+          <button type="button" className="btn" onClick={() => void look()}>
+            <ScanFace size={18} aria-hidden="true" />
+            {`Unlock with ${biometricsName()}`}
+          </button>
+        )}
         <div className="lock-says" role="alert">
           {waiting ? (
             <p className="sproblem">

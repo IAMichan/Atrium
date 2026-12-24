@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const device = vi.hoisted(() => ({ knows: true }))
+vi.mock('./biometrics', () => ({
+  enrollBiometrics: () => Promise.resolve(device.knows ? 'key-1' : null),
+  verifyBiometrics: (id: string) => Promise.resolve(device.knows && id === 'key-1'),
+}))
+
 const store = (): Storage => {
   const items = new Map<string, string>()
   return {
@@ -105,6 +111,31 @@ describe('the passcode', () => {
     expect(lock.useLock.getState().on).toBe(true)
     expect(await lock.removePasscode('grey heron')).toBe(true)
     expect(lock.useLock.getState().on).toBe(false)
+  })
+})
+
+describe('a face or finger', () => {
+  it('opens only when you turned it on and the device knows you', async () => {
+    const lock = await load()
+    device.knows = true
+    await lock.setPasscode('471147', CODE, 6)
+    expect(lock.useLock.getState()).toMatchObject({ digits: 6, bio: false })
+    lock.lockNow()
+    expect(await lock.unlockWithBiometrics()).toBe(false)
+    expect(await lock.unlock('471147')).toBe('pass')
+
+    device.knows = false
+    expect(await lock.setBiometrics(true)).toBe(false)
+    expect(lock.useLock.getState().bio).toBe(false)
+    device.knows = true
+    expect(await lock.setBiometrics(true)).toBe(true)
+    lock.lockNow()
+    device.knows = false
+    expect(await lock.unlockWithBiometrics()).toBe(false)
+    expect(lock.isLocked()).toBe(true)
+    device.knows = true
+    expect(await lock.unlockWithBiometrics()).toBe(true)
+    expect(lock.isLocked()).toBe(false)
   })
 })
 

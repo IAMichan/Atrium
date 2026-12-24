@@ -4252,7 +4252,6 @@
   "Or press {0}.": "Of druk op {0}.",
   "The two passcodes are not the same.": "De twee toegangscodes zijn niet gelijk.",
   "That is not your passcode.": "Dat is niet je toegangscode.",
-  "Numbers, letters or a whole sentence. Longer is harder to guess.": "Cijfers, letters of een hele zin. Langer is moeilijker te raden.",
   "The same again": "Nog een keer hetzelfde",
   "Your recovery code": "Je herstelcode",
   "Keep this code": "Bewaar deze code",
@@ -4269,5 +4268,17 @@
   "Turn off the passcode?": "Toegangscode uitzetten?",
   "Whoever uses this device can then open Atrium.": "Wie dit apparaat gebruikt, kan Atrium dan openen.",
   "Atrium no longer asks for a passcode": "Atrium vraagt niet meer om een toegangscode",
-  "Turning off…": "Bezig met uitzetten…"
+  "Turning off…": "Bezig met uitzetten…",
+  "Unlock with {0}": "Ontgrendelen met {0}",
+  "Faster than typing. Your passcode keeps working. Your device does the looking, and only tells Atrium yes or no.": "Sneller dan typen. Je toegangscode blijft ook werken. Je apparaat doet de herkenning en zegt tegen Atrium alleen ja of nee.",
+  "Your device did not confirm it. Try again.": "Je apparaat heeft het niet bevestigd. Probeer het opnieuw.",
+  "4 digits": "4 cijfers",
+  "6 digits": "6 cijfers",
+  "Own choice": "Eigen keuze",
+  "Kind of passcode": "Soort toegangscode",
+  "Fill in every digit.": "Vul alle cijfers in.",
+  "You type it to see your chats. Six digits are harder to guess than four, and a sentence of your own is harder still.": "Je typt hem om je chats te zien. Zes cijfers zijn moeilijker te raden dan vier, en een eigen zin nog moeilijker.",
+  "Face ID or Touch ID": "Face ID of Touch ID",
+  "your face or fingerprint": "je gezicht of vingerafdruk",
+  "unlock your chats": "je chats te ontgrendelen"
 }

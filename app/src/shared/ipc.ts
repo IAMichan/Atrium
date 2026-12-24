@@ -397,6 +397,10 @@ export interface AtriumBridge {
   atComputer(): Promise<boolean>
   /** The computer was locked or went to sleep. Not in an older desktop shell. */
   onComputerLock?(listener: () => void): () => void
+  /** Whether this Mac can ask for a finger. Not in an older desktop shell. */
+  canTouchId?(): Promise<boolean>
+  /** Asks for a finger. False when it is not the right one, or the person stops. */
+  askTouchId?(): Promise<boolean>
   /** Whether this window is the one in front, also while a page of a mailbox in it has the keys. */
   inFront(): Promise<boolean>
   setTheme(mode: ThemeMode): void
@@ -533,6 +537,8 @@ export const IPC = {
   atComputer: 'atrium:at-computer',
   inFront: 'atrium:in-front',
   computerLock: 'atrium:computer-lock',
+  canTouchId: 'atrium:can-touch-id',
+  askTouchId: 'atrium:ask-touch-id',
   setTheme: 'atrium:set-theme',
   setLanguage: 'atrium:set-language',
   notify: 'atrium:notify',

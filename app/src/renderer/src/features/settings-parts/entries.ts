@@ -202,7 +202,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     id: 'app-lock',
     section: 'privacy',
     title: 'Lock Atrium with a passcode',
-    words: 'password pin code security protect app lock screen idle away recovery forgot',
+    words:
+      'password pin code digits security protect app lock screen idle away recovery forgot face id touch id fingerprint biometrics windows hello',
   },
   {
     id: 'privacy-screen',

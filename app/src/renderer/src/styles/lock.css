@@ -129,3 +129,64 @@
 #s-app-lock .srow-control {
   flex-direction: row;
 }
+
+/* A box for each digit (features/lock/DigitField.tsx). The real field lies over them, unseen. */
+.digits {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.digits input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* or an iPhone zooms in on it */
+  opacity: 0;
+}
+
+.digit {
+  display: flex;
+  flex: 0 1 44px;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--field);
+}
+
+.digit[data-filled]::after {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+  content: '';
+}
+
+.digits input:focus ~ .digit[data-next] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.digits input[aria-invalid='true'] ~ .digit {
+  border-color: var(--danger);
+}
+
+.digits[data-disabled] {
+  opacity: 0.5;
+}
+
+.passcode-fields .digits {
+  justify-content: flex-start;
+}
+
+.passcode-fields .segmented button {
+  flex: 1;
+}
