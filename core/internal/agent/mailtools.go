@@ -322,7 +322,7 @@ var mailTools = []tool{
 		object([]string{"mailboxes"}, props{"mailboxes": map[string]any{
 			"type": "array", "maxItems": 20, "description": "The mailboxes.",
 			"items": object([]string{"provider", "email"}, props{
-				"provider":   choice("microsoft: Microsoft 365 or outlook.com with the mail in Atrium itself; the user signs in with the browser. outlook: Microsoft 365 of work or school, on the web, needs no app registration. outlook-live: outlook.com or hotmail. gmail: Gmail with an app password. gmail-web: Gmail on the web. imap: any other server.", "microsoft", "outlook", "outlook-live", "gmail", "gmail-web", "imap"),
+				"provider":   choice("microsoft: Microsoft 365 or outlook.com with the mail in Atrium itself; the user signs in with the browser. outlook: Microsoft 365 of work or school, on the web, needs no app registration. outlook-live: outlook.com or hotmail. gmail: Gmail with an app password. gmail-web: Gmail on the web. imap: any other server; leave imap and smtp out first, Atrium finds the servers of many providers by the address.", "microsoft", "outlook", "outlook-live", "gmail", "gmail-web", "imap"),
 				"email":      typed("string", "The address of the mailbox."),
 				"name":       typed("string", "A short name, such as Work."),
 				"session_of": typed("string", "Only for a shared mailbox of microsoft or outlook: the id of the mailbox whose sign-in it uses."),

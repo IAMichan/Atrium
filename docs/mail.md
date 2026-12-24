@@ -53,6 +53,12 @@ Agents and the command line work in web mailboxes too, by doing in the page what
 
 Some schools and companies turn app passwords off. Use **Gmail on the web** there.
 
+## Your own domain
+
+Fill in the address. Atrium looks up who handles the mail of the domain and fills in the servers for Microsoft, Google, Cirrux, Fastmail and iCloud, and for others that publish them. For any other provider you type the servers from its help pages.
+
+**Cirrux** wants an app password: Settings, Mailboxes, your mailbox, **Passwords**, **New app password** ([its help page](https://cirrux.co/help/setup)). Make it under the mailbox that you add. When there is no Passwords tab, mail programs are turned off for your workspace.
+
 ## What you can do with it
 
 All of this is for Microsoft, Gmail and IMAP mailboxes. A web mailbox has the functions of its provider. Its newest mail is in **All inboxes** and **Today** with the rest, also the part that Outlook calls Other. From there you can open, archive, trash, and mark it as read or unread; Atrium does that in the page: at once when it is awake and has the button on the row, otherwise it takes a few seconds for each. Also search on the server looks in the web mailboxes too.

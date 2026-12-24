@@ -663,6 +663,12 @@ func (s *Server) agentMailAsk(w http.ResponseWriter, r *http.Request) (any, erro
 			if n.Provider == mail.ProviderOWA {
 				return nil, badRequest("The user has to add the web mail of an own server in Atrium, because of its address")
 			}
+			if n.Provider == mail.ProviderIMAP && n.IMAP == nil && n.SMTP == nil {
+				// The person sees the servers in the form before typing a password.
+				if g, err := s.Mail.Guess(r.Context(), n.Email); err == nil && g.Provider == n.Provider {
+					n.IMAP, n.SMTP = g.IMAP, g.SMTP
+				}
+			}
 			if err := mail.CheckNew(n); err != nil {
 				return nil, err
 			}

@@ -260,7 +260,14 @@ export function MailQuestion({ request }: { request: AgentRequest }) {
       ) : add && wanted.length > 0 ? (
         <ul className="mail-ask-list">
           {wanted.map((m) => (
-            <li key={m.email}>{m.name ? `${m.name} <${m.email}>` : m.email}</li>
+            <li key={m.email}>
+              {m.name ? `${m.name} <${m.email}>` : m.email}
+              {m.session_of && (
+                <div className="dlg-meta">
+                  {`Shared mailbox, opens with ${boxes.find((b) => b.id === m.session_of)?.email ?? m.session_of}`}
+                </div>
+              )}
+            </li>
           ))}
         </ul>
       ) : null}
