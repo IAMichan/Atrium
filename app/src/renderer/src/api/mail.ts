@@ -210,6 +210,8 @@ export interface OutgoingMail {
   html?: string
   /** The message this answers. */
   reply_to_id?: string
+  /** For an answer from a web mailbox, where the page fills in the people. */
+  reply_all?: boolean
   /** The message whose files go along. */
   forward_id?: string
   /** `data` is base64. */

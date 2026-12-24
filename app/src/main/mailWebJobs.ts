@@ -22,6 +22,7 @@ import {
   COMMANDS,
   SAVED_WORDS,
   bodyHas,
+  goesTo,
   foldersNamed,
   foldersOf,
   inboxKey,
@@ -169,7 +170,7 @@ export class MailJob {
       case 'draft':
         if (!job.mail) throw new Error('There is no mail to write.')
         if (job.key) {
-          return this.reply(job.key, job.mail.text, !!job.reply_all, job.near, job)
+          return this.reply(job.key, job.mail, job.action, !!job.reply_all, job.near, job)
         }
         return this.write(job.mail, job.action, job)
       case 'pictures':
@@ -1335,6 +1336,15 @@ export class MailJob {
       throw new Error(`The page of ${this.box.name} did not show that the draft was saved.`)
     }
 
+    await this.press(() => this.appeared(folder, mail.subject, before))
+    return done
+  }
+
+  /**
+   * Presses Send, and only comes back when the mail went out. `there` looks for it in the sent mail,
+   * for when the page itself says nothing.
+   */
+  private async press(there?: () => Promise<boolean>): Promise<void> {
     const old = await this.page.call<Notices>('notices')
     if (this.until - Date.now() < SEND_NEEDS_MS || !old || saysSent(old)) {
       throw new Error(`${this.box.name} was too slow to send this mail. Nothing was sent.`)
@@ -1350,15 +1360,14 @@ export class MailJob {
     const sent = await this.page
       .poll(() => this.sees(saysSent), this.by(NOTICE_MS))
       .catch(() => null)
-    if (sent) return done
+    if (sent) return
     const page = await this.page.call<Notices>('notices')
     // An open mail means the page asks or refuses something: leave it, and do not say it went.
-    if (page && !page.composing) {
+    if (there && page && !page.composing) {
       // A mail with pictures can take a moment to show there.
       for (let look = 0; look < SENT_LOOKS && Date.now() < this.until; look++) {
         if (look > 0) await wait(SENT_AGAIN_MS)
-        const seen = await this.appeared(folder, mail.subject, before).catch(() => false)
-        if (seen) return done
+        if (await there().catch(() => false)) return
       }
     }
     throw new Error(
@@ -1367,18 +1376,20 @@ export class MailJob {
   }
 
   /**
-   * An answer to a mail, left with the drafts. The page fills in who gets it, the subject and the
-   * mail that it answers, as it does for a person. Tells who it is for, because that is the one
-   * thing nobody asked for in so many words.
+   * An answer to a mail, left with the drafts or sent. The page fills in who gets it, the subject and
+   * the mail that it answers, as it does for a person. Tells who it is for, because that is the one
+   * thing nobody asked for in so many words. It only sends to exactly the people of `mail`.
    */
   private async reply(
     key: string,
-    text: string,
+    mail: Mail,
+    action: 'send' | 'draft',
     everybody: boolean,
     near: MailWebJob['near'],
     signature: Signature,
   ): Promise<{ done: true; to: string[]; signature: Signed }> {
     const { kind } = this.page
+    const { text } = mail
     if (kind === 'gmail') {
       await this.openByAddress(key)
       await this.message(key, false)
@@ -1403,6 +1414,18 @@ export class MailJob {
       return page?.open && (page.to.people > 0 || page.to.emails.length > 0) ? page : null
     }, this.by(FIND_MS))
     if (!opened) throw new Error(`${this.box.name} did not open an answer. Nothing was saved.`)
+    if (action === 'send') {
+      // The names can come a moment after the answer opens.
+      const right = await this.page.poll(async () => {
+        const page = await look()
+        return !!page && goesTo(page, mail)
+      }, this.by(3000))
+      if (!right) {
+        throw new Error(
+          `${this.box.name} would send this answer to other people than you see here. Nothing was sent. Answer it in the page of the mailbox.`,
+        )
+      }
+    }
     await this.page.call('setBody', text)
     const filled = await this.page.poll(async () => {
       const page = await look()
@@ -1412,12 +1435,26 @@ export class MailJob {
       throw new Error(`The page of ${this.box.name} did not take the text of the answer.`)
     }
     const signed = await this.sign(text, signature, true)
+    const to = [...new Set([...filled.to.emails, ...filled.cc.emails])]
+    if (action === 'send') {
+      const last = await look()
+      const shared = sharedAddress(this.box)
+      if (!last || !goesTo(last, mail) || !bodyHas(last.body, text)) {
+        throw new Error(`The answer in ${this.box.name} changed meanwhile. Nothing was sent.`)
+      }
+      if (shared && !last.emails.includes(shared)) {
+        throw new Error(
+          `The page does not show that this mail goes out from ${shared}. Nothing was sent. Write it in Atrium yourself.`,
+        )
+      }
+      await this.press()
+      return { done: true, to, signature: signed }
+    }
     if (!(await this.save())) {
       throw new Error(
         `The page of ${this.box.name} did not show that the answer was saved. Look in the drafts.`,
       )
     }
-    const to = [...new Set([...filled.to.emails, ...filled.cc.emails])]
     return { done: true, to, signature: signed }
   }
 

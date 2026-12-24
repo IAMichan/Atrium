@@ -1,0 +1,148 @@
+package mail
+
+import (
+	"context"
+	"encoding/json"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Listing the folders of a web mailbox in Atrium itself, for where its page cannot be shown: Atrium in
+// the browser. The lines are those of the archive; opening a folder reads the top of it again.
+
+// webTop is how much of a folder is read again when somebody opens it. The page gives no more at once.
+const webTop = 100
+
+// webFresh is how long a folder that was read needs no other look.
+const webFresh = 15 * time.Second
+
+// The names of the folders that every mailbox has, in the languages of the app. The page does not say
+// which is which.
+var webRoles = []struct {
+	role string
+	name *regexp.Regexp
+}{
+	{RoleInbox, regexp.MustCompile(`(?i)^(inbox|postvak in|posteingang|boîte de réception|bandeja de entrada)$`)},
+	{RoleSent, regexp.MustCompile(`(?i)^(sent( items| mail)?|verzonden( items)?|gesendet(e elemente)?|(éléments )?envoyés|(elementos )?enviados)$`)},
+	{RoleDrafts, regexp.MustCompile(`(?i)^(drafts?|concepten|entwürfe|brouillons|borradores)$`)},
+	{RoleArchive, regexp.MustCompile(`(?i)^(archived?|archief|archiv|archives?|archivo)$`)},
+}
+
+// WebFolderRole tells what a folder is for, or nothing for one of the person.
+func WebFolderRole(path string) string {
+	for _, r := range webRoles {
+		if r.name.MatchString(strings.TrimSpace(path)) {
+			return r.role
+		}
+	}
+	return ""
+}
+
+// inboxPath is the folder in the archive that is the inbox, or empty when that was not read.
+func (d *db) inboxPath(ctx context.Context, mailboxID string) (string, error) {
+	rows, err := d.r.QueryContext(ctx, `SELECT path FROM web_folders WHERE mailbox_id = ?`, mailboxID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path string
+		if err = rows.Scan(&path); err != nil {
+			return "", err
+		}
+		if WebFolderRole(path) == RoleInbox {
+			return path, nil
+		}
+	}
+	return "", rows.Err()
+}
+
+// olderInbox gives what the archive has of the inbox below the lines that the page shows. Those are
+// looked at all the time and know better what is still there, so nothing of the archive goes between.
+func (d *db) olderInbox(ctx context.Context, q Query) ([]Message, error) {
+	path, err := d.inboxPath(ctx, q.MailboxID)
+	if err != nil || path == "" {
+		return nil, err
+	}
+	var oldest int64
+	if err = d.r.QueryRowContext(ctx, `SELECT COALESCE(MIN(date), 0) FROM web_messages WHERE mailbox_id = ? AND tab != ?`, q.MailboxID, tabFound).Scan(&oldest); err != nil || oldest == 0 {
+		return nil, err
+	}
+	if q.Before == 0 || q.Before > oldest {
+		q.Before, q.BeforeID = oldest, ""
+	}
+	q.FolderID = path
+	list, err := d.archiveList(ctx, q)
+	for i := range list {
+		list[i].Folder = "" // it is in the inbox, as the others of this list
+	}
+	return list, err
+}
+
+// RefreshWeb reads the top of a folder of a web mailbox again, or of its inbox. Nobody waits for it:
+// what came in is told as a change.
+func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) error {
+	box, err := s.db.mailbox(ctx, mailboxID)
+	if err != nil {
+		return err
+	}
+	if box.Kind != KindWeb || box.Provider == ProviderGmailWeb || s.ctx == nil {
+		return nil
+	}
+	if folder == "" {
+		if folder, err = s.db.inboxPath(ctx, mailboxID); err != nil || folder == "" {
+			return err
+		}
+	}
+	var at int64
+	err = s.db.r.QueryRowContext(ctx, `SELECT read_at FROM web_folders WHERE mailbox_id = ? AND path = ?`, mailboxID, folder).Scan(&at)
+	if err != nil {
+		return missing(err)
+	}
+	if time.Since(time.UnixMilli(at)) < webFresh {
+		return nil
+	}
+	// The same folder is read once at a time.
+	s.talks.reading.DoChan("folder "+mailboxID+" "+folder, func() (any, error) {
+		err := s.readTop(s.ctx, mailboxID, folder)
+		if err != nil {
+			s.log.Debug().Err(err).Str("mailbox", mailboxID).Msg("A folder of a web mailbox was not read again")
+		}
+		return nil, err
+	})
+	return nil
+}
+
+func (s *Service) readTop(ctx context.Context, mailboxID, path string) error {
+	raw, err := s.jobs.Run(ctx, Job{MailboxID: mailboxID, Action: JobList, Path: path, Limit: webTop, Quiet: true})
+	if err != nil {
+		return err
+	}
+	var got struct {
+		Messages []WebRow `json:"messages"`
+		Complete bool     `json:"complete"`
+	}
+	if err = json.Unmarshal(raw, &got); err != nil {
+		return err
+	}
+	var total int
+	if err = s.db.r.QueryRowContext(ctx, `SELECT total FROM web_folders WHERE mailbox_id = ? AND path = ?`, mailboxID, path).Scan(&total); err != nil {
+		return missing(err)
+	}
+	if got.Complete {
+		total = len(got.Messages) // newer than what the last look at the folders said
+	}
+	if err = s.putWebLines(ctx, mailboxID, path, total, got.Messages, got.Complete, len(got.Messages) >= webTop); err != nil {
+		return err
+	}
+	s.webChanged(mailboxID)
+	return nil
+}
+
+// ForgetTalk is for after an answer: the conversation has one more mail then.
+func (s *Service) ForgetTalk(mailboxID, key string) {
+	s.talks.mu.Lock()
+	defer s.talks.mu.Unlock()
+	s.talks.drop(WebID(mailboxID, key))
+}

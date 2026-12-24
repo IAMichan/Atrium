@@ -283,6 +283,9 @@ func (s *Service) WebDone(ctx context.Context, mailboxID, key string, change Job
 		}
 	}
 	_, err := s.db.w.ExecContext(ctx, query, args...)
+	if err == nil && (action == JobSeen || action == JobUnread) {
+		_, err = s.db.w.ExecContext(ctx, `UPDATE web_lines SET unread = ? WHERE mailbox_id = ? AND key = ?`, args...)
+	}
 	if err == nil && leaves(action) {
 		// Where it went is read again with that folder.
 		_, err = s.db.w.ExecContext(ctx, `DELETE FROM web_lines WHERE mailbox_id = ? AND key = ?`, mailboxID, key)
@@ -318,7 +321,13 @@ var likeEscape = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // webList gives the part of a list that comes from web mailboxes, one more than the limit when there
 // is more. They have an inbox only.
 func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
-	if q.FolderID != "" || q.Role != "" && q.Role != RoleInbox {
+	if q.FolderID != "" {
+		if q.MailboxID == "" {
+			return nil, nil // a path says nothing without its mailbox
+		}
+		return d.archiveList(ctx, q)
+	}
+	if q.Role != "" && q.Role != RoleInbox {
 		return nil, nil
 	}
 	where, args := []string{`1 = 1`}, []any{}
@@ -348,8 +357,15 @@ func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 	args = append(args, q.Limit+1)
 	list, err := d.webRows(ctx, `SELECT mailbox_id, key, from_name, from_email, subject, snippet, date, unread, files, starred, CASE tab WHEN '`+tabFound+`' THEN `+deepestOf("web_messages")+` END FROM web_messages WHERE `+strings.Join(where, " AND ")+`
 		ORDER BY date DESC, mailbox_id DESC, key DESC LIMIT ?`, args...)
-	if err != nil || q.Text == "" || q.Role != "" {
-		return list, err
+	if err != nil {
+		return nil, err
+	}
+	if q.Text == "" && q.MailboxID != "" && len(list) <= q.Limit {
+		older, err := d.olderInbox(ctx, q)
+		return together(list, older, q.Limit+1), err
+	}
+	if q.Text == "" || q.Role != "" {
+		return list, nil
 	}
 	archive, err := d.archiveList(ctx, q)
 	return together(list, archive, q.Limit+1), err

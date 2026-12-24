@@ -683,6 +683,31 @@ const testLists = jobPart(
       }
       same(server.sends.length, 0, 'sent')
     })
+    await step('an answer goes out only to the people who were named', async () => {
+      const { inbox, archive } = server.user('en')
+      const { key, subject } = [...inbox, ...archive].find((m) => m.email === 'sender9@example.com')
+      const before = server.sends.length
+      const job = (emails, all) => ({
+        ...{ key, reply_all: all, near: { subject } },
+        ...mail(0, { to: emails.map((email) => ({ email })), subject: '' }),
+      })
+      const wrong = job(['somebody@example.com'], false)
+      await page.refused(
+        page.run('en', 'send', wrong),
+        /other people than you see.*Nothing was sent/,
+      )
+      await page.refused(page.run('en', 'send', job(['sender9@example.com'], true)), /other people/)
+      same(server.sends.length, before, 'sent to others')
+      const { done, to } = await page.run('en', 'send', job(['sender9@example.com'], false))
+      same([done, to], [true, ['sender9@example.com']], 'answer')
+      same(server.sends.length, before + 1, 'sent')
+      same(
+        [server.sends.at(-1).answers, server.sends.at(-1).to],
+        [key, ['sender9@example.com']],
+        'mail',
+      )
+      server.sends.length = before
+    })
     await step('folders inside others: all of them, and only the one that is meant', async () => {
       const { folders } = await page.run('deep', 'folders')
       const inside = folders.filter((f) => f.depth > 0).map((f) => f.key)

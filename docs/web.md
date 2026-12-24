@@ -60,8 +60,14 @@ the switch on, and turning **Open this computer elsewhere** off turns it off too
   computer; the browser gets what you open.
 - A mail opens in a frame that runs none of its own scripts and has no access to the rest of the page.
   Pictures from the internet stay out until you click **Load images**.
-- Of an Outlook or Gmail web mailbox you see the newest mail of its inbox. Its own page only opens in
-  the app.
+- An Outlook web mailbox opens with its inbox and folders. You read, answer, write, move and archive there; the
+  computer does it in the page where you are signed in, so you do not sign in on your phone. That
+  sign-in, with its cookies, never leaves the computer. It takes a few seconds, and the app has to be open there.
+  - Mail you write goes out as plain text, with the signature of Outlook, and without files. An
+    answer is only sent when the page addresses it to the same people as you see.
+  - A folder shows what Atrium has read of it, and its newest 100 conversations are read again when you open
+    it. Trash and junk are not there.
+- Of a Gmail web mailbox you only see the newest mail of its inbox. Its page only opens in the app.
 - When your chats are in the [cloud](cloud.md) or on an [always-on Atrium](always-on.md), your mail is
   still on your computer. The browser then connects to both. While no computer with mail is on, the
   Mail page says so and the chats go on.

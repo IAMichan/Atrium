@@ -1,4 +1,5 @@
-import { webMailOf } from '@/lib/mail'
+import { inAtrium, webMailOf } from '@/lib/mail'
+import { isWebVersion } from '@/lib/web'
 import { Archive, Clock, Mail, MailOpen, Star } from 'lucide-react'
 import type { MailMessage } from '@/api/mail'
 import { mailKeyOf, type MailKey } from '@/lib/mailKeys'
@@ -152,7 +153,8 @@ export function onMailKey(combo: string, target: EventTarget | null): boolean {
   const action = mailKeyOf(combo, s.prefs.hotkeys, before)
   last = { combo, at: Date.now(), moved: action === 'next' || action === 'previous' }
   if (!action) return false
-  const web = !s.mail.page && s.mail.boxes.find((b) => b.id === s.mail.view.mailbox)?.kind === 'web'
+  const box = s.mail.boxes.find((b) => b.id === s.mail.view.mailbox)
+  const web = !s.mail.page && !!box && !inAtrium(box)
   if (web && !ANYWHERE.has(action)) return false
   const el = target instanceof HTMLElement ? target : null
   // Enter presses the button that has focus, unless someone just walked through the list.
@@ -193,7 +195,7 @@ export function onInboxMailKey(combo: string): boolean {
   // An answer is written beside the list, so the mail comes there first. In a web mailbox it is
   // written in the page.
   const id = inboxMail(s)
-  const here = id && webMailOf(id) ? /^about$/ : /^(reply|replyAll|forward|about)$/
+  const here = id && webMailOf(id) && !isWebVersion ? /^about$/ : /^(reply|replyAll|forward|about)$/
   if (id && here.test(action) && s.mail.openId !== id) s.openInboxMail(id)
   mailActions[action](useStore.getState())
   return true
