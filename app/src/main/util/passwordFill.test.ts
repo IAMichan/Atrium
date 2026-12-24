@@ -104,6 +104,12 @@ describe('what 1Password says', () => {
       /Integrate/,
     )
     expect(friendly('', true)).toMatch(/Allow Atrium/)
+    expect(
+      friendly(
+        '[ERROR] 2026/12/24 19:13:21 connecting to desktop app: cannot connect to 1Password app, make sure it is running',
+        false,
+      ),
+    ).toMatch(/unlock it.*crash reporter/)
     expect(friendly('[ERROR] 2026/12/23 08:28:13 vault "X" not found', false)).toBe(
       'vault "X" not found',
     )

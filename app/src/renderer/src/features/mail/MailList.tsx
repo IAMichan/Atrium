@@ -42,6 +42,7 @@ import { mailSwipe } from './keys'
 import { askSnooze } from './later'
 import { MoveMenu } from './MoveMenu'
 import { MailFace } from './MailFace'
+import { signInAtBox } from './signIn'
 
 const FILTERS: { id: MailFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -244,7 +245,11 @@ function Empty({ searching }: { searching: boolean }) {
             <button
               key={b.id}
               className="box-row"
-              onClick={() => useStore.getState().openMail({ mailbox: b.id, folder: null })}
+              onClick={() =>
+                locked(b, web[b.id])
+                  ? signInAtBox(b)
+                  : useStore.getState().openMail({ mailbox: b.id, folder: null })
+              }
             >
               <BoxMark box={b} />
               <span className="truncate">

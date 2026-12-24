@@ -3676,7 +3676,7 @@
   "The page of {0} did not show that the answer was saved. Look in the drafts.": "Die Seite von {0} hat nicht gezeigt, dass die Antwort gespeichert wurde. Sieh in den Entwürfen nach.",
   "The page of {0} did not take {1} as asked. Nothing was sent.": "Die Seite von {0} hat {1} nicht wie verlangt übernommen. Es wurde nichts gesendet.",
   "The page does not show that this mail goes out from {0}. Nothing was sent. Write it in Atrium yourself.": "Die Seite zeigt nicht, dass diese E-Mail von {0} rausgeht. Es wurde nichts gesendet. Schreibe sie selbst in Atrium.",
-  "Open the 1Password app and unlock it, then try again.": "Öffne die 1Password-App, entsperre sie und versuche es dann noch einmal.",
+  "Open the 1Password app and unlock it, then try again. If that does not help, close other windows of 1Password, such as its crash reporter, or restart it.": "Öffne die 1Password-App, entsperre sie und versuche es dann noch einmal. Wenn das nicht hilft, schließe andere Fenster von 1Password, etwa den Absturzbericht, oder starte es neu.",
   "Could not save.": "Speichern hat nicht geklappt.",
   "Unknown request": "Unbekannte Anfrage",
   "Snapchat is still starting": "Snapchat startet noch",
@@ -4198,5 +4198,8 @@
   "GIFs that you send show here.": "GIFs, die du sendest, siehst du hier.",
   "Hold your finger on a GIF to keep it here.": "Halte den Finger auf ein GIF, um es hier zu behalten.",
   "Added to your favourite GIFs": "Zu deinen Lieblings-GIFs hinzugefügt",
-  "Removed from your favourite GIFs": "Aus deinen Lieblings-GIFs entfernt"
+  "Removed from your favourite GIFs": "Aus deinen Lieblings-GIFs entfernt",
+  "Sign in at Microsoft": "Bei Microsoft anmelden",
+  "Waiting…": "Warten…",
+  "Sign in to this mailbox in Atrium on your computer": "Melde dich bei diesem Postfach in Atrium auf deinem Computer an"
 }

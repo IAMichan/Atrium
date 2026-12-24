@@ -14,6 +14,7 @@ import { useToday, type Today as TodayData } from '../../useToday'
 import { BoxMark, boxProblem } from '../BoxMark'
 import { useAiReady } from '../../chatActions'
 import { askSnooze } from '../later'
+import { signInAtBox } from '../signIn'
 import { FollowLine } from './lines'
 import { PrepareButton } from './Ready'
 import { attempt, Line, LineTool, MailLine, Page, Section } from './kit'
@@ -272,7 +273,7 @@ function Trouble({
 }) {
   const box = boxes.find((b) => b.id === t.mailbox_id)
   const mail = planned.find((p) => p.id === t.outbox_id)
-  const { openMailPage, openDialog } = useStore.getState()
+  const { openMailPage } = useStore.getState()
   if (mail) {
     const subject = mail.mail.subject || 'No subject'
     return (
@@ -298,9 +299,7 @@ function Trouble({
       title={box?.name ?? td(t.text)}
       sub={box?.error ? td(box.error) : 'Offline'}
       onOpen={() =>
-        password && box
-          ? openDialog({ type: 'mail-edit', id: box.id })
-          : attempt(getClient().mail.reconnect(t.mailbox_id))
+        password && box ? signInAtBox(box) : attempt(getClient().mail.reconnect(t.mailbox_id))
       }
     >
       <span className="mail-line-time">
