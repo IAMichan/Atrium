@@ -57,6 +57,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `PUT /v1/mail/index` | `{enabled}` | The same. Off stops getting more; what is there stays. |
 | `GET /v1/mail/messages/{id}` | `peek=1` | The message with `text`, `has_html`, `attachments`, `remote_images`. It counts as opened, not as read. With `peek=1`, for loading ahead, it does not count as opened. Also for [web mail](#reading-web-mail). |
 | `GET /v1/mail/messages/{id}/frame` | `token` (media token), `images=1` | The HTML as a page for a frame, without scripts and connections |
+| `GET /v1/mail/messages/{id}/edit` | | `{html}`: the mail for an editor, to go on with a draft or to quote it |
 | `GET /v1/mail/messages/{id}/files/{part}` | `token` (media token) | A file |
 | `POST /v1/mail/messages/{id}/pictures` | | The message, with the pictures inside it from the page of its web mailbox, see [web mail](#reading-web-mail) |
 | `POST /v1/mail/mark` | `{ids, unread?, starred?}` | |
@@ -70,7 +71,9 @@ A route that changes something and has nothing to give back answers `204`, or `{
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
 - `bcc` is only there in your own mail and drafts, when the server knows it.
 - New in a message: `list` (from a mailing list or newsletter), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
-- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
+- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, html?, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
+- `html` is the mail with formatting. The core cleans it as it does with mail that comes in, and sends pictures in a `data:` address as parts of the mail. `text` is what people see whose program shows no formatting; left out it is made from `html`. From an agent `html` is dropped, because a person approves the text.
+- In the `html` of `/edit` the pictures of the mail are `data:` addresses. A picture on the internet is an empty one with its address in `data-later-src`, so nothing is asked of the sender. Give it back that way: the core puts the address back.
 
 ### Reading web mail
 
@@ -125,7 +128,7 @@ These kinds of `mail.job` have an answer of their own:
 | `DELETE /v1/mail/outbox/{id}` | `draft=1` keeps it with the drafts | |
 | `POST /v1/mail/outbox/{id}/send` | | Sends it now and waits for the result |
 
-`Planned` is `{id, mailbox_id, state, send_at, created_at, error?, mail, files: [{name, type, size}], rev}`. `mail` is an `Outgoing` without files.
+`Planned` is `{id, mailbox_id, state, send_at, created_at, error?, mail, files: [{name, type, size}], rev}`. `mail` is an `Outgoing` without files; the list and `mail.outbox` leave out `html`.
 
 | `state` | Meaning |
 | --- | --- |
@@ -284,7 +287,7 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/mail/mailboxes/{id}/signature` | | `{text, full, picture?, formatted?}`, empty for none |
+| `GET /v1/mail/mailboxes/{id}/signature` | | `{text, full, picture?, formatted?, html?, rich}`, empty for none |
 | `PUT /v1/mail/mailboxes/{id}/signature` | `{text?, picture?, formatted?}` | the same |
 | `POST /v1/mail/mailboxes/{id}/signature/sent` | | the same, after taking over the signature of the newest sent mail that has one |
 | `GET /v1/mail/mailboxes/{id}/signature/frame` | | How a signature with formatting looks, as HTML for a frame |
@@ -296,7 +299,7 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 `picture` is `{name, type, width, data}`: a PNG, JPEG or GIF of at most 700 kB in base64, and the width in pixels as it is shown. Left out it stays, `null` takes it away. `full` is the text with the line `[image: name]` where the picture goes. A mail with that line is sent with the picture in it, and without the line it goes without.
 
-With `formatted` the signature has formatting and pictures of its own, and `text` is what it says. In a mail where that text is unchanged, the formatted one goes in its place. `formatted: false`, another text or a picture takes the formatting away.
+With `formatted` the signature has formatting and pictures of its own, and `text` is what it says. In a mail where that text is unchanged, the formatted one goes in its place. `formatted: false`, another text or a picture takes the formatting away. `html` is that signature for an editor. `rich: true` says that this core takes `html` in an `Outgoing`.
 
 The core does not add a signature by itself: put `full` in the text of the mail. Only the routes for agents add it. They answer with the name of the picture alone and refuse to change it.
 

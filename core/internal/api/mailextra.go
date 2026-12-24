@@ -185,8 +185,14 @@ func (s *Server) signatureNow(ctx context.Context, id string, forAgent bool) (an
 		return nil, err
 	}
 	out := map[string]any{"text": signature.Text, "full": signature.Full()}
+	if !forAgent {
+		out["rich"] = true // this core sends mail with formatting, see Outgoing.HTML
+	}
 	if signature.HTML != "" {
 		out["formatted"] = true
+		if !forAgent {
+			out["html"] = signature.HTML
+		}
 		if _, pictures := signature.Nodes(); len(pictures) > 0 {
 			out["pictures"] = len(pictures)
 		}
@@ -219,7 +225,14 @@ func (s *Server) mailFillTemplate(w http.ResponseWriter, r *http.Request) (any, 
 // mailReading are the routes that only read, under a prefix.
 func (s *Server) mailReading(prefix string, route func(string, handlerFunc)) {
 	route("GET "+prefix+"/overview", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Overview(r.Context()) })
-	route("GET "+prefix+"/outbox", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Outbox(r.Context()) })
+	route("GET "+prefix+"/outbox", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		list, err := s.Mail.Outbox(r.Context())
+		// The pictures are in it, and a list needs only the text.
+		for i := range list {
+			list[i].Mail.HTML = ""
+		}
+		return list, err
+	})
 	route("GET "+prefix+"/snoozed", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Snoozed(r.Context()) })
 	route("GET "+prefix+"/followups", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.FollowUps(r.Context()) })
 	route("GET "+prefix+"/rules", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Mail.Rules(r.Context()) })
@@ -484,6 +497,7 @@ func (s *Server) agentReplan(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	// The person sees the names of the files too.
 	shown := p.Mail
+	shown.HTML = ""
 	for _, f := range p.Files {
 		shown.Files = append(shown.Files, mail.OutputFile{Name: f.Name, Type: f.Type})
 	}

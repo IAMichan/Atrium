@@ -532,6 +532,7 @@ func (s *Server) changeDraft(ctx context.Context, out mail.Outgoing, id string) 
 	if len(out.Files) > 0 || out.Forward != "" {
 		return nil, badRequest("An agent cannot attach files. The draft keeps the ones that it has")
 	}
+	out.HTML = ""
 	if strings.TrimSpace(out.Text) != "" {
 		// The new text comes in the place of all of the old one, also of the signature that was there.
 		old, err := s.Mail.Get(ctx, id)
@@ -625,6 +626,8 @@ func (s *Server) agentMail(w http.ResponseWriter, r *http.Request) (mail.Outgoin
 }
 
 func (s *Server) checkAgentMail(ctx context.Context, out mail.Outgoing, draft bool) (mail.Outgoing, mail.Mailbox, error) {
+	// The person is asked about the text, so nothing else may go out.
+	out.HTML = ""
 	if len(out.Files) > 0 {
 		return out, mail.Mailbox{}, badRequest("An agent cannot attach files. Make a draft and ask the user to add them")
 	}

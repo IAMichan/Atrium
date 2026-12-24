@@ -206,7 +206,9 @@ try {
     await page.waitFor(row)
     await page.click('.mail-row', 'Offer for the new')
     await page.key('r')
-    await page.waitFor(`document.querySelector('.mail-body')?.value.includes('Studio Halden')`)
+    await page.waitFor(
+      `document.activeElement?.matches('.mail-rich') && document.activeElement.innerText.includes('Studio Halden')`,
+    )
     await page.type('Thursday is fine')
     await page.click('.split-more')
     await page.click('.menu-item', 'Next week')
@@ -216,7 +218,9 @@ try {
       `[...document.querySelectorAll('.mail-line')].find((e) => e.innerText.includes('Re: Offer for the new'))`,
     )
     await page.click('.toast button', 'Undo')
-    await page.waitFor(`document.querySelector('.mail-body')?.value.startsWith('Thursday is fine')`)
+    await page.waitFor(
+      `document.querySelector('.mail-rich')?.innerText.startsWith('Thursday is fine')`,
+    )
     await page.click('.rail button', 'All chats')
     await page.waitFor(`document.querySelector('.inbox-list .row-name')`)
   })

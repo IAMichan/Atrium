@@ -157,6 +157,10 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		return s.mailIndex(r.Context())
 	})
 	route("GET /v1/mail/messages/{id}", s.getMail)
+	route("GET /v1/mail/messages/{id}/edit", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		page, err := s.Mail.EditHTML(r.Context(), r.PathValue("id"))
+		return map[string]string{"html": page}, err
+	})
 	route("POST /v1/mail/messages/{id}/pictures", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return withRemote(s.Mail.Pictures(r.Context(), r.PathValue("id")))
 	})

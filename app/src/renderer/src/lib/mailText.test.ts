@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forwardText, quoteMail } from './mail'
-import { addSignature, hasSignature, mayHaveCode, ownWords, swapSignature } from './mailText'
+import { addSignature, hasSignature, mayHaveCode, ownWords } from './mailText'
 
 const old = {
   id: 'm',
@@ -32,20 +32,6 @@ describe('the signature', () => {
     expect(hasSignature(text, 'Alex\nStudio')).toBe(true)
     expect(hasSignature(text.replace('Studio', 'Home'), 'Alex\nStudio')).toBe(false)
     expect(hasSignature('Hello', '')).toBe(false)
-  })
-
-  it('changes with the sender, but not when it was edited', () => {
-    const quote = quoteMail(old, 'Monday')
-    const text = `Hello\n\nAlex${quote}`
-    expect(swapSignature(text, 'Alex', 'A. Morgan')).toBe(`Hello\n\nA. Morgan${quote}`)
-    expect(swapSignature(text, 'Alex', '')).toBe(`Hello${quote}`)
-    expect(swapSignature(`Hello${quote}`, '', 'Alex')).toBe(text)
-    expect(swapSignature('Hello\n\nLex', 'Alex', 'A. Morgan')).toBeNull()
-  })
-
-  it('does not touch the same words in the old mail', () => {
-    const quote = quoteMail({ ...old, text: 'Bye\n\nAlex' }, 'Monday')
-    expect(swapSignature(`Hello${quote}`, 'Alex', 'B')).toBeNull()
   })
 })
 

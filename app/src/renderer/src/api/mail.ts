@@ -206,6 +206,8 @@ export interface OutgoingMail {
   bcc: MailAddress[]
   subject: string
   text: string
+  /** The same with formatting: all of the mail, with its pictures as data: addresses. */
+  html?: string
   /** The message this answers. */
   reply_to_id?: string
   /** The message whose files go along. */
@@ -480,6 +482,9 @@ export interface MailSignature {
   full?: string
   /** It goes out with formatting and pictures; `text` says what is in it. */
   formatted?: boolean
+  html?: string
+  /** This core sends mail with formatting. An older one only sends the text. */
+  rich?: boolean
 }
 
 export interface MailTemplate {
@@ -570,6 +575,8 @@ export function mailClient(http: Http) {
     outbox: () => get<PlannedMail[]>('/v1/mail/outbox'),
     plan: (mail: OutgoingMail, at: number) =>
       post<PlannedMail>('/v1/mail/outbox', { ...mail, send_at: at }),
+    /** The formatted text of a mail for the editor; empty when it only has text. */
+    editable: async (id: string) => (await get<{ html: string }>(message(id, '/edit'))).html,
     planned: (id: string) => get<PlannedMail>(planned(id)),
     changePlanned: (id: string, body: PlannedPatch) => patch<PlannedMail>(planned(id), body),
     /** Takes a mail out of the outbox, and keeps it with the drafts when asked. */

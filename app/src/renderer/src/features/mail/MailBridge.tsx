@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { MailWebBox } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { flushMailDrafts } from '@/lib/mailDrafts'
-import { loadMailFiles } from '@/lib/mailFiles'
+import { loadMailFiles, loadMailPages } from '@/lib/mailFiles'
 import { useStore } from '@/store'
 import { openMailto } from './compose'
 import { mailArrived } from './ready'
@@ -89,6 +89,18 @@ export function MailBridge(): null {
           ...s.mail,
           drafts: s.mail.drafts.map((d) =>
             found.has(d.id) && d.files.length === 0 ? { ...d, files: found.get(d.id) ?? [] } : d,
+          ),
+        },
+      }))
+    })
+    void loadMailPages(drafts.map((d) => d.id)).then((found) => {
+      if (!drafts.some((d) => d.rich)) return
+      useStore.setState((s) => ({
+        mail: {
+          ...s.mail,
+          // Without its page a draft goes on with its text.
+          drafts: s.mail.drafts.map((d) =>
+            d.rich && d.html === undefined ? { ...d, html: found.get(d.id), rich: false } : d,
           ),
         },
       }))

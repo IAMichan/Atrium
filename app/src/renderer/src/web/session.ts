@@ -1,4 +1,5 @@
 import { clearChatPictures } from '@/lib/chatPictures'
+import { clearMailStore } from '@/lib/mailFiles'
 import { fromBase64, toBase64, type Bytes } from './crypto'
 
 /** A browser that is signed in to an Atrium account. */
@@ -54,6 +55,7 @@ export function forgetEverything(notice?: string): void {
   localStorage.clear()
   sessionStorage.clear()
   void clearChatPictures()
+  void clearMailStore()
   if (notice) sessionStorage.setItem(NOTICE, notice)
 }
 
@@ -111,6 +113,7 @@ export function keepStorageWithTheTab(): void {
     if (!sessionStorage.getItem(STASH) && !loadSession()) {
       localStorage.clear()
       void clearChatPictures()
+      void clearMailStore()
     }
     restore()
     window.addEventListener('pagehide', () => {

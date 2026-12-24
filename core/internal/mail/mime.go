@@ -286,7 +286,15 @@ func build(from Address, out Outgoing, inReplyTo string, refs []string, files []
 	if err = writeText(alt.CreatePart, "text/plain", out.Text); err != nil {
 		return nil, err
 	}
-	if page, pictures := textHTML(out.Text, out.signature, domain); len(pictures) > 0 {
+	page, pictures := "", []inlinePicture(nil)
+	if out.HTML != "" {
+		if page, pictures, err = writtenHTML(out.HTML, domain); err != nil {
+			return nil, err
+		}
+	} else {
+		page, pictures = textHTML(out.Text, out.signature, domain)
+	}
+	if len(pictures) > 0 {
 		err = writeRelated(alt, page, pictures)
 	} else {
 		err = writeText(alt.CreatePart, "text/html", page)

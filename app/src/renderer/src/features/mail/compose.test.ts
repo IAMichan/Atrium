@@ -42,6 +42,7 @@ const api = {
   cancelPlanned: vi.fn(async () => undefined),
   changePlanned: vi.fn(async (_id: string, _patch: PlannedPatch) => planned({ rev: 5 })),
   sendPlanned: vi.fn(async () => undefined),
+  planned: vi.fn(async () => planned()),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
 const initial = get()
@@ -67,6 +68,18 @@ it('plans a mail, and Undo gives the draft back', async () => {
   expect(api.cancelPlanned).toHaveBeenCalledWith('o1', false)
 })
 
+it('sends the formatting of a mail that comes from the outbox', async () => {
+  const mail = { ...planned().mail, html: '<b>Hi</b>' }
+  api.planned.mockResolvedValueOnce(planned({ mail }))
+  await changePlanned(planned())
+  const draft = get().mail.drafts[0]
+  expect(draft).toMatchObject({ html: '<b>Hi</b>' })
+  await savePlanned(draft?.id ?? '')
+  expect(api.changePlanned.mock.calls[0]?.[1].mail?.html).toMatch(
+    /^<div id="atrium-mail"[^>]+><b>Hi/,
+  )
+})
+
 it('keeps the draft when the core refuses the time', async () => {
   api.plan.mockRejectedValueOnce(new Error('Choose a moment within two years'))
   const id = get().startMail({ text: 'Hi' })
@@ -75,7 +88,7 @@ it('keeps the draft when the core refuses the time', async () => {
 })
 
 it('changes a planned mail for the version that was on screen, with the files that stay', async () => {
-  changePlanned(planned())
+  await changePlanned(planned())
   const draft = get().mail.drafts[0]
   expect(draft).toMatchObject({ subject: 'Offer', text: 'Hi', replyTo: 'm1' })
   if (!draft?.planned) throw new Error('no draft')
