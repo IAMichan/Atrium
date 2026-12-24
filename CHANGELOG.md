@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A logo for each mailbox, instead of its letters: right-click a mailbox in Mail, Edit mailbox. AI agents can set it too, with `update_mailbox` or `atriumd mail set --logo`. Only you see it, on this computer.
 - Your old signature, with its formatting, links and pictures, in Microsoft, Gmail and IMAP mailboxes: Mail, Signatures and templates, **Use the one from my sent mail**. Atrium takes it from a mail that you sent before with Outlook or Gmail ([docs/mail.md](docs/mail.md)).
 - Mail and chats in one list, if you want it: turn on **Mail** in the filter menu above your chats, or “Mail among your chats” in Settings, Accounts. All chats and Unread then show both by date, and a mail opens beside the list. Off by default; the mail screen stays as it is ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Atrium fills in the mail servers for your own domain at Cirrux, Fastmail and iCloud, and tells when a provider wants an app password. An AI agent can ask for such a mailbox with only the address. Not yet tested with a real account ([docs/mail.md](docs/mail.md#your-own-domain)).
@@ -178,7 +179,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
 - Mail from a mailbox without a name of its own went out with only the address. It now has the name that you used before in that mailbox.
+- Moving your accounts to Atrium in the cloud works for WhatsApp again. It was refused with "WhatsApp there is of an older version", also when both sides had the same version.
 - WhatsApp messages no longer stay at "Sent, not delivered yet" after they arrived on a phone that nobody was using. WhatsApp reports those differently, and Atrium did not count them as delivered, in direct chats and in groups. Messages from before the update are only put right once they are read.
 - Atrium connects again by itself after an unknown error of a network. It never did, so WhatsApp could stay on "status unknown" until you pressed Reconnect. The inbox now also says what is wrong, for example that WhatsApp was opened with the same sign-in in another place.
 - The places below your mailboxes in Mail, such as Snoozed and Templates, and the tabs above a filtered list show their whole name again.
