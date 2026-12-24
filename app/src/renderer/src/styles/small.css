@@ -137,6 +137,18 @@
     text-align: center;
   }
 
+  /* ---- The tabs, on top of the chats and scrolling with them ---- */
+  .inbox-filters {
+    container: inbox-head / inline-size;
+    margin: 0 -8px;
+    padding: 2px 16px 8px;
+  }
+
+  /* There the list has no space at its sides. */
+  :root[data-variant='infaris'] .inbox-filters {
+    margin-inline: 0;
+  }
+
   /* ---- The title above the chats, which opens the networks and labels ---- */
   .inbox-pick .popover,
   .inbox-pick button {
