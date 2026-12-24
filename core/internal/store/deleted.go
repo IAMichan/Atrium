@@ -343,7 +343,7 @@ func (s *Store) Scrub(ctx context.Context) error {
 // recode replaces what is kept of the messages, for a move to a database with another key. A row
 // that fn cannot read is left out.
 func recode(ctx context.Context, tx *sql.Tx, messages string, fn func(raw []byte, id string) ([]byte, error)) error {
-	rows, err := tx.QueryContext(ctx, `SELECT message_id, sealed FROM main.deleted_messages WHERE message_id IN (`+messages+`)`) // #nosec G202 -- see setsOf
+	rows, err := tx.QueryContext(ctx, `SELECT message_id, sealed FROM main.deleted_messages WHERE `+messages) // #nosec G202 -- see setsOf
 	if err != nil {
 		return err
 	}

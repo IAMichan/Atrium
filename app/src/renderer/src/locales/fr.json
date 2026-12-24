@@ -3087,6 +3087,7 @@
   "Waiting for {0}": "En attente de {0}",
   "Everything was sent, but there is no answer yet. Until there is, {0} stays off here, because a sign-in that is used in two places is signed out.": "Tout a été envoyé, mais il n’y a pas encore de réponse. D’ici là, {0} reste désactivé ici, car une connexion utilisée à deux endroits est déconnectée.",
   "Step 3 of 3: everything was sent and is being put in its place.": "Étape 3 sur 3 : tout a été envoyé, la mise en place est en cours.",
+  "Step 3 of 3: everything was sent, and {0}% is in its place.": "Étape 3 sur 3 : tout a été envoyé et {0} % est en place.",
   "Progress of the move": "Progression du déplacement",
   "Move your accounts": "Déplacer vos comptes",
   "Use them here again…": "Les réutiliser ici…",

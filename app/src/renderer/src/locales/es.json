@@ -3087,6 +3087,7 @@
   "Waiting for {0}": "Esperando a {0}",
   "Everything was sent, but there is no answer yet. Until there is, {0} stays off here, because a sign-in that is used in two places is signed out.": "Se ha enviado todo, pero aún no hay respuesta. Hasta que la haya, {0} sigue sin conexión aquí, porque una sesión que se usa en dos sitios se cierra.",
   "Step 3 of 3: everything was sent and is being put in its place.": "Paso 3 de 3: se ha enviado todo y se está colocando en su sitio.",
+  "Step 3 of 3: everything was sent, and {0}% is in its place.": "Paso 3 de 3: se ha enviado todo y el {0} % ya está en su sitio.",
   "Progress of the move": "Progreso del traslado",
   "Move your accounts": "Trasladar tus cuentas",
   "Use them here again…": "Volver a usarlas aquí…",

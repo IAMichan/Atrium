@@ -3087,6 +3087,7 @@
   "Waiting for {0}": "Wachten op {0}",
   "Everything was sent, but there is no answer yet. Until there is, {0} stays off here, because a sign-in that is used in two places is signed out.": "Alles is verstuurd, maar er is nog geen antwoord. Tot dat er is blijft {0} hier uit, want een aanmelding die op twee plekken wordt gebruikt, wordt uitgelogd.",
   "Step 3 of 3: everything was sent and is being put in its place.": "Stap 3 van 3: alles is verstuurd en wordt nu op zijn plek gezet.",
+  "Step 3 of 3: everything was sent, and {0}% is in its place.": "Stap 3 van 3: alles is verstuurd en {0}% staat op zijn plek.",
   "Progress of the move": "Voortgang van de verhuizing",
   "Move your accounts": "Je accounts verhuizen",
   "Use them here again…": "Hier weer gebruiken…",

@@ -94,8 +94,23 @@ func TestMoveNetworks(t *testing.T) {
 	}
 	_ = moved.Close()
 
-	if err = there.ImportNetworks(ctx, file, []string{"whatsapp"}, "done"); err != nil {
+	there.bg.Wait() // it makes indexes of its own
+	const indexes = `SELECT count(*) FROM sqlite_master WHERE tbl_name = 'messages' AND type IN ('index', 'trigger')`
+	had := count(t, there, indexes)
+	parts = nil
+	if err = there.ImportNetworks(ctx, file, []string{"whatsapp"}, "done", func(part float64) { parts = append(parts, part) }); err != nil {
 		t.Fatal(err)
+	}
+	if len(parts) == 0 || !slices.IsSorted(parts) || parts[len(parts)-1] != 1 {
+		t.Errorf("progress: %v", parts)
+	}
+	if n := count(t, there, indexes); n != had {
+		t.Errorf("%d indexes and triggers, there were %d", n, had)
+	}
+	exec(t, there, `INSERT INTO messages (id, chat_id, ts, text) VALUES ('m9','c1',3,'after the move')`,
+		`INSERT INTO messages_fts (messages_fts, rank) VALUES ('integrity-check', 1)`)
+	if n := count(t, there, `SELECT count(*) FROM messages_fts WHERE messages_fts MATCH 'after'`); n != 1 {
+		t.Error("a new message cannot be found")
 	}
 	if v, _ := there.CoreState(ctx, "done"); v != "whatsapp" {
 		t.Error("it does not say that it is done", v)
@@ -119,7 +134,7 @@ func TestMoveNetworks(t *testing.T) {
 			t.Errorf("%s: %d", q, n)
 		}
 	}
-	if err = there.ImportNetworks(ctx, file, []string{"whatsapp"}, "again"); !errors.Is(err, ErrTaken) {
+	if err = there.ImportNetworks(ctx, file, []string{"whatsapp"}, "again", func(float64) {}); !errors.Is(err, ErrTaken) {
 		t.Fatal(err)
 	}
 	if v, _ := there.CoreState(ctx, "again"); v != "" {
