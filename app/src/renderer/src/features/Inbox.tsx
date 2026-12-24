@@ -353,6 +353,14 @@ export function Inbox() {
     empty = { title: 'No chats yet', text: 'Connect an account and your chats show up here.' }
   }
 
+  const search = (
+    <button className="inbox-search" onClick={() => setPaletteOpen(true)}>
+      <Search size={15} aria-hidden="true" />
+      <span>Search or run…</span>
+      {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
+    </button>
+  )
+
   const tabs = (
     <div className="tabs" role="group" aria-label="Show">
       {TABS.map((t) => (
@@ -410,18 +418,15 @@ export function Inbox() {
         ) : (
           <h1 className="sr-only">{title}</h1>
         )}
-        <button className="inbox-search" onClick={() => setPaletteOpen(true)}>
-          <Search size={15} aria-hidden="true" />
-          <span>Search or run…</span>
-          {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
-        </button>
+        {!phone && search}
         {selecting ? <SelectionBar visible={visible} /> : !phone && tabs}
       </div>
       <div className="inbox-list inbox-chats scroll" ref={scroller} onKeyDown={onListKey}>
         {/* On a phone they scroll away with the chats, which leaves more room for those. */}
-        {phone && !selecting && (
+        {phone && (
           <div className="inbox-filters" ref={measureFilters}>
-            {tabs}
+            {search}
+            {!selecting && tabs}
           </div>
         )}
         {!loaded && !loadError && <Skeleton />}
