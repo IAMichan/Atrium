@@ -129,12 +129,19 @@ describe('a person on two accounts', () => {
 })
 
 describe('closeConversation', () => {
-  it('closes the chat, keeps the cursor on it and lets Back open it again', () => {
-    state = { ...state, activeKey: key, soloKey: null, back: ['chat:c0'], ahead: ['chat:c2'] }
+  it('closes the chat, leaves no row marked and lets Back open it again', () => {
+    state = {
+      ...state,
+      activeKey: key,
+      cursorKey: key,
+      soloKey: null,
+      back: ['chat:c0'],
+      ahead: ['chat:c2'],
+    }
     expect(actions.closeConversation()).toBe(true)
     expect(state).toMatchObject({
       activeKey: null,
-      cursorKey: key,
+      cursorKey: null,
       back: ['chat:c0', key],
       ahead: [],
     })

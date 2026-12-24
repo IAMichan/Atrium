@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ImageOff, Pause, Play, X } from 'lucide-react'
+import { CheckCheck, ChevronLeft, ChevronRight, ImageOff, Pause, Play, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -49,15 +49,31 @@ export function StatusPage() {
       .catch(() => useStore.getState().showToast('Could not load the updates', { tone: 'error' }))
   }, [])
 
+  const chosen = useRef<string | null>(null)
+  const [showSeen, setShowSeen] = useState(false)
+  const own = groups.filter((g) => g.isMe)
+  const fresh = groups.filter((g) => g.firstNew >= 0)
+  const seen = groups.filter((g) => !g.isMe && g.firstNew < 0)
+  // Going on stays within the part you opened: after the last new one you are done.
   const open = (id: string): void => {
-    setOrder(groups.map((g) => g.id))
+    const part = [own, fresh, seen].find((p) => p.some((g) => g.id === id)) ?? []
+    setOrder(part.map((g) => g.id))
+    chosen.current = id
     setOpenId(id)
   }
-  const fresh = groups.filter((g) => g.isMe || g.firstNew >= 0)
-  const seen = groups.filter((g) => !g.isMe && g.firstNew < 0)
+  const seeAll = (): void =>
+    useStore.getState().seeStatuses(Object.fromEntries(fresh.map((g) => [g.id, g.latestAt])))
   const current = groups.find((g) => g.id === openId)
   const after = groups.find((g) => g.id === order[order.indexOf(openId ?? '') + 1])
+  // Who you chose yourself is done when you leave, also when you did not watch every update. Who
+  // came after that by itself keeps what you did not see.
+  const leave = (): void => {
+    if (current && !current.isMe && current.id === chosen.current)
+      useStore.getState().seeStatuses({ [current.id]: current.latestAt })
+    chosen.current = null
+  }
   const step = (delta: 1 | -1): void => {
+    leave()
     const next = order[order.indexOf(openId ?? '') + delta]
     setOpenId(next && groups.some((g) => g.id === next) ? next : null)
   }
@@ -89,11 +105,42 @@ export function StatusPage() {
             <p>When a contact posts a status, it shows up here and not between your chats.</p>
           </div>
         )}
-        {fresh.length > 0 && <Tiles groups={fresh} onOpen={open} />}
+        {fresh.length > 0 && (
+          <section>
+            <div className="status-part">
+              <h2>
+                New <span>{fresh.length}</span>
+              </h2>
+              <button type="button" className="btn" onClick={seeAll}>
+                <CheckCheck size={15} /> Mark all as seen
+              </button>
+            </div>
+            <Tiles groups={fresh} onOpen={open} />
+          </section>
+        )}
+        {fresh.length === 0 && seen.length > 0 && !busy && (
+          <p className="status-done">You are up to date.</p>
+        )}
+        {own.length > 0 && (
+          <section>
+            <h2>Your updates</h2>
+            <Tiles groups={own} onOpen={open} />
+          </section>
+        )}
         {seen.length > 0 && (
           <section>
-            <h2>Seen</h2>
-            <Tiles groups={seen} onOpen={open} />
+            <h2>
+              <button
+                type="button"
+                className="status-fold"
+                aria-expanded={showSeen}
+                onClick={() => setShowSeen((v) => !v)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+                Seen <span>{seen.length}</span>
+              </button>
+            </h2>
+            {showSeen && <Tiles groups={seen} onOpen={open} />}
           </section>
         )}
       </div>
@@ -103,7 +150,10 @@ export function StatusPage() {
           group={current}
           after={after}
           onStep={step}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            leave()
+            setOpenId(null)
+          }}
         />
       )}
     </main>
@@ -302,7 +352,7 @@ function StatusViewer({
   }, [])
 
   useEffect(() => {
-    if (!group.isMe) useStore.getState().seeStatus(group.id, item.timestamp)
+    if (!group.isMe) useStore.getState().seeStatuses({ [group.id]: item.timestamp })
   }, [group.id, group.isMe, item.timestamp])
 
   // The file of an update comes when it is opened.

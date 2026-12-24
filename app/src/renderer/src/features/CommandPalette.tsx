@@ -11,7 +11,6 @@ import { useActiveConversation, useAllConversations } from '@/hooks/useConversat
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
-import { isTouch } from '@/lib/screen'
 import { isStatusChat } from '@/lib/status'
 import { formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
@@ -22,11 +21,14 @@ import { openPersonChat, useAiReady } from './chatActions'
 import {
   appCommands,
   conversationCommands,
-  focusComposer,
   mailCommands,
   matches,
   type Command,
+  writeNext,
 } from './commands'
+import { COMMAND_BAR_SETTINGS } from './settings-parts/entries'
+import { SECTION_ICONS, SECTION_TITLES, type SettingEntry } from './settings-parts/kit'
+import { searchSettings } from './settings-parts/search'
 import { searchWords, Snippet } from './Snippet'
 
 const SEARCH_DELAY_MS = 120
@@ -34,6 +36,7 @@ const MAX_JUMPS = 8
 const MAX_PEOPLE = 5
 const MAX_MESSAGES = 20
 const MAX_HINTS = 6
+const MAX_SETTINGS = 6
 
 interface Row {
   id: string
@@ -77,14 +80,6 @@ const HAS_ALIASES: Record<string, string> = {
   link: 'link',
   links: 'link',
   url: 'link',
-}
-
-/**
- * Whoever jumps to a chat from here wants to write in it. This waits until the bar is gone and has
- * given the focus back. With a finger the on-screen keyboard would cover the chat.
- */
-function writeNext(): void {
-  if (!isTouch()) setTimeout(focusComposer, 0)
 }
 
 const EMPTY: SearchResult = { chats: [], contacts: [], messages: [] }
@@ -221,6 +216,21 @@ function commandRow(command: Command): Row {
       <>
         <span className="palette-label">{command.label}</span>
         {command.shortcut && <span className="palette-key">{command.shortcut}</span>}
+      </>
+    ),
+  }
+}
+
+function settingRow(entry: SettingEntry): Row {
+  const Icon = SECTION_ICONS[entry.section]
+  return {
+    id: `setting:${entry.id}`,
+    run: () => useStore.getState().openSettings(entry.section, entry.id),
+    content: (
+      <>
+        <Icon size={15} aria-hidden="true" />
+        <span className="palette-label truncate">{entry.title}</span>
+        <span className="palette-hint">{SECTION_TITLES[entry.section]}</span>
       </>
     ),
   }
@@ -547,6 +557,12 @@ export function CommandPalette() {
     const hereLabel = mail ? 'This mail' : active?.title || 'This chat'
     const conversation = filtered ? [] : filter(here)
     const app = filtered ? [] : filter(appCommands(s, now))
+    const settings =
+      t.length < 2 || filtered
+        ? []
+        : searchSettings(COMMAND_BAR_SETTINGS, t, SECTION_TITLES)
+            .slice(0, MAX_SETTINGS)
+            .map(settingRow)
     const result: Group[] =
       t || filtered
         ? [
@@ -555,6 +571,7 @@ export function CommandPalette() {
             { label: 'Chats and people', rows: jumps },
             { label: hereLabel, rows: conversation },
             { label: 'Atrium', rows: app },
+            { label: 'Settings', rows: settings },
             { label: 'Start a chat', rows: startChat },
             { label: 'Messages', rows: messages },
           ]

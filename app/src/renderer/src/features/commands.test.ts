@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '@/store/types'
 
 vi.stubGlobal('location', { search: '' })
-const { hotkeyActions } = await import('./commands')
+const { hotkeyActions, writeNext } = await import('./commands')
 
 describe('the shortcut to merge', () => {
   const press = (keys: Pick<AppState, 'cursorKey' | 'activeKey'>) => {
@@ -44,5 +44,29 @@ describe('the shortcut to reply', () => {
     const { asked, focused } = press('m1')
     expect(asked).toBeUndefined()
     expect(focused).toHaveBeenCalled()
+  })
+})
+
+describe('picking a chat', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const pick = (touch: boolean) => {
+    vi.useFakeTimers()
+    const field = { focus: vi.fn() }
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: touch }) })
+    vi.stubGlobal('document', { querySelector: () => field })
+    writeNext()
+    vi.runAllTimers()
+    return field.focus
+  }
+
+  it('puts the cursor in the message field', () => {
+    expect(pick(false)).toHaveBeenCalled()
+  })
+  it('keeps the on-screen keyboard away', () => {
+    expect(pick(true)).not.toHaveBeenCalled()
   })
 })

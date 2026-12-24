@@ -432,7 +432,8 @@ export interface AtriumBridge {
   onTalk(listener: () => void): () => void
   /** Trending GIFs for an empty query. */
   searchGifs(query: string): Promise<Gif[]>
-  downloadGif(id: string): Promise<ArrayBuffer>
+  /** With `video` it is an MP4, when GIPHY has one. */
+  downloadGif(id: string, video?: boolean): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
   /** Shows a PDF, Word, Excel, csv or text file of a chat or a mail in a window of its own. */

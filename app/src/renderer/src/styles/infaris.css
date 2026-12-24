@@ -44,8 +44,14 @@
   content: '';
 }
 
-:root[data-variant='infaris'] .row:is(:hover, .cursor) {
+:root[data-variant='infaris'] .row:is(:active, .cursor) {
   --ring: var(--hover);
+}
+
+@media (hover: hover) {
+  :root[data-variant='infaris'] .row:hover {
+    --ring: var(--hover);
+  }
 }
 
 :root[data-variant='infaris'] .row.active {

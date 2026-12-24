@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { focusComposer, goOnWriting, hotkeyActions } from '@/features/commands'
+import { focusComposer, goOnWriting, hotkeyActions, writeNext } from '@/features/commands'
 import { mailBack, onInboxMailKey, onMailKey } from '@/features/mail/keys'
 import { askRow, pointedRow } from '@/features/messageActions'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
 import { hasMod, isMac, isTypingTarget } from '@/lib/keys'
+import { mailOfRow } from '@/lib/mixed'
 import { isText, isWritingIn, markWriting } from '@/lib/writing'
 import { visibleConversations } from '@/store/selectors'
 import { useStore } from '@/store'
@@ -126,6 +127,7 @@ function onKeyDown(event: KeyboardEvent): void {
     } else if (event.key === 'Enter' && !onButton) {
       done()
       s.openCursor()
+      if (s.cursorKey && !mailOfRow(s.cursorKey)) writeNext()
     }
   }
 }

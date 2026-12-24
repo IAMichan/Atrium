@@ -198,8 +198,14 @@
   border-radius: var(--r-md);
 }
 
-:root[data-variant='zinc'] .row:is(:hover, .cursor) {
+:root[data-variant='zinc'] .row:is(:active, .cursor) {
   --ring: var(--hover);
+}
+
+@media (hover: hover) {
+  :root[data-variant='zinc'] .row:hover {
+    --ring: var(--hover);
+  }
 }
 
 :root[data-variant='zinc'] .row.active {

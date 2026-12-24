@@ -330,8 +330,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
-  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does
-  // not, and with a finger the on-screen keyboard would cover what you came to read.
+  // A conversation that opens puts the cursor in the field. Not after a shortcut such as archive,
+  // so the next one keeps working (picking a chat with Enter does, see writeNext), and with a
+  // finger the on-screen keyboard would cover what you came to read.
   useEffect(() => {
     if (!lastWasKeyboard && !openedByKeyboard() && !isTouch())
       input.current?.focus({ preventScroll: true })
@@ -641,7 +642,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       // Ctrl, Shift and Enter together is the shortcut for sending later.
       if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
-      submit()
+      // Enter that is still held from picking this chat must not send its draft.
+      if (!event.repeat) submit()
     } else if (
       event.key === 'ArrowUp' &&
       !(mod || event.altKey || event.shiftKey) &&
@@ -709,7 +711,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const sendGif = (file: File, size: { width: number; height: number }): void => {
     setPicker(false)
-    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, size)
+    const gif = file.type.startsWith('video/')
+    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, { ...size, gif })
     setReplyTo(null)
   }
 

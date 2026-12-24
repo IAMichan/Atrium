@@ -109,7 +109,7 @@ export function WritingSettings() {
             hint="Lets you search GIFs from the message box. Optional: without a key the GIF button stays hidden."
           />
         ) : (
-          <Row title="Giphy key" hint="Adding a key needs the desktop app." />
+          <Row id="giphy-key" title="Giphy key" hint="Adding a key needs the desktop app." />
         )}
       </Group>
     </>

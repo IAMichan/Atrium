@@ -60,11 +60,12 @@ export function createUiActions(set: Set, get: Get): UiActions {
   return {
     setView: (view) => set({ view, signInTo: null }),
     signIn: (network) => set({ view: 'add-account', signInTo: network }),
-    openSettings: (section) =>
+    openSettings: (section, target) =>
       set((s) => ({
         view: 'settings',
         settingsSection: section ?? s.settingsSection,
         settingsPage: !!section,
+        settingsTarget: target ?? null,
       })),
     setTab(tab) {
       set({ tab, view: 'inbox', selected: NONE })
@@ -126,7 +127,9 @@ export function createUiActions(set: Set, get: Get): UiActions {
       const state = get()
       const list = inboxKeys(state, Date.now())
       if (list.length === 0) return
-      const current = list.indexOf(state.cursorKey ?? state.activeKey ?? '')
+      // Without a marked or open chat, go on from the one that was closed last.
+      const from = state.cursorKey ?? state.activeKey ?? state.back.at(-1)
+      const current = list.indexOf(from ?? '')
       const next = current < 0 ? 0 : Math.min(list.length - 1, Math.max(0, current + delta))
       set({ cursorKey: list[next] ?? null })
       if (next > list.length - 10) void state.loadMoreInboxMail()

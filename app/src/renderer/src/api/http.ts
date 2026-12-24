@@ -385,6 +385,10 @@ export function createHttpClient(
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
     /** Gets new Instagram stories; WhatsApp sends its updates by itself. Can take a while. */
     refreshStatuses: () => post<void>('/v1/statuses/refresh'),
+    /** Until when the updates of each person were looked at, here or in the app of the network. */
+    statusSeen: async () => (await get<{ seen: Record<string, number> }>('/v1/statuses/seen')).seen,
+    /** Remembers that updates were looked at. No network is told. */
+    seeStatuses: (seen: Record<string, number>) => post<void>('/v1/statuses/seen', { seen }),
     historyImport: () => get<HistoryAnswer>('/v1/history'),
     setHistoryImport: (network: NetworkID, run: boolean, askPhone = false) =>
       post<HistoryAnswer>('/v1/history', { network, run, ask_phone: askPhone }),

@@ -84,6 +84,7 @@ import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
 import { NetworkStrip } from './NetworkStrip'
+import { writeNext } from './commands'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
 import { ChatMenu, ContextMenu } from './RowMenu'
@@ -169,6 +170,7 @@ export function Inbox() {
   const tab = useStore((s) => s.tab)
   const cursorKey = useStore((s) => s.cursorKey)
   const activeKey = useStore((s) => s.activeKey)
+  const lastKey = useStore((s) => s.back.at(-1) ?? null)
   const loaded = useStore((s) => s.loaded)
   const loadError = useStore((s) => s.loadError)
   const networkFilter = useStore((s) => s.networkFilter)
@@ -264,8 +266,9 @@ export function Inbox() {
     const shown = (key: string | null): boolean => !!key && rows.some((i) => i.id === key)
     if (shown(cursorKey)) return cursorKey
     if (shown(activeKey)) return activeKey
+    if (shown(lastKey)) return lastKey
     return rows[0]?.id ?? null
-  }, [items, cursorKey, activeKey])
+  }, [items, cursorKey, activeKey, lastKey])
 
   const cursorIndex = items.findIndex((i) => i.type !== 'quiet' && i.id === cursorKey)
   useEffect(() => {
@@ -784,7 +787,10 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
     const s = useStore.getState()
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
     if (event.shiftKey || hasMod(event) || s.selected.length > 0) s.select(c.key, event.shiftKey)
-    else s.openConversation(c.key)
+    else {
+      s.openConversation(c.key)
+      writeNext()
+    }
   }
   const hasFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes('Files')
 
