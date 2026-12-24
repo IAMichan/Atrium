@@ -21,6 +21,7 @@ import { downloadGif, searchGifs } from './giphy'
 import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
+import type { Shared } from './shared'
 import type { MailWeb } from './mailWeb'
 import { showFile } from './inlineReader'
 import { openFile } from './reader'
@@ -47,6 +48,7 @@ export interface IpcDeps {
   updates: Updates
   mailWeb: MailWeb
   mailto: Mailto
+  shared: Shared
   /** Origins whose pages may use the bridge: the app itself, or the dev server. */
   origins: string[]
 }
@@ -94,7 +96,8 @@ function isInFront(win: BrowserWindow | null): boolean {
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  const { core, windows, desktop, secrets, speech, updates, mailWeb, mailto, origins } = deps
+  const { core, windows, desktop, secrets, speech, updates, mailWeb, mailto, shared, origins } =
+    deps
 
   function handle<A extends unknown[], R>(
     channel: string,
@@ -290,6 +293,9 @@ export function registerIpc(deps: IpcDeps): void {
   handleMain(IPC.mailtoDefault, (choose: unknown) => mailto.asDefault(choose === true))
   listen(IPC.mailto, (event) => {
     if (fromMain(event)) mailto.listens(event.sender)
+  })
+  listen(IPC.shared, (event) => {
+    if (fromMain(event)) shared.listens(event.sender)
   })
 
   core.onStatus((status) => windows.broadcast(IPC.coreStatus, status))

@@ -8,6 +8,7 @@ import {
   type MailWebRecent,
   type MailWebState,
   type NotifyPayload,
+  type SharedFiles,
   type SpeechState,
   type ThemeMode,
   type UpdateState,
@@ -101,6 +102,12 @@ const bridge: AtriumBridge = {
     return stop
   },
   mailtoDefault: (choose) => ipcRenderer.invoke(IPC.mailtoDefault, choose),
+  onShared: (listener) => {
+    const stop = subscribe<SharedFiles>(IPC.shared, listener)
+    // Files can be waiting from before the window was there.
+    ipcRenderer.send(IPC.shared)
+    return stop
+  },
 }
 
 contextBridge.exposeInMainWorld('atrium', bridge)

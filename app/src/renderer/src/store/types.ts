@@ -144,6 +144,8 @@ export type DialogState =
   | { type: 'mail-template'; start: Partial<MailTemplate> }
   | { type: 'mail-folder'; mailbox: string; parent?: string }
   | { type: 'mail-share'; share: MailShare }
+  /** Atrium in the browser on an iPhone, see web/shared.ts. */
+  | { type: 'mail-paste' }
   | { type: 'mail-document'; load: () => Promise<Blob>; name: string; save: () => void }
   | { type: 'mail-picture'; url: string; name: string; save: () => void }
   | {

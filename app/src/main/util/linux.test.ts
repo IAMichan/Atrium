@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { entryPlaces, menuEntry, passwordStore, writesEntry } from './linux'
 
@@ -19,8 +21,15 @@ describe('the menu entry of an AppImage', () => {
   it('starts the file and takes mail addresses', () => {
     expect(wanted).toContain('Exec="/home/a/My Apps/Atrium.AppImage" %U\n')
     expect(wanted).toContain('Icon=/icons/atrium-app.png\n')
-    expect(wanted).toContain('MimeType=x-scheme-handler/mailto;\n')
+    expect(wanted).toMatch(/^MimeType=image\/png;.*;x-scheme-handler\/mailto;$/m)
     expect(wanted).not.toContain('Autostart')
+  })
+  it('takes the same files as the .deb', () => {
+    const config = readFileSync(resolve(__dirname, '../../../electron-builder.yml'), 'utf8')
+    const deb = /^ {2}mimeTypes:\n((?: {4}- .+\n)+)/m.exec(config.replaceAll('\r', ''))?.[1]
+    const types = deb?.trim().split(/\s*- /).filter(Boolean)
+    expect(types?.length).toBeGreaterThan(0)
+    expect(wanted).toContain(`MimeType=${types?.join(';')};x-scheme`)
   })
   it('goes in the data folder of the user', () => {
     expect(entryPlaces({}, '/home/a').entry).toBe(

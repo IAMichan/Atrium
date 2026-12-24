@@ -4,9 +4,10 @@ import { personName } from './mail'
 
 /** From a mail to a chat and back. Only texts: whatever they end up in, a person sends it. */
 
-/** What goes from a mail to a chat: text, or one file. */
+/** What goes to a chat: text or one file of a mail, or what came from another program. */
 export type MailShare =
   | { text: string }
+  | { files: File[]; text: string }
   | { message: string; file: Pick<MailAttachment, 'part' | 'name' | 'type' | 'size'> }
 
 /** Far more than any network takes; the message field says when it is too long. */

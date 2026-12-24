@@ -16,6 +16,7 @@ import { serveReader } from './inlineReader'
 import { APP_ORIGIN, registerAppScheme, serveApp } from './protocol'
 import { Secrets } from './secrets'
 import { hardenDefaultSession } from './security'
+import { Shared } from './shared'
 import { SnapchatHost } from './snapchat/host'
 import { TrayIcon } from './tray'
 import { Speech } from './speech'
@@ -110,6 +111,7 @@ const mailWeb = new MailWeb({
   },
 })
 const mailto = new Mailto(() => windows.showMain())
+const shared = new Shared(() => windows.showMain())
 const snapchat = new SnapchatHost(core, () => windows.mainWindow)
 
 registerAppScheme()
@@ -129,9 +131,11 @@ if (installerBusyNow()) {
   app.quit()
 } else {
   mailto.start()
+  shared.start()
   app.on('second-instance', (_event, argv) => {
     windows.showMain()
     mailto.openFrom(argv)
+    shared.openFrom(argv)
   })
   // A proxy that asks for a login gets the stored one, and nobody else does.
   app.on('login', (event, _contents, _request, authInfo, callback) => {
@@ -158,6 +162,7 @@ if (installerBusyNow()) {
       updates,
       mailWeb,
       mailto,
+      shared,
       origins,
     })
     const menu = (): void => installMenu(() => windows.mainWindow, !!devOrigin)

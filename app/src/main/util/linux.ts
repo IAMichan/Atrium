@@ -22,6 +22,13 @@ const MARK = 'X-Atrium-Entry=AppImage'
 /** The name of the entry in the .deb too, and what the window calls itself. */
 export const ENTRY_NAME = 'atrium-app'
 
+/** For these Atrium is under Open with. The .deb has the same list, in electron-builder.yml. */
+const FILE_TYPES = [
+  ...['png', 'jpeg', 'gif', 'webp'].map((t) => `image/${t}`),
+  ...['mp4', 'webm', 'quicktime'].map((t) => `video/${t}`),
+  'application/pdf',
+]
+
 export function menuEntry(image: string, icon: string): string {
   return desktopEntry(image, ['%U'])
     .replace('"%%U"', '%U')
@@ -29,7 +36,7 @@ export function menuEntry(image: string, icon: string): string {
     .replace(
       'Terminal=false\n',
       `Icon=${icon}\nTerminal=false\nCategories=Network;InstantMessaging;Chat;Email;\n` +
-        `MimeType=x-scheme-handler/mailto;\nStartupWMClass=${ENTRY_NAME}\n${MARK}\n`,
+        `MimeType=${[...FILE_TYPES, 'x-scheme-handler/mailto'].join(';')};\nStartupWMClass=${ENTRY_NAME}\n${MARK}\n`,
     )
 }
 
