@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- Updates can be signed: once there is a key, the app only installs what was signed with it for that version, so somebody who can change a release on GitHub cannot give you another program ([docs/releases.md](docs/releases.md)).
 - Signing in with **Approve on another device** now also asks on the new device whether your other computer said that the code is right. Without that, a hostile sync server could answer in the place of your computer and read what the new device writes ([docs/sync.md](docs/sync.md)).
 - A small mail that is made to use gigabytes of memory no longer does so.
 - AI agents that have to ask first now also ask before they change the signature of a mailbox, and the question about a mail from a web mailbox shows the signature that can come below it.

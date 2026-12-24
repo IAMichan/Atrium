@@ -3701,6 +3701,7 @@
   "The update does not match its release.": "La mise à jour ne correspond pas à sa version publiée.",
   "The update names an unexpected file.": "La mise à jour indique un fichier inattendu.",
   "The update lists no files.": "La mise à jour n’indique aucun fichier.",
+  "The update is not signed by the makers of Atrium.": "La mise à jour n’est pas signée par les créateurs d’Atrium.",
   "The update has no checksum.": "La mise à jour n’a pas de somme de contrôle.",
   "The update has an unexpected size.": "La mise à jour a une taille inattendue.",
   "Use a name of at most 40 characters on one line": "Utilisez un nom de 40 caractères au maximum, sur une ligne",

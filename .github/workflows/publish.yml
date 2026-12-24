@@ -19,6 +19,8 @@ jobs:
     name: publish v${{ inputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Has the key of the updates (docs/releases.md).
+    environment: release
     permissions:
       contents: write
       id-token: write
@@ -43,6 +45,10 @@ jobs:
       - name: Checksums
         working-directory: assets
         run: sha256sum -- * | tee "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS
+      - name: Sign the checksums
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: node scripts/sign-release.mjs sign assets "${TAG#v}"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: assets/*

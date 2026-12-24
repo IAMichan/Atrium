@@ -3701,6 +3701,7 @@
   "The update does not match its release.": "De update hoort niet bij deze release.",
   "The update names an unexpected file.": "De update noemt een onverwacht bestand.",
   "The update lists no files.": "De update noemt geen bestanden.",
+  "The update is not signed by the makers of Atrium.": "De update is niet ondertekend door de makers van Atrium.",
   "The update has no checksum.": "De update heeft geen controlegetal.",
   "The update has an unexpected size.": "De update heeft een onverwachte grootte.",
   "Use a name of at most 40 characters on one line": "Gebruik een naam van maximaal 40 tekens op één regel",
