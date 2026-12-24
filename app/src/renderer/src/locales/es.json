@@ -3278,6 +3278,7 @@
   "Agent messages…": "Mensajes de agentes…",
   "Agent messages": "Mensajes de agentes",
   "Could not load this. Close it and try again.": "No se pudo cargar. Ciérralo y vuelve a intentarlo.",
+  "Your chats cannot be reached right now. This loads as soon as they can.": "Ahora mismo no se puede acceder a tus chats. Esto se cargará en cuanto se pueda.",
   "Messages that an AI agent wrote as itself. On other apps they start with 🤖 Agent.": "Mensajes que un agente de IA ha escrito como tal. En otras apps empiezan por 🤖 Agent.",
   "Hide them in this chat, without notifications": "Ocultarlos en este chat, sin notificaciones",
   "Send them to T3 Code": "Enviarlos a T3 Code",

@@ -232,6 +232,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Atrium in the cloud is back sooner after an update: an open app that shows its chats notices that it is away and gives the key back within seconds, instead of up to two minutes. **Your writing style** waits for it and then loads by itself, instead of saying that loading failed.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.

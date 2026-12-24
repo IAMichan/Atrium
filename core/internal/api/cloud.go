@@ -64,6 +64,7 @@ func (s *Server) syncSetCloud(w http.ResponseWriter, r *http.Request) (any, erro
 
 const (
 	cloudTick   = 2 * time.Second  // how soon a new sign-in is noticed
+	cloudSoon   = 10 * time.Second // the same while the app shows the chats of the cloud and gets no answer
 	cloudOften  = 2 * time.Minute  // how long the cloud waits for its key at most, with an app open
 	cloudSeldom = 30 * time.Minute // when this server has no cloud
 )
@@ -73,13 +74,20 @@ func (s *Server) KeepCloud(ctx context.Context) {
 	t := time.NewTicker(cloudTick)
 	defer t.Stop()
 	var login *sync.WebLogin
-	var next time.Time
+	var next, last time.Time
+	cloud := "" // which of the computers of the account it is
 	for {
 		if now := s.Sync.WebLogin(); now != login {
-			login, next = now, time.Time{}
+			login, next, cloud = now, time.Time{}, ""
 		}
-		if login != nil && !time.Now().Before(next) {
-			next = time.Now().Add(s.keepCloud(ctx))
+		if login != nil && (!time.Now().Before(next) || time.Since(last) >= cloudSoon && s.missesCloud(cloud)) {
+			s.sourceGone.Store(false)
+			id, wait := s.keepCloud(ctx)
+			if id != "" {
+				cloud = id
+			}
+			last = time.Now()
+			next = last.Add(wait)
 		}
 		select {
 		case <-ctx.Done():
@@ -89,15 +97,25 @@ func (s *Server) KeepCloud(ctx context.Context) {
 	}
 }
 
-// keepCloud looks once, and says when to look again.
-func (s *Server) keepCloud(ctx context.Context) time.Duration {
+// missesCloud says that the app shows the chats of the cloud, and just got no answer from it. It may
+// have started again, and then it waits for the key. Another computer that is off is no reason to look.
+func (s *Server) missesCloud(id string) bool {
+	if id == "" || !s.sourceGone.Load() {
+		return false
+	}
+	f := s.Sync.Following()
+	return f != nil && f.ID == id
+}
+
+// keepCloud looks once. It gives the id of the cloud, if known, and says when to look again.
+func (s *Server) keepCloud(ctx context.Context) (string, time.Duration) {
 	ctx, stop := context.WithTimeout(ctx, 30*time.Second)
 	defer stop()
 	c, err := s.Sync.KeepCloud(ctx)
 	if err != nil {
 		s.Log.Debug().Err(err).Msg("Could not look at the cloud")
 	} else if !c.Available {
-		return cloudSeldom
+		return "", cloudSeldom
 	}
-	return cloudOften
+	return c.DeviceID, cloudOften
 }
