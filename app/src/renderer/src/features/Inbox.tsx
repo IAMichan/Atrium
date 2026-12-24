@@ -50,7 +50,7 @@ import {
   type MouseEvent,
   type WheelEvent,
 } from 'react'
-import { VList, type VListHandle } from 'virtua'
+import { Virtualizer, type VirtualizerHandle } from 'virtua'
 import { useShallow } from 'zustand/react/shallow'
 import type { Label } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -192,7 +192,9 @@ export function Inbox() {
     mixedView(s) ? s.mail.boxes.reduce((n, b) => n + b.unread, 0) : 0,
   )
   const unread = useVisibleConversations(all, 'unread').length + unreadMail
-  const list = useRef<VListHandle>(null)
+  const list = useRef<VirtualizerHandle>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const [filtersHeight, setFiltersHeight] = useState(0)
   const selecting = useStore((s) => s.selected.length > 0)
   const hints = useJumpHints()
   const phone = usePhone()
@@ -273,14 +275,28 @@ export function Inbox() {
     list.current?.scrollToIndex(cursorIndex, { align: 'nearest' })
     // Keyboard users keep their focus on the row the cursor moved to.
     const frame = requestAnimationFrame(() => {
-      const root = document.querySelector('.inbox-list')
-      if (!root?.contains(document.activeElement)) return
+      const root = scroller.current
+      const focused = document.activeElement
+      // The filters can be in the list too, and keep their focus.
+      if (!root?.contains(focused) || !focused?.closest('.row-wrap')) return
       root.querySelector<HTMLElement>(`[data-key="${CSS.escape(cursorKey ?? '')}"]`)?.focus({
         preventScroll: true,
       })
     })
     return () => cancelAnimationFrame(frame)
   }, [cursorIndex, cursorKey])
+
+  // The list has to know how much is above its first row.
+  const measureFilters = useCallback((el: HTMLDivElement) => {
+    const measure = (): void => setFiltersHeight(el.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      setFiltersHeight(0)
+    }
+  }, [])
 
   // Stable, so a row only renders again when its own chat changed.
   const openMenu = useCallback(
@@ -332,6 +348,20 @@ export function Inbox() {
     empty = { title: 'No chats yet', text: 'Connect an account and your chats show up here.' }
   }
 
+  const tabs = (
+    <div className="tabs" role="group" aria-label="Show">
+      {TABS.map((t) => (
+        <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+          {t.label}
+          {t.id === 'unread' && unread > 0 && (
+            <span className="tab-count">{unread > 99 ? '99+' : unread}</span>
+          )}
+        </button>
+      ))}
+      <FilterMenu counts={counts} />
+    </div>
+  )
+
   return (
     <section className="inbox" aria-label="Inbox">
       <div className="inbox-head">
@@ -376,75 +406,69 @@ export function Inbox() {
           <span>Search or run…</span>
           {!phone && <span className="kbd">{formatShortcut(['mod', 'K'])}</span>}
         </button>
-        {phone && <NetworkStrip />}
-        {selecting ? (
-          <SelectionBar visible={visible} />
-        ) : (
-          <div className="tabs" role="group" aria-label="Show">
-            {TABS.map((t) => (
-              <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
-                {t.label}
-                {t.id === 'unread' && unread > 0 && (
-                  <span className="tab-count">{unread > 99 ? '99+' : unread}</span>
-                )}
-              </button>
-            ))}
-            <FilterMenu counts={counts} />
+        {selecting ? <SelectionBar visible={visible} /> : !phone && tabs}
+      </div>
+      <div className="inbox-list inbox-chats scroll" ref={scroller} onKeyDown={onListKey}>
+        {/* On a phone they scroll away with the chats, which leaves more room for those. */}
+        {phone && (
+          <div className="inbox-filters" ref={measureFilters}>
+            <NetworkStrip />
+            {!selecting && tabs}
           </div>
         )}
-      </div>
-      {!loaded && !loadError && <Skeleton />}
-      {!loaded && loadError && (
-        <div className="empty">
-          <h2>Could not load your chats</h2>
-          <p>{loadError}</p>
-          <button className="btn" onClick={() => void loadAll()}>
-            Try again
-          </button>
-        </div>
-      )}
-      {loaded && items.length === 0 && (
-        <div className="empty">
-          <h2>{empty.title}</h2>
-          <p>{empty.text}</p>
-          {filtered && (
-            <button className="btn" onClick={backToAll}>
-              Show all chats
+        {!loaded && !loadError && <Skeleton />}
+        {!loaded && loadError && (
+          <div className="empty">
+            <h2>Could not load your chats</h2>
+            <p>{loadError}</p>
+            <button className="btn" onClick={() => void loadAll()}>
+              Try again
             </button>
-          )}
-        </div>
-      )}
-      {loaded && items.length > 0 && (
-        <VList
-          ref={list}
-          className="inbox-list scroll"
-          data={items}
-          itemSize={62}
-          onKeyDown={onListKey}
-          onScroll={mixed ? readAhead : undefined}
-        >
-          {(item) =>
-            item.type === 'quiet' ? (
-              <QuietRow key={item.id} id={item.id} count={item.count} />
-            ) : item.type === 'mail' ? (
-              <InboxMailRow
-                key={item.id}
-                id={item.mail}
-                tabbable={item.id === focusKey}
-                onMenu={openMailMenu}
-              />
-            ) : (
-              <Row
-                key={item.id}
-                conversation={item.conversation}
-                tabbable={item.id === focusKey}
-                jump={hints ? jumpNumber(item.at) : 0}
-                onMenu={openMenu}
-              />
-            )
-          }
-        </VList>
-      )}
+          </div>
+        )}
+        {loaded && items.length === 0 && (
+          <div className="empty">
+            <h2>{empty.title}</h2>
+            <p>{empty.text}</p>
+            {filtered && (
+              <button className="btn" onClick={backToAll}>
+                Show all chats
+              </button>
+            )}
+          </div>
+        )}
+        {loaded && items.length > 0 && (
+          <Virtualizer
+            ref={list}
+            scrollRef={scroller}
+            startMargin={filtersHeight}
+            data={items}
+            itemSize={62}
+            onScroll={mixed ? readAhead : undefined}
+          >
+            {(item) =>
+              item.type === 'quiet' ? (
+                <QuietRow key={item.id} id={item.id} count={item.count} />
+              ) : item.type === 'mail' ? (
+                <InboxMailRow
+                  key={item.id}
+                  id={item.mail}
+                  tabbable={item.id === focusKey}
+                  onMenu={openMailMenu}
+                />
+              ) : (
+                <Row
+                  key={item.id}
+                  conversation={item.conversation}
+                  tabbable={item.id === focusKey}
+                  jump={hints ? jumpNumber(item.at) : 0}
+                  onMenu={openMenu}
+                />
+              )
+            }
+          </Virtualizer>
+        )}
+      </div>
       <Health />
       {menu && (
         <ContextMenu
@@ -669,7 +693,7 @@ function QuietRow({ id, count }: { id: 'requests' | 'low'; count: number }) {
 
 function Skeleton() {
   return (
-    <div className="inbox-list skeleton" aria-label="Loading chats">
+    <div className="skeleton" aria-label="Loading chats">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="row">
           <span className="bone" style={{ width: 40, height: 40, borderRadius: '50%' }} />

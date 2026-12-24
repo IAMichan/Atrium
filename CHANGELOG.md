@@ -161,6 +161,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - ↑ in an empty message field goes to the messages instead of editing your last one. To edit, press I on a message of yours. Ctrl or Cmd+R replies and no longer loads the window again; F5 still does.
+- On a phone, the networks and the filters above your chats scroll along with the list, so you see more chats. The search field stays in place.
 - New mail shows up sooner. A web mailbox that is not on the screen shows it after about 7 seconds instead of 20, and mailboxes whose page sleeps are looked at every 5 minutes instead of 15 (or every minute: “Look for new mail in the others” in Settings, Accounts). Coming back to Atrium, or getting the internet back, looks for new mail at once. Other mailboxes get the inbox first after connecting, before their list of folders ([docs/mail.md](docs/mail.md)).
 - While Atrium starts its logo draws itself instead of a turning circle. In the browser it is there at once, where the page was empty until everything had come in. With reduced motion it does so slower, and nothing grows or shrinks.
 - Searching with `from:` or `in:` is much faster when few or no messages match, and typing on stops the earlier search.

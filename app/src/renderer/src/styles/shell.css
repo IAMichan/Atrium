@@ -185,6 +185,16 @@
   padding: 0 8px;
 }
 
+.inbox-chats {
+  display: flex;
+  flex-direction: column;
+  overflow-anchor: none;
+}
+
+.inbox-chats > * {
+  flex-shrink: 0;
+}
+
 /* In a narrow list the name comes first; the badge on the avatar still says which account it is. */
 @container inbox-list (max-width: 270px) {
   .row :is(.account-tag, .account-photos) {
@@ -798,7 +808,7 @@
     gap: 2px;
   }
 
-  :root:root .inbox-head .tabs button {
+  :root:root :is(.inbox-head, .inbox-filters) .tabs button {
     padding-inline: 7px;
   }
 
@@ -808,7 +818,7 @@
 }
 
 @container inbox-head (max-width: 268px) {
-  :root:root .inbox-head .tabs button {
+  :root:root :is(.inbox-head, .inbox-filters) .tabs button {
     padding-inline: 5px;
     font-size: var(--fs-sm);
   }
@@ -820,7 +830,7 @@
     margin-inline: -8px;
   }
 
-  :root:root .inbox-head .tabs button {
+  :root:root :is(.inbox-head, .inbox-filters) .tabs button {
     padding-inline: 4px;
   }
 }
