@@ -1,15 +1,19 @@
 name: Cloud
 
-# Keeps Atrium in the cloud (docs/cloud.md) up to date, every day:
+# Keeps Atrium in the cloud (docs/cloud.md) on the version of the desktop app, after every beta:
 #   1. pick the newest beta; stop when the core did not change since the version that is live
 #   2. build it here, because the build server has too little memory, and start it as a test
 #   3. upload it and check that it is live and answers
-# Once a day and in daytime: after every update the accounts wait until one of their devices has
-# Atrium open. It never goes back to older code, because that may not be able to read the folders.
+# Only in daytime: after every update the accounts wait until one of their devices has Atrium open.
+# The daily run picks up the betas of the night, and what failed. It never goes back
+# to older code, because that may not be able to read the folders.
 # A version that somebody uploaded by hand has no commit, so it is not known what is in it. Then the
 # run fails until it is started by hand (Actions, Cloud, Run workflow), which replaces that version.
 # Needs the secret INFARIS_HOSTING_TOKEN and the variable INFARIS_HOSTING_SITE, see CONTRIBUTING.md.
 on:
+  workflow_run:
+    workflows: [Beta]
+    types: [completed]
   schedule:
     - cron: "7 9 * * *"
   workflow_dispatch:
@@ -17,8 +21,12 @@ on:
 permissions:
   contents: read
 
+# An update is always finished first; of the runs behind it only the newest waits, and it takes the
+# newest beta. A beta that failed has no work here, so it stays out of that line.
 concurrency:
-  group: cloud
+  group: >-
+    ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success')
+    && format('cloud-{0}', github.run_id) || 'cloud' }}
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +34,8 @@ jobs:
     name: update
     if: >-
       github.ref == 'refs/heads/main' && vars.INFARIS_HOSTING_SITE != '' &&
-      (github.event_name == 'workflow_dispatch' || vars.AUTO_CLOUD != 'false')
+      (github.event_name == 'workflow_dispatch' || vars.AUTO_CLOUD != 'false') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -45,6 +54,12 @@ jobs:
           BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -o pipefail
+          hour="$(TZ=Europe/Amsterdam date +%-H)"
+          if [ "$BY_HAND" != true ] && { [ "$hour" -lt 7 ] || [ "$hour" -ge 22 ]; }; then
+            echo "It is night. The daily run brings this beta." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           npx -y "$CLI" hosting deploys --site "$SITE" --json > "$RUNNER_TEMP/deploys.json"
           live="$(node scripts/cloud-live.mjs < "$RUNNER_TEMP/deploys.json")"
           sh scripts/cloud-pick.sh "$live" "$BY_HAND" | tee -a "$GITHUB_OUTPUT"
