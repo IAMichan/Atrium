@@ -1,5 +1,5 @@
 import { Check, Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Chat, Person } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -109,6 +109,7 @@ export function PersonPicker({
   })
   const [found, setFound] = useState<Person[]>([])
   const list = useRef<HTMLDivElement>(null)
+  const id = useId()
   const remote = useRemotePeople(accountId, query)
 
   const all = useMemo(() => {
@@ -182,6 +183,10 @@ export function PersonPicker({
           disabled={disabled}
           placeholder={placeholder}
           aria-label="Search people"
+          role="combobox"
+          aria-expanded={shown.length > 0}
+          aria-controls={shown.length > 0 ? id : undefined}
+          aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => {
@@ -204,27 +209,39 @@ export function PersonPicker({
         )}
         {people.status === 'ready' && (
           <div className="palette-list">
-            {shown.map((p, i) => {
-              const on = selected?.has(p.id) ?? false
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="palette-row"
-                  data-active={i === active}
-                  aria-selected={i === active}
-                  aria-pressed={mode === 'multi' ? on : undefined}
-                  disabled={disabled}
-                  onMouseMove={() => setActive(i)}
-                  onClick={() => onPick(p)}
-                >
-                  <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={28} />
-                  <span className="palette-label truncate">{p.name}</span>
-                  {p.handle && <span className="palette-hint truncate">{p.handle}</span>}
-                  {on && <Check size={16} aria-hidden="true" />}
-                </button>
-              )
-            })}
+            {/* Only the people are choices; looking somebody up is a button of its own. */}
+            {shown.length > 0 && (
+              <div
+                id={id}
+                role="listbox"
+                aria-label="People"
+                aria-multiselectable={mode === 'multi'}
+              >
+                {shown.map((p, i) => {
+                  const on = selected?.has(p.id) ?? false
+                  return (
+                    <button
+                      key={p.id}
+                      id={`${id}-${i}`}
+                      type="button"
+                      role="option"
+                      className="palette-row"
+                      data-active={i === active}
+                      data-picked={on || undefined}
+                      aria-selected={mode === 'multi' ? on : i === active}
+                      disabled={disabled}
+                      onMouseMove={() => setActive(i)}
+                      onClick={() => onPick(p)}
+                    >
+                      <Avatar name={p.name} seed={p.id} url={p.avatar_url} size={28} />
+                      <span className="palette-label truncate">{p.name}</span>
+                      {p.handle && <span className="palette-hint truncate">{p.handle}</span>}
+                      {on && <Check size={16} aria-hidden="true" />}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             {canLookup && (
               <button
                 type="button"

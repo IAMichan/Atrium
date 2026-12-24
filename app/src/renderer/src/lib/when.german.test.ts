@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import de from '@/locales/de.json'
+import nl from '@/locales/nl.json'
 import { factsIn } from './facts'
 import { parseWhen } from './when'
 
@@ -57,5 +59,12 @@ describe('parseWhen in German', () => {
     expect(found('Passt dir übermorgen um 10 Uhr?')).toEqual([at(12, 24, 10)])
     expect(found('Wir sehen uns Freitag um halb 8')).toEqual([at(12, 25, 7, 30)])
     expect(found('Am 24. Dezember um 18 Uhr bei uns')).toEqual([at(12, 24, 18)])
+  })
+})
+
+// What the empty field suggests has to work when somebody types it.
+describe.each(Object.entries({ de, nl }))('the hint in the field in %s', (_, texts) => {
+  it.each(texts['friday 9am, in 2 hours, 24 dec'].split(', '))('understands %s', (hint) => {
+    expect(parseWhen(hint, now)).not.toBeNull()
   })
 })

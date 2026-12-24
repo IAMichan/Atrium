@@ -3926,7 +3926,7 @@
   "Microsoft is busy: {0}": "Microsoft ist ausgelastet: {0}",
   "Microsoft refused this mail: {0}": "Microsoft hat diese E-Mail abgelehnt: {0}",
   "The sign-in service did not accept this ({0}). Ask the owner of the server.": "Der Anmeldedienst hat das nicht angenommen ({0}). Frage den Betreiber des Servers.",
-  "friday 9am, in 2 hours, 24 dec": "friday 9am, in 2 hours, 24 dec",
+  "friday 9am, in 2 hours, 24 dec": "Freitag 9 Uhr, in 2 Stunden, 24. Dez",
   "Your message, newest first.": "Deine Nachricht, neueste zuerst.",
   "Message from {0}, newest first.": "Nachricht von {0}, neueste zuerst.",
   "{0} is not in your contacts yet. Accept to reply, or decline it.": "{0} ist noch nicht in deinen Kontakten. Nimm an, um zu antworten, oder lehne ab.",
@@ -4280,5 +4280,7 @@
   "You type it to see your chats. Six digits are harder to guess than four, and a sentence of your own is harder still.": "Du gibst ihn ein, um deine Chats zu sehen. Sechs Ziffern sind schwerer zu erraten als vier, ein eigener Satz noch schwerer.",
   "Face ID or Touch ID": "Face ID oder Touch ID",
   "your face or fingerprint": "Gesicht oder Fingerabdruck",
-  "unlock your chats": "deine Chats zu entsperren"
+  "unlock your chats": "deine Chats zu entsperren",
+  "Search shortcuts": "Tastenkürzel suchen",
+  "No shortcut matches.": "Kein Tastenkürzel gefunden."
 }

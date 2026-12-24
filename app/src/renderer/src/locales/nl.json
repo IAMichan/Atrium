@@ -4280,5 +4280,7 @@
   "You type it to see your chats. Six digits are harder to guess than four, and a sentence of your own is harder still.": "Je typt hem om je chats te zien. Zes cijfers zijn moeilijker te raden dan vier, en een eigen zin nog moeilijker.",
   "Face ID or Touch ID": "Face ID of Touch ID",
   "your face or fingerprint": "je gezicht of vingerafdruk",
-  "unlock your chats": "je chats te ontgrendelen"
+  "unlock your chats": "je chats te ontgrendelen",
+  "Search shortcuts": "Sneltoetsen zoeken",
+  "No shortcut matches.": "Geen sneltoets gevonden."
 }

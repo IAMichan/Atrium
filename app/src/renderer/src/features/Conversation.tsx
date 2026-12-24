@@ -204,6 +204,7 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
     const all = mergeTimeline(lists)
     return from === undefined ? all : all.filter((m) => m.timestamp >= from)
   }, [lists, from])
+  const phone = usePhone()
   const past = useStore((s) => (s.past?.key === conversation.key ? s.past : null))
   const jumps = useStore((s) => s.jumps)
   // An account that joins the conversation is not in the old messages.
@@ -223,6 +224,8 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
 
   return (
     <main className="thread" aria-label={conversation.title}>
+      {/* The list has the heading when it is beside the chat. */}
+      {phone && <h1 className="sr-only">{conversation.title}</h1>}
       <Header
         conversation={conversation}
         lane={lane}

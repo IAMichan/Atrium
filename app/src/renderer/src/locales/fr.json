@@ -4280,5 +4280,7 @@
   "You type it to see your chats. Six digits are harder to guess than four, and a sentence of your own is harder still.": "Vous le saisissez pour voir vos discussions. Six chiffres sont plus difficiles à deviner que quatre, et une phrase à vous encore plus.",
   "Face ID or Touch ID": "Face ID ou Touch ID",
   "your face or fingerprint": "votre visage ou votre empreinte",
-  "unlock your chats": "déverrouiller vos discussions"
+  "unlock your chats": "déverrouiller vos discussions",
+  "Search shortcuts": "Rechercher un raccourci",
+  "No shortcut matches.": "Aucun raccourci trouvé."
 }

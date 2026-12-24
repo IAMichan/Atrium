@@ -281,6 +281,8 @@ export function Settings() {
                     <ArrowLeft size={20} aria-hidden="true" />
                   </button>
                 )}
+                {/* On a phone the title above the list of pages is not there. */}
+                {phone && <h1 className="sr-only">Settings</h1>}
                 <h2>{SECTION_TITLES[section]}</h2>
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>

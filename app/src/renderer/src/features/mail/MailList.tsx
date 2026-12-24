@@ -111,7 +111,7 @@ export function MailList() {
   const searching = view.search.trim() !== ''
 
   return (
-    <section className="inbox mail-list" aria-label="Mail">
+    <section className="inbox mail-list" aria-label={path}>
       <div className="inbox-head">
         <div className="inbox-title">
           <h1 className="truncate" title={path}>
