@@ -27,7 +27,7 @@ Atrium is local-first. This page says exactly what is stored where and what leav
 
 Reading your accounts from Beeper stays on this computer: Atrium asks the Beeper app itself, after you approve it there, takes only the list of accounts and gives the access back. See [switching.md](switching.md).
 
-With an Instagram account connected, Atrium also asks Instagram for the stories of the people you follow: about once an hour, and when you open the Status page (at most every ten minutes). They are stored on your computer and removed after 24 hours.
+With an Instagram account connected, Atrium also asks Instagram for the stories of the people you follow: about once an hour, and when you open the Status page (at most every ten minutes). It gets small previews as you scroll and the photo or video itself when you open a story or the one before it. They are stored on your computer and removed after 24 hours.
 
 That is all. There is no Atrium account you have to create, no server of ours that the app contacts unless you open or use sync, no analytics, no crash reports and no ads. The app does not load images or fonts from the internet: its content security policy only allows the local core.
 
