@@ -1438,6 +1438,13 @@ details.sgroup > .srows {
   display: none;
 }
 
+.agent-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 8px;
+}
+
 .agent-part b {
   display: block;
   margin-bottom: 2px;

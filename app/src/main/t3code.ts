@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -8,6 +8,7 @@ import { app, shell } from 'electron'
 import type { CoreConnection, T3Thread } from '../shared/ipc'
 import { checkFiles, saveInto } from './saveMedia'
 import { t3Link } from './util/t3link'
+import { privateTemp } from './util/tempDir'
 
 /**
  * Hands a message to T3 Code, an app for coding agents, when it is on this computer. Only the
@@ -70,8 +71,7 @@ export const t3Installed = async (): Promise<boolean> => (await program()) !== n
 export async function t3Files(files: unknown, core: CoreConnection | null): Promise<string[]> {
   const list = checkFiles(files, core)
   if (!core) return []
-  const root = join(app.getPath('temp'), 'atrium-t3code')
-  await mkdir(root, { recursive: true, mode: 0o700 })
+  const root = await privateTemp(app.getPath('temp'), 'atrium-t3code')
   for (const name of await readdir(root)) {
     const old = await stat(join(root, name)).catch(() => null)
     if (old && Date.now() - old.mtimeMs > KEEP_FILES_MS) {

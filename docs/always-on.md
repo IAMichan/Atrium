@@ -47,7 +47,7 @@ export ATRIUM_DATA=/var/lib/atrium
 
 `login` asks for your account name, or for your email address and the code you get by email. Then
 it shows six digits. Open Atrium on your computer, go to Settings, Account and sync, and type them
-there. Your password and your recovery key are never typed on the server.
+there. When your computer says that the code is right, answer `yes` to the question of `login`. Your password and your recovery key are never typed on the server.
 
 | Command | |
 | --- | --- |

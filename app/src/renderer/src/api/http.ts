@@ -568,6 +568,7 @@ export function createHttpClient(
     syncPairStart: (body: { server: string; user: string; label: string }) =>
       post<void>('/v1/sync/pair', body),
     syncPairStatus: () => get<SyncPairStatus>('/v1/sync/pair'),
+    syncPairConfirm: (yes: boolean) => post<void>('/v1/sync/pair/confirm', { yes }),
     syncApprovals: (take = '') => get<SyncApproval[]>(`/v1/sync/approvals?take=${enc(take)}`),
     syncApprove: (id: string, code: string) =>
       post<void>(`/v1/sync/approvals/${enc(id)}/approve`, { code }),

@@ -105,8 +105,11 @@ func TestSignInWithACodeByEmail(t *testing.T) {
 	if err = a.eng.Approve(ctx, list[0].ID, st.Code); err != nil {
 		t.Fatal(err)
 	}
-	if st, err = c.eng.PairStatus(ctx); err != nil || st.State != "approved" {
+	if st, err = c.eng.PairStatus(ctx); err != nil || st.State != "confirm" {
 		t.Fatalf("pair: %+v %v", st, err)
+	}
+	if err = c.eng.PairConfirm(ctx, true); err != nil {
+		t.Fatal(err)
 	}
 	c.sync()
 	if got := c.eng.Status(ctx).User; got != mail {

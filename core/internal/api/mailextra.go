@@ -110,26 +110,92 @@ func (s *Server) mailConversation(_ http.ResponseWriter, r *http.Request) (any, 
 	return s.Mail.Conversation(r.Context(), r.PathValue("id"), r.URL.Query().Get("server") == "1")
 }
 
+// signatureChange is another signature for a mailbox.
+type signatureChange struct {
+	Text      *string         `json:"text"`
+	Formatted *bool           `json:"formatted"` // false takes the formatting away
+	Picture   json.RawMessage `json:"picture"`   // left out it stays, null takes it away
+	// FromMail is a mail that the person sent, to take the signature of. StartsWith is how its
+	// first line starts.
+	FromMail   string `json:"from_mail_id"`
+	StartsWith string `json:"starts_with"`
+}
+
+func decodeSignature(w http.ResponseWriter, r *http.Request, forAgent bool) (in signatureChange, err error) {
+	switch err = decodeLarge(w, r, &in); {
+	case err != nil:
+		return in, err
+	case in.FromMail != "" && (in.Text != nil || len(in.Picture) > 0):
+		return in, badRequest("Give a text or a mail to take the signature of, not both")
+	case forAgent && len(in.Picture) > 0:
+		// It could be talked into putting any picture on the computer under every mail.
+		return in, badRequest("Only the user can choose the picture, in Atrium under Mail, Signatures and templates")
+	}
+	return in, nil
+}
+
+// agentSignature changes a signature for an agent. It goes out under every mail that the person sends
+// from then on, so it asks like sending does, and stores exactly what was shown.
+func (s *Server) agentSignature(w http.ResponseWriter, r *http.Request) (any, error) {
+	if s.Agent.MailLevel() == agent.MailFull {
+		return s.mailSignature(w, r)
+	}
+	ctx, id := r.Context(), r.PathValue("id")
+	in, err := decodeSignature(w, r, true)
+	if err != nil {
+		return nil, err
+	}
+	now, err := s.Mail.Signature(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	next := agent.Signature{Text: now.Text, Was: now.Full()}
+	switch {
+	case in.FromMail != "":
+		found, err := s.Mail.FindSignature(ctx, id, in.FromMail, in.StartsWith)
+		if err != nil {
+			return nil, err
+		}
+		_, pictures := found.Nodes()
+		next.Text, next.HTML, next.Pictures = found.Text, found.HTML, len(pictures)
+	case in.Text != nil:
+		if next.Text, err = mail.CheckSignature(*in.Text); err != nil {
+			return nil, err
+		}
+	}
+	if next.HTML == "" {
+		next.Keep = in.Formatted == nil || *in.Formatted
+		if next.Text == now.Text && (next.Keep || now.HTML == "") {
+			return s.signatureNow(ctx, id, true) // nothing changes
+		}
+		if now.Picture != nil {
+			next.Pictures = 1 // it stays
+		}
+	}
+	return s.askPerson(agent.Request{Action: agent.ActionMailSignature, MailboxID: id, Signature: &next})
+}
+
+func (s *Server) keepSignature(ctx context.Context, id string, next agent.Signature) error {
+	if next.HTML != "" {
+		return s.Mail.FormattedSignature(ctx, id, next.Text, next.HTML)
+	}
+	if !next.Keep {
+		if err := s.Mail.PlainSignature(ctx, id); err != nil {
+			return err
+		}
+	}
+	return s.Mail.SetSignature(ctx, id, next.Text)
+}
+
 func (s *Server) mailSignature(w http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
 	forAgent := strings.HasPrefix(r.URL.Path, "/v1/agent/")
 	if r.Method == http.MethodPut {
-		var in struct {
-			Text      *string         `json:"text"`
-			Formatted *bool           `json:"formatted"` // false takes the formatting away
-			Picture   json.RawMessage `json:"picture"`   // left out it stays, null takes it away
-			// FromMail is a mail that the person sent, to take the signature of. StartsWith is how its
-			// first line starts.
-			FromMail   string `json:"from_mail_id"`
-			StartsWith string `json:"starts_with"`
-		}
-		if err := decodeLarge(w, r, &in); err != nil {
+		in, err := decodeSignature(w, r, forAgent)
+		if err != nil {
 			return nil, err
 		}
 		if in.FromMail != "" {
-			if in.Text != nil || len(in.Picture) > 0 {
-				return nil, badRequest("Give a text or a mail to take the signature of, not both")
-			}
 			if err := s.Mail.SignatureFromMail(ctx, id, in.FromMail, in.StartsWith); err != nil {
 				return nil, err
 			}
@@ -141,10 +207,6 @@ func (s *Server) mailSignature(w http.ResponseWriter, r *http.Request) (any, err
 			}
 		}
 		if len(in.Picture) > 0 {
-			if forAgent {
-				// It could be talked into putting any picture on the computer under every mail.
-				return nil, badRequest("Only the user can choose the picture, in Atrium under Mail, Signatures and templates")
-			}
 			var p *mail.Picture
 			if err := json.Unmarshal(in.Picture, &p); err != nil {
 				return nil, badRequest("Invalid picture")
@@ -266,7 +328,6 @@ func (s *Server) mailChanging(prefix string, route func(string, handlerFunc)) {
 	route("PATCH "+prefix+"/followups/{id}", s.mailFollow)
 	route("DELETE "+prefix+"/followups/{id}", s.mailUnfollow)
 	route("POST "+prefix+"/rules/undo", s.mailUndoRules)
-	route("PUT "+prefix+"/mailboxes/{id}/signature", s.mailSignature)
 	route("POST "+prefix+"/templates", s.mailSaveTemplate)
 	route("PUT "+prefix+"/templates/{id}", s.mailSaveTemplate)
 	route("DELETE "+prefix+"/templates/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -277,6 +338,7 @@ func (s *Server) mailChanging(prefix string, route func(string, handlerFunc)) {
 func (s *Server) mailExtraRoutes(route func(string, handlerFunc)) {
 	s.mailReading("/v1/mail", route)
 	s.mailChanging("/v1/mail", route)
+	route("PUT /v1/mail/mailboxes/{id}/signature", s.mailSignature)
 	// Not for agents: it puts pictures under every mail.
 	route("POST /v1/mail/mailboxes/{id}/signature/sent", s.mailSignatureFromSent)
 
@@ -382,6 +444,7 @@ func (s *Server) agentMailExtra(route func(string, handlerFunc), needs func(stri
 	s.mailReading("/v1/agent/mail", func(pattern string, fn handlerFunc) { route(pattern, needs(reading, ownMail(fn))) })
 	s.mailChanging("/v1/agent/mail", func(pattern string, fn handlerFunc) { route(pattern, needs(changing, fn)) })
 
+	route("PUT /v1/agent/mail/mailboxes/{id}/signature", needs(changing, s.agentSignature))
 	route("POST /v1/agent/mail/outbox", needs(changing, s.agentPlan))
 	route("PATCH /v1/agent/mail/outbox/{id}", needs(changing, s.agentReplan))
 	route("DELETE /v1/agent/mail/outbox/{id}", needs(changing, func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -466,7 +529,12 @@ func (s *Server) agentPlan(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	if s.Agent.MailLevel() != agent.MailFull {
-		return s.askPerson(agent.Request{Action: agent.ActionMailSend, MailboxID: box.ID, Mail: &out, SendAt: in.SendAt})
+		ask, err := s.askToSend(r.Context(), out, box)
+		if err != nil {
+			return nil, err
+		}
+		ask.SendAt = in.SendAt
+		return s.askPerson(ask)
 	}
 	if !s.mailSent.take(time.Now()) {
 		return nil, tooMuchMail()
@@ -563,6 +631,8 @@ func (s *Server) acceptMailExtra(ctx context.Context, ask agent.Request) error {
 		_, err = s.Mail.Leave(ctx, ask.Leave.MessageID, ask.Leave.Way)
 	case agent.ActionMailInvite:
 		_, err = s.Mail.AnswerInvite(ctx, ask.Invite.MessageID, ask.Answer, ask.Lang, false)
+	case agent.ActionMailSignature:
+		err = s.keepSignature(ctx, ask.MailboxID, *ask.Signature)
 	default:
 		err = errors.New("Atrium does not know this request")
 	}

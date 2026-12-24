@@ -678,11 +678,19 @@ type pairing struct {
 	label      string
 	old        *crypt.PairOld // the approving side: pins what the new device committed to
 	tries      int
+	// ready is the sign-in that came in, on the new device, while the person did not confirm it yet.
+	ready *readySignIn
+}
+
+type readySignIn struct {
+	session proto.Session
+	dataKey []byte
+	kdf     proto.KDF
 }
 
 // PairStatus is what the new device shows while it waits.
 type PairStatus struct {
-	State string `json:"state"` // waiting, compare, approved, denied
+	State string `json:"state"` // waiting, compare, confirm, denied
 	Code  string `json:"code,omitempty"`
 }
 
@@ -712,6 +720,9 @@ func (e *Engine) PairStatus(ctx context.Context) (PairStatus, error) {
 	e.pairMu.Unlock()
 	if p == nil {
 		return PairStatus{State: "denied"}, nil
+	}
+	if e.readyPair(p) != nil {
+		return PairStatus{State: "confirm", Code: p.sess.Code()}, nil
 	}
 	var st proto.PairState
 	err := p.srv.do(ctx, "GET", "/v1/pair/"+p.id, nil, &st, "X-Pair-Secret", p.secret)
@@ -763,17 +774,45 @@ func (e *Engine) PairStatus(ctx context.Context) (PairStatus, error) {
 			e.dropPairing("new")
 			return PairStatus{State: "denied"}, errors.New("The key from the other computer did not match this account")
 		}
-		e.mu.Lock()
-		err = e.signedIn(p.srv.base, p.user, p.email, "", proto.Session{Token: pl.Token, DeviceID: pl.DeviceID, UserID: pl.UserID, Epoch: pl.Epoch}, pl.DataKey, pl.KDF)
-		e.mu.Unlock()
-		e.dropPairing("new")
-		if err != nil {
-			return PairStatus{}, err
-		}
-		e.dropIdentity()
-		return PairStatus{State: "approved"}, nil
+		e.pairMu.Lock()
+		p.ready = &readySignIn{proto.Session{Token: pl.Token, DeviceID: pl.DeviceID, UserID: pl.UserID, Epoch: pl.Epoch}, pl.DataKey, pl.KDF}
+		e.pairMu.Unlock()
+		return PairStatus{State: "confirm", Code: p.sess.Code()}, nil
 	}
 	return PairStatus{State: "denied"}, nil
+}
+
+func (e *Engine) readyPair(p *pairing) *readySignIn {
+	e.pairMu.Lock()
+	defer e.pairMu.Unlock()
+	return p.ready
+}
+
+// PairConfirm ends the approval on the new device. The code shows the approving device that it talks to
+// this one, but nothing shows this one that the answer came from that device: a server that lies could
+// have made it, with a key of its own that it can read everything with. Only the person knows whether
+// the other device took the code, so nothing is kept before they say so.
+func (e *Engine) PairConfirm(ctx context.Context, yes bool) error {
+	e.pairMu.Lock()
+	p := e.pairings["new"]
+	if p == nil || p.ready == nil {
+		e.pairMu.Unlock()
+		return errors.New("There is no approval to confirm. Ask the other computer again") //nolint:revive,staticcheck // a sentence for people
+	}
+	delete(e.pairings, "new") // once, also after a double click
+	e.pairMu.Unlock()
+	if !yes {
+		_ = newServer(p.srv.base, p.ready.session.Token).do(ctx, "POST", "/v1/logout", nil, nil) // best effort
+		return nil
+	}
+	e.mu.Lock()
+	err := e.signedIn(p.srv.base, p.user, p.email, "", p.ready.session, p.ready.dataKey, p.ready.kdf)
+	e.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	e.dropIdentity()
+	return nil
 }
 
 func (e *Engine) dropPairing(id string) {

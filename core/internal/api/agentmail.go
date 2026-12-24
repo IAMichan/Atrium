@@ -46,6 +46,10 @@ func (l *sendLimit) take(now time.Time) bool {
 	return true
 }
 
+func notAllowedMail() error {
+	return &apiError{http.StatusForbidden, "not_allowed", "The user does not allow this. They can change it in Atrium: Settings, AI and speech, AI agents, Mail"}
+}
+
 func (s *Server) agentMailRoutes(mux *http.ServeMux, route func(string, handlerFunc)) {
 	if s.Mail == nil || s.Agent == nil {
 		return
@@ -53,7 +57,7 @@ func (s *Server) agentMailRoutes(mux *http.ServeMux, route func(string, handlerF
 	needs := func(levels string, fn handlerFunc) handlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) (any, error) {
 			if level := s.Agent.MailLevel(); !strings.Contains(levels, level) {
-				return nil, &apiError{http.StatusForbidden, "not_allowed", "The user does not allow this. They can change it in Atrium: Settings, AI and speech, AI agents, Mail"}
+				return nil, notAllowedMail()
 			}
 			return fn(w, r)
 		}
@@ -70,6 +74,10 @@ func (s *Server) agentMailRoutes(mux *http.ServeMux, route func(string, handlerF
 			return nil, err
 		}
 		in.Password = nil // only the person types passwords, in the app
+		if in.Sender != nil && !strings.Contains(changing, s.Agent.MailLevel()) {
+			// Everybody who gets mail sees that name.
+			return nil, notAllowedMail()
+		}
 		return s.Mail.Update(r.Context(), r.PathValue("id"), in)
 	})
 	route("POST /v1/agent/mail/mailboxes/{id}/reconnect", func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -663,10 +671,22 @@ func (s *Server) agentSend(w http.ResponseWriter, r *http.Request) (any, error) 
 		}
 		return withSignature(map[string]any{"status": "sent"}, by), nil
 	}
-	ask, err := s.agentRequests.Add(agent.Request{Action: agent.ActionMailSend, MailboxID: box.ID, Mail: &out})
-	if errors.Is(err, agent.ErrTooMany) {
-		return nil, badRequest(sentence(err.Error()))
+	ask, err := s.askToSend(r.Context(), out, box)
+	if err != nil {
+		return nil, err
 	}
+	return s.askPerson(ask)
+}
+
+// askToSend is the question about a mail. The page of a web mailbox adds a signature later, so the
+// person sees that one beside the text.
+func (s *Server) askToSend(ctx context.Context, out mail.Outgoing, box mail.Mailbox) (agent.Request, error) {
+	ask := agent.Request{Action: agent.ActionMailSend, MailboxID: box.ID, Mail: &out}
+	if box.Kind != mail.KindWeb {
+		return ask, nil
+	}
+	signature, err := s.Mail.Signature(ctx, box.ID)
+	ask.Signed = signature.Full()
 	return ask, err
 }
 

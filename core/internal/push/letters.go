@@ -41,7 +41,7 @@ func (s *Service) tellMail(boxID string) {
 	w := s.letters[boxID]
 	delete(s.letters, boxID)
 	s.mu.Unlock()
-	if w == nil || s.ctx.Err() != nil || !s.On() {
+	if w == nil || s.ctx.Err() != nil || !s.On() || s.MailOn != nil && !s.MailOn() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, time.Minute)

@@ -15,6 +15,9 @@ type Guess struct {
 	// AppPassword is the page that tells how to make an app password, for a provider that does not
 	// take the normal password in a mail program.
 	AppPassword string `json:"app_password,omitempty"`
+	// Elsewhere is a server that the DNS names and that is of another domain than the address. The
+	// answer of the DNS can be forged, and that server gets the password.
+	Elsewhere string `json:"elsewhere,omitempty"`
 }
 
 func servers(in string, out string, port int, security string) Guess {
@@ -118,5 +121,18 @@ func (s *Service) Guess(ctx context.Context, email string) (*Guess, error) {
 	} else if _, srv, err = net.DefaultResolver.LookupSRV(ctx, "submission", "tcp", domain); err == nil && len(srv) > 0 && srv[0].Target != "." {
 		g.SMTP = &Server{strings.TrimSuffix(srv[0].Target, "."), int(srv[0].Port), SecuritySTARTTLS}
 	}
+	for _, server := range []*Server{g.IMAP, g.SMTP} {
+		if server != nil && g.Elsewhere == "" {
+			g.Elsewhere = elsewhere(domain, server.Host)
+		}
+	}
 	return g, nil
+}
+
+// elsewhere gives the host when it is not of the same organisation as the domain.
+func elsewhere(domain, host string) string {
+	if site(host) == site(domain) {
+		return ""
+	}
+	return strings.ToLower(host)
 }

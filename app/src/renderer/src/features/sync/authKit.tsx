@@ -101,6 +101,7 @@ const passing = (e: unknown): boolean =>
 export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void }) {
   const [state, setState] = useState<SyncPairStatus>({ state: 'waiting' })
   const [away, setAway] = useState(false)
+  const { busy, error, run } = useSubmit()
   const end = useRef(onEnd)
   useEffect(() => {
     end.current = onEnd
@@ -114,16 +115,14 @@ export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void })
         () => {
           getClient()
             .syncPairStatus()
-            .then(async (s) => {
+            .then((s) => {
               if (!alive) return
               missed = 0
               setAway(false)
               if (s.state === 'denied')
                 return end.current('The request was declined or ran out. You can ask again.')
               setState(s)
-              if (s.state !== 'approved') return poll()
-              await refreshSyncStatus()
-              useStore.getState().showToast('Approved. Your settings are on their way.')
+              if (s.state !== 'confirm') poll()
             })
             .catch((e: unknown) => {
               if (!alive) return
@@ -142,6 +141,31 @@ export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void })
     }
   }, [])
 
+  const answer = (yes: boolean): void =>
+    void run(async () => {
+      await getClient().syncPairConfirm(yes)
+      if (!yes) return end.current('Nothing was signed in. You can ask again.')
+      await refreshSyncStatus()
+      useStore.getState().showToast('Approved. Your settings are on their way.')
+    })
+
+  if (state.state === 'confirm')
+    return (
+      <div className="sync-form auth-wait" aria-live="polite">
+        <p className="sync-step">
+          <b>Did your other computer say that the code is right?</b> Go on only if you typed{' '}
+          {state.code} there yourself. If not, somebody else may have answered.
+        </p>
+        {error && <Problem text={error} />}
+        <button className="btn primary" type="button" disabled={busy} onClick={() => answer(true)}>
+          {busy ? 'Signing in…' : 'Yes, it did'}
+        </button>
+        <button className="btn" type="button" disabled={busy} onClick={() => answer(false)}>
+          No
+        </button>
+      </div>
+    )
+
   return (
     <div className="sync-form auth-wait" aria-live="polite">
       {state.state === 'compare' ? (
@@ -158,14 +182,8 @@ export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void })
         <>
           <span className="spinner" role="status" aria-label="Waiting for approval" />
           <p className="sync-step">
-            {state.state === 'approved' ? (
-              'Approved. Signing in…'
-            ) : (
-              <>
-                <b>Open Atrium on a computer where you are signed in.</b> Press “Enter the code”
-                there and the code shows up here. This works for 10 minutes.
-              </>
-            )}
+            <b>Open Atrium on a computer where you are signed in.</b> Press “Enter the code” there
+            and the code shows up here. This works for 10 minutes.
           </p>
         </>
       )}

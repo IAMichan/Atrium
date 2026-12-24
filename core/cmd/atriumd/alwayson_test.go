@@ -93,7 +93,7 @@ var codeShown = regexp.MustCompile(`(?m)^ +(\d{3} \d{3})$`)
 func signIn(t *testing.T, dir, url, user string, e *sync.Engine) (string, error) {
 	t.Helper()
 	out := &output{}
-	c := console{in: bufio.NewReader(strings.NewReader(user + "\n")), out: out, server: url, name: "Server"}
+	c := console{in: bufio.NewReader(strings.NewReader(user + "\nyes\n")), out: out, server: url, name: "Server"}
 	done := make(chan error, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

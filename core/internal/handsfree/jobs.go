@@ -14,6 +14,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/tempdir"
 )
 
 // States of a Job.
@@ -335,8 +336,8 @@ func Copies(md *media.Store, m *model.Message) []string {
 		if err != nil {
 			continue
 		}
-		root := filepath.Join(os.TempDir(), "atrium-t3code")
-		if os.MkdirAll(root, 0o700) != nil {
+		root, err := tempdir.Private("atrium-t3code")
+		if err != nil {
 			return out
 		}
 		sweep(root)

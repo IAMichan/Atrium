@@ -180,14 +180,23 @@ func TestApproveNewDeviceWithComparisonCode(t *testing.T) {
 	if code == "" || mine == "" {
 		t.Fatalf("both devices must reach the code step: %q vs %q", code, mine)
 	}
-	if st, _ := c.eng.PairStatus(ctx); st.State == "approved" {
+	if st, _ := c.eng.PairStatus(ctx); st.State == "confirm" {
 		t.Fatal("must not be approved before the person says so")
 	}
 	if err := a.eng.Approve(ctx, mustApproval(t, a).ID, mine); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := c.eng.PairStatus(ctx); err != nil || st.State != "approved" {
-		t.Fatalf("pair status %+v %v", st, err)
+	// Nothing is kept before the person at the new device says that the other one took the code.
+	for range 2 {
+		if st, err := c.eng.PairStatus(ctx); err != nil || st.State != "confirm" || st.Code != mine || c.eng.Status(ctx).SignedIn {
+			t.Fatalf("pair status %+v %v", st, err)
+		}
+	}
+	if err := c.eng.PairConfirm(ctx, true); err != nil || !c.eng.Status(ctx).SignedIn {
+		t.Fatal("not signed in", err)
+	}
+	if c.eng.PairConfirm(ctx, true) == nil {
+		t.Fatal("an approval works once")
 	}
 	settle(a, c)
 	if c.chat("bob").CustomTitle != "Bobby" {
@@ -252,8 +261,15 @@ func TestOnlyTheDeviceOfThePersonTakesARequest(t *testing.T) {
 	if err = b.eng.Approve(ctx, id, st.Code); err != nil {
 		t.Fatal(err)
 	}
-	if st, err = c.eng.PairStatus(ctx); err != nil || st.State != "approved" {
+	if st, err = c.eng.PairStatus(ctx); err != nil || st.State != "confirm" {
 		t.Fatalf("not approved: %+v %v", st, err)
+	}
+	// The other computer did not say that the code is right: somebody else answered.
+	if err = c.eng.PairConfirm(ctx, false); err != nil || c.eng.Status(ctx).SignedIn {
+		t.Fatalf("signed in after a no: %v", err)
+	}
+	if c.eng.PairConfirm(ctx, true) == nil || c.eng.Status(ctx).SignedIn {
+		t.Fatal("a yes after a no")
 	}
 }
 

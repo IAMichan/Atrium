@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -451,4 +452,32 @@ func TestMail(t *testing.T) {
 	w.add(d)
 	w.Mail("b1", "", []Letter{{ID: "b", From: "Bob", Subject: "secret", Unread: true}})
 	w.expect(note{Title: "Bob", Body: "Nieuwe mail", Mail: "mail:b"})
+}
+
+func TestMailOnlyWhereItMayBeRead(t *testing.T) {
+	w := start(t)
+	ctx := context.Background()
+	var on atomic.Bool
+	w.MailOn = on.Load
+	d := w.phone.device("phone", true)
+	d.Mail = true
+	w.add(d)
+	one := []Letter{{ID: "a", From: "Ann", Subject: "Plan"}}
+	w.Mail("b1", "", one)
+	w.expect()
+	on.Store(true)
+	if err := w.Forget(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	w.Mail("b1", "", one)
+	w.expect()
+	if got, _ := w.Has(ctx, d.Endpoint); got == nil || got.Mail {
+		t.Errorf("only the mail goes off: %+v", got)
+	}
+	if err := w.Forget(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := w.Has(ctx, d.Endpoint); got != nil {
+		t.Errorf("still there: %+v", got)
+	}
 }

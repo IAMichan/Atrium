@@ -612,6 +612,10 @@ export interface AgentRequest {
   /** For mail_invite: the invitation, and what the agent wants to answer. */
   invite?: MailInvite
   answer?: MailAnswer
+  /** For mail_signature: what comes under every mail, and what is there now. */
+  signature?: { text: string; was?: string; pictures?: number }
+  /** For mail_send from a web mailbox: the signature that can still come under it. */
+  signed?: string
   mailbox_id?: string
   /** For mail_add. */
   mailboxes?: NewMailbox[]
@@ -632,6 +636,13 @@ export interface AgentAct {
   /** The message that it changes, removes or answers. */
   was?: string
   file?: string
+  /** Of the file, in bytes. */
+  size?: number
+  /** A small version of the photo that is sent, as a data address. */
+  picture?: string
+  /** Who gets a notification because the text names them. */
+  mentions?: string[]
+  view_once?: boolean
   name?: string
   people?: string[]
   at?: number
@@ -1029,7 +1040,8 @@ export interface SyncCodeSent {
 }
 
 export interface SyncPairStatus {
-  state: 'waiting' | 'compare' | 'approved' | 'denied'
+  /** confirm: an answer came in, and only the person knows if it is from their other computer. */
+  state: 'waiting' | 'compare' | 'confirm' | 'denied'
   code?: string
 }
 

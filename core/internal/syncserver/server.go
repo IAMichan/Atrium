@@ -31,6 +31,7 @@ const (
 	maxBlob       = 256 << 10
 	maxPushItems  = 200
 	pageSize      = 500
+	pageBytes     = 8 << 20          // of the records in one answer: a full account does not fit in memory many times
 	maxWait       = 25 * time.Second // below the idle timeout of any sane proxy
 	sessionTTLHit = time.Minute
 	pairTTL       = 10 * time.Minute
@@ -370,14 +371,27 @@ func (s *Server) trusted(ip netip.Addr) bool {
 	return false
 }
 
+// devicesAtOnce is how many devices can be at their limit before the account is.
+const devicesAtOnce = 5
+
 // authedLimit is how many calls per minute one account may make to a route.
 func authedLimit(pattern string) int {
-	switch {
-	case strings.Contains(pattern, "/v1/changes"):
+	if strings.Contains(pattern, "/v1/changes") {
 		// Every push wakes every poller of the account, and each one reads once or twice and polls
 		// again, so the calls of an account grow with devices x writes. This is only the cap for
 		// the whole account (a runaway); sessionLimit is the one a single device meets.
 		return 3000
+	}
+	return devicesAtOnce * sessionLimit(pattern)
+}
+
+// sessionLimit is how many calls per minute one session (one device) may make to a route. A device
+// that follows steady writing makes a call or two to /v1/changes per change, so that is generous; a
+// client in a loop still hits it.
+func sessionLimit(pattern string) int {
+	switch {
+	case strings.Contains(pattern, "/v1/changes"):
+		return 300
 	case strings.Contains(pattern, "/v1/push"):
 		return 240
 	case strings.Contains(pattern, "/v1/rekey/stage"):
@@ -386,16 +400,6 @@ func authedLimit(pattern string) int {
 		return 60
 	}
 	return 60
-}
-
-// sessionLimit is how many calls per minute one session (one device) may make to a route, on top
-// of authedLimit for the account. 0 means no per-session limit. A device that follows steady
-// writing makes a call or two per change, so this is generous; a client in a loop still hits it.
-func sessionLimit(pattern string) int {
-	if strings.Contains(pattern, "/v1/changes") {
-		return 300
-	}
-	return 0
 }
 
 // wakeDelay is how long a long poll waits after a wake-up before it reads, so a burst of
@@ -412,10 +416,8 @@ func (s *Server) Handler() http.Handler {
 			if err != nil {
 				return nil, err
 			}
-			if !s.rl.allow("u:"+u.ID+":"+p, authedLimit(p)) {
-				return nil, tooMany()
-			}
-			if l := sessionLimit(p); l > 0 && !s.rl.allow("s:"+u.SessionID+":"+p, l) {
+			// The device first: one that is over its own limit takes nothing from the others.
+			if !s.rl.allow("s:"+u.SessionID+":"+p, sessionLimit(p)) || !s.rl.allow("u:"+u.ID+":"+p, authedLimit(p)) {
 				return nil, tooMany()
 			}
 			return h(u, w, r)
@@ -661,6 +663,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) (any, error) {
 		s.hash(in.RecoveryAuth), in.RecoveryBlob, s.now().UnixMilli())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
+			s.failedN("taken|"+addr, freeTaken)
 			return nil, conflict("name_taken", "That account name is taken")
 		}
 		return nil, err
@@ -1243,10 +1246,14 @@ func (s *Server) readChanges(ctx context.Context, uid string, since, after int64
 		return nil, err
 	}
 	defer rows.Close()
-	for rows.Next() {
+	for size := 0; rows.Next(); {
 		var rec proto.Record
 		if err = rows.Scan(&rec.ID, &rec.Rev, &rec.Blob); err != nil {
 			return nil, err
+		}
+		if size += len(rec.Blob); size > pageBytes && len(out.Records) > 0 {
+			out.More = true
+			return out, nil
 		}
 		out.Records = append(out.Records, rec)
 	}

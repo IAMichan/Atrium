@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- Signing in with **Approve on another device** now also asks on the new device whether your other computer said that the code is right. Without that, a hostile sync server could answer in the place of your computer and read what the new device writes ([docs/sync.md](docs/sync.md)).
+- A small mail that is made to use gigabytes of memory no longer does so.
+- AI agents that have to ask first now also ask before they change the signature of a mailbox, and the question about a mail from a web mailbox shows the signature that can come below it.
+- The question of an AI agent shows the size of a file and the photo itself, also for a group photo, who gets a notification from a mention, and whether a file opens once. What changed after the question is not done. Agents cannot send keys, passwords or the data of Atrium, and change the name of a sender only when they may change mail.
+- Somebody with a stolen session on the sync server can no longer keep you from signing that session out, and one caller cannot keep others from Atrium in the cloud.
+- Notifications in a browser stop for good when you turn off **Open this computer elsewhere**, and those of mail when mail in the browser is off.
+- Files that you save are marked as coming from the internet on Windows and macOS, so the computer warns before a program starts.
+- Pictures in a mail that point into your own network are not loaded, and Atrium warns when the DNS names a mail server of another domain before you type your password.
+- Saved logins of 1Password are no longer offered on pages that customers of Microsoft put on `windows.net`.
+- Copies of files for the reader, the calendar, T3 Code and agents go to a folder that other people on the same computer cannot prepare or read. The web app tells browsers to use https only.
+
 ### Added
 
 - Your keys for GIFs and the AI service work on every device when your chats are in the cloud: save one once, in the app or the browser, and your computers can be off. A key that you saved on a computer before goes there with **Use on all devices**. The address of the AI service goes along with its key, and which accounts you hide from All chats is now the same everywhere too ([docs/cloud.md](docs/cloud.md#keys-and-settings)).

@@ -89,7 +89,7 @@ func (d *db) signed(ctx context.Context, box Mailbox) ([]string, error) {
 
 // signatureOf gives the signature in a mail as clean HTML, or nothing.
 func (s *Service) signatureOf(ctx context.Context, m *Message) string {
-	doc, err := html.Parse(strings.NewReader(m.html))
+	doc, err := parseHTML(m.html)
 	if err != nil {
 		return ""
 	}

@@ -2,6 +2,7 @@ import { open, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { dialog, net, type BrowserWindow } from 'electron'
 import type { CoreConnection } from '../shared/ipc'
+import { markFromInternet } from './util/fromInternet'
 import { numberedName, sanitizeFileName } from './util/names'
 import { bareCoreMediaUrl, isCoreMediaUrl } from './util/urls'
 
@@ -90,7 +91,9 @@ export async function saveMedia(
     : await dialog.showOpenDialog(options)
   const dir = chosen.filePaths[0]
   if (chosen.canceled || !dir || !core) return null
-  return (await saveInto(dir, list, core)).length
+  const saved = await saveInto(dir, list, core)
+  await Promise.all(saved.map((path) => markFromInternet(path)))
+  return saved.length
 }
 
 /** Saves the files in a folder and gives their paths. Throws only when none could be saved. */

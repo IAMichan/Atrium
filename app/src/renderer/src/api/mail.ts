@@ -173,6 +173,8 @@ export interface MailGuess {
   smtp?: MailServer
   /** The page about app passwords, when the provider does not take the normal password. */
   app_password?: string
+  /** A mail server of another domain than the address, which the DNS gave. It gets the password. */
+  elsewhere?: string
 }
 
 /** The registration at Microsoft with which people sign in; an empty id means there is none. */

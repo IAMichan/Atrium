@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"golang.org/x/time/rate"
 
 	"github.com/IAMichan/atrium/core/internal/atrest"
 	"github.com/IAMichan/atrium/core/internal/sync"
@@ -59,7 +58,7 @@ type cloudServer struct {
 	dir    string // of the accounts
 	server string // the sync server; accounts of other ones are refused
 	max    int
-	limit  *rate.Limiter
+	limit  callers
 	ctx    context.Context
 	work   gosync.WaitGroup
 
@@ -141,7 +140,7 @@ func newCloud(ctx context.Context, log zerolog.Logger, dir, server string, most 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	c := &cloudServer{log: log, dir: dir, server: server, max: most, limit: rate.NewLimiter(5, 30), ctx: ctx, accounts: map[string]*cloudAccount{}}
+	c := &cloudServer{log: log, dir: dir, server: server, max: most, ctx: ctx, accounts: map[string]*cloudAccount{}}
 	ids, err := c.ids()
 	if err != nil {
 		return nil, err
@@ -531,7 +530,7 @@ func (c *cloudServer) route(h func(*http.Request, string) (proto.CloudStatus, er
 		switch {
 		case token == "":
 			err = &cloudError{http.StatusUnauthorized, "unauthorized", "Sign in again"}
-		case !c.limit.Allow():
+		case !c.limit.allow(callerOf(r)):
 			err = &cloudError{http.StatusTooManyRequests, "rate_limited", "Too many requests. Try again in a minute."}
 		default:
 			r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
