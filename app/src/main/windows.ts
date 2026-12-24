@@ -6,6 +6,7 @@ import { loadImage } from './assets'
 import { readJson, writeJsonSync } from './jsonFile'
 import { APP_ORIGIN } from './protocol'
 import { guardPage } from './pageGuard'
+import { reveal } from './reveal'
 import { lockDownNavigation } from './security'
 import { fitBounds, nextRequest, parseBounds, type SavedBounds } from './util/bounds'
 
@@ -267,8 +268,7 @@ export class Windows {
       return
     }
     if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
+    void reveal(win)
   }
 
   /** The global shortcut: show Atrium, or put it away when it already has focus. */
