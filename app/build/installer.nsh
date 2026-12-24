@@ -16,6 +16,7 @@ ManifestDPIAware true
 
 !ifndef BUILD_UNINSTALLER
   !include "installer-progress.nsh"
+  !include "installer-locks.nsh"
 !endif
 
 !define AT_WIDTH 720
@@ -423,12 +424,15 @@ ManifestDPIAware true
     Pop $R0
     Sleep 500
     IntOp $R1 $R1 + 1
-    ${If} $R1 > 10
+    ${If} $R1 > 40 # at least 20 seconds: a slow computer needs a while to end a large app
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY +2
       Quit
       StrCpy $R1 1
     ${EndIf}
   ${Loop}
+  !ifndef BUILD_UNINSTALLER
+    Call AtWaitForFiles
+  !endif
 !macroend
 
 # ---- Installer ----
@@ -453,6 +457,7 @@ ManifestDPIAware true
   Var AtFolder
 
   !insertmacro AtProgressFunctions
+  !insertmacro AtLockFunctions
 
   Function AtOptions
     # The process with administrator rights: take over what was chosen, and install.
@@ -763,6 +768,7 @@ ManifestDPIAware true
     ${AtText} AtStepUnpack "Unpack the files" "Bestanden uitpakken" "Dateien entpacken" "Décompresser les fichiers" "Descomprimir los archivos"
     ${AtText} AtStepCopy "Put the files in place" "Bestanden plaatsen" "Dateien ablegen" "Mettre les fichiers en place" "Colocar los archivos"
     ${AtText} AtStepFinish "Finish" "Afronden" "Abschließen" "Terminer" "Finalizar"
+    ${AtText} AtInUse "Another program is still using a file of ${N}:$\n$AtLocked$\n$\nThis is often a virus scanner. Wait a moment and try again." "Een ander programma gebruikt nog een bestand van ${N}:$\n$AtLocked$\n$\nVaak is dat een virusscanner. Wacht even en probeer het opnieuw." "Ein anderes Programm verwendet noch eine Datei von ${N}:$\n$AtLocked$\n$\nOft ist das ein Virenscanner. Warte kurz und versuche es erneut." "Un autre programme utilise encore un fichier de ${N} :$\n$AtLocked$\n$\nC'est souvent un antivirus. Patientez un instant et réessayez." "Otro programa todavía usa un archivo de ${N}:$\n$AtLocked$\n$\nSuele ser un antivirus. Espera un momento e inténtalo de nuevo."
     ${AtText} AtReadyTitle "${N} is ready" "${N} is klaar" "${N} ist bereit" "${N} est prêt" "${N} está listo"
     ${AtText} AtReadyText "Open it and add your first chat account." "Open de app en voeg je eerste chataccount toe." "Öffne die App und füge dein erstes Chat-Konto hinzu." "Ouvrez l'application et ajoutez votre premier compte." "Abre la aplicación y añade tu primera cuenta de chat."
     ${AtText} AtUpdatedTitle "${N} is up to date" "${N} is bijgewerkt" "${N} ist aktuell" "${N} est à jour" "${N} está actualizado"
