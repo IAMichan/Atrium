@@ -5,7 +5,8 @@ const store = vi.hoisted(() => ({ state: {} as Fake, listeners: new Set<() => vo
 vi.mock('@/store', () => ({
   useStore: {
     getState: () => store.state,
-    setState: (patch: object) => set(patch),
+    setState: (patch: object | ((s: Fake) => object)) =>
+      set(typeof patch === 'function' ? patch(store.state) : patch),
     subscribe: (fn: () => void) => {
       store.listeners.add(fn)
       return () => store.listeners.delete(fn)
@@ -13,7 +14,16 @@ vi.mock('@/store', () => ({
   },
 }))
 
+vi.mock('@/store/selectors', () => ({
+  mailBeside: (s: Fake) =>
+    s.view === 'inbox' && !s.activeKey && (s.mail as { beside: boolean }).beside,
+  conversationByKey: (_s: Fake, key: string) =>
+    key === 'gone' ? null : { key, archived: key === 'archived' },
+}))
+
 const { followBackButton } = await import('./backButton')
+
+const NO_MAIL = { beside: false, openId: null, composing: null, page: null }
 
 function set(patch: object): void {
   store.state = { ...store.state, ...patch }
@@ -31,11 +41,14 @@ class FakeHistory {
     this.entries = [...this.entries.slice(0, this.at + 1), state]
     this.at += 1
   }
-  back(): void {
+  go(by: number): void {
     queueMicrotask(() => {
-      this.at -= 1
+      this.at += by
       window.dispatchEvent(new Event('popstate'))
     })
+  }
+  back(): void {
+    this.go(-1)
   }
 }
 
@@ -64,8 +77,14 @@ beforeEach(() => {
     paletteOpen: false,
     dialog: null,
     selected: [],
+    settingsPage: false,
+    settingsSection: 'system',
+    setView: (view: string) => set({ view }),
+    openConversation: (key: string) => set({ activeKey: key, view: 'inbox' }),
+    closeMessageMail: () => set({ mail: { ...(store.state.mail as object), openId: null } }),
+    closeComposer: () => set({ mail: { ...(store.state.mail as object), composing: null } }),
     panelOpen: false,
-    mail: { beside: false, openId: null, composing: null },
+    mail: NO_MAIL,
     closeOverlays: () => {
       if (store.state.sheet) {
         ;(store.state.sheet as () => void)()
@@ -77,7 +96,7 @@ beforeEach(() => {
     },
     closeInboxMail: () => {
       if (!(store.state.mail as { beside: boolean }).beside) return false
-      set({ mail: { beside: false, openId: null, composing: null } })
+      set({ mail: NO_MAIL })
       return true
     },
     closeConversation: () => {
@@ -98,6 +117,7 @@ afterEach(() => {
 describe('followBackButton', () => {
   it('goes from a chat to the list, and only then out of Atrium', async () => {
     set({ activeKey: 'a' })
+    await settle()
     await back()
     expect(store.state.activeKey).toBeNull()
     expect(history.at).toBe(1)
@@ -106,7 +126,8 @@ describe('followBackButton', () => {
   })
 
   it('goes from a mail between the chats to the list', async () => {
-    set({ mail: { beside: true, openId: 'm1', composing: null } })
+    set({ mail: { ...NO_MAIL, beside: true, openId: 'm1' } })
+    await settle()
     expect(history.at).toBe(2)
     await back()
     expect(store.state.mail).toMatchObject({ beside: false, openId: null })
@@ -116,6 +137,7 @@ describe('followBackButton', () => {
   it('takes one thing away at a time', async () => {
     set({ activeKey: 'a' })
     set({ dialog: { type: 'merge', key: 'a' } })
+    await settle()
     await back()
     expect(store.state).toMatchObject({ activeKey: 'a', dialog: null })
     await back()
@@ -125,6 +147,7 @@ describe('followBackButton', () => {
 
   it('closes a menu from the bottom first, and the chat stays', async () => {
     set({ activeKey: 'a' })
+    await settle()
     set({ sheet: () => set({ sheet: null }) })
     await back()
     expect(store.state).toMatchObject({ activeKey: 'a', sheet: null })
@@ -134,6 +157,7 @@ describe('followBackButton', () => {
 
   it('leaves no dead step behind when the app closes the chat itself', async () => {
     set({ activeKey: 'a' })
+    await settle()
     expect(history.at).toBe(2)
     set({ activeKey: null })
     await settle()
@@ -142,7 +166,9 @@ describe('followBackButton', () => {
 
   it('keeps up when another chat opens right away', async () => {
     set({ activeKey: 'a' })
+    await settle()
     set({ activeKey: null })
+    await Promise.resolve() // the entry is on its way out
     set({ activeKey: 'b' })
     await settle()
     expect(store.state.activeKey).toBe('b')
@@ -150,9 +176,72 @@ describe('followBackButton', () => {
     expect(store.state.activeKey).toBeNull()
   })
 
-  it('stays out of the way on a wide screen', () => {
+  it('stays out of the way on a wide screen', async () => {
     phone = false
     set({ activeKey: 'a' })
+    await settle()
+    expect(history.at).toBe(1)
+  })
+
+  it('goes from a mail to the list it was in, and then to the chats', async () => {
+    set({ view: 'mail' })
+    await settle()
+    set({ mail: { ...NO_MAIL, openId: 'm1' } })
+    await settle()
+    set({ mail: { ...NO_MAIL, openId: 'm2' } }) // the next mail is no page of its own
+    await settle()
+    expect(history.at).toBe(3)
+    await back()
+    expect(store.state).toMatchObject({ view: 'mail', mail: { openId: null } })
+    await back()
+    expect(store.state.view).toBe('inbox')
+    expect(history.at).toBe(1)
+  })
+
+  it('goes from a chat to the page or chat that opened it', async () => {
+    set({ view: 'files' })
+    await settle()
+    set({ view: 'inbox', activeKey: 'a' })
+    await settle()
+    set({ activeKey: 'b' })
+    await settle()
+    expect(history.at).toBe(4)
+    await back()
+    expect(store.state.activeKey).toBe('a')
+    await back()
+    expect(store.state.view).toBe('files')
+    await back()
+    expect(store.state).toMatchObject({ view: 'inbox', activeKey: null })
+    expect(history.at).toBe(1)
+  })
+
+  it('goes from a page of the settings to their list', async () => {
+    set({ view: 'settings' })
+    await settle()
+    set({ settingsPage: true })
+    await settle()
+    await back()
+    expect(store.state).toMatchObject({ view: 'settings', settingsPage: false })
+  })
+
+  it('passes over a chat that is gone or archived', async () => {
+    for (const activeKey of ['archived', 'gone', 'b']) {
+      set({ activeKey })
+      await settle()
+    }
+    await back()
+    await settle()
+    expect(store.state.activeKey).toBeNull()
+    expect(history.at).toBe(1)
+  })
+
+  it('drops every entry when the app itself goes to the list', async () => {
+    set({ view: 'files' })
+    await settle()
+    set({ view: 'inbox', activeKey: 'a' })
+    await settle()
+    set({ activeKey: null })
+    await settle()
     expect(history.at).toBe(1)
   })
 

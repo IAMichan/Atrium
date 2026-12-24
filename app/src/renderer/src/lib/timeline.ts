@@ -10,6 +10,8 @@ export type TimelineItem =
       id: string
       network: NetworkID
       accountId: string
+      /** Where the messages above it came in; the first separator has none. */
+      from?: { network: NetworkID; accountId: string }
       dayLabel: string
       newDay: boolean
     }
@@ -145,6 +147,10 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
         id: `net:${message.id}`,
         network: message.network,
         accountId: message.account_id,
+        from:
+          lastNetwork !== null && lastAccount !== null
+            ? { network: lastNetwork, accountId: lastAccount }
+            : undefined,
         dayLabel,
         newDay,
       })
