@@ -365,20 +365,29 @@ export function Inbox() {
 
   const tabs = (
     <div className="tabs" role="group" aria-label="Show">
-      {TABS.map((t) => (
-        <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
-          {t.label}
-          {t.id === 'unread' && unread > 0 && (
-            <span className="tab-count">{unread > 99 ? '99+' : unread}</span>
-          )}
-        </button>
-      ))}
+      <div className="tabs-row">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            aria-pressed={tab === t.id}
+            onClick={(e) => {
+              setTab(t.id)
+              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }}
+          >
+            {t.label}
+            {t.id === 'unread' && unread > 0 && (
+              <span className="tab-count">{unread > 99 ? '99+' : unread}</span>
+            )}
+          </button>
+        ))}
+      </div>
       <FilterMenu counts={counts} />
     </div>
   )
 
   return (
-    <section className="inbox" aria-label="Inbox">
+    <section className="inbox" aria-label="Inbox" role={phone ? 'main' : undefined}>
       {!phone && <InboxEdge />}
       <div className="inbox-head">
         {filtered || phone ? (
@@ -656,8 +665,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
                 {hasMail && (
                   <button
                     className="menu-item"
-                    role="menuitemcheckbox"
-                    aria-checked={mailInInbox}
+                    aria-pressed={mailInInbox}
                     onClick={() => setPref('mailInInbox', !mailInInbox)}
                   >
                     <Mail size={16} aria-hidden="true" />
@@ -671,8 +679,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
                     <button
                       key={id}
                       className="menu-item"
-                      role="menuitemcheckbox"
-                      aria-checked={shown}
+                      aria-pressed={shown}
                       onClick={() => toggleAccountHidden(id)}
                     >
                       <AccountAvatar accountId={id} size={22} />

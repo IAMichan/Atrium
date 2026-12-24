@@ -235,10 +235,6 @@
     font-weight: var(--fw-regular);
   }
 
-  .inbox .tabs > button:not(.tab-more) {
-    flex-shrink: 0;
-  }
-
   /* Bigger faces and names: a row is as high as a thumb. (Mail in its own list.) */
   .inbox-list .row-wrap:not(.compact) .row {
     align-items: center;
@@ -878,6 +874,18 @@
     min-width: 0;
   }
 
+  /* Buttons with words go under the text they belong to, which keeps its full width. */
+  .srow:not(.account, .stacked, .toggle):has(> .srow-control > .btn + .btn) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .srow:has(> .srow-control > .btn + .btn) > .srow-control {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+  }
+
   .search-results li {
     min-height: 46px;
   }
@@ -1136,8 +1144,65 @@
     flex-direction: column;
   }
 
+  .all-files-bar .inbox-search {
+    flex: none;
+  }
+
   .all-files-bar .select {
     width: 100%;
+    max-width: none;
+    height: 40px;
+  }
+
+  .mail-files-bar {
+    flex-wrap: wrap;
+  }
+
+  .mail-files-bar .mail-search {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .mail-files-bar .input.select {
+    width: 100%;
+    max-width: none;
+    height: 40px;
+  }
+
+  /* A name needs room; the buttons go below it when they would take that. */
+  .mail-line-main {
+    flex: 1 1 236px;
+  }
+
+  .mail-line:has(.avatar, .mail-mark, .mail-thumb, .box-mark) > .mail-line-tools {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: -8px 0 4px 46px;
+  }
+
+  .mail-line-tools > .btn {
+    flex-shrink: 1;
+    line-height: 1.2;
+  }
+
+  .mail-line.rule .mail-line-tools {
+    padding-top: 0;
+  }
+
+  /* A signature is as wide as the page: its mark and name on one line, everything else below. */
+  .mail-sign > div {
+    display: contents;
+  }
+
+  .mail-sign label {
+    flex: 1;
+    align-self: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mail-sign > div > :not(label) {
+    flex: 1 1 100%;
   }
 
   .all-files-grid {
@@ -1269,6 +1334,43 @@
 
   .msg[data-swipe]::before {
     left: 26px;
+  }
+
+  /* Small things to look at, as big as a thumb to touch. */
+  :is(.link-btn, .switch, .mail-code-chip, .mail-star, .separator-day, .seen, .dlg-swatch),
+  button.msg-sender,
+  :is(.auth-switch, .auth-links, .mail-kinds) button {
+    position: relative;
+  }
+
+  .mail-row-wrap > :is(.mail-code-chip, .mail-star) {
+    position: absolute;
+  }
+
+  :is(.link-btn, .switch, .mail-code-chip, .mail-star, .separator-day, .seen, .dlg-swatch)::after,
+  button.msg-sender::after,
+  :is(.auth-switch, .auth-links, .mail-kinds) button::after {
+    position: absolute;
+    inset: -11px -6px;
+    content: '';
+  }
+
+  .dlg-swatches {
+    gap: 14px;
+  }
+
+  .dlg-swatch::after,
+  .mail-kinds button::after {
+    inset: -7px;
+  }
+
+  .mail-kinds button::after {
+    inset-inline: 0;
+  }
+
+  /* Not over the first line of the message. */
+  button.msg-sender::after {
+    inset-block: -12px -2px;
   }
 
   .icon-btn {

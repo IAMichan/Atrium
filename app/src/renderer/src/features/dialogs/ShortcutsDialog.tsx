@@ -1,9 +1,12 @@
+import { Search } from 'lucide-react'
+import { useState } from 'react'
 import { HOTKEYS, keysOf, showCombo, type HotkeyDef } from '@/lib/hotkeys'
 import { favourites } from '@/lib/prefs'
 import { useT3 } from '@/lib/t3'
 import { useStore } from '@/store'
 import { CHAT_NAMES, GESTURE_NAMES, gesturesHere } from '../settings-parts/Actions'
-import { closeDialog, Modal } from './kit'
+import { matches } from '../commands'
+import { closeDialog, Empty, Modal } from './kit'
 
 const GROUPS: HotkeyDef['group'][] = ['On a message', 'Write', 'Move around', 'Tidy up', 'App']
 
@@ -15,6 +18,7 @@ interface Line {
 /** Every key and gesture that works now, with your own choices in it. */
 export function ShortcutsDialog() {
   const prefs = useStore((s) => s.prefs)
+  const [query, setQuery] = useState('')
   const enter = prefs.enterSends === 'enter'
   const { message, chat } = gesturesHere(useT3())
 
@@ -48,6 +52,23 @@ export function ShortcutsDialog() {
     { label: 'Swipe a chat to the right', keys: CHAT_NAMES[chat(prefs.rowSwipeRight)] },
   ].filter((line) => line.keys !== GESTURE_NAMES.none)
 
+  const wanted = (title: string, lines: Line[]): Line[] => {
+    const q = query.trim()
+    if (!q || matches(q, title)) return lines
+    return lines.filter((l) => matches(q, l.label) || matches(q, l.keys))
+  }
+  const groups = GROUPS.map((title) => ({
+    title,
+    lines: wanted(title, [
+      ...HOTKEYS.filter((h) => h.group === title).map((h) => ({
+        label: h.label,
+        keys: showCombo(keysOf(h.id, prefs.hotkeys)),
+      })),
+      ...(fixed[title] ?? []),
+    ]).filter((line) => line.keys !== ''),
+  })).filter((group) => group.lines.length > 0)
+  const withMouse = wanted('Mouse and trackpad', mouse)
+
   const change = (): void => {
     closeDialog()
     useStore.getState().openSettings('shortcuts')
@@ -68,28 +89,36 @@ export function ShortcutsDialog() {
               Change shortcuts
             </button>
           </span>
-          <button type="submit" className="btn primary" data-autofocus>
+          <button type="submit" className="btn primary">
             Close
           </button>
         </>
       }
     >
-      <div className="keysheet">
-        {GROUPS.map((group) => (
-          <Section
-            key={group}
-            title={group}
-            lines={[
-              ...HOTKEYS.filter((h) => h.group === group).map((h) => ({
-                label: h.label,
-                keys: showCombo(keysOf(h.id, prefs.hotkeys)),
-              })),
-              ...(fixed[group] ?? []),
-            ].filter((line) => line.keys !== '')}
-          />
-        ))}
-        {mouse.length > 0 && <Section title="Mouse and trackpad" lines={mouse} plain />}
+      <div className="inbox-search mail-search keysheet-search">
+        <Search size={15} aria-hidden="true" />
+        <input
+          data-autofocus
+          type="text"
+          value={query}
+          placeholder="Search shortcuts"
+          aria-label="Search shortcuts"
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter closes the dialog, but not halfway a search.
+            if (e.key === 'Enter' && query) e.preventDefault()
+          }}
+        />
       </div>
+      <div className="keysheet">
+        {groups.map((group) => (
+          <Section key={group.title} title={group.title} lines={group.lines} />
+        ))}
+        {withMouse.length > 0 && <Section title="Mouse and trackpad" lines={withMouse} plain />}
+      </div>
+      {groups.length + withMouse.length === 0 && <Empty>No shortcut matches.</Empty>}
     </Modal>
   )
 }

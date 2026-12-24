@@ -96,6 +96,11 @@
   overflow-y: auto;
 }
 
+/* People and chats to pick from: enough of them to find one without scrolling. */
+.dlg-scroll:has(> .palette-list) {
+  flex-basis: min(46vh, 380px);
+}
+
 .dlg-pad {
   display: flex;
   flex-direction: column;

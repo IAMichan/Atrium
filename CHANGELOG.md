@@ -188,6 +188,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Search in the list of keyboard shortcuts, by what a shortcut does or by its keys.
+- The lists where you pick a person or a chat show more names at once, and a screen reader says which one you are on.
+- On a phone, small buttons such as **See all**, a switch, the star of a mail and the code of a sign-in react to a wider touch.
 - Less work for every new message when you have thousands of chats: Atrium no longer goes through all of them for the status page each time something happens.
 - Atrium in the browser may only ask for your camera, microphone and location. Every other device and sensor is off for its page, and other sites cannot load its files.
 - Picking a chat in the list puts the cursor in its message field right away, also with Enter and when that chat was open already.
@@ -260,6 +263,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a phone, mail that you snoozed or wait for shows who it is from again, signatures are as wide as the screen, and the search and the list of mailboxes on the Files page fit.
+- The tabs above your chats keep their whole names in a narrow list, in every language: they slide sideways instead of ending as “A…”.
+- In German, the field for a time suggests German words, which it already understood.
+- Text that was hard to read: mail rules that are off, and a quote in your own message.
 - New mail of Outlook on the web stayed away, and mail that was there disappeared from All inboxes, while the screen was off or locked or Atrium was on another workspace. Its page shows an empty inbox then, and Atrium believed that. Now it reads the inbox out of sight instead.
 - **Sign in** in the list of a Microsoft, Gmail or IMAP mailbox works. It only opened the mailbox that was open already, so nothing happened. For Microsoft your browser now opens the sign-in right away, also from Today and Settings; for other mailboxes you can fill in the new password. In Atrium in the browser it says that you do this on your computer.
 - When Atrium cannot reach 1Password, it also says to look for another window of 1Password. After a crash, 1Password first waits for an answer in its crash reporter.

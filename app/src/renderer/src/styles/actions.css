@@ -296,6 +296,16 @@
 }
 
 /* ---- The overview of all keys ---- */
+/* Stays while the list below it scrolls. */
+.keysheet-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  margin: 0;
+  box-shadow: 0 0 0 10px var(--raised, var(--bg));
+}
+
 .keysheet {
   columns: 2 280px;
   column-gap: 36px;

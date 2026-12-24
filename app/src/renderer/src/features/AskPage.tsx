@@ -69,9 +69,10 @@ export function AskPage() {
 
   if (isWebVersion ? !ready : !window.atrium)
     return (
-      <main className="page ask-page">
+      <main className="page ask-page not-yet">
         <div className="empty">
-          <h2>Ask your messages</h2>
+          <Sparkles size={28} aria-hidden="true" />
+          <h1>Ask your messages</h1>
           <p>
             Your computer asks your AI service. That needs Atrium open on it, with an AI service in
             its settings.

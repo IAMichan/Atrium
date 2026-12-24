@@ -588,6 +588,16 @@ button.msg-sender:hover {
   opacity: 0.85;
 }
 
+/* In your own bubble the text is already at the edge of what reads well, so the block goes away
+   from its colour instead of toward it. */
+.msg.me .bubble .quote:not(.standalone) {
+  background: oklch(from var(--on-accent) calc(1 - l) 0 0 / 14%);
+}
+
+.msg.me .bubble .quote span {
+  opacity: 1;
+}
+
 .quote.standalone {
   margin: 0;
   background: var(--bubble);
@@ -1600,6 +1610,22 @@ button.msg-sender:hover {
 .place-text span {
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+/* No room for both on one line: the name of the place comes first. */
+@container (max-width: 420px) {
+  .place {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .place-text {
+    flex-basis: calc(100% - 52px);
+  }
+
+  .place-open {
+    padding-left: 52px;
+  }
 }
 
 .place-open {

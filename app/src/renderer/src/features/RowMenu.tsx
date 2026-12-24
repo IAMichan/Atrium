@@ -85,8 +85,7 @@ function Item({ icon: Icon, label, hotkey, checked, danger, more, onClick }: Ite
     <button
       type="button"
       className={`menu-item ${danger ? 'danger' : ''}`}
-      role={checked === undefined ? undefined : 'menuitemcheckbox'}
-      aria-checked={checked}
+      aria-pressed={checked}
       onClick={onClick}
     >
       <Icon size={15} aria-hidden="true" />

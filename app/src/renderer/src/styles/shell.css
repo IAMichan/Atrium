@@ -816,11 +816,42 @@
   min-width: 0;
 }
 
-.tabs > button {
-  overflow: hidden;
+/* Names that do not fit slide sideways under the finger or the wheel; half a name says nothing. */
+.tabs-row {
+  display: flex;
+  flex: 0 1 auto;
+  gap: inherit;
   min-width: 0;
-  text-overflow: ellipsis;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.tabs-row > button {
+  flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* The end fades while there is more to come. */
+@supports (animation-timeline: scroll()) {
+  .tabs-row {
+    animation: tabs-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  @keyframes tabs-fade {
+    from {
+      mask-image: linear-gradient(to left, transparent, #000 24px);
+    }
+
+    99% {
+      mask-image: linear-gradient(to left, transparent, #000 24px);
+    }
+
+    to {
+      mask-image: none;
+    }
+  }
 }
 
 /* A narrower list: the same tabs, closer together. */
@@ -879,7 +910,7 @@
 }
 
 /* The name of a filter gives way first: the title above the list says it too. */
-.tabs .popover {
+.tabs > .popover {
   flex-shrink: 1000;
   min-width: 30px;
   margin-left: auto;
