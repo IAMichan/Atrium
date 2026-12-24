@@ -54,6 +54,11 @@ func (c *waConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 		if !ok {
 			return
 		}
+		if isStatusLook(r) {
+			alt, _ := wa.GetStore().LIDs.GetLIDForPN(c.m.ctx, r.MessageSender.ToNonAD())
+			c.m.queueStatusLook(login, statusTargets(r, alt), r.Timestamp)
+			return
+		}
 		if isLook(r) {
 			alt, _ := wa.GetStore().LIDs.GetLIDForPN(c.m.ctx, r.Chat.ToNonAD())
 			c.m.queueLook(login, waid.MakePortalID(directChats(r, alt)[0]), r.Timestamp)
@@ -99,6 +104,25 @@ func isQuietDelivery(r *events.Receipt) bool {
 // isLook tells whether a receipt says that the other person of a direct chat has it open.
 func isLook(r *events.Receipt) bool {
 	return (r.Type == types.ReceiptTypeRead || r.Type == types.ReceiptTypePlayed) && isDirect(r)
+}
+
+// isStatusLook tells whether a receipt says that the user looked at a status update on another device.
+func isStatusLook(r *events.Receipt) bool {
+	return r.IsFromMe && r.Chat.ToNonAD() == types.StatusBroadcastJID && !r.MessageSender.IsEmpty() &&
+		(r.Type == types.ReceiptTypeRead || r.Type == types.ReceiptTypeReadSelf)
+}
+
+// statusTargets are the names the updates of such a receipt can have. alt is the hidden number of who
+// posted them, when it is known.
+func statusTargets(r *events.Receipt, alt types.JID) (out []networkid.MessageID) {
+	for _, id := range r.MessageIDs {
+		for _, who := range []types.JID{r.MessageSender, alt} {
+			if !who.IsEmpty() {
+				out = append(out, waid.MakeMessageID(r.Chat, who, id))
+			}
+		}
+	}
+	return out
 }
 
 // isDirect tells whether a receipt comes from the other person of a direct chat.
@@ -203,6 +227,38 @@ func (m *Manager) queueLook(login *bridgev2.UserLogin, chat networkid.PortalID, 
 			},
 		},
 	})
+}
+
+// queueStatusLook notes, behind the updates themselves, that the user looked at them.
+func (m *Manager) queueStatusLook(login *bridgev2.UserLogin, targets []networkid.MessageID, at time.Time) {
+	login.QueueRemoteEvent(&simplevent.Receipt{
+		EventMeta: simplevent.EventMeta{
+			Type: bridgev2.RemoteEventReadReceipt, OnlyExisting: true, Timestamp: at,
+			PortalKey: networkid.PortalKey{ID: waid.MakePortalID(types.StatusBroadcastJID), Receiver: login.ID},
+			PreHandleWithResultFunc: func(ctx context.Context, portal *bridgev2.Portal) *bridgev2.EventHandlingResult {
+				res := bridgev2.EventHandlingResultSuccess
+				if err := m.saveStatusLook(ctx, portal, targets); err != nil {
+					res = bridgev2.EventHandlingResultFailed.WithError(err)
+				}
+				return &res
+			},
+		},
+	})
+}
+
+func (m *Manager) saveStatusLook(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID) error {
+	for _, target := range targets {
+		parts, err := portal.Bridge.DB.Message.GetAllPartsByID(ctx, portal.Receiver, target)
+		if err != nil {
+			return err
+		}
+		for _, part := range parts {
+			if err = m.store.SeeStatusMessage(ctx, MessageIDFromEvent(part.MXID)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (m *Manager) saveDelivery(ctx context.Context, portal *bridgev2.Portal, targets []networkid.MessageID, people []networkid.UserID, at time.Time) error {

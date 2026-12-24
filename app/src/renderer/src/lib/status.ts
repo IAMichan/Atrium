@@ -19,6 +19,13 @@ export interface StatusGroup {
 /** The chat a network uses to collect updates: not a conversation, so it stays out of the inbox. */
 export const isStatusChat = (chat: Pick<Chat, 'kind'>): boolean => chat.kind === 'status'
 
+/** The times in `seen` that are later than what is known. */
+export const newerSeen = (
+  known: Record<string, number>,
+  seen: Record<string, number>,
+): Record<string, number> =>
+  Object.fromEntries(Object.entries(seen).filter(([id, at]) => at > (known[id] ?? 0)))
+
 /** One group per person: your own first, then people with something new, then the rest. */
 export function groupStatuses(
   messages: Message[],

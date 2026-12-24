@@ -522,3 +522,22 @@ func (s *Server) unreact(_ http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Server) refreshStatuses(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return nil, s.Backend.RefreshStatuses(r.Context())
 }
+
+type statusSeen struct {
+	Seen map[string]int64 `json:"seen"`
+}
+
+// statusSeen says until when the updates of each person were looked at.
+func (s *Server) statusSeen(_ http.ResponseWriter, r *http.Request) (any, error) {
+	seen, err := s.Store.StatusSeen(r.Context())
+	return statusSeen{seen}, err
+}
+
+// seeStatuses remembers that updates were looked at. No network is told.
+func (s *Server) seeStatuses(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in statusSeen
+	if err := decode(w, r, &in); err != nil {
+		return nil, err
+	}
+	return nil, s.Store.SeeStatuses(r.Context(), in.Seen)
+}

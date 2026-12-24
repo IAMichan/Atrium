@@ -412,6 +412,8 @@ Only for [Atrium in the browser](web.md).
 | Route | Answer |
 | --- | --- |
 | `POST /v1/statuses/refresh` | `204`, when it is known who posted which Instagram stories. A `message.upserted` event tells about each of them meanwhile, the newest people first. Their files are not fetched. Does nothing when it was asked less than ten minutes ago. WhatsApp sends its status updates by itself. |
+| `GET /v1/statuses/seen` | `{seen: {sender_id: timestamp}}`: the newest update of each person that was looked at, in Atrium or in the app of the network. |
+| `POST /v1/statuses/seen` | Body `{seen}`, the same. `204`. A time only goes forward. No network is told. |
 
 ### Backup
 
@@ -462,6 +464,7 @@ The first frame is always `hello`:
 | `label.updated` | the `Label` |
 | `rules.updated` | `{}`: the rules, their log or the words changed. |
 | `typed.updated` | `{chat_id}`: ask again who began to write in that chat and sent nothing. An empty `chat_id` means every chat, and the settings. |
+| `status.seen` | `{seen: {sender_id: timestamp}}`: until when the status updates of these people were looked at, only what changed. |
 | `label.removed` | `{id}` |
 | `reminder.updated` | the `Reminder` |
 | `reminder.removed` | `{id}` |
