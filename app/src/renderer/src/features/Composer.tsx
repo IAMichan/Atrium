@@ -29,6 +29,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { getClient } from '@/api/session'
 import type { Chat, Mention, Message } from '@/api/types'
 import { useNetwork } from '@/components/NetworkBadge'
@@ -46,18 +47,15 @@ import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
+import { bake, type History } from './staging/edits'
+import { pendingFile, release, type PendingFile } from './staging/pendingFile'
+import { Stage } from './staging/Stage'
+import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
 import { Floating } from './thread-parts/Floating'
 import { firstName } from './thread-parts/format'
 import { useMembers } from './thread-parts/hooks'
-import {
-  GateBar,
-  micMessage,
-  PendingFiles,
-  RecordingBar,
-  ScheduledStrip,
-  type PendingFile,
-} from './thread-parts/ComposerParts'
+import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
@@ -76,6 +74,8 @@ interface Props {
   messages: Message[]
   canSwitch: boolean
   onSwitch: (chatId: string) => void
+  /** Where the messages are: files that wait to be sent show there, large. */
+  stage: HTMLElement | null
 }
 
 const TYPING_REPEAT_MS = 4000
@@ -87,8 +87,6 @@ const FORMATS = [
   { key: 'x', label: 'Strikethrough', icon: Strikethrough, combo: 'mod+shift+x' },
   { key: 'e', label: 'Code', icon: Code, combo: 'mod+e' },
 ]
-
-let fileId = 0
 
 // Whether the last thing the user did was press a key: after archiving by keyboard the next
 // conversation must not pull the cursor into its composer.
@@ -240,11 +238,14 @@ export function Composer(props: Props) {
   return <Writer {...props} />
 }
 
-function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
+function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Props) {
   const { key } = conversation
   const [text, setText] = useState(() => useStore.getState().drafts[key]?.text ?? '')
   const [caret, setCaret] = useState(0)
   const [files, setFiles] = useState<PendingFile[]>([])
+  /** The file that is shown large. The text in the field is its caption. */
+  const [activeId, setActiveId] = useState<number | null>(null)
+  const active = files.find((f) => f.id === activeId) ?? files[0]
   const [mentions, setMentions] = useState<Mention[]>([])
   const [recording, setRecording] = useState<Recording | null>(null)
   const [note, setNote] = useState('')
@@ -428,7 +429,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   }, [trigger, triggerId, dismissed, members, snippets, emojiData, caret])
 
   const showSuggest = suggestions.length > 0
-  const active = Math.min(pick, Math.max(0, suggestions.length - 1))
+  const picked = Math.min(pick, Math.max(0, suggestions.length - 1))
 
   const change = (value: string, at: number): void => {
     let next = value
@@ -460,6 +461,22 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
     else typing.stop()
   }
 
+  const putText = (next: string): void => {
+    setText(next)
+    setCaret(next.length)
+    setDraft(key, next)
+  }
+  /** The files with what is in the field now as the caption of the one that is shown. */
+  const withCaption = (): PendingFile[] =>
+    editing ? files : files.map((f) => (f === active ? { ...f, caption: text } : f))
+  const showFile = (item: PendingFile): void => {
+    if (item === active) return
+    setFiles(withCaption())
+    setActiveId(item.id)
+    putText(item.caption)
+    if (!isTouch()) input.current?.focus()
+  }
+
   const addFiles = (list: Iterable<File>): void => {
     const added = [...list]
     if (added.length === 0) return
@@ -467,12 +484,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       showToast(`${network.name} does not accept files here`, { tone: 'error' })
       return
     }
-    const items = added.map((file) => ({
-      id: ++fileId,
-      file,
-      preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-    }))
-    setFiles((current) => [...current, ...items])
+    const items = added.map(pendingFile)
+    const [first] = items
+    // What is written already is the caption of the first file; a later one starts empty.
+    if (files.length > 0 && !editing) putText('')
+    setFiles([...withCaption(), ...items])
+    if (first) setActiveId(first.id)
     for (const item of items) {
       if (!item.preview) continue
       void imageSize(item.file).then((size) => {
@@ -499,9 +516,25 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   }, [dropped, chat.id, canSwitch, onSwitch])
 
   const removeFile = (item: PendingFile): void => {
-    if (item.preview) URL.revokeObjectURL(item.preview)
-    setFiles((current) => current.filter((f) => f.id !== item.id))
+    release([item])
+    const rest = files.filter((f) => f !== item)
+    setFiles(rest)
+    if (item !== active) return
+    const next = rest[Math.min(files.indexOf(item), rest.length - 1)]
+    // After the last file the caption stays, as a message.
+    if (!next) return
+    setActiveId(next.id)
+    putText(next.caption)
   }
+  const closeFiles = (): void => {
+    const captions = withCaption().flatMap((f) => f.caption.trim() || [])
+    release(files)
+    setFiles([])
+    putText(captions.join('\n'))
+    input.current?.focus()
+  }
+  const setEdits = (item: PendingFile, edits: History): void =>
+    setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, edits } : f)))
   const moveFile = (item: PendingFile, delta: -1 | 1): void =>
     setFiles((current) => {
       const i = current.findIndex((f) => f.id === item.id)
@@ -512,7 +545,42 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       return next
     })
 
-  const keptMentions = (): Mention[] => mentions.filter((m) => text.includes(`@${m.name}`))
+  const keptMentions = (from = text): Mention[] =>
+    mentions.filter((m) => from.includes(`@${m.name}`))
+
+  const clear = (): void => {
+    setText('')
+    setMentions([])
+    setDraft(key, '')
+    setReplyTo(null)
+  }
+  const sendFiles = async (): Promise<void> => {
+    const queue = withCaption()
+    const long = queue.find((f) => maxLength > 0 && [...f.caption].length > maxLength)
+    if (long) return showFile(long)
+    const reply = replyTo
+    const outs = queue.map((f, i) => ({
+      reply_to: i === 0 ? reply?.id : undefined,
+      mentions: keptMentions(f.caption),
+    }))
+    setFiles([])
+    clear()
+    try {
+      // All of them first, so they go out in their order.
+      const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now)))
+      ready.forEach(({ file, size }, i) => {
+        const item = queue[i] as PendingFile
+        void sendFile(chat.id, file, item.caption.trim(), outs[i], size ?? item.size)
+      })
+      release(queue)
+    } catch {
+      setFiles((current) => [...queue, ...current])
+      setActiveId(queue[0]?.id ?? null)
+      putText(queue[0]?.caption ?? '')
+      setReplyTo(reply)
+      showToast('Could not change the photo. Undo the changes and try again.', { tone: 'error' })
+    }
+  }
 
   const submit = (): void => {
     if (!canSend) return
@@ -523,21 +591,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       else setEditing(null)
       return
     }
-    const out = { reply_to: replyTo?.id, mentions: keptMentions() }
-    if (files.length > 0) {
-      const queue = files
-      queue.forEach((item, i) => {
-        if (item.preview) URL.revokeObjectURL(item.preview)
-        void sendFile(chat.id, item.file, i === 0 ? text.trim() : '', i === 0 ? out : {}, item.size)
-      })
-      setFiles([])
-    } else {
-      void sendText(chat.id, text, out)
-    }
-    setText('')
-    setMentions([])
-    setDraft(key, '')
-    setReplyTo(null)
+    if (files.length > 0) return void sendFiles()
+    void sendText(chat.id, text, { reply_to: replyTo?.id, mentions: keptMentions() })
+    clear()
   }
 
   const editLast = (): boolean => {
@@ -558,12 +614,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault()
         const step = event.key === 'ArrowDown' ? 1 : -1
-        setPick((active + step + suggestions.length) % suggestions.length)
+        setPick((picked + step + suggestions.length) % suggestions.length)
         return
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
         event.preventDefault()
-        suggestions[active]?.apply()
+        suggestions[picked]?.apply()
         return
       }
       if (event.key === 'Escape') {
@@ -594,7 +650,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
       if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
       submit()
-    } else if (event.key === 'ArrowUp' && text === '' && !editing) {
+    } else if (event.key === 'ArrowUp' && text === '' && !editing && !active) {
       if (editLast()) event.preventDefault()
     } else if (event.key === 'Escape') {
       if (editing || replyTo) {
@@ -734,7 +790,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   const quoted = editing ?? replyTo
   const who = conversation.kind === 'dm' ? firstName(conversation.title) : conversation.title
   const placeholder =
-    files.length > 0
+    active && !editing
       ? 'Add a caption'
       : phone
         ? 'Message' // A name does not fit between the buttons, and is above the chat already.
@@ -745,6 +801,19 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
   return (
     <div className="composer-wrap" ref={root}>
       {dragging && <div className="drop-hint">Drop to send via {via}</div>}
+      {active &&
+        stage &&
+        !editing &&
+        createPortal(
+          <Stage
+            key={active.id}
+            item={active}
+            onEdits={setEdits}
+            onClose={closeFiles}
+            onSend={submit}
+          />,
+          stage,
+        )}
       <ScheduledStrip chatIds={conversation.chatIds} />
       {note && (
         <p className="composer-note" role="alert">
@@ -770,7 +839,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
         {showSuggest && (
           <SuggestList
             items={suggestions}
-            index={active}
+            index={picked}
             title={
               trigger?.kind === 'mention'
                 ? 'People to mention'
@@ -823,7 +892,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
           </div>
         )}
         {!voiceMode && help.replies}
-        {files.length > 0 && <PendingFiles files={files} onRemove={removeFile} onMove={moveFile} />}
         {voiceMode ? (
           <RecordingBar
             live={recorder.active ? { elapsed: recorder.elapsed, levels: recorder.levels } : null}
@@ -834,7 +902,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
           />
         ) : (
           <div className="composer-row" data-writing={hasContent || undefined}>
-            {!editing && (
+            {!editing && !active && (
               <Popover
                 label="Add"
                 side="top"
@@ -1012,6 +1080,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch }: Props) {
               </button>
             )}
           </div>
+        )}
+        {active && !editing && (
+          <Strip
+            files={files}
+            active={active}
+            onPick={showFile}
+            onRemove={removeFile}
+            onMove={moveFile}
+            onAdd={() => anyPicker.current?.click()}
+          />
         )}
         <input
           ref={anyPicker}

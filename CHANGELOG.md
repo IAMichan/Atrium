@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- See photos, videos and files large before you send them, with a caption for each. Crop or turn a photo, draw on it, put text or emoji on it, or make a part unreadable. Undo, copy and save are there too.
 - Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
 - Voice and video calls on WhatsApp and Telegram, with one person at a time: the phone and the camera above a chat. Calls to you ring in Atrium, also in the browser. Group calls are not there yet. Not yet tested with a real account.
 - Calls in your chats: a card says who called, how long it took or that you missed it, with a button to call back. A missed call counts as unread and gives a notification.

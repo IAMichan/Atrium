@@ -209,44 +209,6 @@
   color: var(--text);
 }
 
-.composer-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-bottom: 8px;
-}
-
-.composer-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 250px;
-  padding: 6px;
-  border-radius: var(--r-lg);
-  background: var(--field);
-}
-
-.composer-file img,
-.composer-file-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--r-sm);
-  object-fit: cover;
-}
-
-.composer-file-icon {
-  background: var(--border);
-  color: var(--soft);
-}
-
-.composer-file-move {
-  display: flex;
-}
-
 .reply-ideas {
   display: flex;
   flex-wrap: wrap;

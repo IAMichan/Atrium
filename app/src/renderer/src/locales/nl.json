@@ -4048,5 +4048,20 @@
   "Picture {0}": "Afbeelding {0}",
   "Picture removed.": "Afbeelding verwijderd.",
   "This picture could not be saved": "Deze afbeelding kon niet worden opgeslagen",
-  "Remove a picture first to add more": "Verwijder eerst een afbeelding om er meer toe te voegen"
+  "Remove a picture first to add more": "Verwijder eerst een afbeelding om er meer toe te voegen",
+  "Do not send": "Niet versturen",
+  "Redo": "Opnieuw",
+  "Crop": "Bijsnijden",
+  "Draw": "Tekenen",
+  "Rectangle": "Rechthoek",
+  "Make unreadable": "Onleesbaar maken",
+  "Edit the photo": "Foto bewerken",
+  "Preview before sending": "Voorbeeld voor het versturen",
+  "Text on the photo": "Tekst op de foto",
+  "Move earlier": "Naar voren",
+  "Move later": "Naar achteren",
+  "Could not change the photo. Undo the changes and try again.": "De foto kon niet worden aangepast. Maak de wijzigingen ongedaan en probeer het opnieuw.",
+  "Red": "Rood",
+  "Yellow": "Geel",
+  "White": "Wit"
 }

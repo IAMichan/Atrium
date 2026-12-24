@@ -173,6 +173,7 @@ interface ThreadProps {
 
 function Thread({ conversation, lane, onLane, children }: ThreadProps) {
   const [pickedChatId, setPickedChatId] = useState<string | null>(null)
+  const [stage, setStage] = useState<HTMLElement | null>(null)
   // Only the lists of these chats: a message elsewhere leaves the timeline alone.
   const lists = useStore(
     useShallow((s) => (lane ? [lane] : conversation.chatIds).map((id) => s.messages[id])),
@@ -230,14 +231,16 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
       />
       <Notices accountId={target?.account_id} />
       <div className="thread-body">
-        <Timeline
-          key={`${lane ?? 'all'}:${jumps}`}
-          conversation={shown}
-          messages={onScreen}
-          past={past}
-          merged={!lane}
-          choiceKey={conversation.key}
-        />
+        <div className="thread-messages" ref={setStage}>
+          <Timeline
+            key={`${lane ?? 'all'}:${jumps}`}
+            conversation={shown}
+            messages={onScreen}
+            past={past}
+            merged={!lane}
+            choiceKey={conversation.key}
+          />
+        </div>
         {target && (
           <Composer
             conversation={conversation}
@@ -245,6 +248,7 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
             messages={messages}
             canSwitch={!lane}
             onSwitch={setPickedChatId}
+            stage={stage}
           />
         )}
         <SelectionBar messages={onScreen} />

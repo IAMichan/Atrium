@@ -4048,5 +4048,20 @@
   "Picture {0}": "Image {0}",
   "Picture removed.": "Image supprimée.",
   "This picture could not be saved": "Impossible d’enregistrer cette image",
-  "Remove a picture first to add more": "Supprimez d’abord une image pour en ajouter d’autres"
+  "Remove a picture first to add more": "Supprimez d’abord une image pour en ajouter d’autres",
+  "Do not send": "Ne pas envoyer",
+  "Redo": "Rétablir",
+  "Crop": "Recadrer",
+  "Draw": "Dessiner",
+  "Rectangle": "Rectangle",
+  "Make unreadable": "Rendre illisible",
+  "Edit the photo": "Modifier la photo",
+  "Preview before sending": "Aperçu avant l’envoi",
+  "Text on the photo": "Texte sur la photo",
+  "Move earlier": "Avancer",
+  "Move later": "Reculer",
+  "Could not change the photo. Undo the changes and try again.": "Impossible de modifier la photo. Annulez les modifications et réessayez.",
+  "Red": "Rouge",
+  "Yellow": "Jaune",
+  "White": "Blanc"
 }
