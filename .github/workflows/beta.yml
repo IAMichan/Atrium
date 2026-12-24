@@ -62,3 +62,7 @@ jobs:
     uses: ./.github/workflows/make-beta.yml
     with:
       step: ${{ inputs.step || '' }}
+    # Of the environment `release`, which only the job in publish.yml has: without its name here it is
+    # empty there.
+    secrets:
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}

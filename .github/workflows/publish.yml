@@ -10,6 +10,10 @@ on:
       sha:
         type: string
         required: true
+    secrets:
+      UPDATE_SIGNING_KEY:
+        description: The key of the updates, from the environment of the job that signs
+        required: false
 
 permissions:
   contents: read

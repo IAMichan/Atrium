@@ -122,6 +122,10 @@ jobs:
     with:
       version: ${{ needs.plan.outputs.stable }}
       sha: ${{ needs.plan.outputs.sha }}
+    # Of the environment `release`, which only the job in publish.yml has: without its name here it is
+    # empty there.
+    secrets:
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
 
   check:
     name: check

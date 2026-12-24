@@ -8,6 +8,10 @@ on:
         description: Which number goes up; empty to look at what was merged
         type: string
         default: ""
+    secrets:
+      UPDATE_SIGNING_KEY:
+        description: The key of the updates, from the environment of the job that signs
+        required: false
 
 permissions:
   contents: read
@@ -120,6 +124,8 @@ jobs:
     with:
       version: ${{ needs.plan.outputs.beta }}
       sha: ${{ needs.plan.outputs.sha }}
+    secrets:
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
 
   check:
     name: check
