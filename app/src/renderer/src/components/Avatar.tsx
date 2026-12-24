@@ -27,7 +27,11 @@ const badgeSize = (avatar: number): number => Math.min(24, Math.max(14, Math.rou
 const failedUrls = new Map<string, number>()
 const RETRY_AFTER = 60_000
 
-export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
+/** The address of a profile photo, null while it cannot be loaded, and what to do when that fails. */
+export function usePhoto(
+  url: string | undefined,
+  size: number,
+): { src: string | null; onError: () => void } {
   const [, redraw] = useState(0)
   const failedAt = url ? failedUrls.get(url) : undefined
   const src = url && failedAt === undefined ? getClient().mediaUrl(url, size) : null
@@ -42,6 +46,15 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
     )
     return () => clearTimeout(timer)
   }, [url, failedAt])
+  const onError = (): void => {
+    if (url) failedUrls.set(url, Date.now())
+    redraw((n) => n + 1)
+  }
+  return { src, onError }
+}
+
+export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
+  const { src, onError } = usePhoto(url, size)
   const content = (
     <>
       <span
@@ -58,10 +71,7 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
             draggable={false}
             loading="lazy"
             decoding="async"
-            onError={() => {
-              if (url) failedUrls.set(url, Date.now())
-              redraw((n) => n + 1)
-            }}
+            onError={onError}
           />
         ) : (
           (initials(name) ?? <UserRound size={Math.round(size * 0.52)} strokeWidth={2} />)

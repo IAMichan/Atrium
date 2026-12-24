@@ -58,6 +58,35 @@ func (s *Store) UpsertAccount(ctx context.Context, id string, p AccountPatch) (*
 	return a, err
 }
 
+// AccountPhoto is the file of the user's own profile photo on an account, "" without one.
+func (s *Store) AccountPhoto(ctx context.Context, id string) (string, error) {
+	var avatar string
+	err := s.r.QueryRowContext(ctx, `SELECT avatar FROM accounts WHERE id = ?`, id).Scan(&avatar)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return avatar, err
+}
+
+// OwnPhotos lists the profile photos of the user on a network, of all accounts, whichever of them
+// learned it.
+func (s *Store) OwnPhotos(ctx context.Context, network string) ([]PersonPhoto, error) {
+	rows, err := s.r.QueryContext(ctx, `SELECT remote_id, avatar FROM identities WHERE network = ? AND is_self = 1 AND avatar <> ''`, network)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PersonPhoto
+	for rows.Next() {
+		var p PersonPhoto
+		if err = rows.Scan(&p.RemoteID, &p.AvatarID); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // SetAccountPhoto sets the user's own profile photo on an account. An account that is gone stays gone.
 func (s *Store) SetAccountPhoto(ctx context.Context, id, mediaID string) error {
 	res, err := s.w.ExecContext(ctx, `UPDATE accounts SET avatar = ?2 WHERE id = ?1 AND avatar <> ?2`, id, mediaID)

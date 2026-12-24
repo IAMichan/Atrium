@@ -9,6 +9,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2/status"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
 )
 
 var _ ownPhotoSource = (*teamsClient)(nil)
@@ -19,6 +20,41 @@ type fakeOwnPhoto struct {
 }
 
 func (f fakeOwnPhoto) ownPhoto(context.Context) ([]byte, error) { return f.data, f.err }
+
+// The photo of the second account was learned by the first one, before the second was connected.
+func TestOwnPhotoLearnedByOtherAccount(t *testing.T) {
+	m, st, client, firstID := startFake(t)
+	ctx := context.Background()
+	mx := client.login.Bridge.Matrix.(*localMX)
+	uri, _, err := mx.bot.UploadMedia(ctx, "", []byte("second photo"), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const second = "second"
+	mx.saveGhost(ctx, second, "Second", uri, firstID, "")
+	step, err := m.StartLogin(ctx, "signal", "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if step, err = m.SubmitLogin(ctx, step.LoginID, model.LoginSubmit{StepID: step.StepID, Fields: map[string]string{"name": second}}); err != nil {
+		t.Fatal(err)
+	}
+	// As after a restart: the person is known to be the user, and the photo does not change.
+	if _, err = st.UpsertIdentity(ctx, store.IdentityInput{Network: "signal", RemoteID: second, AccountID: firstID, IsSelf: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err = mx.SendBridgeStatus(ctx, &status.BridgeState{StateEvent: status.StateConnected, RemoteID: second}); err != nil {
+		t.Fatal(err)
+	}
+	want := model.MediaURL(mediaIDFromURI(uri))
+	eventually(t, "the photo of the second account", func() (string, bool) {
+		a, err := st.GetAccount(ctx, step.Complete.AccountID)
+		return want, err == nil && a.AvatarURL == want
+	})
+	if a, err := st.GetAccount(ctx, firstID); err != nil || a.AvatarURL == want {
+		t.Errorf("the first account got the photo of the second: %+v, %v", a, err)
+	}
+}
 
 func TestOwnPhoto(t *testing.T) {
 	m, st, client, accountID := startFake(t)
