@@ -1,4 +1,4 @@
-import { EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import type { Message } from '@/api/types'
 import { useStore } from '@/store'
 
@@ -23,7 +23,7 @@ export function ViewOnceCard({ message }: { message: Message }) {
           aria-label="Show the view-once message"
           onClick={() => useStore.getState().openDialog({ type: 'deleted', message })}
         >
-          Show
+          <Eye size={13} aria-hidden="true" /> Show
         </button>
       )}
     </div>

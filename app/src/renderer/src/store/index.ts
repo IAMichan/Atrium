@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { loadDrafts, loadPrefs } from '@/lib/prefs'
+import { NONE_SHOWN } from '@/lib/shownDeleted'
 import { createAgentActions } from './agents'
 import { createConnectionActions } from './connection'
 import { createConversationActions } from './conversations'
@@ -64,6 +65,7 @@ export const useStore = create<AppState>()((set, get) => {
     toast: null,
     replyTo: null,
     selection: null,
+    shownDeleted: NONE_SHOWN,
     editing: null,
     timelines: {},
     historyEnd: {},

@@ -475,12 +475,26 @@ button.msg-sender:hover {
 
 .msg .bubble.deleted {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   background: none;
   box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--muted);
+}
+
+.deleted-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
   font-style: italic;
+}
+
+.bubble.deleted .dlg-kept {
+  max-width: 100%;
+  margin-top: 0;
+  color: var(--text);
 }
 
 .msg-text {
@@ -523,14 +537,35 @@ button.msg-sender:hover {
   font-size: var(--fs-xs);
 }
 
+.edited:hover {
+  text-decoration: underline;
+}
+
 .show-deleted {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--link) 12%, transparent);
   color: var(--link);
   font-size: var(--fs-xs);
   font-style: normal;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 120ms;
 }
 
-:is(.edited, .show-deleted):hover {
-  text-decoration: underline;
+.show-deleted.icon {
+  width: 24px;
+  padding: 0;
+}
+
+.show-deleted:hover {
+  background: color-mix(in srgb, var(--link) 22%, transparent);
 }
 
 .msg.me .edited {

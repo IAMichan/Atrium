@@ -2,12 +2,9 @@ import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Edit, Message } from '@/api/types'
-import { displayName } from '@/lib/files'
-import { plainText, richText } from '@/lib/richtext'
 import { formatClock, formatDayLabel } from '@/lib/time'
 import { useStore } from '@/store'
-import { AttachmentList, LocationCard } from '../thread-parts/Attachments'
-import { ContactCards } from '../thread-parts/Contacts'
+import { KeptContent } from '../thread-parts/Deleted'
 import { closeDialog, errorMessage, Loading, Modal } from './kit'
 import { EarlierVersions } from './ListDialogs'
 
@@ -79,42 +76,11 @@ export function DeletedDialog({ message }: { message: Message }) {
                 ? `Deleted ${formatDayLabel(at, now)} at ${formatClock(at)}`
                 : `Kept ${formatDayLabel(at, now)} at ${formatClock(at)}`}
             </span>
-            <Content message={found.was} />
+            <KeptContent message={found.was} />
           </li>
           <EarlierVersions list={found.edits} />
         </ol>
       )}
     </Modal>
-  )
-}
-
-function Content({ message: m }: { message: Message }) {
-  // A file that was not here yet cannot be fetched anymore: the network deleted it too.
-  const files = m.attachments.filter((a) => !a.state)
-  const shown = m.poll || m.location || m.contacts?.length ? '' : m.text
-  return (
-    <div className="dlg-kept">
-      <AttachmentList message={{ ...m, attachments: files }} open={false} />
-      {files.length < m.attachments.length && (
-        <p className="dlg-meta">A file in this message was not on this computer.</p>
-      )}
-      <ContactCards message={{ ...m, deleted: false }} />
-      {m.location && <LocationCard location={m.location} />}
-      {m.poll && (
-        <>
-          <p>{m.poll.question}</p>
-          <ul>
-            {m.poll.options.map((o) => (
-              <li key={o.id}>{o.text}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {shown && (
-        <div className="msg-text">
-          {m.html ? richText(displayName(m.html)) : plainText(displayName(shown))}
-        </div>
-      )}
-    </div>
   )
 }
