@@ -60,11 +60,12 @@ export function createUiActions(set: Set, get: Get): UiActions {
   return {
     setView: (view) => set({ view, signInTo: null }),
     signIn: (network) => set({ view: 'add-account', signInTo: network }),
-    openSettings: (section) =>
+    openSettings: (section, target) =>
       set((s) => ({
         view: 'settings',
         settingsSection: section ?? s.settingsSection,
         settingsPage: !!section,
+        settingsTarget: target ?? null,
       })),
     setTab(tab) {
       set({ tab, view: 'inbox', selected: NONE })

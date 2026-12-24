@@ -110,7 +110,7 @@ function GifTab({
         <button
           type="button"
           className="btn"
-          onClick={() => useStore.getState().openSettings('writing')}
+          onClick={() => useStore.getState().openSettings('writing', 'giphy-key')}
         >
           Add a key in settings
         </button>

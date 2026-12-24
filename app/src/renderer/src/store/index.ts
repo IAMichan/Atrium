@@ -30,6 +30,7 @@ export const useStore = create<AppState>()((set, get) => {
     signInTo: null,
     settingsSection: 'accounts',
     settingsPage: false,
+    settingsTarget: null,
     tab: 'all',
     networkFilter: null,
     accountFilter: null,
