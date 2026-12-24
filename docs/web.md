@@ -26,6 +26,10 @@ The page fetches the newest messages of the 20 chats at the top of your list whi
 open at once. They are only in the memory of the page, and nobody sees that you read them until you
 open the chat.
 
+When all accounts of the computer you opened last moved [to the cloud](cloud.md#moving-the-accounts-of-a-computer)
+or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
+computer again with **Use another computer** under Settings, Cloud and browser.
+
 ## The chat list right away
 
 Settings, Account and sync, **Show the chat list right away** makes the page open with the list of
@@ -178,6 +182,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 
 - Photos and files have places of their own in the connection, and little of them is on its way at
   once, so a message you send does not wait behind them. Lists go packed (deflate).
+- An app that shows the chats of another Atrium has a second connection for photos, videos and files
+  that are sent, with at most eight photos at once. The first one stays free for messages.
 - When the connection breaks, what only reads is asked once more over a new one. So is a message you
   send: it has a number, so it cannot arrive twice.
 

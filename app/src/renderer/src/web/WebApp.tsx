@@ -29,6 +29,7 @@ import { Arcade } from './Arcade'
 import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
+import { followMoved } from './moved'
 import { followNotifications } from './push'
 import { sessionEnded, signOutOfBrowser } from './runtime'
 import {
@@ -51,12 +52,15 @@ export function WebApp() {
   const [ready, setReady] = useState(() => !!session && startFromCopy(session))
   // Only for who has to sign in; it stays until the app is there, so that nothing jumps.
   const [arcade] = useState(!session)
+  /** The computer that the person chose from the list just now. */
+  const picked = useRef<string | null>(null)
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
   useEffect(watchWebUpdate, [])
   useEffect(() => (ready ? followBackButton() : undefined), [ready])
   useEffect(() => (ready ? followNotifications() : undefined), [ready])
   useEffect(() => (ready ? followAhead() : undefined), [ready])
+  useEffect(() => (ready ? followMoved(picked.current) : undefined), [ready])
   if (ready) return <App />
   return (
     <div className="app">
@@ -67,7 +71,11 @@ export function WebApp() {
             Atrium
           </div>
           {session ? (
-            <Computers session={session} onReady={() => setReady(true)} />
+            <Computers
+              session={session}
+              onPick={(id) => (picked.current = id)}
+              onReady={() => setReady(true)}
+            />
           ) : (
             <Gate onSession={setSession} />
           )}
@@ -326,7 +334,15 @@ function NoComputer({
 }
 
 /** Finds the computer. With one there is nothing to choose; without one it keeps looking. */
-function Computers({ session, onReady }: { session: WebSession; onReady: () => void }) {
+function Computers({
+  session,
+  onPick,
+  onReady,
+}: {
+  session: WebSession
+  onPick: (id: string) => void
+  onReady: () => void
+}) {
   const [list, setList] = useState<Computer[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
@@ -426,7 +442,14 @@ function Computers({ session, onReady }: { session: WebSession; onReady: () => v
       <div className="sync-form">
         <div className="auth-options">
           {list.map((c) => (
-            <button key={c.id} type="button" onClick={() => void join(c.id)}>
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                onPick(c.id)
+                void join(c.id)
+              }}
+            >
               {c.alwaysOn ? (
                 <Server size={20} aria-hidden="true" />
               ) : (
