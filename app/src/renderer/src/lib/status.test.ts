@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chat, message } from '@/testing/fixtures'
 import { unreadBadgeTotal } from './chats'
 import { buildConversations } from './merge'
-import { groupStatuses, STATUS_TTL_MS } from './status'
+import { groupStatuses, newerSeen, STATUS_TTL_MS } from './status'
 
 const NOW = 10 * STATUS_TTL_MS
 const update = (id: string, who: string, ago: number, patch = {}) =>
@@ -51,6 +51,12 @@ describe('groupStatuses', () => {
       update('3', 'a', 1, { kind: 'system' }),
     ]
     expect(groupStatuses(items, {}, NOW)).toEqual([])
+  })
+})
+
+describe('newerSeen', () => {
+  it('only goes forward', () => {
+    expect(newerSeen({ a: 5, b: 5 }, { a: 4, b: 6, c: 1 })).toEqual({ b: 6, c: 1 })
   })
 })
 

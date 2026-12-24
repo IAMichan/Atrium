@@ -267,6 +267,8 @@ func (s *Server) routes() *http.ServeMux {
 	route("DELETE /v1/messages/{id}/bookmark", s.bookmark)
 	route("GET /v1/bookmarks", s.bookmarks)
 	route("POST /v1/statuses/refresh", s.refreshStatuses)
+	route("GET /v1/statuses/seen", s.statusSeen)
+	route("POST /v1/statuses/seen", s.seeStatuses)
 	route("DELETE /v1/messages/{id}", s.deleteMessage)
 	route("POST /v1/messages/{id}/reactions", s.react)
 	route("DELETE /v1/messages/{id}/reactions/{key}", s.unreact)

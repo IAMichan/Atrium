@@ -397,8 +397,10 @@ export interface Actions {
   loadStatuses(): Promise<void>
   /** Loads only the updates that are stored here. */
   readStatuses(): Promise<void>
-  /** Remembers that the updates of someone were looked at. Nobody is told. */
-  seeStatus(senderId: string, at: number): void
+  /** Remembers until when the updates of people were looked at. Nobody is told. */
+  seeStatuses(seen: Record<string, number>): void
+  /** Takes over what was looked at elsewhere, such as on the phone. */
+  adoptStatusSeen(seen: Record<string, number>): void
 
   mergeContacts(contactIds: string[]): Promise<void>
   unmerge(contactId: string, identity: { account_id: string; remote_id: string }): Promise<void>

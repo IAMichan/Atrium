@@ -73,6 +73,43 @@
   font-weight: var(--fw-semibold);
 }
 
+.status-body h2 span {
+  color: var(--muted);
+  font-weight: var(--fw-medium);
+}
+
+.status-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.status-part h2 {
+  margin-bottom: 0;
+}
+
+.status-done {
+  color: var(--muted);
+}
+
+.status-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  font: inherit;
+}
+
+.status-fold svg {
+  transition: rotate var(--dur-fast) var(--ease);
+}
+
+.status-fold[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+
 .status-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
