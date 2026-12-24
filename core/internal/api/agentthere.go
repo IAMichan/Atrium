@@ -126,6 +126,13 @@ func (s *Server) shownChat(ctx context.Context, id string) (*model.Chat, error) 
 	return s.Store.GetChat(ctx, id)
 }
 
+func (s *Server) shownContact(ctx context.Context, id string) (*model.Contact, error) {
+	if s.following() {
+		return one(ctx, s, "/v1/contacts/", id, func(c *model.Contact) string { return c.ID })
+	}
+	return s.Store.GetContact(ctx, id)
+}
+
 func (s *Server) shownMessage(ctx context.Context, id string) (*model.Message, error) {
 	if s.following() {
 		return one(ctx, s, "/v1/messages/", id, func(m *model.Message) string { return m.ID })

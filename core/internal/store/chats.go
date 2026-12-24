@@ -84,6 +84,9 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.Community = ""
 	}
 	if c.CustomTitle != "" {
+		if c.NetworkTitle = c.Title; c.Title == c.CustomTitle {
+			c.NetworkTitle = ""
+		}
 		c.Title = c.CustomTitle
 	}
 	if c.Title == "" {

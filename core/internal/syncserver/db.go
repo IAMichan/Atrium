@@ -79,6 +79,9 @@ var addedColumns = []string{
 	// The key epoch a session belongs to (users.key_epoch counts the re-keys): after one, older sessions may read but not write.
 	`ALTER TABLE sessions ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE users ADD COLUMN key_epoch INTEGER NOT NULL DEFAULT 1`,
+	// Where a session is, see sessionkind.go.
+	`ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE pairs ADD COLUMN kind TEXT NOT NULL DEFAULT ''`,
 }
 
 func migrateDB(db *sql.DB) error {

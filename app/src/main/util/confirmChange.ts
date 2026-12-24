@@ -16,11 +16,17 @@ export function confirmationFor(
   patch: Partial<DesktopSettings>,
 ): Confirmation | null {
   const lines: Confirmation['lines'] = []
-  if (patch.proxy !== undefined && patch.proxy !== current.proxy && patch.proxy !== '') {
-    const info = parseProxy(patch.proxy)
+  if (patch.proxy !== undefined && patch.proxy !== current.proxy) {
+    const info = parseProxy(patch.proxy || current.proxy)
     const where =
       'error' in info ? 'an unreadable address' : `${info.host}${info.port ? `:${info.port}` : ''}`
-    lines.push({ text: 'Send all Atrium traffic through the proxy {0}.', value: where })
+    lines.push({
+      // Without the proxy the networks see the address of this computer.
+      text: patch.proxy
+        ? 'Send all Atrium traffic through the proxy {0}.'
+        : 'Send all Atrium traffic directly, without the proxy {0}.',
+      value: where,
+    })
   }
   return lines.length ? { lines } : null
 }

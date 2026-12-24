@@ -8,8 +8,12 @@ export async function signOutOfBrowser(): Promise<void> {
   const session = loadSession()
   await pushOff()
   await forgetShared()
-  if (session) await logOut(session.token)
-  forgetEverything()
+  const ended = !session || (await logOut(session.token))
+  forgetEverything(
+    ended
+      ? undefined
+      : 'The server could not be reached, so this browser can still be in your list of devices. Remove it there on your computer.',
+  )
   location.reload()
 }
 

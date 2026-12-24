@@ -6,6 +6,8 @@ import { utf8, type Zip } from './zip'
 
 const MAX_ROWS = 5000
 const MAX_COLUMNS = 200
+/** Of all sheets together, empty ones too. */
+const MAX_CELLS = 3_000_000
 const DAY = 86_400_000
 
 type Format = 'date' | 'time' | 'moment' | 'percent' | null
@@ -96,12 +98,17 @@ export function sheetToHtml(zip: Zip, locale: string): string {
   const sheets = all(child(child(parseXml(utf8(book)), 'workbook'), 'sheets'), 'sheet')
     .filter((s) => !s.attrs.state || s.attrs.state === 'visible')
     .slice(0, 30)
+  let cells = 0
+  const used = new Set<string>()
   const parts = sheets.map((sheet, i) => {
     const target = targets.get(sheet.attrs['r:id'] ?? '') ?? ''
     const file = target.startsWith('/') ? target.slice(1) : `xl/${target}`
-    const data = child(child(read(file), 'worksheet'), 'sheetData')
-    const rows: string[][] = []
-    let more = false
+    // Every sheet has a part of its own. One part for all of them is only there to cost work.
+    const again = used.has(file)
+    used.add(file)
+    const data = again ? undefined : child(child(read(file), 'worksheet'), 'sheetData')
+    let rows: string[][] = []
+    let more = again
     for (const row of all(data, 'row')) {
       const y = Number(row.attrs.r ?? rows.length + 1) - 1
       if (y >= MAX_ROWS) {
@@ -124,6 +131,8 @@ export function sheetToHtml(zip: Zip, locale: string): string {
         else line[x] = show(value, formats[Number(c.attrs.s ?? 0)] ?? null, locale)
       }
     }
+    cells += rows.length * rows.reduce((n, r) => Math.max(n, r.length), 0)
+    if (cells > MAX_CELLS) [rows, more] = [[], true]
     return { id: `s${i}`, name: escapeHtml(sheet.attrs.name ?? ''), html: tableHtml(rows, more) }
   })
   const tabs = parts.map((p) => `<a href="#${p.id}">${p.name}</a>`).join('')

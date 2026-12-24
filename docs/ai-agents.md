@@ -24,7 +24,7 @@ Atrium has to be open. It works with any client that supports [MCP](https://mode
 | --- | --- |
 | **Accounts only** (the start) | See, rename and reconnect your accounts, and ask to add or remove one. |
 | **Read** | Read and search all chats, messages, contacts and files, and see your settings. |
-| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. |
+| **Ask me first** | Everything else. What only you notice happens at once, such as archiving, labels, reminders, drafts and settings. What others can notice, or what a network cannot undo, waits for your yes. So does another name for a chat or contact, and merging contacts: the questions name people that way. |
 | **Everything** | The same, without asking. |
 
 With **Ask me first**, Atrium shows the exact text, the chat and the network before a message is sent, edited or deleted. The same goes for reactions, polls, groups, read receipts, blocking and deleting a chat. What you see is what is sent: the agent cannot change it afterwards. A question that you do not answer expires after 15 minutes, and nothing happens.

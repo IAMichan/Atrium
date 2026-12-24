@@ -258,6 +258,14 @@ server whose owner you trust, or use the app.
 While you are signed in, the browser keeps the session and the key of your account in its storage:
 for the tab, or until you sign out if you ticked **Stay signed in**. Anyone who can use that browser
 profile can read your chats, and your mail when you allowed it. Do not sign in on a computer that is not yours.
+
+The server signs a browser out after 30 days without use, and after 180 days in any case. It also
+refuses what a browser never has to do: change the password or the recovery key, approve or sign out
+devices, and delete the account. That goes for every session that was
+made in a browser, so one that is stolen cannot take over the account. Do those things in the app.
+When you sign out while the server cannot be reached, the page says so: remove the browser from the
+list of devices on your computer then.
+
 Of your chats only [the list](#the-chat-list-right-away) is kept, and only with
 **Stay signed in**.
 
