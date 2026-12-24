@@ -218,6 +218,35 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
   return items
 }
 
+/** When a row happened; separators have no moment of their own. */
+function momentOf(item: TimelineItem): number | undefined {
+  switch (item.type) {
+    case 'message':
+    case 'notice':
+      return item.message.timestamp
+    case 'agents':
+      return item.messages[0]?.timestamp
+    case 'typed':
+      return item.entries[0]?.to
+    default:
+      return undefined
+  }
+}
+
+/**
+ * The day of the row at the top of the window, to show above the messages while they scroll.
+ * Nothing when that row is the label of a day itself.
+ */
+export function dayOnTop(items: TimelineItem[], index: number, now: number): string | null {
+  const top = items[index]
+  if (!top || top.type === 'day' || (top.type === 'network' && top.newDay)) return null
+  for (let i = index; i < items.length; i += 1) {
+    const at = momentOf(items[i] as TimelineItem)
+    if (at !== undefined) return formatDayLabel(at, now)
+  }
+  return null
+}
+
 /** A highlight that was brought into view, and when. */
 export interface Placed {
   id: string

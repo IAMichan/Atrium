@@ -1,11 +1,13 @@
+import { ArrowUpToLine, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { newTxnId } from '@/lib/id'
 import { td } from '@/lib/i18n'
+import { formatDate, pastDays, startOfDay } from '@/lib/time'
 import { useStore } from '@/store'
 import { useConversationByKey, Buttons, Empty, Modal, clip, closeDialog, useAction } from './kit'
-import { WhenPicker, describeWhen } from './When'
+import { WhenPicker, describeWhen, localInput } from './When'
 
 function Check({
   checked,
@@ -39,6 +41,58 @@ export function SnoozeDialog({ chatKey }: { chatKey: string }) {
       foot={<Buttons onClose={closeDialog} label="Remind me" disabled={!at} />}
     >
       <WhenPicker value={at} onChange={setAt} onCommit={go} />
+    </Modal>
+  )
+}
+
+/** Value for <input type="date"> in local time. */
+const dayInput = (ts: number): string => localInput(ts).slice(0, 10)
+
+/** A day in the chat that is open: a few steps back, the very start, or any date. */
+export function GoToDateDialog() {
+  const [now] = useState(() => Date.now())
+  const [day, setDay] = useState<number | null>(null)
+  const go = (at: number): void => {
+    closeDialog()
+    void useStore.getState().openDate(at)
+  }
+  return (
+    <Modal
+      label="Go to a date"
+      title="Go to a date"
+      sub="Shows what was said in this chat on that day."
+      width={360}
+      onClose={closeDialog}
+      onSubmit={() => day !== null && go(day)}
+      foot={<Buttons onClose={closeDialog} label="Go" disabled={day === null} />}
+    >
+      <div className="when">
+        <div className="when-presets" role="group" aria-label="Quick choices">
+          {pastDays(now).map((p) => (
+            <button key={p.id} type="button" className="menu-item" onClick={() => go(p.at)}>
+              <CalendarDays size={16} /> {p.label}
+              <span className="hint">{formatDate(p.at, now)}</span>
+            </button>
+          ))}
+          <button type="button" className="menu-item" onClick={() => go(1)}>
+            <ArrowUpToLine size={16} /> The first message
+          </button>
+        </div>
+        <label className="when-field">
+          <span>Or pick a day</span>
+          <input
+            className="input"
+            type="date"
+            data-autofocus=""
+            max={dayInput(now)}
+            value={day === null ? '' : dayInput(day)}
+            onChange={(e) => {
+              const at = e.target.value ? new Date(`${e.target.value}T00:00`).getTime() : NaN
+              setDay(Number.isFinite(at) && at <= now ? startOfDay(at) : null)
+            }}
+          />
+        </label>
+      </div>
     </Modal>
   )
 }

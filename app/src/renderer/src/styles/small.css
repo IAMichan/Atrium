@@ -137,12 +137,9 @@
     text-align: center;
   }
 
-  /* ---- The networks and the tabs, on top of the chats and scrolling with them ---- */
+  /* ---- The tabs, on top of the chats and scrolling with them ---- */
   .inbox-filters {
     container: inbox-head / inline-size;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
     margin: 0 -8px;
     padding: 2px 16px 8px;
   }
@@ -152,55 +149,54 @@
     margin-inline: 0;
   }
 
-  /* ---- The networks, in a row above the chats that goes on past the edge ---- */
-  .net-strip {
-    --pad: 16px;
+  /* ---- The title above the chats, which opens the networks and labels ---- */
+  .inbox-pick .popover,
+  .inbox-pick button {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .inbox-pick button {
     align-items: center;
     gap: 6px;
-    margin: 0 calc(-1 * var(--pad));
-    padding: 0 var(--pad);
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scroll-padding: 0 var(--pad);
-    scrollbar-width: none;
+    min-height: 44px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
   }
 
-  .net-strip::-webkit-scrollbar {
-    display: none;
+  .inbox-pick button > svg {
+    flex-shrink: 0;
+    color: var(--muted);
   }
 
-  .net-chip {
+  .inbox-pick-warn {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+
+  .inbox-pick-icon {
     position: relative;
     display: flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 44px;
-    border-radius: var(--r-lg);
-    background: var(--field);
+    width: 20px;
+    height: 20px;
   }
 
-  .net-chip[aria-pressed='true'] {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1.5px var(--link);
-  }
-
-  .net-chip.hidden-inbox > :first-child {
+  .inbox-pick-icon.hidden-inbox > :first-child {
     opacity: 0.4;
   }
 
-  .net-chip :is(.rail-dot, .rail-warn, .rail-account) {
+  .inbox-pick-icon .rail-account {
+    right: -6px;
+    bottom: -6px;
     border-color: var(--bg);
-  }
-
-  .net-sep {
-    flex-shrink: 0;
-    width: 1px;
-    height: 22px;
-    margin: 0 4px;
-    background: var(--border-strong);
   }
 
   /* ---- The chats ---- */

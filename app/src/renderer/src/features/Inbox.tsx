@@ -83,7 +83,7 @@ import { touchGesture, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
-import { NetworkStrip } from './NetworkStrip'
+import { NetworkMenu } from './NetworkMenu'
 import { writeNext } from './commands'
 import { chatActionLook, chatActionWord, hasOwnWindow, runChatAction } from './chatActions'
 import { LabelIcon } from './labelIcon'
@@ -344,7 +344,9 @@ export function Inbox() {
   if (!filtered && Object.keys(accounts).every((id) => hiddenAccounts.includes(id))) {
     empty = {
       title: 'Every inbox is hidden',
-      text: 'Click the logo of a network to open it, or show it here again from the filter menu.',
+      text: phone
+        ? 'Show one here again from the filter menu.'
+        : 'Click the logo of a network to open it, or show it here again from the filter menu.',
     }
   }
   if (noAccounts) {
@@ -388,7 +390,11 @@ export function Inbox() {
               ) : (
                 <NetworkBadge id={network.id} size={20} />
               ))}
-            <h1 className="truncate">{title}</h1>
+            {phone ? (
+              <NetworkMenu title={title} all={!filtered} onAll={backToAll} />
+            ) : (
+              <h1 className="truncate">{title}</h1>
+            )}
             {phone && (
               <button
                 className="inbox-new"
@@ -413,10 +419,9 @@ export function Inbox() {
       </div>
       <div className="inbox-list inbox-chats scroll" ref={scroller} onKeyDown={onListKey}>
         {/* On a phone they scroll away with the chats, which leaves more room for those. */}
-        {phone && (
+        {phone && !selecting && (
           <div className="inbox-filters" ref={measureFilters}>
-            <NetworkStrip />
-            {!selecting && tabs}
+            {tabs}
           </div>
         )}
         {!loaded && !loadError && <Skeleton />}
