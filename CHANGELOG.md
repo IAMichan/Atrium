@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- AI agents can ask for a higher level, **Read** or **Ask me first**, when you want something they may not do yet. Atrium shows you the question, and nothing changes without your yes. **Everything** stays yours to choose in Settings ([docs/ai-agents.md](docs/ai-agents.md#what-agents-may-do)).
 - Your signature exactly as you had it, in every mailbox: ask an AI agent to take it over from a mail that you sent before. The fonts, links, logo and photo come along, also in Outlook on the web and from mail that Outlook on a computer wrote. Not yet tested by sending from a real mailbox ([docs/ai-agents.md](docs/ai-agents.md)).
 - The list of chats shows a reaction when that is the last thing that happened: who reacted, with which emoji and to which message, also when it was you. The order of the list stays that of the messages.
 - AI agents work with Atrium in the cloud too: they read and send in the chats that the app shows, also when those come from an always-on Atrium or another computer. The questions before something is sent are still asked on your own computer ([docs/ai-agents.md](docs/ai-agents.md#with-atrium-in-the-cloud)).

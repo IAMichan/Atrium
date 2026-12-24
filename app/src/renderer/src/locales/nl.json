@@ -3952,5 +3952,11 @@
   "Not downloaded yet": "Nog niet gedownload",
   "Getting the pictures…": "Afbeeldingen ophalen…",
   "Loading the folders…": "Mappen laden…",
-  "Could not load the folders": "De mappen konden niet worden geladen"
+  "Could not load the folders": "De mappen konden niet worden geladen",
+  "It asks if it may do more in Atrium.": "Hij vraagt of hij meer mag in Atrium.",
+  "Let AI agents read your chats?": "AI-agents je chats laten lezen?",
+  "Let AI agents read and change your chats?": "AI-agents je chats laten lezen en wijzigen?",
+  "They can then read and search all your chats and files, and see your settings. They change nothing.": "Ze kunnen dan al je chats en bestanden lezen en doorzoeken, en je instellingen zien. Ze wijzigen niets.",
+  "They can then read all your chats and files, tidy up and change settings. Before a message is sent, or anything else that other people can notice, Atrium shows it to you and asks.": "Ze kunnen dan al je chats en bestanden lezen, opruimen en instellingen wijzigen. Voordat een bericht wordt verstuurd, of iets anders gebeurt dat anderen kunnen merken, laat Atrium het je zien en vraagt het je.",
+  "This stays on until you change it in Settings, AI and speech. What an agent reads goes to the AI service it uses.": "Dit blijft aan tot je het wijzigt in Instellingen, AI en spraak. Wat een agent leest, gaat naar de AI-dienst die hij gebruikt."
 }

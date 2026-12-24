@@ -31,11 +31,13 @@ export function AgentRequests() {
           ? act && preview
             ? actCopy(act).title
             : 'It wants to do something for you.'
-          : action === 'move'
-            ? 'Bring your accounts over?'
-            : action === 'remove'
-              ? `Remove a ${name} account?`
-              : `Add a ${name} account?`),
+          : action === 'level'
+            ? 'It asks if it may do more in Atrium.'
+            : action === 'move'
+              ? 'Bring your accounts over?'
+              : action === 'remove'
+                ? `Remove a ${name} account?`
+                : `Add a ${name} account?`),
       chatId: '',
     })
   }, [id, action, act, preview, name, mail])
@@ -43,7 +45,57 @@ export function AgentRequests() {
   if (!request || busy) return null
   if (mail) return <MailQuestion key={request.id} request={request} />
   if (request.act) return <ActQuestion key={request.id} request={request} act={request.act} />
+  if (request.action === 'level') return <LevelQuestion key={request.id} request={request} />
   return <Question key={request.id} request={request} name={name} />
+}
+
+/** A yes here changes what agents may do. The core does that, for the level in the request. */
+function LevelQuestion({ request }: { request: AgentRequest }) {
+  const { answerAgent } = useStore.getState()
+  const { busy, error, run } = useAction()
+  const title =
+    request.level === 'read'
+      ? 'Let AI agents read your chats?'
+      : 'Let AI agents read and change your chats?'
+  const answer = (status: 'accepted' | 'declined') => (): void =>
+    void run(async () => void (await answerAgent(request, status)))
+  return (
+    <Modal
+      label={title}
+      title={title}
+      sub={
+        request.level === 'read'
+          ? 'They can then read and search all your chats and files, and see your settings. They change nothing.'
+          : 'They can then read all your chats and files, tidy up and change settings. Before a message is sent, or anything else that other people can notice, Atrium shows it to you and asks.'
+      }
+      width={420}
+      onClose={answer('declined')}
+      onSubmit={answer('accepted')}
+      busy={busy}
+      error={error}
+      foot={
+        <>
+          <button
+            type="button"
+            className="btn"
+            data-autofocus=""
+            disabled={busy}
+            onClick={answer('declined')}
+          >
+            Not now
+          </button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            Allow
+          </button>
+        </>
+      }
+    >
+      <p>
+        This stays on until you change it in Settings, AI and speech. What an agent reads goes to
+        the AI service it uses.
+      </p>
+    </Modal>
+  )
 }
 
 function Question({ request, name }: { request: AgentRequest; name: string }) {

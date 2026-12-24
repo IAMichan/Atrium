@@ -110,6 +110,7 @@ func (s *Server) setAgentAccess(w http.ResponseWriter, r *http.Request) (any, er
 	if err := s.Agent.Set(*in.Enabled, in.Level); err != nil {
 		return nil, err
 	}
+	s.agentRequests.DeclineLevels() // the person just chose
 	if !*in.Enabled {
 		s.agentRequests.DeclineAll()
 	} else if !s.Agent.Level().Includes(agent.LevelAsk) {
@@ -170,8 +171,17 @@ func (s *Server) agentAsk(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		ask.Source, ask.Accounts = in.Source, in.Accounts
+	case agent.ActionLevel:
+		// Without any question is for the person to choose, in the settings.
+		if in.Level != agent.LevelRead && in.Level != agent.LevelAsk {
+			return nil, badRequest("An agent can ask for the level read or ask. Only the user can choose more, in Settings, AI and speech")
+		}
+		if s.Agent.Level().Includes(in.Level) {
+			return nil, badRequest("Agents may do that already. See the level in the status")
+		}
+		ask.Level = in.Level
 	default:
-		return nil, badRequest("The action is add, remove or move")
+		return nil, badRequest("The action is add, remove, move or level")
 	}
 	out, err := s.agentRequests.Add(ask)
 	if errors.Is(err, agent.ErrTooMany) {
@@ -203,10 +213,31 @@ func (s *Server) answerAgent(w http.ResponseWriter, r *http.Request) (any, error
 	if ask, err := s.agentRequests.Get(id); err == nil && ask.IsMail() && in.Status == agent.StatusAccepted {
 		return s.acceptAgentMail(r.Context(), id)
 	}
+	if ask, err := s.agentRequests.Get(id); err == nil && ask.Action == agent.ActionLevel && in.Status != agent.StatusDeclined {
+		return agentResult(s.raiseAgentLevel(id))
+	}
 	if s.agentRequests.IsAct(id) && in.Status != agent.StatusDeclined {
 		return agentResult(s.doAct(r)) // the core does these itself
 	}
 	return agentResult(s.agentRequests.Set(id, in.Status, in.AccountID))
+}
+
+// raiseAgentLevel is a yes to an agent that asked for a higher level. It never lowers the level,
+// and never turns access on.
+func (s *Server) raiseAgentLevel(id string) (agent.Request, error) {
+	ask, err := s.agentRequests.Take(id)
+	if err != nil {
+		return ask, err
+	}
+	if !s.Agent.Enabled() {
+		return s.agentRequests.Set(id, agent.StatusDeclined, "")
+	}
+	if !s.Agent.Level().Includes(ask.Level) {
+		if err = s.Agent.Set(true, ask.Level); err != nil {
+			return s.agentRequests.Fail(id, sentence(err.Error()))
+		}
+	}
+	return s.agentRequests.Set(id, agent.StatusDone, "")
 }
 
 func agentResult(out agent.Request, err error) (any, error) {

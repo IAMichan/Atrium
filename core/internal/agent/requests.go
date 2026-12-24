@@ -17,8 +17,9 @@ import (
 const (
 	ActionAdd    = "add"
 	ActionRemove = "remove"
-	ActionMove   = "move" // several accounts at once, from another app
-	ActionAct    = "act"  // something other people can notice, such as sending a message
+	ActionMove   = "move"  // several accounts at once, from another app
+	ActionLevel  = "level" // a higher level for agents
+	ActionAct    = "act"   // something other people can notice, such as sending a message
 
 	ActionMailAdd    = "mail_add"
 	ActionMailRemove = "mail_remove"
@@ -65,6 +66,8 @@ type Request struct {
 	// Source is the app to read the accounts from ("beeper"), Accounts the ones the agent names.
 	Source   string        `json:"source,omitempty"`
 	Accounts []MoveAccount `json:"accounts,omitempty"`
+	// Level is what the agent would like to be allowed, for ActionLevel.
+	Level Level `json:"level,omitempty"`
 	// Act is what will happen after a yes, for ActionAct.
 	Act *Act `json:"act,omitempty"`
 	// Mail is what the agent wants to send, Mailboxes what it wants to add, MailboxID which one it is about.
@@ -160,7 +163,7 @@ func (q *Requests) add(r Request, run func(context.Context) (json.RawMessage, er
 		if !e.open() || (e.Action == ActionAct) != (r.Action == ActionAct) {
 			continue
 		}
-		if r.Action != ActionAct && !r.IsMail() && e.Action == r.Action && e.Network == r.Network && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
+		if r.Action != ActionAct && !r.IsMail() && e.Action == r.Action && e.Network == r.Network && e.Level == r.Level && (r.Action == ActionAdd || e.AccountID == r.AccountID) {
 			return e.Request, nil
 		}
 		open++
@@ -324,6 +327,11 @@ func (q *Requests) DeclineAll() { q.decline(func(Request) bool { return true }) 
 // DeclineActs closes the actions that are open, for when agents may not do those any more.
 func (q *Requests) DeclineActs() {
 	q.decline(func(r Request) bool { return r.Action == ActionAct })
+}
+
+// DeclineLevels closes the questions for a higher level, for when the person chose a level.
+func (q *Requests) DeclineLevels() {
+	q.decline(func(r Request) bool { return r.Action == ActionLevel })
 }
 
 // DeclineMail does the same for what an agent wants to do with mail. Adding and removing a mailbox

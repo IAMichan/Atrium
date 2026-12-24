@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { AgentAccess, AgentLevel, MailLevel } from '@/api/types'
 import { agentSetup, type AgentApp } from '@/lib/agents'
+import { useStore } from '@/store'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
 const APPS: { value: AgentApp; label: string }[] = [
@@ -48,13 +49,15 @@ export function AgentSettings() {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A yes to an agent that asked for a higher level changes it while this page is open.
+  const asked = useStore((s) => s.agentRequests.some((r) => r.action === 'level'))
 
   useEffect(() => {
     getClient()
       .agentAccess()
       .then(setAccess)
       .catch(() => setError('Could not read this setting.'))
-  }, [])
+  }, [asked])
 
   const change = async (next: {
     enabled?: boolean

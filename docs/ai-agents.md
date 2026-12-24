@@ -34,7 +34,7 @@ These are never open to an agent, at any level:
 - Signing in, passwords, codes and QR codes. Adding or removing an account always needs you, in the Atrium window.
 - The proxy, the address of the AI service and your keys for AI and GIFs.
 - Backups, restoring, and your Atrium account for sync.
-- This switch and its level.
+- This switch, and choosing **Everything** or another level for mail. An agent can ask for **Read** or **Ask me first** with `request_level`; Atrium then shows you the question, and only your yes changes the level.
 
 ### Before you choose Everything
 
@@ -56,7 +56,7 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 
 | | Tools |
 | --- | --- |
-| Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` |
+| Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `request_level` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` |
 | Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `get_writing_style` `check_writing` `load_history` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `export_chat` `refresh_stories` |
 | Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` `save_writing_style` |
 | Organize | `update_chats` `mark_read` `mark_unread` `list_labels` `save_label` `delete_label` `set_chat_labels` `list_reminders` `save_reminder` `delete_reminder` `save_message` `rename_contact` `merge_contacts` `split_contact` `list_merge_suggestions` `dismiss_merge_suggestion` |

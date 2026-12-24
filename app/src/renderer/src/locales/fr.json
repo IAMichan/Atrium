@@ -3952,5 +3952,11 @@
   "Not downloaded yet": "Pas encore téléchargé",
   "Getting the pictures…": "Récupération des images…",
   "Loading the folders…": "Chargement des dossiers…",
-  "Could not load the folders": "Impossible de charger les dossiers"
+  "Could not load the folders": "Impossible de charger les dossiers",
+  "It asks if it may do more in Atrium.": "Il demande s’il peut en faire plus dans Atrium.",
+  "Let AI agents read your chats?": "Laisser les agents IA lire vos discussions ?",
+  "Let AI agents read and change your chats?": "Laisser les agents IA lire et modifier vos discussions ?",
+  "They can then read and search all your chats and files, and see your settings. They change nothing.": "Ils peuvent alors lire et parcourir toutes vos discussions et tous vos fichiers, et voir vos réglages. Ils ne modifient rien.",
+  "They can then read all your chats and files, tidy up and change settings. Before a message is sent, or anything else that other people can notice, Atrium shows it to you and asks.": "Ils peuvent alors lire toutes vos discussions et tous vos fichiers, ranger et modifier des réglages. Avant l’envoi d’un message, ou toute autre action que d’autres peuvent remarquer, Atrium vous la montre et demande.",
+  "This stays on until you change it in Settings, AI and speech. What an agent reads goes to the AI service it uses.": "Cela reste actif jusqu’à ce que vous le changiez dans Réglages, IA et voix. Ce qu’un agent lit est envoyé au service d’IA qu’il utilise."
 }

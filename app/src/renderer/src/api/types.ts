@@ -546,7 +546,15 @@ export type MailLevel = 'off' | 'read' | 'ask' | 'full'
 export interface AgentRequest {
   id: string
   action:
-    'add' | 'remove' | 'move' | 'act' | 'mail_add' | 'mail_remove' | 'mail_send' | `mail_${string}`
+    | 'add'
+    | 'remove'
+    | 'move'
+    | 'level'
+    | 'act'
+    | 'mail_add'
+    | 'mail_remove'
+    | 'mail_send'
+    | `mail_${string}`
   /** Empty for a move, which can have many networks, and for mail. */
   network: NetworkID
   flow_id?: string
@@ -554,6 +562,8 @@ export interface AgentRequest {
   /** For a move: the app to read the accounts from, or the accounts the agent named. */
   source?: 'beeper'
   accounts?: { network: NetworkID; label?: string }[]
+  /** For a `level`: what the agent would like to be allowed. */
+  level?: 'read' | 'ask'
   /** For an `act`: what will happen when the person says yes. */
   act?: AgentAct
   /** For mail_send: the whole mail, and the mailbox it goes out from. */
