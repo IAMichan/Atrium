@@ -8,6 +8,7 @@ import type {
   MailMessage,
   MailOverview,
   MailPage,
+  MailQuery,
   MailRole,
   MailSignature,
   MailUnsearched,
@@ -19,6 +20,7 @@ import type { StreamEvent } from '@/api/types'
 import { newTxnId } from '@/lib/id'
 import {
   ALL_INBOXES,
+  inAtrium,
   listedMail,
   mergePage,
   pageDoesMore,
@@ -433,7 +435,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     const limit = Math.min(MAX_PAGE, Math.max(PAGE, have?.ids.length ?? 0))
     if (!have) patch((m) => ({ lists: { ...m.lists, [key]: listOf(m, key) } }))
     try {
-      const page = await getClient().mail.list({ ...viewQuery(view), limit })
+      const page = await getClient().mail.list({ ...queryOf(view), limit })
       if (asked.get(key) === turn) putPage(key, page, limit)
     } catch {
       if (asked.get(key) !== turn) return
@@ -458,8 +460,20 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     await Promise.all([read(view), other && readMixed()])
   }
 
-  const isWeb = (place: MailPlace): boolean =>
-    !!place.mailbox && mail().boxes.find((b) => b.id === place.mailbox)?.kind === 'web'
+  const boxOf = (place: MailPlace): Mailbox | undefined =>
+    mail().boxes.find((b) => b.id === place.mailbox)
+  /** A web mailbox that shows its own page, so there is no list of it here. */
+  const isWeb = (place: MailPlace): boolean => {
+    const box = boxOf(place)
+    return !!box && !inAtrium(box)
+  }
+
+  /** The folder of a web mailbox is only a path, and a search there goes through all of them. */
+  const queryOf = (view: MailView): MailQuery => {
+    const query = viewQuery(view)
+    if (!view.mailbox || boxOf(view)?.kind !== 'web') return query
+    return { ...query, mailbox: view.mailbox, folder: query.q ? undefined : query.folder }
+  }
 
   /** The page of a web mailbox marks and moves whole conversations, so an older mail stands for its own. */
   const listed = (ids: readonly string[]): string[] => [
@@ -474,9 +488,9 @@ export function createMailActions(set: SetState, get: Get): MailActions {
 
   /** Asks the servers for news. What they have comes back as events. */
   function refresh(place: MailPlace): void {
-    if (isWeb(place) || !mail().boxes.some((b) => b.kind === 'imap')) return
+    if (isWeb(place) || !(place.mailbox || mail().boxes.some((b) => b.kind === 'imap'))) return
     getClient()
-      .mail.refresh(viewQuery({ ...place, filter: 'all', search: '' }))
+      .mail.refresh(queryOf({ ...place, filter: 'all', search: '' }))
       .catch(() => undefined)
   }
 
@@ -510,7 +524,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       for (let tries = 0; tries < 4; tries += 1) {
         if (!more) {
           if (here) break
-          const { added } = await client.older(viewQuery({ ...view, filter: 'all' }))
+          const { added } = await client.older(queryOf({ ...view, filter: 'all' }))
           if (added === 0) {
             put({ complete: true })
             break
@@ -519,7 +533,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         const lastId = listOf(mail(), key).ids.at(-1)
         const last = lastId ? mail().messages[lastId] : undefined
         const page = await client.list({
-          ...viewQuery(view),
+          ...queryOf(view),
           limit: PAGE,
           before: last?.date,
           before_id: last?.id,
@@ -981,7 +995,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (!view.search.trim() || mail().server?.busy) return
       patch({ server: { key, busy: true } })
       try {
-        const page = await getClient().mail.search({ ...viewQuery(view), limit: MAX_PAGE })
+        const page = await getClient().mail.search({ ...queryOf(view), limit: MAX_PAGE })
         putPage(key, page, MAX_PAGE)
         if (mail().server?.key === key) {
           patch({ server: { key, busy: false, missed: page.not_searched } })
@@ -1002,6 +1016,11 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     openInPage(id, answer) {
       const web = webMailOf(id)
       if (!web) return
+      const box = mail().boxes.find((b) => b.id === web.mailbox)
+      if (isWebVersion && inAtrium(box)) {
+        window.open(box?.url, '_blank', 'noopener')
+        return
+      }
       // First the message, so that a page that still has to load starts there.
       const known = mail().messages[listedMail(id)] ?? mail().messages[id]
       const place: [folder?: string, subject?: string] = known?.folder
@@ -1342,11 +1361,12 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     startMail(fields) {
       if (get().soloKey) return null
       const { boxes, view, drafts, composing } = mail()
-      const senders = boxes.filter((b) => b.kind === 'imap')
+      const senders = boxes.filter(inAtrium)
       const from =
         senders.find((b) => b.id === fields.mailboxId) ??
         senders.find((b) => b.id === view.mailbox) ??
         senders.find((b) => b.id === drafts.at(-1)?.mailboxId) ??
+        senders.find((b) => b.kind === 'imap') ??
         senders[0]
       if (!from) {
         get().showToast(
@@ -1373,7 +1393,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       }
       // What was written before has its signature already.
       const sign = !draft.replaces && !draft.planned && draft.signature === undefined
-      const signature = sign ? mail().signatures[from.id] : ''
+      // The page of a web mailbox puts its own signature under a mail.
+      const signature = sign && from.kind !== 'web' ? mail().signatures[from.id] : ''
       if (sign && signature !== undefined)
         Object.assign(draft, { signature, text: addSignature(draft.text, signature) })
       draft.start = draftText(draft)
@@ -1411,6 +1432,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     },
 
     async mailSignature(mailbox) {
+      if (mail().boxes.find((b) => b.id === mailbox)?.kind === 'web') return ''
       const known = mail().signatures[mailbox]
       if (known !== undefined) return known
       // Who asks at the same time gets the same answer, in the order in which they asked.

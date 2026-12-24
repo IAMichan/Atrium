@@ -280,7 +280,7 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 
 func (s *Server) openToBrowser(pattern string) bool {
 	return remoteRoutes[pattern] || webRoutes[pattern] || mailRoutes[pattern] && s.webMail() ||
-		s.AlwaysOn && (connectRoutes[pattern] || moveInRoutes[pattern])
+		s.AlwaysOn && (connectRoutes[pattern] || moveInRoutes[pattern] || keyRoutes[pattern])
 }
 
 // Remote is the API for a browser elsewhere. It has no check of its own: only the browser

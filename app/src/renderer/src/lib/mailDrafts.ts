@@ -19,6 +19,8 @@ export interface MailDraft {
   words?: string
   /** The message this answers. */
   replyTo?: string
+  /** For an answer from a web mailbox: the page answers everybody. */
+  replyAll?: boolean
   /** The message whose files go along, and what those are called. */
   forward?: string
   forwardFiles?: string[]

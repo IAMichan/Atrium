@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/client'
 import { defaultPrefs, type ChatPrefs, type Draft, type Prefs, type Snippet } from '@/lib/prefs'
 
 /**
@@ -8,6 +9,7 @@ import { defaultPrefs, type ChatPrefs, type Draft, type Prefs, type Snippet } fr
  *   snippet:<id>     one snippet
  *   chatpref:<chat>  choices for one conversation
  *   draft:<chat>     the unsent text of one conversation
+ *   hidden:<account> an account that stays out of All chats
  *
  * <chat> is the name a conversation has on every computer (see /v1/sync/chat-keys),
  * never the local id.
@@ -34,16 +36,16 @@ export const DEVICE_PREFS: ReadonlySet<string> = new Set([
 ])
 
 /** Handled by their own keys, not as plain preferences. */
-const OWN_KEYS: ReadonlySet<string> = new Set(['chats', 'snippets'])
+const OWN_KEYS: ReadonlySet<string> = new Set(['chats', 'snippets', 'hiddenAccounts'])
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Settings that never travel: an address says where requests go, so a hostile
- * document must not be able to set it, and it may carry a login or a key.
- * Hidden accounts are local ids, which mean nothing on another computer.
+ * document must not be able to set it, and it may carry a login or a key. In the
+ * cloud it is kept with the key (lib/cloudKeys.ts).
  */
-export const NEVER_SYNCED: ReadonlySet<string> = new Set(['aiUrl', 'hiddenAccounts'])
+export const NEVER_SYNCED: ReadonlySet<string> = new Set(['aiUrl'])
 
 /** What a value may look like after it came from another computer. */
 function plausible(name: string, value: unknown): boolean {
@@ -85,6 +87,9 @@ export function desiredDoc(state: Mirrored, deviceSettings: boolean, names: Name
   state.prefs.snippets.forEach((s, pos) => {
     doc[`snippet:${s.id}`] = { name: s.name, text: s.text, pos }
   })
+  // Devices that show the chats of the same Atrium have the same accounts. An id of another one
+  // means nothing there, and does no harm.
+  for (const id of state.prefs.hiddenAccounts) doc[`hidden:${id}`] = true
   for (const [key, value] of Object.entries(state.prefs.chats)) {
     const stable = names.stable(key)
     if (stable && Object.keys(value).length > 0) doc[`chatpref:${stable}`] = value
@@ -104,6 +109,31 @@ export function diffDoc(before: Doc, after: Doc): Changes {
   }
   for (const key of Object.keys(before)) if (!(key in after)) out[key] = null
   return out
+}
+
+/**
+ * Saves changes. The core refuses all of them for one key that it does not know, as an older one in
+ * the cloud does: then each goes alone, so a new setting never holds up the others.
+ */
+export async function putKnown(
+  changes: Changes,
+  put: (changes: Changes) => Promise<void>,
+  refused: Set<string>,
+): Promise<void> {
+  const isRefusal = (e: unknown): boolean => e instanceof ApiError && e.status === 400
+  try {
+    return await put(changes)
+  } catch (e) {
+    if (!isRefusal(e)) throw e
+  }
+  for (const [key, value] of Object.entries(changes)) {
+    try {
+      await put({ [key]: value })
+    } catch (e) {
+      if (!isRefusal(e)) throw e
+      refused.add(key)
+    }
+  }
 }
 
 export interface Reconciled {
@@ -188,6 +218,11 @@ export function applyChanges(
         const next = [...without.slice(0, pos), snippet, ...without.slice(pos)]
         if (!same(next, prefs.snippets)) setPref('snippets', next)
       }
+      done.push(key)
+    } else if (kind === 'hidden') {
+      const without = prefs.hiddenAccounts.filter((id) => id !== rest)
+      const next = value === true ? [...without, rest] : without
+      if (next.length !== prefs.hiddenAccounts.length) setPref('hiddenAccounts', next)
       done.push(key)
     } else if (kind === 'chatpref' || kind === 'draft') {
       const localKey = ctx.local(rest)

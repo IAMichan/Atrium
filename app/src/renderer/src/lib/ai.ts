@@ -1,5 +1,7 @@
+import type { AiChatParams } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { td } from '@/lib/i18n'
+import { inCloud } from '@/lib/cloudKeys'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 
@@ -14,24 +16,20 @@ export function bridgeError(error: unknown, fallback: string): string {
   return td(clean) || fallback
 }
 
-/** Asks the user's own AI service. The key stays in the main process. */
+/** Asks the user's own AI service. The key stays in the main process, or in the cloud. */
 export async function askAi(instruction: string, text: string): Promise<string> {
+  const { aiUrl, aiModel } = useStore.getState().prefs
+  const messages: AiChatParams['messages'] = [
+    { role: 'system', content: instruction },
+    { role: 'user', content: text },
+  ]
+  if (await inCloud('ai')) return (await getClient().aiChat(aiModel, messages)).text
   if (isWebVersion) return (await getClient().webWindow<Said>('ai', { instruction, text })).text
   const bridge = window.atrium
   if (!bridge) throw new Error('This only works in the desktop app')
-  const { aiUrl, aiModel } = useStore.getState().prefs
-  return bridge
-    .aiChat({
-      baseUrl: aiUrl,
-      model: aiModel,
-      messages: [
-        { role: 'system', content: instruction },
-        { role: 'user', content: text },
-      ],
-    })
-    .catch((e: unknown) => {
-      throw new Error(bridgeError(e, 'The AI service did not answer.'))
-    })
+  return bridge.aiChat({ baseUrl: aiUrl, model: aiModel, messages }).catch((e: unknown) => {
+    throw new Error(bridgeError(e, 'The AI service did not answer.'))
+  })
 }
 
 export const translate = (text: string): Promise<string> =>
@@ -47,13 +45,12 @@ export const summarize = (transcript: string): Promise<string> =>
   )
 
 export async function transcribe(url: string): Promise<string> {
-  if (isWebVersion) {
-    const media_id = decodeURIComponent(/\/v1\/media\/([^/?]+)/.exec(url)?.[1] ?? '')
-    return (await getClient().webWindow<Said>('transcribe', { media_id })).text
-  }
+  const { aiUrl, transcribeModel } = useStore.getState().prefs
+  const media_id = decodeURIComponent(/\/v1\/media\/([^/?]+)/.exec(url)?.[1] ?? '')
+  if (await inCloud('ai')) return (await getClient().aiTranscribe(transcribeModel, media_id)).text
+  if (isWebVersion) return (await getClient().webWindow<Said>('transcribe', { media_id })).text
   const bridge = window.atrium
   if (!bridge) throw new Error('This only works in the desktop app')
-  const { aiUrl, transcribeModel } = useStore.getState().prefs
   return bridge
     .aiTranscribe({ baseUrl: aiUrl, model: transcribeModel, mediaUrl: url })
     .catch((e: unknown) => {

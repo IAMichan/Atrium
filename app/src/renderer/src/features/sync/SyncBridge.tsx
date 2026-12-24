@@ -8,6 +8,7 @@ import {
   applyChanges,
   desiredDoc,
   diffDoc,
+  putKnown,
   reconcile,
   type Changes,
   type Doc,
@@ -90,6 +91,7 @@ export function SyncBridge() {
     const known = loadKnown()
     let mirror: Doc = {} // what the core's document holds as far as we know
     let waiting: Changes = {} // remote changes that cannot be applied yet
+    const refused = new Set<string>() // the core does not know these keys
     let ready = false
     let pushTimer: ReturnType<typeof setTimeout> | undefined
     let firstDirty = 0
@@ -131,15 +133,18 @@ export function SyncBridge() {
       pushTimer = undefined
       firstDirty = 0
       if (!alive || !ready) return
-      const changes = diffDoc(mirror, desired())
+      const changes = Object.fromEntries(
+        Object.entries(diffDoc(mirror, desired())).filter(([k]) => !refused.has(k)),
+      )
       if (Object.keys(changes).length === 0) return
       try {
-        await getClient().syncPutSettings(changes)
+        await putKnown(changes, (all) => getClient().syncPutSettings(all), refused)
       } catch {
         schedule() // the core was busy; try again
         return
       }
       for (const [k, v] of Object.entries(changes)) {
+        if (refused.has(k)) continue
         if (v === null) {
           delete mirror[k]
           known.delete(k)

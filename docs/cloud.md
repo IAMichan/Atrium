@@ -53,6 +53,22 @@ themselves: they show the cloud again when you turned it on again, and their own
 it off. Deleting your account turns it off as well. Backups of the server can keep the sealed copy for
 some days longer.
 
+### Keys and settings
+
+While the app shows the chats of the cloud, the keys you save for GIFs and the AI service go there and
+not on the computer. They work on every device, also in a browser with your computers off.
+
+- **No device gets a key back.** The cloud searches the GIFs and asks the AI service itself. So what
+  you send to that service, also from a mail, passes through the server, which does not keep it.
+- They are sealed there like your chats, and readable for the running server in the same way.
+- The address of the AI service belongs to its key. It has to be an `https://` address on the internet.
+  A model on your own computer or network stays with that computer.
+- A key that is already on a computer stays there until you press **Use on all devices**.
+- Turning the cloud off removes the keys with everything else.
+
+An [always-on Atrium](always-on.md) of your own does the same. It keeps keys like the sign-ins of your
+networks. Other settings travel with your Atrium account, sealed: see [what syncs](sync.md#what-syncs-and-what-does-not).
+
 ### Moving the accounts of a computer
 
 Settings, Cloud and browser, **Move your accounts** takes the accounts of the desktop app to the cloud,

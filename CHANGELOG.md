@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Your keys for GIFs and the AI service work on every device when your chats are in the cloud: save one once, in the app or the browser, and your computers can be off. A key that you saved on a computer before goes there with **Use on all devices**. The address of the AI service goes along with its key, and which accounts you hide from All chats is now the same everywhere too ([docs/cloud.md](docs/cloud.md#keys-and-settings)).
 - Find any setting from the command bar: press Ctrl or Cmd+K and type for example “gif api key” or “proxy”. Enter goes to that setting, with the cursor in its field.
 - Reply with only the keyboard: press ↑ in an empty message field, go to a message with the arrow keys and press Ctrl or Cmd+R. ↓ below the newest message, or Esc, brings you back to the field.
 - Send photos and videos that the other person can open once, on WhatsApp, Signal and in direct chats on Telegram: click the **1** in the message field before you send. In your chat it is a small card, and Atrium does not keep the file. AI agents can do it too. Not yet tested with a real account.
@@ -18,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Hide Atrium when it is not in front: your chats and mail are blurred while you work in another window, so nobody reads along and a shared screen shows nothing. Off until you turn it on in Settings, Privacy ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Share a screenshot, photo or file to a chat from other programs: the share menu on a Mac, **Send to** on Windows, **Open with** on Linux, and the share menu of Android and Windows with Atrium in the browser, installed with Chrome or Edge. On an iPhone it works with a shortcut that you make once. You choose the chat and send it yourself. How to is in Settings, System, Share to Atrium. Not yet tested on a real Mac, iPhone, Android phone or Linux desktop ([docs/web.md](docs/web.md#sharing-to-atrium)).
 - Your own pictures as the background of your chats: add several in Settings, Appearance, More options, and switch between them. They stay on the device where you add them. The background now goes on behind the message field too.
+- Outlook web mailboxes open in Atrium in the browser and on your phone too, with their inbox and folders. Read, answer, write, archive and move mail there: your computer does it in the page where you are signed in, so you do not sign in on your phone. The computer has to be on with Atrium open. What you write goes out as plain text and without files. Not yet tested with a real account ([docs/web.md](docs/web.md#mail)).
 - Write mail with formatting, as in Outlook: fonts, sizes, colors, lists, links and pictures between the text, with the editor that Microsoft made for Outlook. Your signature with its logo and the mail you answer or forward are shown as they are, and no longer as text. Drafts and mail in the outbox keep it too. Not yet tested with a real account ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
 - Voice and video calls on WhatsApp and Telegram, with one person at a time: the phone and the camera above a chat. Calls to you ring in Atrium, also in the browser. Group calls are not there yet. Not yet tested with a real account.
 - Calls in your chats: a card says who called, how long it took or that you missed it, with a button to call back. A missed call counts as unread and gives a notification.
@@ -232,7 +234,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Atrium in the cloud is back sooner after an update: an open app that shows its chats notices that it is away and gives the key back within seconds, instead of up to two minutes. **Your writing style** waits for it and then loads by itself, instead of saying that loading failed.
+- Settings sync between your devices again after you turned on Mail or Channels among your chats. Those two were refused, and held up all other settings.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - A chat that you close is no longer highlighted in the list, also after you swipe back on a phone. The arrow keys still go on from where it was.
 - A photo that you take on an iPhone, or on another phone that saves it on its side, arrives the right way up. Atrium now turns the photo itself before it goes out, instead of leaving that to the app of the other person. The place where you took it is left out of such a photo.
@@ -258,6 +260,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - All of WhatsApp (Numbers page) could stay at “This takes a few minutes” for days, while everything that could come in was in already. Messages of a chat that you deleted were enough to keep it going. Asking your phone did not end either once a chat had begun after you linked WhatsApp. Both end now. While Atrium adds what is on your computer, the bar shows how many messages are left, and it says so when WhatsApp is not connected.
 - WhatsApp photos and files that are not on this computer come in much faster. Atrium gets them from WhatsApp directly when it can, instead of asking your phone first, uses the copy that is here already when the same file was sent before, fetches twice as many at once, and starts just before you scroll to them.
 - Photos and files in old WhatsApp chats that never came in after linking WhatsApp again can be fetched. For the ones that left the servers of WhatsApp your phone must be online.
+- Atrium in the cloud is back sooner after an update: an open app that shows its chats notices that it is away and gives the key back within seconds, instead of up to two minutes. **Your writing style** waits for it and then loads by itself, instead of saying that loading failed.
 - With a phone that is asleep, a WhatsApp file kept loading for up to three minutes. It now says so after half a minute, and comes in by itself when your phone is back.
 - A chat on an iPhone could open empty, for a moment or until you scrolled, while its messages were already there.
 - Forwarding a shared contact sends the number too, not only the name.
