@@ -121,6 +121,19 @@ func (m *Manager) fetchSpared(ctx context.Context, nb *netBridge, msg *model.Mes
 	sleep(ctx, min(pagePause, nb.conn.HistoryPause/10))
 }
 
+// cameAlong answers a question for a file that waited and is not waiting any more: it came along with one
+// near it just before (see fetchSpared). The message as it is now has it.
+func (m *Manager) cameAlong(ctx context.Context, msgID, ref string) (*model.Message, error) {
+	msg, err := m.store.GetMessage(ctx, msgID)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(msg.Attachments, func(a model.Attachment) bool { return a.RetryRef == ref }) {
+		return nil, store.ErrNotFound // it still waits, so something else was not found
+	}
+	return msg, nil
+}
+
 // askSpared asks for a page and puts the files of these sizes in their messages. When the file of msg was
 // left where it is again, because it has another size now, left is that size.
 func (m *Manager) askSpared(ctx context.Context, nb *netBridge, msg *model.Message, until int64, sizes []int64) (left int64, err error) {

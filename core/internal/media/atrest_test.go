@@ -17,6 +17,9 @@ import (
 	"github.com/IAMichan/atrium/core/internal/vault"
 )
 
+// The whole header: three letters of it are in sealed bytes by chance now and then.
+var pngHeader = []byte("\x89PNG\r\n\x1a\n")
+
 func onDisk(t *testing.T, dir string, not []byte) (files int) {
 	t.Helper()
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -71,7 +74,7 @@ func TestSealed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := onDisk(t, dir, []byte("PNG")); n != 1 {
+	if n := onDisk(t, dir, pngHeader); n != 1 {
 		t.Fatalf("%d files", n)
 	}
 	if _, err = os.Stat(filepath.Join(dir, id[:2])); !errors.Is(err, fs.ErrNotExist) {
@@ -102,13 +105,13 @@ func TestSealed(t *testing.T) {
 	if again, _, err := s.Put(bytes.NewReader(photo.Bytes())); err != nil || again != id {
 		t.Fatal(again, err)
 	}
-	if n := onDisk(t, dir, []byte("PNG")); n != 2 {
+	if n := onDisk(t, dir, pngHeader); n != 2 {
 		t.Fatalf("%d files", n)
 	}
 	if err = s.Remove(id); err != nil || !s.Lost(id) {
 		t.Fatal(err)
 	}
-	if n := onDisk(t, dir, []byte("PNG")); n != 0 {
+	if n := onDisk(t, dir, pngHeader); n != 0 {
 		t.Fatalf("%d files left", n)
 	}
 }
@@ -169,7 +172,7 @@ func TestSealedKept(t *testing.T) {
 		}
 		_ = f.Close()
 	}
-	if n := onDisk(t, root, []byte("PNG")); n != 3 {
+	if n := onDisk(t, root, pngHeader); n != 3 {
 		t.Fatalf("%d files", n)
 	}
 	if raw, err := os.ReadFile(keyPath); err != nil || !atrest.IsSealed(raw) {

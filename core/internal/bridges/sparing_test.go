@@ -33,11 +33,16 @@ func importFiles(t *testing.T, sizes map[int]int64) (*Manager, *serverNet, func(
 	return m, net, func(nr int) string { return msgs[nr-1].ID }
 }
 
-// ask is what the app does when someone gets to a file.
+// ask is what the app does when someone gets to a file. It can be here already, when it came along with
+// another that was asked for just before.
 func ask(t *testing.T, m *Manager, id string) {
 	t.Helper()
+	here := func(a model.Attachment) bool { return a.ID != "" && a.State == "" }
 	_, a := attachmentOf(t, m, id)
-	if msg, err := m.RetryMedia(context.Background(), id, a.RetryRef); err != nil || msg.Attachments[0].State != model.MediaQueued {
+	if here(a) {
+		return
+	}
+	if msg, err := m.RetryMedia(context.Background(), id, a.RetryRef); err != nil || msg.Attachments[0].State != model.MediaQueued && !here(msg.Attachments[0]) {
 		t.Fatalf("got %+v %v", msg, err)
 	}
 }
@@ -106,6 +111,25 @@ func TestFilesThatAreSeenTogetherTakeOneQuestion(t *testing.T) {
 	}
 	if asked := questions(net) - before; asked != 1 || net.fetched.Load() != 3 {
 		t.Errorf("%d questions, %d files", asked, net.fetched.Load())
+	}
+}
+
+func TestAFileThatJustCameAlongIsNoError(t *testing.T) {
+	m, net, id := importFiles(t, map[int]int64{3: 5 * mb, 4: 6 * mb})
+	_, waiting := attachmentOf(t, m, id(3))
+	look(t, m, id(4))
+	eventually(t, "the other file", func() (bool, bool) {
+		_, a := attachmentOf(t, m, id(3))
+		return true, a.ID != ""
+	})
+	before := questions(net)
+	// The app still had the message from before it came.
+	msg, err := m.RetryMedia(context.Background(), id(3), waiting.RetryRef)
+	if err != nil || msg.Attachments[0].ID == "" || msg.Attachments[0].State != "" {
+		t.Fatalf("got %+v %v", msg, err)
+	}
+	if asked := questions(net) - before; asked != 0 {
+		t.Errorf("%d questions for a file that is here", asked)
 	}
 }
 
