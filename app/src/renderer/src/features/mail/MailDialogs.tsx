@@ -10,6 +10,7 @@ import { AddMailbox } from './AddMailbox'
 import { EditMailbox } from './EditMailbox'
 import { FolderDialog } from './FolderDialog'
 import { ShareDialog } from './ShareDialog'
+import { SignInMailbox } from './SignInMailbox'
 import { WhenDialog } from './WhenDialog'
 
 const RuleEditor = later(() => import('./RuleEditor').then((m) => m.RuleEditor))
@@ -34,6 +35,8 @@ export function MailDialogs() {
       return <AddMailbox ask={dialog.ask} insteadId={dialog.instead} />
     case 'mail-edit':
       return <EditMailbox id={dialog.id} />
+    case 'mail-signin':
+      return <SignInMailbox key={dialog.id} id={dialog.id} />
     case 'mail-when':
       return <WhenDialog ask={dialog} />
     case 'mail-rule':

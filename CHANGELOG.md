@@ -240,6 +240,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - New mail of Outlook on the web stayed away, and mail that was there disappeared from All inboxes, while the screen was off or locked or Atrium was on another workspace. Its page shows an empty inbox then, and Atrium believed that. Now it reads the inbox out of sight instead.
+- **Sign in** in the list of a Microsoft, Gmail or IMAP mailbox works. It only opened the mailbox that was open already, so nothing happened. For Microsoft your browser now opens the sign-in right away, also from Today and Settings; for other mailboxes you can fill in the new password. In Atrium in the browser it says that you do this on your computer.
+- When Atrium cannot reach 1Password, it also says to look for another window of 1Password. After a crash, 1Password first waits for an answer in its crash reporter.
 - Settings sync between your devices again after you turned on Mail or Channels among your chats. Those two were refused, and held up all other settings.
 - GIFs from the GIF button arrive on WhatsApp again, and move there, also from Atrium in the cloud and without ffmpeg on your computer. They failed with “unsupported media type”. A GIF or another picture of your own that a network does not take as a photo now goes as a document instead of failing. Not yet tested with a real account.
 - On a phone the bar along the bottom stays on the screen in Mail and on Today. A long page pushed it off, so there was no way back.

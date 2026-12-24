@@ -13,7 +13,9 @@ const SET_UP =
   'Turn on “Integrate with the 1Password CLI” in 1Password, Settings, Developer, and try again.'
 const MISSING =
   'The command line tool of 1Password (op) is not installed. Install it from 1password.com/downloads/command-line, then turn on “Integrate with the 1Password CLI” in 1Password, Settings, Developer.'
-const CLOSED = 'Open the 1Password app and unlock it, then try again.'
+// After a crash 1Password first waits for an answer in its crash reporter; until then `op` finds no app.
+const CLOSED =
+  'Open the 1Password app and unlock it, then try again. If that does not help, close other windows of 1Password, such as its crash reporter, or restart it.'
 const WAITED = 'Allow Atrium in the 1Password app, then try again.'
 
 const NAMES = process.platform === 'win32' ? ['op.exe'] : ['op']

@@ -3676,7 +3676,7 @@
   "The page of {0} did not show that the answer was saved. Look in the drafts.": "De pagina van {0} liet niet zien dat het antwoord is opgeslagen. Kijk bij de concepten.",
   "The page of {0} did not take {1} as asked. Nothing was sent.": "De pagina van {0} nam {1} niet over zoals gevraagd. Er is niets verstuurd.",
   "The page does not show that this mail goes out from {0}. Nothing was sent. Write it in Atrium yourself.": "De pagina laat niet zien dat deze mail vanaf {0} wordt verstuurd. Er is niets verstuurd. Schrijf hem zelf in Atrium.",
-  "Open the 1Password app and unlock it, then try again.": "Open de 1Password-app en ontgrendel die, en probeer het dan opnieuw.",
+  "Open the 1Password app and unlock it, then try again. If that does not help, close other windows of 1Password, such as its crash reporter, or restart it.": "Open de 1Password-app en ontgrendel die, en probeer het dan opnieuw. Helpt dat niet, sluit dan andere vensters van 1Password, zoals de crashmelding, of start het opnieuw.",
   "Could not save.": "Opslaan lukte niet.",
   "Unknown request": "Onbekend verzoek",
   "Snapchat is still starting": "Snapchat start nog op",
@@ -4198,5 +4198,8 @@
   "GIFs that you send show here.": "Gifs die je verstuurt, zie je hier.",
   "Hold your finger on a GIF to keep it here.": "Houd je vinger op een gif om die hier te bewaren.",
   "Added to your favourite GIFs": "Toegevoegd aan je favoriete gifs",
-  "Removed from your favourite GIFs": "Verwijderd uit je favoriete gifs"
+  "Removed from your favourite GIFs": "Verwijderd uit je favoriete gifs",
+  "Sign in at Microsoft": "Inloggen bij Microsoft",
+  "Waiting…": "Wachten…",
+  "Sign in to this mailbox in Atrium on your computer": "Log in bij deze mailbox in Atrium op je computer"
 }

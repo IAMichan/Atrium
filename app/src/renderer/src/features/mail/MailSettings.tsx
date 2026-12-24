@@ -11,6 +11,7 @@ import { errorMessage } from '../dialogs/kit'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { confirmRemoveMailbox } from './EditMailbox'
+import { signInAtBox } from './signIn'
 
 const AWAKE = [0, 1, 2, 3, 5, 10].map((v) => ({
   value: v,
@@ -236,11 +237,7 @@ function MailboxRow({ box }: { box: Mailbox }) {
       <div className="srow-actions">
         {box.state === 'needs_password' ? (
           !isWebVersion && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => openDialog({ type: 'mail-edit', id: box.id })}
-            >
+            <button type="button" className="btn" onClick={() => signInAtBox(box)}>
               {box.provider === 'microsoft' ? 'Sign in' : 'New password'}
             </button>
           )
