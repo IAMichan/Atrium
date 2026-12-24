@@ -247,10 +247,13 @@ export function createUiActions(set: Set, get: Get): UiActions {
       if (!target || !conversation) return
       const hidden = !privacyOf(get().prefs, target).receipts
       get().setPref('chats', withIncognito(get().prefs, target, !hidden))
+      const typing = privacyOf(get().prefs, target).typing
       get().showToast(
         hidden
           ? `${conversation.title} can see when you read and type`
-          : `Reading ${conversation.title} privately: no read receipts, no typing`,
+          : typing
+            ? `Reading ${conversation.title} privately: no read receipts`
+            : `Reading ${conversation.title} privately: no read receipts, no typing`,
       )
     },
 

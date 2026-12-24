@@ -230,6 +230,7 @@ function durationLabel(seconds: number): string {
 
 function Preferences({ conversation: c }: { conversation: Conversation }) {
   const incognito = useStore((s) => !privacyOf(s.prefs, c.key).receipts)
+  const typing = useStore((s) => privacyOf(s.prefs, c.key).typing)
   const sound = useStore((s) => s.prefs.chats[c.key]?.sound ?? '')
   const globalSound = useStore((s) => s.prefs.sound)
   const { setChatPref, toggleIncognito, changeChat } = useStore.getState()
@@ -244,7 +245,11 @@ function Preferences({ conversation: c }: { conversation: Conversation }) {
           <Eye size={15} aria-hidden="true" />
           <span className="switch-text">
             <span>Read privately</span>
-            <span>Others do not see that you read or type.</span>
+            <span>
+              {incognito && typing
+                ? 'Others do not see that you read, but do see that you type.'
+                : 'Others do not see that you read or type.'}
+            </span>
           </span>
           <button
             role="switch"

@@ -185,9 +185,10 @@ describe('privacyOf', () => {
 describe('reading privately by default', () => {
   const all = { hideReceipts: true, hideTyping: true }
 
-  it('is on only when both reading and typing are hidden', () => {
+  it('is on when reading is hidden, also while typing shows', () => {
     expect(privateByDefault(prefs(all))).toBe(true)
-    expect(privateByDefault(prefs({ hideReceipts: true }))).toBe(false)
+    expect(privateByDefault(prefs({ hideReceipts: true }))).toBe(true)
+    expect(privateByDefault(prefs({ hideTyping: true }))).toBe(false)
     expect(privateByDefault(prefs())).toBe(false)
   })
 
@@ -195,8 +196,19 @@ describe('reading privately by default', () => {
     const chats = withIncognito(prefs(all), 'k', false)
     expect(chats).toEqual({ k: { incognito: false } })
     expect(withIncognito(prefs({ ...all, chats }), 'k', true)).toEqual({})
-    expect(withIncognito(prefs({ hideReceipts: true }), 'k', true)).toEqual({
+    expect(withIncognito(prefs({ hideTyping: true }), 'k', true)).toEqual({
       k: { incognito: true },
+    })
+  })
+
+  it('turning a chat off and on again keeps typing visible when only reading is hidden', () => {
+    const general = { hideReceipts: true }
+    const chats = withIncognito(prefs(general), 'k', false)
+    expect(privacyOf(prefs({ ...general, chats }), 'k')).toEqual({ receipts: true, typing: true })
+    const back = withIncognito(prefs({ ...general, chats }), 'k', true)
+    expect(privacyOf(prefs({ ...general, chats: back }), 'k')).toEqual({
+      receipts: false,
+      typing: true,
     })
   })
 

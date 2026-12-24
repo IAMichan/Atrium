@@ -189,6 +189,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The list of all versions in Settings, About shows ten at a time, with buttons to go further, so it does not get very long.
 - Atrium in the browser loads two to three times as fast, with a third of the data, and a message you send no longer waits for photos that are still loading. After sleep or a lost connection it goes on sooner. For all of it the sync server and the app on your computer both need this version.
 - Atrium in the cloud, moving your accounts there, which chats the app shows and Atrium in the browser have a page of their own: Settings, Cloud and browser. Account and sync keeps your account, what syncs, your computers and the recovery key.
+- Read privately by default stays on when you turn off “Hide that I am typing”, so others can see that you type but not that you read. A chat you read privately then follows that choice too.
 - Settings, Cloud and browser says what locking Atrium in the cloud and turning it off do, before you press the button. In the browser, “Show the chat list right away” is on that page too, instead of in Account and sync.
 - Moving your accounts to the cloud shows how far it is: a bar with a percentage while the chats are copied, while they are sent and while they are put in their place there.
 - Moving accounts with many chats is faster: putting the chats in their place on the other side takes about a third of the work it did.
