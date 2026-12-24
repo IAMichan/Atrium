@@ -138,6 +138,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         chat_id: quoted.chat_id === chat.id ? undefined : quoted.chat_id,
         sender_name: quoted.sender.name,
         text: quoted.text,
+        attachment: quoted.kind === 'view_once' ? undefined : quoted.attachments[0],
       },
       ...partial,
     })

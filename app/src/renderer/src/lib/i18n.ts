@@ -124,5 +124,8 @@ const CORE_TEXTS = new Set([
   'You received a one-time code. You can only see it on your phone.',
 ])
 
+/** Who wrote something: the core calls the user "You", and the names of others stay as they are. */
+export const twho = (name: string): string => (name === 'You' ? td(name) : name)
+
 /** A preview line: only what the core wrote is translated, never the words of a person. */
 export const tcore = (text: string): string => (CORE_TEXTS.has(text) ? td(text) : text)

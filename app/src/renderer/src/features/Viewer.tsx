@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Music,
   Play,
+  Reply,
   X,
 } from 'lucide-react'
 import {
@@ -27,6 +28,7 @@ import { displayName, readerName } from '@/lib/files'
 import { formatClock, formatDayLabel, formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import type { MediaItem, MediaLightbox } from '@/store/types'
+import { allows, replyInChat } from './messageActions'
 import { clamp } from './thread-parts/format'
 import { copyPicture, isPicture, saveAttachments, srcOf } from './thread-parts/save'
 import { VideoPoster } from './thread-parts/VideoPoster'
@@ -142,6 +144,7 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
   const items = useLiveItems(lightbox.items, at)
   const item = items[at]
   useAhead(items, at)
+  const chat = useStore((s) => (item ? s.chats[item.message.chat_id] : undefined))
 
   const go = useCallback(
     (delta: number) => setIndex((i) => clamp(i + delta, 0, Math.max(0, count - 1))),
@@ -202,6 +205,11 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
           .showToast(bridgeError(e, 'Could not open this file'), { tone: 'error' }),
       )
 
+  const canReply = chat?.kind !== 'status' && allows(message, 'reply', chat?.capabilities)
+  const reply = (): void => {
+    close()
+    replyInChat(message)
+  }
   const forward = (): void => {
     close()
     useStore.getState().openDialog({ type: 'forward', message })
@@ -276,6 +284,17 @@ function MediaViewer({ lightbox }: { lightbox: MediaLightbox }) {
               onClick={save}
             >
               <Download size={18} />
+            </button>
+          )}
+          {canReply && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Reply"
+              title="Reply"
+              onClick={reply}
+            >
+              <Reply size={18} />
             </button>
           )}
           {here && message.status !== 'pending' && message.status !== 'failed' && (

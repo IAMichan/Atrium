@@ -40,7 +40,9 @@ import { Popover } from '@/components/Popover'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { usePhone } from '@/hooks/useNarrow'
 import { loadEmoji, shortcodesFor, type EmojiData } from '@/lib/emoji'
-import { imageSize } from '@/lib/files'
+import { displayName, imageSize } from '@/lib/files'
+import { tcore } from '@/lib/i18n'
+import { gist } from '@/lib/moments'
 import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
 import { completeSmiley } from '@/lib/quick'
 import { openedByKeyboard } from '@/lib/navIntent'
@@ -65,6 +67,7 @@ import { useMembers } from './thread-parts/hooks'
 import { useKeyboardPanel, type PanelKind } from './thread-parts/KeyboardPanel'
 import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
 import { cleanLinks } from '@/lib/cleanLinks'
+import { QuotePicture } from './thread-parts/QuotePicture'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
@@ -934,13 +937,16 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         )}
         {quoted && (
           <div className="composer-context">
+            {quoted.kind !== 'view_once' && quoted.attachments[0] && (
+              <QuotePicture key={quoted.id} attachment={quoted.attachments[0]} />
+            )}
             <span className="truncate">
               <b>
                 {editing
                   ? 'Editing'
                   : `Replying to ${replyTo?.sender.is_me ? 'yourself' : replyTo?.sender.name}`}
               </b>{' '}
-              {quoted.text || 'Attachment'}
+              {tcore(displayName(gist(quoted)))}
             </span>
             <button
               type="button"

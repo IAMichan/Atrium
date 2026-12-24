@@ -348,3 +348,26 @@ func TestAScheduledMessageBeingSentCannotBeChanged(t *testing.T) {
 		t.Error("the message is due again and would be sent twice")
 	}
 }
+
+func TestAnAnswerHasTheFileItIsAbout(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	files := []model.Attachment{
+		{ID: "aa", Kind: "image", Mime: "image/png", RetryRef: "secret"},
+		{ID: "bb", Kind: "image", Mime: "image/png"},
+	}
+	add(t, s, NewMessage{ID: "photo", ChatID: c.ID, SenderID: "bob", Kind: "media", Attachments: files})
+	add(t, s, NewMessage{ID: "once", ChatID: c.ID, SenderID: "bob", Kind: model.KindViewOnce, Attachments: files})
+	add(t, s, NewMessage{ID: "text", ChatID: c.ID, SenderID: "bob", Text: "hi"})
+	for about, want := range map[string]string{"photo": "/v1/media/aa", "once": "", "text": ""} {
+		id := "re-" + about
+		add(t, s, NewMessage{ID: id, ChatID: c.ID, IsMe: true, Text: "look", ReplyToID: about})
+		m := must[*model.Message](t)(s.GetMessage(ctx, id))
+		switch a := m.ReplyTo.Attachment; {
+		case want == "" && a != nil:
+			t.Errorf("%s: got a file: %+v", about, a)
+		case want != "" && (a == nil || a.URL != want || a.RetryRef != ""):
+			t.Errorf("%s: got %+v, want %s", about, a, want)
+		}
+	}
+}
