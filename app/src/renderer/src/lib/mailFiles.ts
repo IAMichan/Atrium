@@ -56,3 +56,11 @@ export async function loadMailPages(draftIds: readonly string[]): Promise<Map<st
   const found = await load(PAGES, draftIds)
   return new Map([...found].filter((e): e is [string, string] => typeof e[1] === 'string'))
 }
+
+/** For who signs out: nothing of a mail stays in the browser. */
+export async function clearMailStore(): Promise<void> {
+  clearTimeout(timer)
+  timer = undefined
+  waiting.clear()
+  await Promise.all([FILES, PAGES].map((place) => place('readwrite', (s) => s.clear())))
+}

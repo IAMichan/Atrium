@@ -1025,6 +1025,8 @@ button.mail-file:hover:not(:disabled) {
 /* The mail as people get it: their font and not that of Atrium. */
 .mail-rich {
   overflow: auto;
+  /* The old mail comes from a stranger: nothing in it may be drawn over the rest of Atrium. */
+  contain: paint;
   font-family: Aptos, Calibri, Arial, sans-serif;
   font-size: 11pt;
   line-height: normal;
