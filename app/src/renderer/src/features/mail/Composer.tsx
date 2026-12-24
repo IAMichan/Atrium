@@ -1,11 +1,21 @@
 import { File as FileIcon, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { hasMod } from '@/lib/keys'
 import { addPeople, mailPeople, parseAddresses } from '@/lib/mail'
 import { firstGap } from '@/lib/mailAnswers'
-import { draftText, isUntouched, type MailDraft } from '@/lib/mailDrafts'
-import { hasSignature, ownWords, swapSignature } from '@/lib/mailText'
+import { draftText, draftWords, isUntouched, type MailDraft } from '@/lib/mailDrafts'
+import { QUOTE_ID, SIGN_ID, draftHtml, elementText, escapeHtml, readHtml } from '@/lib/mailRich'
+import { readInline } from '@/lib/signaturePicture'
 import { td } from '@/lib/i18n'
 import { formatFileSize } from '@/lib/time'
 import { getClient } from '@/api/session'
@@ -15,11 +25,21 @@ import { ErrorLine, errorMessage } from '../dialogs/kit'
 import { AddressField } from './AddressField'
 import { SuggestList } from '../thread-parts/SuggestList'
 import { LaterMenu, TemplateMenu, WriteHelp } from './ComposerTools'
-import { MAX_FILES_SIZE, planMail, savePlanned, saveToServer, sendMail } from './compose'
+import { MAX_FILES_SIZE, oldMail, planMail, savePlanned, saveToServer, sendMail } from './compose'
 import { goesOut } from './later'
 import { RemindMenu, afterDays } from './RemindMenu'
-import { SignatureFrame } from './SignatureFrame'
+import type { RichChange, RichHandle } from './RichText'
 import { insertTemplate, slashAt, useTemplates } from './templates'
+
+/** The editor is large, and only needed by who writes. */
+const RichText = lazy(() => import('./RichText'))
+
+/** What is still missing in an answer that the AI service wrote. */
+const gapIn = (d: MailDraft): string | null => {
+  const words = draftWords(d)
+  const gap = firstGap(words)
+  return gap && words.slice(gap.start, gap.end)
+}
 
 type Kind = 'to' | 'cc' | 'bcc'
 const KINDS: Kind[] = ['to', 'cc', 'bcc']
@@ -64,9 +84,9 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const root = useRef<HTMLElement>(null)
-  const area = useRef<HTMLTextAreaElement>(null)
+  const editor = useRef<RichHandle | null>(null)
+  const pictures = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const caret = useRef(0)
   const templates = useTemplates()
   const [slash, setSlash] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
@@ -89,26 +109,57 @@ function Form({ draft: d }: { draft: MailDraft }) {
 
   // An answer starts above the quoted mail, a new one with who it is for.
   const toFirst = d.to.length === 0
+
+  const textOnly = useStore((s) => s.mail.textOnly)
+  const signHtml = useStore((s) => s.mail.signs[d.mailboxId] ?? '')
+  const [asked, setAsked] = useState(d.html !== undefined)
+  // Its old mail is still plain text.
+  const [plain] = useState(d.html === undefined && !d.rich)
+  // The formatting of the signature; without one that is known at once too.
   useEffect(() => {
-    if (toFirst || !area.current) return
-    area.current.focus()
-    // Of an answer that was written ahead, first what is still missing.
-    const gap = d.ai && firstGap(ownWords(d.text, d.signature).words)
-    area.current.setSelectionRange(gap?.start ?? 0, gap?.end ?? 0)
-    area.current.scrollTop = 0
-    // Only when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (asked) return
+    let live = true
+    void useStore
+      .getState()
+      .mailSignature(d.mailboxId)
+      .then(() => live && setAsked(true))
+    return () => {
+      live = false
+    }
+  }, [asked, d.mailboxId])
+  // The formatting of a draft from before comes a moment after its text.
+  const ready = d.html !== undefined || (asked && !d.rich)
+  const page = d.html ?? draftHtml(d.text, d.signature ?? '', signHtml)
 
-  // A signature that comes in, or another one, must not move the caret to the end.
-  useLayoutEffect(() => {
-    if (area.current && document.activeElement === area.current)
-      area.current.setSelectionRange(caret.current, caret.current)
-  }, [d.signature])
+  const current = (): MailDraft => useStore.getState().mail.drafts.find((x) => x.id === d.id) ?? d
 
-  const signed = useStore((s) => !!s.mail.formatted[d.mailboxId])
-  const signature = useStore((s) => s.mail.signatures[d.mailboxId] ?? '')
-  const [showSign, setShowSign] = useState(false)
+  const took = ({ html, text, words, own }: RichChange): void => {
+    const now = current()
+    const next = { ...now, html, text, words }
+    if (own) {
+      patchDraft(d.id, {
+        ...{ html, text, words },
+        ...(isUntouched(now) && { start: draftText(next) }),
+      })
+      return
+    }
+    // Only the formatting is different: nothing else says that this draft was changed.
+    const looks = now.html !== undefined && !!words && draftText(next) === now.start
+    change({ html, text, words, ...(looks && { start: '' }) })
+  }
+
+  const begun = (h: RichHandle): void => {
+    if (!toFirst) {
+      // Of an answer that was written ahead, first what is still missing.
+      const gap = d.ai && gapIn(d)
+      if (!gap || !h.select(gap)) h.focusStart()
+    }
+    const was = plain ? h.partText(QUOTE_ID) : null
+    if (was === null) return
+    void oldMail(d).then((old) => {
+      if (old !== null) editor.current?.setPart(QUOTE_ID, old, was)
+    })
+  }
 
   const changeSender = (mailboxId: string): void => {
     change({ mailboxId })
@@ -116,14 +167,15 @@ function Form({ draft: d }: { draft: MailDraft }) {
     void useStore
       .getState()
       .mailSignature(mailboxId)
-      .then((next) => {
-        const now = useStore.getState().mail.drafts.find((x) => x.id === d.id)
+      .then(() => {
+        const s = useStore.getState().mail
+        const now = s.drafts.find((x) => x.id === d.id)
         if (!now || now.mailboxId !== mailboxId) return
-        const text = swapSignature(now.text, now.signature ?? '', next)
         // One that was changed by hand is theirs.
-        if (text === null) return
-        const start = isUntouched(now) ? draftText({ ...now, text }) : now.start
-        patchDraft(d.id, { text, signature: next, start })
+        const html = s.signs[mailboxId] ?? ''
+        const was = signHtml ? elementText(readHtml(signHtml).body) : undefined
+        editor.current?.setPart(SIGN_ID, html, was)
+        patchDraft(d.id, { signature: s.signatures[mailboxId] ?? '' })
       })
   }
 
@@ -131,27 +183,67 @@ function Form({ draft: d }: { draft: MailDraft }) {
     ? templates.filter((t) => t.name.toLowerCase().includes(slash.query.toLowerCase())).slice(0, 8)
     : []
   const chosen = Math.min(pick, matches.length - 1)
-  const look = (el: HTMLTextAreaElement): void => {
-    caret.current = el.selectionStart
-    const next = el.selectionStart === el.selectionEnd ? slashAt(el.value, el.selectionStart) : null
-    if (next?.from !== slash?.from || next?.query !== slash?.query) {
+  const look = (): void => {
+    const line = editor.current?.beforeCaret() ?? ''
+    const next = slashAt(line, line.length)
+    if (next?.query !== slash?.query) {
       setSlash(next)
       setPick(0)
     }
   }
-  const fill = (t: MailTemplate | undefined, from = caret.current, to = from): void => {
-    const el = area.current
+  const fill = (t: MailTemplate | undefined): void => {
+    const el = editor.current
     if (!t || !el) return
+    const back = slash ? slash.query.length + 1 : 0
     setSlash(null)
-    void insertTemplate(t, { el, from, to }, d).then((subject) => {
-      const now = useStore.getState().mail.drafts.find((x) => x.id === d.id)
-      if (subject && now && !now.subject.trim()) patchDraft(d.id, { subject })
+    void insertTemplate(t, (text) => el.insertText(text, back), el.select, d).then((subject) => {
+      if (subject && !current().subject.trim()) patchDraft(d.id, { subject })
     })
+  }
+  const onKeys = (e: KeyboardEvent): void => {
+    if (e.key === 'Enter' && hasMod(e)) {
+      e.preventDefault()
+      e.stopPropagation()
+      return send()
+    }
+    if (matches.length === 0 || e.nativeEvent.isComposing) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setPick((chosen + step + matches.length) % matches.length)
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && slash) fill(matches[chosen])
+    else if (e.key === 'Escape') setSlash(null)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const addPictures = async (files: File[]): Promise<void> => {
+    try {
+      for (const file of files) {
+        const p = await readInline(file)
+        editor.current?.insertHtml(
+          `<img src="data:${p.type};base64,${p.data}" alt="${escapeHtml(p.name)}" width="${p.width}" style="width:${p.width}px">`,
+        )
+      }
+    } catch (e) {
+      setError(errorMessage(e, 'This picture could not be read'))
+    }
+  }
+  const onPaste = (e: ClipboardEvent): void => {
+    const files = [...e.clipboardData.files]
+    // Word and Excel give a picture of the text as well.
+    if (files.length === 0 || e.clipboardData.types.includes('text/html')) return
+    e.preventDefault()
+    e.stopPropagation()
+    const isPicture = (f: File): boolean => f.type.startsWith('image/')
+    void addPictures(files.filter(isPicture))
+    addFiles(files.filter((f) => !isPicture(f)))
   }
 
   /** Takes what was typed but is no chip yet along; null when it is no address. */
   const settle = (): MailDraft | null => {
-    const next = { ...d }
+    editor.current?.flush()
+    const next = { ...current() }
     for (const kind of KINDS) {
       const { people, rest } = parseAddresses(typed[kind])
       if (rest) {
@@ -177,10 +269,9 @@ function Form({ draft: d }: { draft: MailDraft }) {
     if (!next) return
     if (next.to.length + next.cc.length + next.bcc.length === 0)
       return setError('Fill in who gets this mail')
-    const gap = next.ai && firstGap(ownWords(next.text, next.signature).words)
+    const gap = next.ai && gapIn(next)
     if (gap) {
-      area.current?.focus()
-      area.current?.setSelectionRange(gap.start, gap.end)
+      editor.current?.select(gap)
       return setError('Something is still missing: fill in what is between [ and ].')
     }
     if (next.subject.trim()) return go()
@@ -242,7 +333,6 @@ function Form({ draft: d }: { draft: MailDraft }) {
   }
 
   const problem = error ?? d.problem
-  const formatted = signed && hasSignature(d.text, signature)
   return (
     <section
       ref={root}
@@ -255,7 +345,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
       }}
       onPaste={(e) => {
         const files = [...e.clipboardData.files]
-        if (files.length === 0) return
+        if (files.length === 0 || e.defaultPrevented) return
         e.preventDefault()
         addFiles(files)
       }}
@@ -330,51 +420,39 @@ function Form({ draft: d }: { draft: MailDraft }) {
             maxLength={500}
             dir="auto"
             onChange={(e) => change({ subject: e.target.value })}
+            onKeyDown={(e) => {
+              // On to the text and not to the bar above it, which Shift+Tab goes to from there.
+              if (e.key !== 'Tab' || e.shiftKey || hasMod(e) || !editor.current) return
+              e.preventDefault()
+              editor.current.focusStart()
+            }}
           />
         </div>
       </div>
-      <textarea
-        ref={area}
-        className="mail-body scroll"
-        aria-label="Text of the mail"
-        value={d.text}
-        dir="auto"
-        aria-autocomplete="list"
-        onChange={(e) => {
-          change({ text: e.target.value })
-          look(e.target)
-        }}
-        onSelect={(e) => look(e.currentTarget)}
-        onBlur={() => setSlash(null)}
-        onKeyDown={(e) => {
-          if (matches.length === 0 || e.nativeEvent.isComposing) return
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            const step = e.key === 'ArrowDown' ? 1 : -1
-            setPick((chosen + step + matches.length) % matches.length)
-          } else if ((e.key === 'Enter' || e.key === 'Tab') && !hasMod(e) && slash)
-            fill(matches[chosen], slash.from, caret.current)
-          else if (e.key === 'Escape') {
-            e.stopPropagation()
-            setSlash(null)
-          } else return
-          e.preventDefault()
-        }}
-      />
-      {formatted && (
-        <div className="mail-sign-note">
-          <p>
-            <span>Your signature goes out with its formatting and pictures.</span>
-            <button
-              className="link-btn"
-              aria-expanded={showSign}
-              onClick={() => setShowSign(!showSign)}
-            >
-              {showSign ? 'Hide' : 'Show'}
-            </button>
-          </p>
-          {showSign && <SignatureFrame key={d.mailboxId} mailboxId={d.mailboxId} />}
-        </div>
+      {textOnly && (
+        <p className="mail-notice">
+          Atrium on your computer is an older version, which sends this mail without formatting.
+          Update it there.
+        </p>
       )}
+      {/* Before the keys and files get to the editor, which has plans of its own with them. */}
+      <div className="mail-rich-wrap" onKeyDownCapture={onKeys} onPasteCapture={onPaste}>
+        {ready ? (
+          <Suspense fallback={<div className="mail-body" />}>
+            <RichText
+              html={page}
+              handle={editor}
+              onReady={begun}
+              label="Text of the mail"
+              onChange={took}
+              onCaret={look}
+              onPicture={() => pictures.current?.click()}
+            />
+          </Suspense>
+        ) : (
+          <div className="mail-body" />
+        )}
+      </div>
       {slash && matches.length > 0 && (
         <div className="mail-templates">
           <SuggestList
@@ -385,7 +463,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
               label: `/${t.name}`,
               hint: t.text.replace(/\s+/g, ' '),
             }))}
-            onPick={(i) => fill(matches[i], slash.from, caret.current)}
+            onPick={(i) => fill(matches[i])}
             onHover={setPick}
           />
         </div>
@@ -501,7 +579,18 @@ function Form({ draft: d }: { draft: MailDraft }) {
             e.target.value = ''
           }}
         />
-        <TemplateMenu templates={templates} draft={d} onPick={(t) => fill(t, caret.current)} />
+        <input
+          ref={pictures}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            void addPictures([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
+        />
+        <TemplateMenu templates={templates} draft={d} onPick={fill} />
         <RemindMenu
           label="Remind me when nobody answers"
           side="top"
@@ -510,7 +599,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
         >
           {d.remindDays ? afterDays(d.remindDays) : null}
         </RemindMenu>
-        <WriteHelp draft={d} />
+        <WriteHelp draft={d} editor={editor} />
         <span className="mail-tools-gap" />
         {!planned && (
           <button className="btn" disabled={busy} onClick={() => void save()}>

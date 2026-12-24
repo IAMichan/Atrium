@@ -19,14 +19,25 @@ function toBase64(blob: Blob): Promise<string> {
 }
 
 /** Reads a picture for a signature, and makes one that is too large smaller. */
-export async function readPicture(file: File): Promise<MailPicture> {
+export const readPicture = (file: File): Promise<MailPicture> =>
+  read(file, MAX_WIDTH, MAX_BYTES, WIDTH)
+
+/** The same for a picture between the text of a mail, which may be larger. */
+export const readInline = (file: File): Promise<MailPicture> => read(file, 2000, 3_000_000, 600)
+
+async function read(
+  file: File,
+  maxWidth: number,
+  maxBytes: number,
+  shown: number,
+): Promise<MailPicture> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error('Use a PNG, JPEG or GIF picture')
   })
   const { width, height } = bitmap
   let blob: Blob = file
-  if (!KINDS.includes(file.type) || width > MAX_WIDTH || file.size > MAX_BYTES) {
-    const scale = Math.min(1, MAX_WIDTH / width)
+  if (!KINDS.includes(file.type) || width > maxWidth || file.size > maxBytes) {
+    const scale = Math.min(1, maxWidth / width)
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(width * scale)
     canvas.height = Math.max(1, Math.round(height * scale))
@@ -34,8 +45,8 @@ export async function readPicture(file: File): Promise<MailPicture> {
     const as = (type: string): Promise<Blob | null> =>
       new Promise((resolve) => canvas.toBlob(resolve, type, 0.88))
     const png = await as('image/png')
-    const small = png && png.size <= MAX_BYTES ? png : await as('image/jpeg')
-    if (!small || small.size > MAX_BYTES) throw new Error('This picture is too large')
+    const small = png && png.size <= maxBytes ? png : await as('image/jpeg')
+    if (!small || small.size > maxBytes) throw new Error('This picture is too large')
     blob = small
   }
   bitmap.close()
@@ -43,5 +54,5 @@ export async function readPicture(file: File): Promise<MailPicture> {
   const type = KINDS.find((kind) => kind === blob.type)
   if (!type) throw new Error('Use a PNG, JPEG or GIF picture')
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 60)
-  return { name, type, width: Math.min(WIDTH, width), data: await toBase64(blob) }
+  return { name, type, width: Math.min(shown, width), data: await toBase64(blob) }
 }

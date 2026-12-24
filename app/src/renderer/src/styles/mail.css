@@ -1014,6 +1014,105 @@ button.mail-file:hover:not(:disabled) {
   user-select: text;
 }
 
+.mail-rich-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+/* The mail as people get it: their font and not that of Atrium. */
+.mail-rich {
+  overflow: auto;
+  font-family: Aptos, Calibri, Arial, sans-serif;
+  font-size: 11pt;
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+
+.mail-rich img {
+  max-width: 100%;
+}
+
+.mail-rich :is(ul, ol) {
+  margin: 1em 0;
+  padding: 0 0 0 40px;
+}
+
+.mail-rich :is(ul, ol) :is(ul, ol) {
+  margin: 0;
+}
+
+.mail-rich a {
+  color: var(--link);
+}
+
+.rich-tools {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rich-tools select {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.rich-tools select:hover {
+  background: var(--hover);
+}
+
+.rich-tools option {
+  background: var(--surface);
+}
+
+.rich-font {
+  width: 124px;
+}
+
+.rich-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.rich-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 26px);
+  gap: 6px;
+  padding: 6px;
+}
+
+.rich-swatches .dlg-swatch {
+  width: 24px;
+  height: 24px;
+}
+
+.rich-link {
+  display: flex;
+  flex: 1 0 100%;
+  gap: var(--space-2);
+  padding: 4px;
+}
+
+.rich-link .input {
+  flex: 1;
+  min-width: 0;
+}
+
 .mail-composer > .mail-files {
   padding: 8px 24px;
 }
@@ -1709,24 +1808,6 @@ button.mail-file:hover:not(:disabled) {
   border-radius: var(--r-md);
   background: #fff;
   color-scheme: light;
-}
-
-.mail-sign-note {
-  flex-shrink: 0;
-  padding: 0 24px 12px;
-  color: var(--soft);
-  font-size: var(--fs-sm);
-}
-
-.mail-sign-note p {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mail-sign-note .mail-sign-frame {
-  height: 200px;
-  margin-top: 8px;
 }
 
 .mail-sign:hover,

@@ -1,15 +1,15 @@
 import { CalendarClock, ChevronDown, FileText, Plus, Send, Settings2, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type RefObject } from 'react'
 import { getClient } from '@/api/session'
 import type { MailTemplate } from '@/api/mail'
 import { Popover } from '@/components/Popover'
-import { ownWords } from '@/lib/mailText'
-import type { MailDraft } from '@/lib/mailDrafts'
+import { draftWords, type MailDraft } from '@/lib/mailDrafts'
 import { draftMail, mailAsText, rewriteMail, type Rewrite } from '@/lib/mailAi'
 import { snoozePresets } from '@/lib/time'
 import { useStore } from '@/store'
 import { useAiReady } from '../chatActions'
 import { errorMessage } from '../dialogs/kit'
+import type { RichHandle } from './RichText'
 
 /** The arrow beside Send: other moments to send. */
 export function LaterMenu({
@@ -103,7 +103,7 @@ export function TemplateMenu({
   onPick: (t: MailTemplate) => void
 }) {
   const { openDialog, openMailPage } = useStore.getState()
-  const { words } = ownWords(draft.text, draft.signature)
+  const words = draftWords(draft)
   return (
     <Popover
       label="Templates"
@@ -169,31 +169,41 @@ export function TemplateMenu({
  * Writes or rewrites the text above the signature with the person's own AI service. The result is
  * only text in the field, with a way back.
  */
-export function WriteHelp({ draft: d }: { draft: MailDraft }) {
+export function WriteHelp({
+  draft: d,
+  editor,
+}: {
+  draft: MailDraft
+  editor: RefObject<RichHandle | null>
+}) {
   const ready = useAiReady()
   const language = useStore((s) => s.prefs.language)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   const [notes, setNotes] = useState('')
   if (!ready) return null
-  const { words } = ownWords(d.text, d.signature)
+  const words = draftWords(d)
 
   const run = async (make: () => Promise<string>): Promise<void> => {
-    const { patchDraft, showToast } = useStore.getState()
-    const before = d.text
+    const { showToast } = useStore.getState()
+    editor.current?.flush()
+    const draft = (): MailDraft | undefined =>
+      useStore.getState().mail.drafts.find((x) => x.id === d.id)
+    const before = draft()
     setBusy(true)
     try {
       const text = (await make()).trim()
-      const now = useStore.getState().mail.drafts.find((x) => x.id === d.id)
-      if (!text || !now) return
+      editor.current?.flush()
+      const now = draft()
+      if (!text || !now || !editor.current) return
       // Somebody who went on typing meant what they typed.
-      if (now.text !== before)
+      if (now.text !== before?.text)
         return showToast('You changed the text in the meantime, so it stays as it is')
-      patchDraft(d.id, { text: text + ownWords(before, d.signature).rest })
+      editor.current.setWords(text)
       setAsking(false)
       setNotes('')
       showToast('Read it before you send it', {
-        undo: () => useStore.getState().patchDraft(d.id, { text: before }),
+        undo: () => editor.current?.setAll(before.html ?? ''),
       })
     } catch (error) {
       showToast(errorMessage(error), { tone: 'error' })

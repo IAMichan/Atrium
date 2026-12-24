@@ -3,7 +3,6 @@ import { getClient } from '@/api/session'
 import type { MailAddress, MailTemplate } from '@/api/mail'
 import { uiLanguage } from '@/lib/i18n'
 import { useStore } from '@/store'
-import { insertText } from '../thread-parts/typing'
 import { errorMessage } from '../dialogs/kit'
 
 /** The templates, read when the composer opens and after one was saved. */
@@ -40,7 +39,8 @@ export function slashAt(text: string, caret: number): { from: number; query: str
 /** Fills in the fields of a template and puts it in the text. Gives the subject to use. */
 export async function insertTemplate(
   template: MailTemplate,
-  into: { el: HTMLTextAreaElement; from: number; to: number },
+  insert: (text: string) => void,
+  select: (text: string) => boolean,
   mail: { mailboxId: string; to: MailAddress[] },
 ): Promise<string> {
   const { showToast } = useStore.getState()
@@ -50,12 +50,11 @@ export async function insertTemplate(
       to: mail.to,
       lang: uiLanguage,
     })
-    insertText(into.el, filled.text, into.from, into.to)
+    insert(filled.text)
     // What nobody knows is selected, ready to be typed over.
     const gap = /\{[^{}\n]+\}/.exec(filled.text)
     if (filled.missing?.length && gap) {
-      const at = into.from + gap.index
-      into.el.setSelectionRange(at, at + gap[0].length)
+      select(gap[0])
       showToast(`Fill in ${gap[0]} yourself`)
     }
     return filled.subject

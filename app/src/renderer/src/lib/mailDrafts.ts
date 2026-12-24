@@ -1,5 +1,6 @@
 import type { MailAddress } from '@/api/mail'
 import type { AnswerSource } from './mailAnswers'
+import { ownWords } from './mailText'
 
 /** A mail that is being written. It lives on this computer until it is sent or saved. */
 export interface MailDraft {
@@ -10,6 +11,12 @@ export interface MailDraft {
   bcc: MailAddress[]
   subject: string
   text: string
+  /** The mail as it is in the editor, with its formatting. Left out until it was open there. */
+  html?: string
+  /** There is one, but it still has to be read: it is too large to be with the text. */
+  rich?: boolean
+  /** What somebody wrote themselves, without the signature and the old mail. Goes with `html`. */
+  words?: string
   /** The message this answers. */
   replyTo?: string
   /** The message whose files go along, and what those are called. */
@@ -47,6 +54,10 @@ const KEY = 'atrium.mail.drafts'
 
 export const draftText = (d: Pick<MailDraft, 'to' | 'cc' | 'bcc' | 'subject' | 'text'>): string =>
   JSON.stringify([d.to, d.cc, d.bcc, d.subject, d.text])
+
+/** What somebody wrote themselves in a draft. */
+export const draftWords = (d: Pick<MailDraft, 'text' | 'words' | 'signature'>): string =>
+  d.words ?? ownWords(d.text, d.signature).words
 
 /** Nothing would be lost by throwing this one away. */
 export const isUntouched = (d: MailDraft): boolean =>
@@ -103,7 +114,12 @@ export function flushMailDrafts(): void {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify(latest.map(({ files: _files, ...rest }) => ({ ...rest }))),
+      JSON.stringify(
+        latest.map(({ files: _files, html, ...rest }) => ({
+          ...rest,
+          ...(html !== undefined && { rich: true }),
+        })),
+      ),
     )
   } catch {
     // Storage may be full or unavailable; the text then lasts for this session only.

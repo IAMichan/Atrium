@@ -17,13 +17,6 @@ export function addSignature(text: string, signature: string): string {
   return text.slice(0, at) + block(signature) + text.slice(at)
 }
 
-/** Another signature in the place of the one that is there. One that was changed by hand stays. */
-export function swapSignature(text: string, old: string, next: string): string | null {
-  if (!old.trim()) return addSignature(text, next)
-  const at = text.lastIndexOf(block(old), quoteStart(text))
-  return at < 0 ? null : text.slice(0, at) + block(next) + text.slice(at + block(old).length)
-}
-
 /** Whether the signature is in the text as it was put there. */
 export const hasSignature = (text: string, signature: string): boolean =>
   !!signature.trim() && text.lastIndexOf(block(signature), quoteStart(text)) >= 0

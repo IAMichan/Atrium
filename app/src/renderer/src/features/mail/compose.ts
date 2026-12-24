@@ -12,6 +12,8 @@ import {
   webMailOf,
 } from '@/lib/mail'
 import type { MailDraft } from '@/lib/mailDrafts'
+import { quoteHtml, wrapMail } from '@/lib/mailRich'
+import { quoteStart } from '@/lib/mailText'
 import { formatClock, formatWake } from '@/lib/time'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
@@ -70,11 +72,44 @@ export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
   })
 }
 
+/** The formatted text of a mail; empty when it has none, null when it could not be read. */
+const editable = (id: string): Promise<string | null> =>
+  getClient()
+    .mail.editable(id)
+    .catch((e: unknown) => (e instanceof ApiError && e.status === 404 ? '' : null))
+
+/**
+ * The old mail under an answer with its formatting and pictures. Null when it has none, or when
+ * somebody changed the text of it: that is what they want to send.
+ */
+export async function oldMail(d: MailDraft): Promise<string | null> {
+  const id = d.replyTo ?? d.forward
+  const old = d.text.slice(quoteStart(d.text)).trim()
+  if (!id || !old) return null
+  try {
+    const m = await getClient().mail.peek(id)
+    const when = mailWhen(m.date)
+    const was = d.replyTo ? quoteMail(m, when) : forwardText(m, when)
+    if (!m.has_html || was.trim() !== old) return null
+    const body = await editable(id)
+    return body ? quoteHtml(old, body) : null
+  } catch {
+    return null // The text of it is there.
+  }
+}
+
 /** Goes on with a draft from the server. Sending or saving it replaces the old one. */
-export function continueDraft(m: MailBody): void {
+export async function continueDraft(m: MailBody): Promise<void> {
   const s = useStore.getState()
-  const started = s.mail.drafts.find((d) => d.replaces === m.id)
+  const open = (): MailDraft | undefined =>
+    useStore.getState().mail.drafts.find((d) => d.replaces === m.id)
+  const started = open()
   if (started) return s.resumeMail(started.id)
+  // Going on with only the text would lose the formatting and pictures that are on the server.
+  const html = m.has_html ? await editable(m.id) : ''
+  if (html === null) return s.showToast('This mail could not be opened', { tone: 'error' })
+  const meanwhile = open()
+  if (meanwhile) return s.resumeMail(meanwhile.id)
   const files = (m.attachments ?? []).filter((a) => !a.inline)
   s.startMail({
     mailboxId: m.mailbox_id,
@@ -83,6 +118,7 @@ export function continueDraft(m: MailBody): void {
     bcc: m.bcc ?? [],
     subject: m.subject,
     text: m.text ?? '',
+    ...(html && { html }),
     replaces: m.id,
     ...(files.length > 0 ? { forward: m.id, forwardFiles: files.map((f) => f.name) } : {}),
   })
@@ -112,6 +148,7 @@ async function outgoing(d: MailDraft): Promise<OutgoingMail> {
     bcc: d.bcc,
     subject: d.subject,
     text: d.text,
+    ...(d.html !== undefined && { html: wrapMail(d.html) }),
     reply_to_id: d.replyTo,
     forward_id: d.forward,
     remind_days: d.remindDays,
@@ -205,9 +242,16 @@ export async function saveToServer(id: string): Promise<void> {
 }
 
 /** Goes on with a mail from the outbox. It goes out as it was until the change is saved. */
-export function changePlanned(p: PlannedMail): void {
+export async function changePlanned(listed: PlannedMail): Promise<void> {
   const s = useStore.getState()
-  const started = s.mail.drafts.find((d) => d.planned?.id === p.id)
+  const open = s.mail.drafts.find((d) => d.planned?.id === listed.id)
+  if (open?.planned?.rev === listed.rev) return s.resumeMail(open.id)
+  // A list leaves out the formatting.
+  const p = await getClient()
+    .mail.planned(listed.id)
+    .catch(() => null)
+  if (!p) return s.showToast('This mail could not be opened', { tone: 'error' })
+  const started = useStore.getState().mail.drafts.find((d) => d.planned?.id === p.id)
   if (started?.planned?.rev === p.rev) return s.resumeMail(started.id)
   if (started) s.dropDraft(started.id)
   s.startMail({
@@ -217,6 +261,7 @@ export function changePlanned(p: PlannedMail): void {
     bcc: p.mail.bcc ?? [],
     subject: p.mail.subject,
     text: p.mail.text,
+    ...(p.mail.html && { html: p.mail.html }),
     replyTo: p.mail.reply_to_id || undefined,
     remindDays: p.mail.remind_days || undefined,
     planned: {

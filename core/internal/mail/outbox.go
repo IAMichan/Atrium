@@ -249,7 +249,9 @@ func (s *Service) Schedule(ctx context.Context, out Outgoing, at int64) (*Planne
 func (s *Service) publishPlanned(ctx context.Context, id string) (*Planned, error) {
 	p, err := s.OutboxItem(ctx, id)
 	if err == nil {
-		s.hub.Publish("mail.outbox", p)
+		light := *p
+		light.Mail.HTML = "" // everybody gets this, and the pictures are in it
+		s.hub.Publish("mail.outbox", &light)
 	}
 	return p, err
 }

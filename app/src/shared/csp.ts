@@ -10,6 +10,8 @@ export function buildCsp(dev: boolean): string {
     'default-src': ["'self'"],
     'script-src': dev ? ["'self'", "'unsafe-inline'"] : ["'self'"],
     'style-src': dev ? ["'self'", "'unsafe-inline'"] : ["'self'"],
+    // Only on elements, never a sheet: the text of a mail has its colours and fonts there.
+    'style-src-attr': ["'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', LOCAL],
     'media-src': ["'self'", 'data:', 'blob:', LOCAL],
     'font-src': ["'self'", 'data:'],

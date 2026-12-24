@@ -230,15 +230,18 @@ type Message struct {
 
 // Outgoing is a mail to send or to keep as a draft.
 type Outgoing struct {
-	MailboxID string       `json:"mailbox_id"`
-	To        []Address    `json:"to"`
-	Cc        []Address    `json:"cc"`
-	Bcc       []Address    `json:"bcc"`
-	Subject   string       `json:"subject"`
-	Text      string       `json:"text"`
-	ReplyTo   string       `json:"reply_to_id"` // the message this answers
-	Forward   string       `json:"forward_id"`  // the message whose files go along
-	Files     []OutputFile `json:"files"`
+	MailboxID string    `json:"mailbox_id"`
+	To        []Address `json:"to"`
+	Cc        []Address `json:"cc"`
+	Bcc       []Address `json:"bcc"`
+	Subject   string    `json:"subject"`
+	Text      string    `json:"text"`
+	// HTML is the same with formatting, as the editor of the app has it: with the signature and the
+	// old mail in it, and pictures as data: addresses. Without it the text gets simple formatting.
+	HTML    string       `json:"html,omitempty"`
+	ReplyTo string       `json:"reply_to_id"` // the message this answers
+	Forward string       `json:"forward_id"`  // the message whose files go along
+	Files   []OutputFile `json:"files"`
 	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
 	RemindDays int `json:"remind_days,omitempty"`
 

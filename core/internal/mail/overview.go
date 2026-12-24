@@ -131,7 +131,8 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	if out.Planned, err = s.Outbox(ctx); err != nil {
 		return nil, err
 	}
-	for _, p := range out.Planned {
+	for i, p := range out.Planned {
+		out.Planned[i].Mail.HTML = "" // the pictures are in it, and the text says enough here
 		text := p.Error
 		if p.State == OutUnsure {
 			text = "It is not sure whether this mail was sent. Look in your sent mail"

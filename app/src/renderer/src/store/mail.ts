@@ -39,8 +39,9 @@ import {
   saveMailDrafts,
   type MailDraft,
 } from '@/lib/mailDrafts'
-import { saveMailFiles } from '@/lib/mailFiles'
+import { dropMailPage, saveMailFiles, saveMailPage } from '@/lib/mailFiles'
 import { loadMailWeb, saveMailWeb } from '@/lib/mailPrefs'
+import { signatureHtml } from '@/lib/mailRich'
 import { addSignature, mayHaveCode } from '@/lib/mailText'
 import { isQuiet } from '@/lib/prefs'
 import { playSound } from '@/lib/sound'
@@ -92,8 +93,10 @@ export interface MailState {
   codes: Record<string, string>
   /** The signature of each mailbox that was needed so far. */
   signatures: Record<string, string>
-  /** The ones of these that go out with formatting. */
-  formatted: Record<string, boolean>
+  /** The same ones with their formatting and pictures. */
+  signs: Record<string, string>
+  /** The core only sends the text of a mail, because it is an older one. */
+  textOnly: boolean
   /** The list on screen. While someone types a search this is the one before it, so nothing flickers. */
   showing: string
   /** The search that the servers do or did. */
@@ -217,7 +220,8 @@ export function initialMail(): MailState {
     about: false,
     codes: {},
     signatures: {},
-    formatted: {},
+    signs: {},
+    textOnly: false,
     showing: viewKey(view),
     server: null,
     openId: null,
@@ -800,6 +804,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     }
   }
 
+  const signing = new Map<string, Promise<MailSignature | null>>()
+
   function setDrafts(drafts: readonly MailDraft[], now = false): void {
     patch({ drafts })
     saveMailDrafts(drafts, now)
@@ -1369,6 +1375,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       if (composing) get().closeComposer()
       setDrafts([...mail().drafts, draft])
       if (draft.files.length > 0) void saveMailFiles(draft.id, draft.files)
+      if (draft.html !== undefined) saveMailPage(draft.id, draft.html)
       if (get().view !== 'mail' && !mailBeside(get())) get().openMail()
       patch({ composing: draft.id })
       if (signature === undefined)
@@ -1394,15 +1401,22 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     restoreDraft(draft) {
       setDrafts([...mail().drafts.filter((d) => d.id !== draft.id), draft], true)
       if (draft.files.length > 0) void saveMailFiles(draft.id, draft.files)
+      if (draft.html !== undefined) saveMailPage(draft.id, draft.html)
       get().resumeMail(draft.id)
     },
 
     async mailSignature(mailbox) {
       const known = mail().signatures[mailbox]
       if (known !== undefined) return known
-      const now = await getClient()
-        .mail.signature(mailbox)
-        .catch(() => null)
+      // Who asks at the same time gets the same answer, in the order in which they asked.
+      const asking =
+        signing.get(mailbox) ??
+        getClient()
+          .mail.signature(mailbox)
+          .catch(() => null)
+          .finally(() => signing.delete(mailbox))
+      signing.set(mailbox, asking)
+      const now = await asking
       if (now === null) return ''
       get().tookSignature(mailbox, now)
       return now.full ?? now.text
@@ -1411,7 +1425,8 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     tookSignature(mailbox, now) {
       patch((m) => ({
         signatures: { ...m.signatures, [mailbox]: now.full ?? now.text },
-        formatted: { ...m.formatted, [mailbox]: !!now.formatted },
+        signs: { ...m.signs, [mailbox]: signatureHtml(now) },
+        textOnly: !now.rich,
       }))
     },
 
@@ -1428,6 +1443,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         now,
       )
       if (change.files) void saveMailFiles(id, change.files)
+      if (change.html !== undefined) saveMailPage(id, change.html)
     },
 
     dropDraft(id) {
@@ -1437,6 +1453,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         true,
       )
       void saveMailFiles(id, [])
+      dropMailPage(id)
     },
 
     closeComposer() {

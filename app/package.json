@@ -48,6 +48,12 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "roosterjs-color-utils": "^1.1.0",
+    "roosterjs-content-model-api": "^9.64.0",
+    "roosterjs-content-model-core": "^9.64.0",
+    "roosterjs-content-model-dom": "^9.64.0",
+    "roosterjs-content-model-plugins": "^9.64.0",
+    "roosterjs-content-model-types": "^9.64.0",
     "virtua": "^0.56.1",
     "zustand": "^5.1.0"
   },

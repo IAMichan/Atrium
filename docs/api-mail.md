@@ -6,35 +6,35 @@ A route that changes something and has nothing to give back answers `204`, or `{
 
 [Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, and what the app reports about web mailboxes answer `403 only_on_computer` there.
 
-| Error | When |
-| --- | --- |
-| `400 bad_request` | Something in the request is wrong. `message` says what, in words for a person. |
-| `404 not_found` | It is not there (any more). The id of a message changes when it moves to another folder. |
-| `409 conflict` | The mailbox is there already, or runs in its own page. |
-| `409 not_opened` | Only with `peek=1`: the text of this web mail is not in memory. |
-| `422 needs_password` | The server refused the password. |
-| `503 offline` | The mailbox is not connected, or the page of a web mailbox did not answer. |
+| Error                | When                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `400 bad_request`    | Something in the request is wrong. `message` says what, in words for a person.           |
+| `404 not_found`      | It is not there (any more). The id of a message changes when it moves to another folder. |
+| `409 conflict`       | The mailbox is there already, or runs in its own page.                                   |
+| `409 not_opened`     | Only with `peek=1`: the text of this web mail is not in memory.                          |
+| `422 needs_password` | The server refused the password.                                                         |
+| `503 offline`        | The mailbox is not connected, or the page of a web mailbox did not answer.               |
 
 ## Mailboxes
 
-| Route | Body or query | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/mailboxes` | | A list of `Mailbox`, in the order of the person |
-| `POST /v1/mail/mailboxes` | `{provider, email, name?, sender?, username?, password?, imap?, smtp?, url?, session_of?}` | `Mailbox`. For `gmail` and `imap` it signs in first. |
-| `GET /v1/mail/microsoft` | | `{client_id, own}`: the registration people sign in with. Empty when there is none. |
-| `PUT /v1/mail/microsoft` | `{client_id}` | The same. Uses a registration of your own; empty is the one of Atrium again. |
-| `POST /v1/mail/microsoft/sign-ins` | `{email, name?, sender?}` or `{mailbox_id}` | `{id, url, state}`. Open `url` in the browser of the person; the core waits ten minutes on a port of this computer. With `mailbox_id` it is a new sign-in for that mailbox. |
-| `GET /v1/mail/microsoft/sign-ins/{id}` | | The same, with `state` `waiting`, `done` (and `mailbox`) or `failed` (and `error`) |
-| `DELETE /v1/mail/microsoft/sign-ins/{id}` | | Stops waiting |
-| `PATCH /v1/mail/mailboxes/{id}` | `{name?, sender?, color?, logo?, position?, notify?, password?}` | `Mailbox` |
-| `DELETE /v1/mail/mailboxes/{id}` | | Forgets the mailbox here, with its planned mail, rules and snoozes. On the server nothing changes. |
-| `POST /v1/mail/mailboxes/{id}/reconnect` | | `Mailbox` |
-| `PUT /v1/mail/mailboxes/{id}/unread` | `{unread}` | Only for a web mailbox: the count that its page shows |
-| `PUT /v1/mail/mailboxes/{id}/recent` | `{tab, complete, messages: [{key, from, subject, snippet, date, unread, files?, starred?}]}` | Only for a web mailbox: the start of the inbox as its page shows it, newest first, at most 200. `tab` is `focused` or `other` when Outlook splits the inbox. `complete` says that there is no more, so what is missing is gone. |
-| `DELETE /v1/mail/mailboxes/{id}/recent` | | Forgets that, for when somebody signs out |
-| `GET /v1/mail/mailboxes/{id}/folders` | | A list of `{id, mailbox_id, name, role?, unread, total}` |
-| `POST /v1/mail/mailboxes/{id}/folders` | `{name, parent_id?}` | The new folder, inside `parent_id` or at the top. Not for web mailboxes, and not for agents |
-| `GET /v1/mail/guess` | `email` | The provider and servers for an address, and in `app_password` the page about app passwords when the normal password does not work |
+| Route                                     | Body or query                                                                                | Answer                                                                                                                                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/mail/mailboxes`                  |                                                                                              | A list of `Mailbox`, in the order of the person                                                                                                                                                                                 |
+| `POST /v1/mail/mailboxes`                 | `{provider, email, name?, sender?, username?, password?, imap?, smtp?, url?, session_of?}`   | `Mailbox`. For `gmail` and `imap` it signs in first.                                                                                                                                                                            |
+| `GET /v1/mail/microsoft`                  |                                                                                              | `{client_id, own}`: the registration people sign in with. Empty when there is none.                                                                                                                                             |
+| `PUT /v1/mail/microsoft`                  | `{client_id}`                                                                                | The same. Uses a registration of your own; empty is the one of Atrium again.                                                                                                                                                    |
+| `POST /v1/mail/microsoft/sign-ins`        | `{email, name?, sender?}` or `{mailbox_id}`                                                  | `{id, url, state}`. Open `url` in the browser of the person; the core waits ten minutes on a port of this computer. With `mailbox_id` it is a new sign-in for that mailbox.                                                     |
+| `GET /v1/mail/microsoft/sign-ins/{id}`    |                                                                                              | The same, with `state` `waiting`, `done` (and `mailbox`) or `failed` (and `error`)                                                                                                                                              |
+| `DELETE /v1/mail/microsoft/sign-ins/{id}` |                                                                                              | Stops waiting                                                                                                                                                                                                                   |
+| `PATCH /v1/mail/mailboxes/{id}`           | `{name?, sender?, color?, logo?, position?, notify?, password?}`                             | `Mailbox`                                                                                                                                                                                                                       |
+| `DELETE /v1/mail/mailboxes/{id}`          |                                                                                              | Forgets the mailbox here, with its planned mail, rules and snoozes. On the server nothing changes.                                                                                                                              |
+| `POST /v1/mail/mailboxes/{id}/reconnect`  |                                                                                              | `Mailbox`                                                                                                                                                                                                                       |
+| `PUT /v1/mail/mailboxes/{id}/unread`      | `{unread}`                                                                                   | Only for a web mailbox: the count that its page shows                                                                                                                                                                           |
+| `PUT /v1/mail/mailboxes/{id}/recent`      | `{tab, complete, messages: [{key, from, subject, snippet, date, unread, files?, starred?}]}` | Only for a web mailbox: the start of the inbox as its page shows it, newest first, at most 200. `tab` is `focused` or `other` when Outlook splits the inbox. `complete` says that there is no more, so what is missing is gone. |
+| `DELETE /v1/mail/mailboxes/{id}/recent`   |                                                                                              | Forgets that, for when somebody signs out                                                                                                                                                                                       |
+| `GET /v1/mail/mailboxes/{id}/folders`     |                                                                                              | A list of `{id, mailbox_id, name, role?, unread, total}`                                                                                                                                                                        |
+| `POST /v1/mail/mailboxes/{id}/folders`    | `{name, parent_id?}`                                                                         | The new folder, inside `parent_id` or at the top. Not for web mailboxes, and not for agents                                                                                                                                     |
+| `GET /v1/mail/guess`                      | `email`                                                                                      | The provider and servers for an address, and in `app_password` the page about app passwords when the normal password does not work                                                                                              |
 
 - `provider` is `gmail`, `imap`, `outlook`, `outlook-live`, `gmail-web` or `owa`. `kind` is `imap` or `web`.
 - `name` is what the person sees. `sender` is the name that others see on a mail, empty for only the address; a web mailbox has none.
@@ -42,35 +42,38 @@ A route that changes something and has nothing to give back answers `204`, or `{
 - A server is `{host, port, security}`, with `tls`, `starttls`, or `none` for a server on this computer.
 - `state` is `connecting`, `connected`, `needs_password`, `offline` or `web`; `error` says why.
 - `role` of a folder is `inbox`, `sent`, `drafts`, `archive`, `junk` or `trash`.
-- `name` of a folder inside another one is its whole path, with ` / ` in between.
+- `name` of a folder inside another one is its whole path, with `/` in between.
 - `unread` of the inbox leaves out snoozed mail and counts mail that came back.
 
 ## Messages
 
-| Route | Body or query | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/messages` | `mailbox, folder, role, q, unread=1, starred=1, before, before_id, limit` | `{messages, more}`, newest first, only what is on this computer |
-| `POST /v1/mail/refresh` | the same query | Gets what is new from the server |
-| `POST /v1/mail/older` | the same query | `{added}`: one more batch of older mail |
-| `POST /v1/mail/search` | the same query, with `q` | Lets the servers search too, then answers like the list, with `not_searched`: `[{mailbox_id, name, error}]` for the mailboxes where that did not work |
-| `GET /v1/mail/index` | | `{enabled, mailboxes: [{mailbox_id, name, done, messages, ready, total}]}`: how far each mailbox can be searched on this computer. Of `ready` messages the text is there. With `web: true` it is Outlook on the web: only the lines of its lists are there, and the numbers count the mail in its folders. A message that a search found there has a `folder`, such as `Inbox > Clients > Ann`. |
-| `PUT /v1/mail/index` | `{enabled}` | The same. Off stops getting more; what is there stays. |
-| `GET /v1/mail/messages/{id}` | `peek=1` | The message with `text`, `has_html`, `attachments`, `remote_images`. It counts as opened, not as read. With `peek=1`, for loading ahead, it does not count as opened. Also for [web mail](#reading-web-mail). |
-| `GET /v1/mail/messages/{id}/frame` | `token` (media token), `images=1` | The HTML as a page for a frame, without scripts and connections |
-| `GET /v1/mail/messages/{id}/files/{part}` | `token` (media token) | A file |
-| `POST /v1/mail/messages/{id}/pictures` | | The message, with the pictures inside it from the page of its web mailbox, see [web mail](#reading-web-mail) |
-| `POST /v1/mail/mark` | `{ids, unread?, starred?}` | |
-| `POST /v1/mail/move` | `{ids, role?, folder_id?}` | `role` is `archive`, `trash`, `junk` or `inbox`. For Outlook on the web also a `folder_id`, which is the path of the folder, such as `Inbox > Clients > Ann`. |
-| `POST /v1/mail/send` | `Outgoing` | |
-| `POST /v1/mail/drafts` | `Outgoing` | |
-| `POST /v1/mail/jobs/{id}` | `{data}` or `{error}`, at most 44 MB | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
+| Route                                     | Body or query                                                             | Answer                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/mail/messages`                   | `mailbox, folder, role, q, unread=1, starred=1, before, before_id, limit` | `{messages, more}`, newest first, only what is on this computer                                                                                                                                                                                                                                                                                                                                 |
+| `POST /v1/mail/refresh`                   | the same query                                                            | Gets what is new from the server                                                                                                                                                                                                                                                                                                                                                                |
+| `POST /v1/mail/older`                     | the same query                                                            | `{added}`: one more batch of older mail                                                                                                                                                                                                                                                                                                                                                         |
+| `POST /v1/mail/search`                    | the same query, with `q`                                                  | Lets the servers search too, then answers like the list, with `not_searched`: `[{mailbox_id, name, error}]` for the mailboxes where that did not work                                                                                                                                                                                                                                           |
+| `GET /v1/mail/index`                      |                                                                           | `{enabled, mailboxes: [{mailbox_id, name, done, messages, ready, total}]}`: how far each mailbox can be searched on this computer. Of `ready` messages the text is there. With `web: true` it is Outlook on the web: only the lines of its lists are there, and the numbers count the mail in its folders. A message that a search found there has a `folder`, such as `Inbox > Clients > Ann`. |
+| `PUT /v1/mail/index`                      | `{enabled}`                                                               | The same. Off stops getting more; what is there stays.                                                                                                                                                                                                                                                                                                                                          |
+| `GET /v1/mail/messages/{id}`              | `peek=1`                                                                  | The message with `text`, `has_html`, `attachments`, `remote_images`. It counts as opened, not as read. With `peek=1`, for loading ahead, it does not count as opened. Also for [web mail](#reading-web-mail).                                                                                                                                                                                   |
+| `GET /v1/mail/messages/{id}/frame`        | `token` (media token), `images=1`                                         | The HTML as a page for a frame, without scripts and connections                                                                                                                                                                                                                                                                                                                                 |
+| `GET /v1/mail/messages/{id}/edit`         |                                                                           | `{html}`: the mail for an editor, to go on with a draft or to quote it                                                                                                                                                                                                                                                                                                                          |
+| `GET /v1/mail/messages/{id}/files/{part}` | `token` (media token)                                                     | A file                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST /v1/mail/messages/{id}/pictures`    |                                                                           | The message, with the pictures inside it from the page of its web mailbox, see [web mail](#reading-web-mail)                                                                                                                                                                                                                                                                                    |
+| `POST /v1/mail/mark`                      | `{ids, unread?, starred?}`                                                |                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /v1/mail/move`                      | `{ids, role?, folder_id?}`                                                | `role` is `archive`, `trash`, `junk` or `inbox`. For Outlook on the web also a `folder_id`, which is the path of the folder, such as `Inbox > Clients > Ann`.                                                                                                                                                                                                                                   |
+| `POST /v1/mail/send`                      | `Outgoing`                                                                |                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /v1/mail/drafts`                    | `Outgoing`                                                                |                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /v1/mail/jobs/{id}`                 | `{data}` or `{error}`, at most 44 MB                                      | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail)                                                                                                                                                                                                                                                                                                                        |
 
 - Without `folder` and `role` the list is the inbox. With `q` it looks everywhere except in junk and trash.
 - `q` can have the filters `from:`, `to:`, `subject:`, `after:`, `before:` (days, as `2026-01-31`) and `has:file`, and words in double quotes that belong together. The Dutch and German names work too. What is no filter is text.
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
 - `bcc` is only there in your own mail and drafts, when the server knows it.
 - New in a message: `list` (from a mailing list or newsletter), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
-- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
+- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, html?, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
+- `html` is the mail with formatting. The core cleans it as it does with mail that comes in, and sends pictures in a `data:` address as parts of the mail. `text` is what people see whose program shows no formatting; left out it is made from `html`. From an agent `html` is dropped, because a person approves the text.
+- In the `html` of `/edit` the pictures of the mail are `data:` addresses. A picture on the internet is an empty one with its address in `data-later-src`, so nothing is asked of the sender. Give it back that way: the core puts the address back.
 
 ### Reading web mail
 
@@ -85,14 +88,14 @@ Mail of Outlook on the web can be read with the same routes: `GET /messages/{id}
 
 These kinds of `mail.job` have an answer of their own:
 
-| Job | `data` |
-| --- | --- |
-| `{action: "read", key, near?, whole: true}` | `{subject, parts: [{id, from: {name, email}, to, cc, date, subject, snippet, html, text, draft, unread, files: [{name, type, size}]}]}`, the oldest first |
-| `{action: "archive", keys: [{key, near?}]}`, also `trash`, `seen` and `unread` | `{done: [key], left: [key], error?}`. What is left without an error is asked again in a next job. A single message comes with `key` instead of `keys`. |
-| `{action: "star", keys}`, also `unstar` | The same. The flag of Outlook. |
-| `{action: "move", keys, to}`, or `folder`: `inbox` or `junk`, instead of `to` | The same. `to` is the whole path of the folder. |
-| `{action: "pictures", key, near?}` | `{pictures: [{cid, type, data}]}`, in base64 |
-| `{action: "file", key, name, near?}` | `{name, type, data}`, in base64 |
+| Job                                                                            | `data`                                                                                                                                                    |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{action: "read", key, near?, whole: true}`                                    | `{subject, parts: [{id, from: {name, email}, to, cc, date, subject, snippet, html, text, draft, unread, files: [{name, type, size}]}]}`, the oldest first |
+| `{action: "archive", keys: [{key, near?}]}`, also `trash`, `seen` and `unread` | `{done: [key], left: [key], error?}`. What is left without an error is asked again in a next job. A single message comes with `key` instead of `keys`.    |
+| `{action: "star", keys}`, also `unstar`                                        | The same. The flag of Outlook.                                                                                                                            |
+| `{action: "move", keys, to}`, or `folder`: `inbox` or `junk`, instead of `to`  | The same. `to` is the whole path of the folder.                                                                                                           |
+| `{action: "pictures", key, near?}`                                             | `{pictures: [{cid, type, data}]}`, in base64                                                                                                              |
+| `{action: "file", key, name, near?}`                                           | `{name, type, data}`, in base64                                                                                                                           |
 
 `near` says where a message was seen: `{text?, folder?, path?, subject?, tab?}`. `tab` is the part of the inbox, `focused` or `other`, when Outlook has two.
 
@@ -103,12 +106,25 @@ These kinds of `mail.job` have an answer of their own:
 ```json
 {
   "at": 1798000000000,
-  "unread": {"total": 12, "mailboxes": [{"mailbox_id": "m1", "name": "Work", "kind": "imap", "unread": 12}], "messages": [], "lists": 7},
-  "waiting": {"due": [], "open": 2},
+  "unread": {
+    "total": 12,
+    "mailboxes": [
+      { "mailbox_id": "m1", "name": "Work", "kind": "imap", "unread": 12 }
+    ],
+    "messages": [],
+    "lists": 7
+  },
+  "waiting": { "due": [], "open": 2 },
   "planned": [],
-  "snoozed": {"today": [], "total": 3},
-  "today": {"received": 31, "sent": 4, "starred": 5},
-  "trouble": [{"mailbox_id": "m1", "outbox_id": "o1", "text": "“Offer”: The mail server refused this mail"}]
+  "snoozed": { "today": [], "total": 3 },
+  "today": { "received": 31, "sent": 4, "starred": 5 },
+  "trouble": [
+    {
+      "mailbox_id": "m1",
+      "outbox_id": "o1",
+      "text": "“Offer”: The mail server refused this mail"
+    }
+  ]
 }
 ```
 
@@ -116,23 +132,23 @@ These kinds of `mail.job` have an answer of their own:
 
 ## Send later and the outbox
 
-| Route | Body or query | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/outbox` | | A list of `Planned`, the first to go first |
-| `POST /v1/mail/outbox` | `Outgoing` with `send_at` | `Planned`. A time that passed, or 0, is now. At most two years ahead, 200 mails. |
-| `GET /v1/mail/outbox/{id}` | | `Planned` |
-| `PATCH /v1/mail/outbox/{id}` | `{send_at?, mail?, keep_files?, rev?}` | `Planned` |
-| `DELETE /v1/mail/outbox/{id}` | `draft=1` keeps it with the drafts | |
-| `POST /v1/mail/outbox/{id}/send` | | Sends it now and waits for the result |
+| Route                            | Body or query                          | Answer                                                                           |
+| -------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /v1/mail/outbox`            |                                        | A list of `Planned`, the first to go first                                       |
+| `POST /v1/mail/outbox`           | `Outgoing` with `send_at`              | `Planned`. A time that passed, or 0, is now. At most two years ahead, 200 mails. |
+| `GET /v1/mail/outbox/{id}`       |                                        | `Planned`                                                                        |
+| `PATCH /v1/mail/outbox/{id}`     | `{send_at?, mail?, keep_files?, rev?}` | `Planned`                                                                        |
+| `DELETE /v1/mail/outbox/{id}`    | `draft=1` keeps it with the drafts     |                                                                                  |
+| `POST /v1/mail/outbox/{id}/send` |                                        | Sends it now and waits for the result                                            |
 
-`Planned` is `{id, mailbox_id, state, send_at, created_at, error?, mail, files: [{name, type, size}], rev}`. `mail` is an `Outgoing` without files.
+`Planned` is `{id, mailbox_id, state, send_at, created_at, error?, mail, files: [{name, type, size}], rev}`. `mail` is an `Outgoing` without files; the list and `mail.outbox` leave out `html`.
 
-| `state` | Meaning |
-| --- | --- |
-| `waiting` | Goes out at `send_at`. With an `error` it did not work yet and is tried again, for three days. |
-| `sending` | Being sent right now. It cannot be changed. |
-| `failed` | Refused by the server, or the password is wrong. It stays until a person does something. |
-| `unsure` | The connection or the program stopped while it was being sent. It is **never** sent again by itself. |
+| `state`   | Meaning                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `waiting` | Goes out at `send_at`. With an `error` it did not work yet and is tried again, for three days.       |
+| `sending` | Being sent right now. It cannot be changed.                                                          |
+| `failed`  | Refused by the server, or the password is wrong. It stays until a person does something.             |
+| `unsure`  | The connection or the program stopped while it was being sent. It is **never** sent again by itself. |
 
 - An `unsure` mail goes away by itself when its copy turns up in the sent mail. Otherwise the person decides: send, a new time, or cancel.
 - `mail` in a `PATCH` replaces the whole mail. `keep_files` are the places (from 0) of the stored files that stay, all when it is left out; files in `mail` come after them. A new `send_at` makes a `failed` or `unsure` mail wait again.
@@ -145,42 +161,58 @@ A `send_at` a few seconds ahead is an "undo send".
 
 ## Snooze
 
-| Route | Body | Answer |
-| --- | --- | --- |
-| `POST /v1/mail/snooze` | `{ids, until}` | Only for mail in an inbox. `until` 0 or left out puts it back now. |
-| `GET /v1/mail/snoozed` | | A list of messages with `snoozed_until`, the first to come back first |
+| Route                  | Body           | Answer                                                                |
+| ---------------------- | -------------- | --------------------------------------------------------------------- |
+| `POST /v1/mail/snooze` | `{ids, until}` | Only for mail in an inbox. `until` 0 or left out puts it back now.    |
+| `GET /v1/mail/snoozed` |                | A list of messages with `snoozed_until`, the first to come back first |
 
 A snoozed mail is not in the inbox; a search does find it. At its time it is on top and unread, and there is a `mail.new` with `returned: true`. Only Atrium knows about this: on the server the mail stays where it is, and read. It is remembered by Message-ID, so it survives a new sync. Moving the mail to another folder ends it.
 
 ## Waiting for an answer
 
-| Route | Body | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/followups` | | A list of `FollowUp`, the first due first |
-| `POST /v1/mail/followups` | `{message_id, days}` | `FollowUp`. `message_id` is the `id` of a sent mail, `days` 1 to 365. |
-| `PATCH /v1/mail/followups/{id}` | `{days}` | So many days from now |
-| `DELETE /v1/mail/followups/{id}` | | |
+| Route                            | Body                 | Answer                                                                |
+| -------------------------------- | -------------------- | --------------------------------------------------------------------- |
+| `GET /v1/mail/followups`         |                      | A list of `FollowUp`, the first due first                             |
+| `POST /v1/mail/followups`        | `{message_id, days}` | `FollowUp`. `message_id` is the `id` of a sent mail, `days` 1 to 365. |
+| `PATCH /v1/mail/followups/{id}`  | `{days}`             | So many days from now                                                 |
+| `DELETE /v1/mail/followups/{id}` |                      |                                                                       |
 
 `FollowUp` is `{id, mailbox_id, subject, people, sent_at, due, state, answer_id?}`; `state` is `waiting` or `due`. It ends when an answer comes in: a mail that refers to it in In-Reply-To or References, from anyone, or a "Re:" with the same subject from one of `people`. An automatic answer such as an out of office does not count. Before it becomes `due`, the server is asked for an answer in the inbox and archive; while the mailbox is offline it waits for that, at most a day.
 
 ## Rules
 
-| Route | Body | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/rules` | | A list of `Rule`, in the order in which they work |
-| `POST /v1/mail/rules` | `Rule` without `id` | `Rule`, at the end of the list |
-| `PUT /v1/mail/rules/{id}` | `Rule` | Replaces it |
-| `DELETE /v1/mail/rules/{id}` | | |
-| `PUT /v1/mail/rules/order` | `{ids}` | |
-| `POST /v1/mail/rules/try` | `Rule` | `{checked, hits, unknown, messages}`: what it would hit in the inbox now. Changes nothing. |
-| `GET /v1/mail/rules/log` | | The last 200 things that rules did, newest first |
-| `POST /v1/mail/rules/undo` | `{log: [n]}` or `{rule_id}` | `{undone}` |
+| Route                        | Body                        | Answer                                                                                     |
+| ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /v1/mail/rules`         |                             | A list of `Rule`, in the order in which they work                                          |
+| `POST /v1/mail/rules`        | `Rule` without `id`         | `Rule`, at the end of the list                                                             |
+| `PUT /v1/mail/rules/{id}`    | `Rule`                      | Replaces it                                                                                |
+| `DELETE /v1/mail/rules/{id}` |                             |                                                                                            |
+| `PUT /v1/mail/rules/order`   | `{ids}`                     |                                                                                            |
+| `POST /v1/mail/rules/try`    | `Rule`                      | `{checked, hits, unknown, messages}`: what it would hit in the inbox now. Changes nothing. |
+| `GET /v1/mail/rules/log`     |                             | The last 200 things that rules did, newest first                                           |
+| `POST /v1/mail/rules/undo`   | `{log: [n]}` or `{rule_id}` | `{undone}`                                                                                 |
 
 ```json
 {
-  "name": "Shops", "mailbox_id": "", "enabled": true, "stop": false,
-  "when": {"from": ["shop", "store"], "to": [], "subject": [], "text": [], "has_files": false, "list": true},
-  "then": {"move": "archive", "folder_id": "", "read": true, "star": false, "notify": "never"}
+  "name": "Shops",
+  "mailbox_id": "",
+  "enabled": true,
+  "stop": false,
+  "when": {
+    "from": ["shop", "store"],
+    "to": [],
+    "subject": [],
+    "text": [],
+    "has_files": false,
+    "list": true
+  },
+  "then": {
+    "move": "archive",
+    "folder_id": "",
+    "read": true,
+    "star": false,
+    "notify": "never"
+  }
 }
 ```
 
@@ -194,21 +226,21 @@ A snoozed mail is not in the inbox; a search does find it. At its time it is on 
 
 ## Newsletters and unsubscribing
 
-| Route | Body or query | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/newsletters` | `mailbox` | A list, the busiest first |
-| `GET /v1/mail/messages/{id}/unsubscribe` | | `Leaving`: how it would go. Sends nothing. |
-| `POST /v1/mail/messages/{id}/unsubscribe` | | `Leaving`: how it went |
+| Route                                     | Body or query | Answer                                     |
+| ----------------------------------------- | ------------- | ------------------------------------------ |
+| `GET /v1/mail/newsletters`                | `mailbox`     | A list, the busiest first                  |
+| `GET /v1/mail/messages/{id}/unsubscribe`  |               | `Leaving`: how it would go. Sends nothing. |
+| `POST /v1/mail/messages/{id}/unsubscribe` |               | `Leaving`: how it went                     |
 
 A newsletter is `{mailbox_id, key, from, list_id?, count, unread, read, opened, first, last, message_id, way?, left_at?, since?}`. `opened` was opened in Atrium, `read` is read or marked as read anywhere. `message_id` is the newest message, to unsubscribe with. `since` counts mail that came more than two days after unsubscribing (`left_at`).
 
 `Leaving` is `{message_id, mailbox_id, from, way, to, url?, done, problem?}`.
 
-| `way` | What happens |
-| --- | --- |
-| `one_click` | One request as in RFC 8058 |
-| `mail` | A mail to the address of the list, from this mailbox |
-| `web` | Nothing. The person opens `url`; `done` is false. |
+| `way`       | What happens                                         |
+| ----------- | ---------------------------------------------------- |
+| `one_click` | One request as in RFC 8058                           |
+| `mail`      | A mail to the address of the list, from this mailbox |
+| `web`       | Nothing. The person opens `url`; `done` is false.    |
 
 Only call the `POST` when the person asks for it. One click is only used when the address is https, the own mail server says in Authentication-Results that the DKIM signature is good, and that signature covers both List-Unsubscribe headers. The request has no cookies and never goes to a private or local address, also not after a redirect. Otherwise it takes the next way, and `problem` says why.
 
@@ -222,11 +254,16 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 ```json
 {
-  "code": {"text": "482913"},
-  "trackers": [{"name": "Mailchimp", "host": "shop.us1.list-manage.com", "count": 1}],
-  "warnings": [{"kind": "reply_to", "level": "info", "text": "Your answer goes to ..."}],
-  "received": 12, "sent": 3,
-  "list": {"way": "one_click", "to": "shop.example"},
+  "code": { "text": "482913" },
+  "trackers": [
+    { "name": "Mailchimp", "host": "shop.us1.list-manage.com", "count": 1 }
+  ],
+  "warnings": [
+    { "kind": "reply_to", "level": "info", "text": "Your answer goes to ..." }
+  ],
+  "received": 12,
+  "sent": 3,
+  "list": { "way": "one_click", "to": "shop.example" },
   "verified": true
 }
 ```
@@ -241,20 +278,34 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 ## Invitations
 
-| Route | Body | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/messages/{id}/invite` | | `Invite`. It changes nothing and asks nobody. `404` when there is no calendar file in the message, `400` when it cannot be read. |
-| `POST /v1/mail/messages/{id}/invite` | `{answer, lang?, again?}` | `Invite`. Sends the answer `yes`, `maybe` or `no` to the organiser. |
+| Route                                | Body                      | Answer                                                                                                                           |
+| ------------------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/mail/messages/{id}/invite`  |                           | `Invite`. It changes nothing and asks nobody. `404` when there is no calendar file in the message, `400` when it cannot be read. |
+| `POST /v1/mail/messages/{id}/invite` | `{answer, lang?, again?}` | `Invite`. Sends the answer `yes`, `maybe` or `no` to the organiser.                                                              |
 
 ```json
 {
-  "message_id": "e1", "mailbox_id": "m1", "part": "2", "kind": "invitation",
-  "title": "Planning", "place": "Room 3", "start": 1798534800000, "end": 1798540200000,
-  "repeats": {"every": "week", "interval": 1, "days": ["TU"], "until": "2027-03-30"},
-  "organizer": {"name": "Noor", "email": "noor@example.com"}, "guests": 4,
-  "link": "https://meet.example.com/x", "host": "meet.example.com",
-  "can_answer": true, "from": "me@example.com",
-  "answer": {"said": "yes", "at": 1798000000000, "state": "sent"}
+  "message_id": "e1",
+  "mailbox_id": "m1",
+  "part": "2",
+  "kind": "invitation",
+  "title": "Planning",
+  "place": "Room 3",
+  "start": 1798534800000,
+  "end": 1798540200000,
+  "repeats": {
+    "every": "week",
+    "interval": 1,
+    "days": ["TU"],
+    "until": "2027-03-30"
+  },
+  "organizer": { "name": "Noor", "email": "noor@example.com" },
+  "guests": 4,
+  "link": "https://meet.example.com/x",
+  "host": "meet.example.com",
+  "can_answer": true,
+  "from": "me@example.com",
+  "answer": { "said": "yes", "at": 1798000000000, "state": "sent" }
 }
 ```
 
@@ -269,11 +320,11 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 ## People and files
 
-| Route | Query | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/people` | `q, limit` | Suggestions: `{name, email, received, sent, last}`, ranked by how often and how recent. Every word of `q` has to start a word of the name or address. |
-| `GET /v1/mail/people/{email}` | | `{name, email, received, sent, first, last, unread, mailboxes, files, messages}`. `messages` are the newest 20, `files` the newest 50. |
-| `GET /v1/mail/files` | `q, kind, from, mailbox, after, until, before, before_id, limit` | `{files, more}`, newest first |
+| Route                         | Query                                                            | Answer                                                                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/mail/people`         | `q, limit`                                                       | Suggestions: `{name, email, received, sent, last}`, ranked by how often and how recent. Every word of `q` has to start a word of the name or address. |
+| `GET /v1/mail/people/{email}` |                                                                  | `{name, email, received, sent, first, last, unread, mailboxes, files, messages}`. `messages` are the newest 20, `files` the newest 50.                |
+| `GET /v1/mail/files`          | `q, kind, from, mailbox, after, until, before, before_id, limit` | `{files, more}`, newest first                                                                                                                         |
 
 - A file is `{message_id, mailbox_id, part, name, type, kind, size, subject, from, date}`. Get it with `/v1/mail/messages/{message_id}/files/{part}`.
 - `kind` is `pdf`, `image`, `document`, `spreadsheet`, `presentation`, `archive`, `audio`, `video`, `calendar` or `other`.
@@ -282,21 +333,21 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 ## Signatures and templates
 
-| Route | Body | Answer |
-| --- | --- | --- |
-| `GET /v1/mail/mailboxes/{id}/signature` | | `{text, full, picture?, formatted?}`, empty for none |
-| `PUT /v1/mail/mailboxes/{id}/signature` | `{text?, picture?, formatted?}` | the same |
-| `POST /v1/mail/mailboxes/{id}/signature/sent` | | the same, after taking over the signature of the newest sent mail that has one |
-| `GET /v1/mail/mailboxes/{id}/signature/frame` | | How a signature with formatting looks, as HTML for a frame |
-| `GET /v1/mail/templates` | | A list of `{id, name, subject, text}` |
-| `POST /v1/mail/templates` | `{name, subject, text}` | The template |
-| `PUT /v1/mail/templates/{id}` | the same | The template |
-| `DELETE /v1/mail/templates/{id}` | | |
-| `POST /v1/mail/templates/{id}/fill` | `{mailbox_id?, to?, lang?}` | `{subject, text, missing?}` |
+| Route                                         | Body                            | Answer                                                                         |
+| --------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /v1/mail/mailboxes/{id}/signature`       |                                 | `{text, full, picture?, formatted?, html?, rich}`, empty for none              |
+| `PUT /v1/mail/mailboxes/{id}/signature`       | `{text?, picture?, formatted?}` | the same                                                                       |
+| `POST /v1/mail/mailboxes/{id}/signature/sent` |                                 | the same, after taking over the signature of the newest sent mail that has one |
+| `GET /v1/mail/mailboxes/{id}/signature/frame` |                                 | How a signature with formatting looks, as HTML for a frame                     |
+| `GET /v1/mail/templates`                      |                                 | A list of `{id, name, subject, text}`                                          |
+| `POST /v1/mail/templates`                     | `{name, subject, text}`         | The template                                                                   |
+| `PUT /v1/mail/templates/{id}`                 | the same                        | The template                                                                   |
+| `DELETE /v1/mail/templates/{id}`              |                                 |                                                                                |
+| `POST /v1/mail/templates/{id}/fill`           | `{mailbox_id?, to?, lang?}`     | `{subject, text, missing?}`                                                    |
 
 `picture` is `{name, type, width, data}`: a PNG, JPEG or GIF of at most 700 kB in base64, and the width in pixels as it is shown. Left out it stays, `null` takes it away. `full` is the text with the line `[image: name]` where the picture goes. A mail with that line is sent with the picture in it, and without the line it goes without.
 
-With `formatted` the signature has formatting and pictures of its own, and `text` is what it says. In a mail where that text is unchanged, the formatted one goes in its place. `formatted: false`, another text or a picture takes the formatting away.
+With `formatted` the signature has formatting and pictures of its own, and `text` is what it says. In a mail where that text is unchanged, the formatted one goes in its place. `formatted: false`, another text or a picture takes the formatting away. `html` is that signature for an editor. `rich: true` says that this core takes `html` in an `Outgoing`.
 
 The core does not add a signature by itself: put `full` in the text of the mail. Only the routes for agents add it. They answer with the name of the picture alone and refuse to change it.
 
@@ -304,39 +355,39 @@ The fields are `{first name}`, `{last name}`, `{name}`, `{email}`, `{date}`, `{d
 
 ## Events
 
-| Event | Data |
-| --- | --- |
-| `mail.mailbox` | `Mailbox` |
-| `mail.removed` | `{id}` |
-| `mail.changed` | `{mailbox_id, folder_id}`: load the list again |
-| `mail.new` | `{mailbox_id, notify, messages, returned?}`. Rules decide about `notify` too, so one batch can come as two events. |
-| `mail.job` | Something to do in the page of a web mailbox |
-| `mail.outbox` | `Planned`, or `{id, mailbox_id, state}` with `sent` or `cancelled` when it is gone |
-| `mail.followup` | `FollowUp`; `state` can also be `answered` (with `answer_id`) or `removed` |
-| `mail.rules` | `{}`: the rules or their log changed |
+| Event           | Data                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `mail.mailbox`  | `Mailbox`                                                                                                          |
+| `mail.removed`  | `{id}`                                                                                                             |
+| `mail.changed`  | `{mailbox_id, folder_id}`: load the list again                                                                     |
+| `mail.new`      | `{mailbox_id, notify, messages, returned?}`. Rules decide about `notify` too, so one batch can come as two events. |
+| `mail.job`      | Something to do in the page of a web mailbox                                                                       |
+| `mail.outbox`   | `Planned`, or `{id, mailbox_id, state}` with `sent` or `cancelled` when it is gone                                 |
+| `mail.followup` | `FollowUp`; `state` can also be `answered` (with `answer_id`) or `removed`                                         |
+| `mail.rules`    | `{}`: the rules or their log changed                                                                               |
 
 ## For agents
 
 An agent uses the same functions under `/v1/agent/mail`, with its own key; see [ai-agents.md](ai-agents.md). The level that the person chose counts for every call, and an agent cannot change it. Below the level a route answers `403 not_allowed`.
 
-| Level | Routes |
-| --- | --- |
-| Any, also off | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}`, `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`) |
-| `read` | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/messages/{id}/file` (`name=`), `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
-| `ask` | `POST /change` (`{ids, change, folder_id?}`), `/drafts`, `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `PUT /mailboxes/{id}/signature`; `DELETE /outbox/{id}` (always keeps it with the drafts) |
-| `ask`, with a question | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now). At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks. |
-| `ask`, always with a question | `POST /rules`, `DELETE /rules/{id}`, `POST /messages/{id}/unsubscribe` |
+| Level                         | Routes                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any, also off                 | `GET /mailboxes` (with `allowed`: the level), `PATCH /mailboxes/{id}`, `POST /mailboxes/{id}/reconnect`, `POST /requests` (`mail_add`, `mail_remove`)                                                                                                                                                                                                                                                   |
+| `read`                        | `GET /mailboxes/{id}/folders`, `/messages`, `/messages/{id}`, `/messages/{id}/insight`, `/messages/{id}/conversation`, `/messages/{id}/invite`, `/messages/{id}/file` (`name=`), `/overview`, `/outbox`, `/snoozed`, `/followups`, `/rules`, `/rules/log`, `/newsletters`, `/people`, `/people/{email}`, `/files`, `/templates`, `/mailboxes/{id}/signature`; `POST /rules/try`, `/templates/{id}/fill` |
+| `ask`                         | `POST /change` (`{ids, change, folder_id?}`), `/drafts`, `/snooze`, `/followups`, `/rules/undo`, `/templates`; `PATCH` and `DELETE /followups/{id}`; `PUT` and `DELETE /templates/{id}`; `PUT /mailboxes/{id}/signature`; `DELETE /outbox/{id}` (always keeps it with the drafts)                                                                                                                       |
+| `ask`, with a question        | `POST /send`, `POST /messages/{id}/invite` (`{answer, lang?}`), `POST /outbox` (`Outgoing` with `send_at`), `PATCH /outbox/{id}` (`{send_at}`; without it the mail goes now). At level `full` these work at once, at most 30 an hour; sending an `unsure` mail again always asks.                                                                                                                       |
+| `ask`, always with a question | `POST /rules`, `DELETE /rules/{id}`, `POST /messages/{id}/unsubscribe`                                                                                                                                                                                                                                                                                                                                  |
 
 A question is an `agent.request`. The person answers with `POST /v1/agent-requests/{id}`, and `accepted` makes the core do exactly what it stored:
 
-| `action` | What to show |
-| --- | --- |
-| `mail_send` | `mail`; `send_at` when it is for later; `outbox_id` when it changes a planned mail. The files of a planned mail are in `mail.files`, without data. When that mail changed in the meantime the request fails. |
-| `mail_rule` | `rule` (with an `id`: a change) and `rule_hits`, how much mail in the inbox it would hit now |
-| `mail_rule_remove` | `rule` |
-| `mail_unsubscribe` | `unsubscribe`: a `Leaving`. Only the `way` that was shown is used. When the way is `web` there is no question: the agent gets the `url` for the person. |
-| `mail_invite` | `invite` and `answer`. It goes to `invite.organizer`. |
-| `mail_add`, `mail_remove` | `mailboxes` or `mailbox_id` |
+| `action`                  | What to show                                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mail_send`               | `mail`; `send_at` when it is for later; `outbox_id` when it changes a planned mail. The files of a planned mail are in `mail.files`, without data. When that mail changed in the meantime the request fails. |
+| `mail_rule`               | `rule` (with an `id`: a change) and `rule_hits`, how much mail in the inbox it would hit now                                                                                                                 |
+| `mail_rule_remove`        | `rule`                                                                                                                                                                                                       |
+| `mail_unsubscribe`        | `unsubscribe`: a `Leaving`. Only the `way` that was shown is used. When the way is `web` there is no question: the agent gets the `url` for the person.                                                      |
+| `mail_invite`             | `invite` and `answer`. It goes to `invite.organizer`.                                                                                                                                                        |
+| `mail_add`, `mail_remove` | `mailboxes` or `mailbox_id`                                                                                                                                                                                  |
 
 An agent cannot attach files. Ids of web mailboxes look like `web:<mailbox>:<key>` and work in the list, reading, `change` and `/drafts`; not in the functions from [Overview](#overview) on.
 
