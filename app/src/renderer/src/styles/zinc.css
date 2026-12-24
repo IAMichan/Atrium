@@ -319,7 +319,7 @@
   box-shadow: var(--shadow-xs);
 }
 
-:root[data-variant='zinc'] :is(.composer-context, .composer-file) {
+:root[data-variant='zinc'] .composer-context {
   border-radius: var(--r-lg);
 }
 

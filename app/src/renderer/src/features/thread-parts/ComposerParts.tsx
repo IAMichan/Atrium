@@ -1,18 +1,8 @@
-import {
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  File as FileIcon,
-  Mic,
-  Send,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { CalendarClock, Mic, Send, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Scheduled } from '@/api/types'
 import { useNow } from '@/hooks/useNow'
-import { formatFileSize } from '@/lib/time'
 import { td } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { omit } from '@/store/reducers'
@@ -176,72 +166,6 @@ export function GateBar(props: {
         </div>
       </div>
     </div>
-  )
-}
-
-export interface PendingFile {
-  id: number
-  file: File
-  preview: string | null
-  /** The size of a photo, read while it waits, so the message has its shape at once. */
-  size?: { width: number; height: number }
-}
-
-/** Files waiting to be sent, in the order they go out. The text field is the caption of the first. */
-export function PendingFiles(props: {
-  files: PendingFile[]
-  onRemove: (file: PendingFile) => void
-  onMove: (file: PendingFile, delta: -1 | 1) => void
-}) {
-  const { files, onRemove, onMove } = props
-  return (
-    <ul className="composer-files" aria-label="Files to send">
-      {files.map((item, i) => (
-        <li key={item.id} className="composer-file">
-          {item.preview ? (
-            <img src={item.preview} alt="" />
-          ) : (
-            <span className="composer-file-icon">
-              <FileIcon size={18} aria-hidden="true" />
-            </span>
-          )}
-          <span className="file-text">
-            <span className="truncate">{item.file.name}</span>
-            <span>{formatFileSize(item.file.size)}</span>
-          </span>
-          {files.length > 1 && (
-            <span className="composer-file-move">
-              <button
-                type="button"
-                className="mini-btn"
-                disabled={i === 0}
-                aria-label={`Move ${item.file.name} earlier`}
-                onClick={() => onMove(item, -1)}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                className="mini-btn"
-                disabled={i === files.length - 1}
-                aria-label={`Move ${item.file.name} later`}
-                onClick={() => onMove(item, 1)}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </span>
-          )}
-          <button
-            type="button"
-            className="mini-btn"
-            aria-label={`Remove ${item.file.name}`}
-            onClick={() => onRemove(item)}
-          >
-            <X size={14} />
-          </button>
-        </li>
-      ))}
-    </ul>
   )
 }
 

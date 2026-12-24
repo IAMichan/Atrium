@@ -73,6 +73,19 @@
 }
 
 /* Timeline */
+.thread-messages {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The messages keep their size and place, but are not there for the keyboard or a screen reader. */
+.thread-messages:has(> .file-stage) > .timeline-wrap {
+  visibility: hidden;
+}
+
 .timeline-wrap {
   position: relative;
   display: flex;
