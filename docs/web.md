@@ -147,7 +147,7 @@ that the app beside it shows ([ai-agents.md](ai-agents.md#with-atrium-in-the-clo
 
 It is the same interface as the desktop app, and both adapt to the width they get. On a phone, or
 in a narrow window, you see one thing at a time: the list, one chat, or a page. The pages are
-in a bar along the bottom, and the networks and labels in a row above the chats. The Back button or
+in a bar along the bottom. Tap **Inbox** above the chats to pick a network or label. The Back button or
 gesture of the phone goes back a step inside Atrium. Enter starts a new line; the button sends.
 
 - Hold a chat or message for its menu. It comes up from the bottom; pull it down to close it.
