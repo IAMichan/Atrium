@@ -95,6 +95,10 @@ describe('parseJob', () => {
   })
   it('takes several mails to change, and a whole mail only to read', () => {
     const job = { id: 'j', mailbox_id: 'm1' }
+    const tab = (value: unknown): unknown =>
+      parseJob({ ...job, action: 'read', key: 'k', near: { tab: value } })?.near
+    expect(tab('other')).toEqual({ tab: 'other' })
+    expect(tab('found')).toBeUndefined()
     const keys = [{ key: 'a', near: { folder: 'archive' } }, { key: 'b' }, { key: 'a' }]
     expect(parseJob({ ...job, action: 'archive', keys })).toEqual({
       ...{ ...job, action: 'archive' },

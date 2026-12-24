@@ -4,6 +4,7 @@ import type {
   MailWebChanged,
   MailWebFolder,
   MailWebJob,
+  MailWebNear,
   MailWebPart,
   MailWebPlace,
   MailWebRecent,
@@ -81,6 +82,7 @@ const GMAIL_ACT = { archive: '7', trash: '10', seen: '1', unread: '2' } as const
 
 type Change = keyof typeof GMAIL_ACT
 type Several = NonNullable<MailWebJob['keys']>
+export type Part = NonNullable<MailWebNear['tab']>
 type Mail = NonNullable<MailWebJob['mail']>
 type Signature = Pick<MailWebJob, 'signature' | 'picture'>
 /**
@@ -97,6 +99,8 @@ export interface JobPage {
   pressedSend: boolean
   /** A job opened a mail with a press on its row, which stays selected. */
   opened?: boolean
+  /** The part of the inbox that was open, when a job went to the other one. */
+  part?: Part
   /** Chooses the account of the mailbox when the sign-in only asks for that. */
   pick?: () => Promise<boolean>
   /** Somebody else needs the page now, so reading ends with what there is. */
@@ -320,6 +324,14 @@ export class MailJob {
       if (Date.now() - from < TAB_MS && now.some((row) => old.has(row.key))) return false
       return now.length === 0 || !!(await this.page.call<boolean>('renewed', this.page.kind))
     })
+  }
+
+  /** Shows one part of the inbox, when it has two and the other one is open. */
+  async toPart(part: Part | undefined): Promise<void> {
+    const tabs = part && (await this.tabs())
+    if (!tabs || !tabs.selected || tabs.selected === part) return
+    this.state.part ??= tabs.selected
+    await this.openTab(tabs[part])
   }
 
   /** All mail in a folder for the archive, as far as there is time. */
@@ -566,9 +578,16 @@ export class MailJob {
     else if (near?.folder && near.folder !== 'inbox') {
       found = await look(await this.openFolder(near.folder))
     } else {
-      found = await look(await this.openFolder('inbox'))
-      const tabs = found ? null : await this.tabs()
-      if (tabs) found = await look(await this.openTab(tabs.other))
+      const rows = await this.openFolder('inbox')
+      const tabs = await this.tabs()
+      // Going through one part of a long inbox takes seconds, so first the part where it was.
+      if (tabs && near?.tab === 'other') {
+        found = await look(await this.openTab(tabs.other, rows))
+        found ??= await look(await this.openTab(tabs.focused))
+      } else {
+        found = await look(rows)
+        if (!found && tabs) found = await look(await this.openTab(tabs.other, rows))
+      }
     }
     // It may have been moved since.
     return found || !near?.subject ? found : look(await this.find(near.subject))
@@ -630,13 +649,18 @@ export class MailJob {
   }
 
   /** The same, only from what the page has now. null when the mail is not there. */
-  async wholeHere(key: string): Promise<MailWebWhole | null> {
+  async wholeHere(key: string, part?: Part): Promise<MailWebWhole | null> {
     this.lang = (await this.page.facts())?.lang ?? ''
-    const row = (await this.rows())?.find((r) => r.key === key)
+    const inView = async (): Promise<MailRow | undefined> =>
+      (await this.rows())?.find((r) => r.key === key)
+    const row = await inView()
     if (row) return this.wholeOfRow(row)
     // Below the rows in view the list still says when its newest mail came.
     const talk = await this.page.talk(key)
-    return talk && isWhole(talk, this.page.data.dateOf(key)) ? wholeOf('', talk.parts) : null
+    if (talk && isWhole(talk, this.page.data.dateOf(key))) return wholeOf('', talk.parts)
+    await this.toPart(part)
+    const there = await inView()
+    return there ? this.wholeOfRow(there) : null
   }
 
   private async wholeOfRow(row: MailRow): Promise<MailWebWhole> {
@@ -816,16 +840,36 @@ export class MailJob {
    * go away. Without such a button for the one, there is none for the next either.
    */
   quickAll(keys: Several, change: Change): Promise<MailWebChanged> {
+    const been = new Set<Part>()
+    const inOtherPart = async (left: Several): Promise<Several[number] | undefined> => {
+      const selected = (await this.tabs())?.selected
+      const part = left
+        .map(({ near }) => near?.tab)
+        .find((t) => t && t !== selected && !been.has(t))
+      if (!selected || !part) return undefined
+      been.add(part)
+      await this.toPart(part)
+      return this.nextOf(left)
+    }
     return this.several(
       keys,
-      (left) => this.nextOf(left),
+      async (left) => (await this.nextOf(left)) ?? (await inOtherPart(left).catch(() => undefined)),
       ({ key }) => this.quick(key, change),
     )
   }
 
   /** Only with the buttons of the row, so that no mail opens. null when nothing was pressed. */
-  async quick(key: string, change: Change): Promise<{ done: true } | null> {
-    const row = (await this.rows())?.find((r) => r.key === key)
+  async quick(key: string, change: Change, part?: Part): Promise<{ done: true } | null> {
+    const inView = async (): Promise<MailRow | undefined> =>
+      (await this.rows())?.find((r) => r.key === key)
+    let row = await inView()
+    if (!row && part) {
+      const there = await this.toPart(part).then(
+        () => true,
+        () => false,
+      )
+      if (there) row = await inView()
+    }
     if (!row) return null
     if (this.isSo(row, change)) return { done: true }
     // The buttons can come a moment after the pointer is on the row.

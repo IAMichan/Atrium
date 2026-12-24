@@ -70,6 +70,8 @@ func (s *Server) near(ctx context.Context, mailboxID, key string) *mail.Near {
 	n, ok := s.webPlaces.get(mail.WebID(mailboxID, key))
 	if !ok {
 		n = s.Mail.WebNear(ctx, mailboxID, key)
+	} else if n.Text == "" && n.Path == "" && (n.Folder == "" || n.Folder == mail.RoleInbox) {
+		n.Tab = s.Mail.WebNear(ctx, mailboxID, key).Tab
 	}
 	if n == (mail.Near{}) {
 		return nil

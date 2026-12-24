@@ -220,7 +220,7 @@ func (s *Service) WebNear(ctx context.Context, mailboxID, key string) Near {
 	var tab string
 	err := s.db.r.QueryRowContext(ctx, `SELECT tab, subject, found FROM web_messages WHERE mailbox_id = ? AND key = ?`, mailboxID, key).Scan(&tab, &n.Subject, &n.Text)
 	if err == nil && tab != tabFound {
-		n.Text = "" // it is in the inbox
+		n.Text, n.Tab = "", tab // it is in the inbox
 		return n
 	}
 	var path, subject string

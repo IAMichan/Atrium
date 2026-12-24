@@ -187,6 +187,8 @@ export interface MailWebNear {
   folder?: MailWebPlace
   path?: string
   subject?: string
+  /** The part of the inbox that it is in, when there are two. */
+  tab?: 'focused' | 'other'
 }
 
 /** Something to do in the page of a web mailbox, from the core ("mail.job"). */

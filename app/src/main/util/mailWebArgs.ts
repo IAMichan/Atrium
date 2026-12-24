@@ -126,6 +126,10 @@ function parseNear(value: unknown): MailWebJob['near'] | null {
     if (!isPlace(value.folder)) return null
     near.folder = value.folder
   }
+  if (value.tab) {
+    if (value.tab !== 'focused' && value.tab !== 'other') return null
+    near.tab = value.tab
+  }
   return near
 }
 

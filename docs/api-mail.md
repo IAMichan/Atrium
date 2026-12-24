@@ -88,6 +88,8 @@ Two kinds of `mail.job` have an answer of their own:
 | `{action: "read", key, near?, whole: true}` | `{subject, parts: [{id, from: {name, email}, to, cc, date, subject, snippet, html, text, draft, unread, files: [{name, type, size}]}]}`, the oldest first |
 | `{action: "archive", keys: [{key, near?}]}`, also `trash`, `seen` and `unread` | `{done: [key], left: [key], error?}`. What is left without an error is asked again in a next job. A single message comes with `key` instead of `keys`. |
 
+`near` says where a message was seen: `{text?, folder?, path?, subject?, tab?}`. `tab` is the part of the inbox, `focused` or `other`, when Outlook has two.
+
 ## Overview
 
 `GET /v1/mail/overview` answers "what needs me today" over all mailboxes, from what is on this computer:

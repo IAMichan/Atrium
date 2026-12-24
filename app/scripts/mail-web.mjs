@@ -828,6 +828,34 @@ const testData = jobPart(
       same((await mailPages()).length, 1, 'pages')
       return `${first.ms} ms, and again in ${again.ms} ms`
     })
+    await step('a mail in the other part of the inbox, and back to the first part', async () => {
+      const { inbox, trash } = server.user('data')
+      const near = { tab: 'other' }
+      const mail = inbox[2]
+      const first = await whole('data', mail, near)
+      checkWhole(first, mail)
+      const put = [inbox[5], inbox[6], inbox[8]]
+      const keys = put.map(({ key, other }) => ({
+        key,
+        near: { tab: other ? 'other' : 'focused' },
+      }))
+      const from = Date.now()
+      const { done, left } = await page.run('data', 'trash', { keys })
+      const ms = Date.now() - from
+      same([done.length, left], [3, []], 'the answer')
+      assert(
+        put.every((m) => trash.includes(m)),
+        'not all are thrown away',
+      )
+      const pages = await mailPages()
+      same(pages.length, 1, 'pages')
+      const selected = `document.querySelector('[role=tab][aria-selected=true]').innerText`
+      await page.poll(
+        async () => /Prioriteit/.test(await inTarget(pages[0], selected)) || 'the other part',
+        'the first part',
+      )
+      return `${first.ms} ms, 3 thrown away in ${ms} ms`
+    })
     await step('the same from the hidden page, while somebody looks at the other', async () => {
       const mail = server.user('data').inbox[3]
       await page.show('data')
@@ -849,7 +877,10 @@ const testData = jobPart(
       const { done, left, error } = await page.run('data', 'trash', { keys })
       const ms = Date.now() - from
       same([done.length, left, error ?? ''], [3, [], ''], 'the answer')
-      same(trash.map((m) => m.key).toSorted(), done.toSorted(), 'thrown away')
+      assert(
+        done.every((key) => trash.some((m) => m.key === key)),
+        'not all are thrown away',
+      )
       const gone = { key: 'AAQkADgone0000000000000000' }
       const some = [gone, { key: near[5].key }]
       const half = await page.run('data', 'trash', { keys: some })
@@ -882,7 +913,7 @@ const testData = jobPart(
     })
     await step('a mail that was put away is not in the next list', async () => {
       const { inbox } = server.user('data')
-      const far = inbox.filter((m) => !m.other)[35]
+      const far = inbox.filter((m) => !m.other).at(-2)
       await page.run('data', 'trash', { key: far.key })
       assert(!inbox.includes(far), 'it is still there')
       const { messages } = await page.run('data', 'list', { limit: 100 })

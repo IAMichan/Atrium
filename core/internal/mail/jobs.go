@@ -68,6 +68,8 @@ type Near struct {
 	Folder  string `json:"folder,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Subject string `json:"subject,omitempty"`
+	// Tab is the part of the inbox that it is in, "focused" or "other", when there are two.
+	Tab string `json:"tab,omitempty"`
 }
 
 type answer struct {

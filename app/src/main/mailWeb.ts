@@ -15,7 +15,7 @@ import type {
   SignInChoices,
 } from '../shared/ipc'
 import { openTree, toFolder } from './mailWebFolders'
-import { MailJob, type JobPage } from './mailWebJobs'
+import { MailJob, type JobPage, type Part } from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
 import { pickAccount, signIn, type SignInResult } from './mailWebSignIn'
 import { OnePassword } from './onePassword'
@@ -100,6 +100,9 @@ const QUICK = ['archive', 'trash', 'seen', 'unread'] as const
 const HIDDEN_NEEDS_MS = 5000
 /** Reading a mail in a page that is awake, before the hidden page tries it. */
 const AWAKE_READ_MS = 10_000
+/** Going back to the part of the inbox that was open: how long after the last job, and at most. */
+const BACK_AFTER_MS = 1500
+const BACK_MS = 5000
 const ANSWERS: readonly MailWebAnswer[] = ['reply', 'replyAll', 'forward']
 /** A search in a page that is awake, before the hidden page tries it. */
 const AWAKE_SEARCH_MS = 15_000
@@ -138,6 +141,9 @@ interface Awake {
   reading: boolean
   /** Atrium selected the mail that is open there, and nobody has looked at the page since. */
   opened: boolean
+  /** The part of the inbox to go back to, after a job in the other one. */
+  part?: Part
+  backTimer?: ReturnType<typeof setTimeout>
   /** How much work needs it to draw while it is out of sight. */
   drawing: number
   /** Atrium made it show its folders. Once: after that it is up to the person. */
@@ -592,7 +598,9 @@ export class MailWeb {
     const change = QUICK.find((action) => action === job.action)
     const { key } = job
     if (!change || !key) return null
-    return this.inAwake(box, Date.now() + QUICK_MS, false, (work) => work.quick(key, change))
+    const part = job.near?.tab
+    // Nothing else may work there while it goes to the other part of the inbox.
+    return this.inAwake(box, Date.now() + QUICK_MS, !!part, (work) => work.quick(key, change, part))
   }
 
   /**
@@ -615,6 +623,33 @@ export class MailWeb {
       return await this.workIn(page, until, alone, task)
     } finally {
       if (hold) this.jobsWaiting -= 1
+      // Mostly more follows for the same mail, such as marking it as read.
+      if (page.part) {
+        if (page.backTimer) clearTimeout(page.backTimer)
+        page.backTimer = setTimeout(() => void this.backToPart(page), BACK_AFTER_MS)
+      }
+    }
+  }
+
+  /** Shows the part of the inbox again that was open before a job, once no other job waits. */
+  private async backToPart(page: Awake): Promise<void> {
+    const { box, part } = page
+    if (!part || page.reading || page.composing || this.jobsWaiting > 0) return
+    page.part = undefined
+    if (this.awake.get(box.id) !== page || !this.draw(page)) return
+    page.reading = true
+    try {
+      const state: JobPage = {
+        ...{ page: page.page, at: 'inbox', pressedSend: false },
+        // A job that comes now waits for the rows: halfway they are still those of the other part.
+        stopped: () => this.awake.get(box.id) !== page,
+      }
+      await new MailJob(box, state, Date.now() + BACK_MS).toPart(part)
+    } catch {
+      // The part is chosen by then. Only its rows were not waited for.
+    } finally {
+      page.reading = false
+      this.drawn(page)
     }
   }
 
@@ -630,18 +665,19 @@ export class MailWeb {
     if (page.windows.size > 0 || this.state(box.id).status !== 'ready') return null
     if (!this.draw(page)) return null
     if (alone) page.reading = true
+    const state: JobPage = {
+      ...{ page: page.page, at: 'inbox', pressedSend: false },
+      stopped: () => this.visible?.id === box.id || this.awake.get(box.id) !== page,
+    }
     try {
       const facts = await page.page.facts()
       if (!facts || facts.composing || !showsInbox(box, facts)) return null
-      const state: JobPage = {
-        ...{ page: page.page, at: 'inbox', pressedSend: false },
-        stopped: () => this.visible?.id === box.id || this.awake.get(box.id) !== page,
-      }
       const done = await task(new MailJob(box, state, until))
       // Somebody who came to look at the page meanwhile has the last word.
       if (state.opened && this.visible?.id !== box.id) page.opened = true
       return done
     } finally {
+      page.part ??= state.part
       if (alone) page.reading = false
       this.drawn(page)
     }
@@ -653,7 +689,7 @@ export class MailWeb {
    */
   private readAwake(box: MailWebBox, job: MailWebJob): Promise<MailWebWhole | null> {
     return this.inAwake(box, Date.now() + AWAKE_READ_MS, true, (work) =>
-      work.wholeHere(job.key ?? '').catch(() => null),
+      work.wholeHere(job.key ?? '', job.near?.tab).catch(() => null),
     )
   }
 
@@ -886,6 +922,9 @@ export class MailWeb {
     page.lastUsed = Date.now()
     page.used = true
     page.opened = false
+    void this.backToPart(page)
+    // Later it would take the list away from under somebody who reads there.
+    page.part = undefined
     const [width = 0, height = 0] = win.getContentSize()
     const zoom = win.webContents.getZoomFactor()
     page.view.setBounds(viewBounds(this.visible.bounds, zoom, { width, height }))
@@ -983,6 +1022,7 @@ export class MailWeb {
   private async observe(page: Awake): Promise<void> {
     const { box } = page
     const here = (): boolean => this.awake.get(box.id) === page
+    if (this.visible?.id !== box.id) await this.backToPart(page)
     const facts = await page.page.facts()
     if (!here()) return
     if (!page.page.alive) {
