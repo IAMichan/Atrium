@@ -22,6 +22,7 @@ import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
 import type { Shared } from './shared'
+import { shareSecret } from './shareSecret'
 import type { MailWeb } from './mailWeb'
 import { showFile } from './inlineReader'
 import { openFile } from './reader'
@@ -134,6 +135,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   const atComputer = watchComputer(powerMonitor)
   handle(IPC.atComputer, (event) => atComputer(isInFront(senderWindow(event))))
+  handle(IPC.inFront, (event) => isInFront(senderWindow(event)))
   listen(IPC.setTheme, (_event, mode: unknown) => {
     if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode
   })
@@ -204,6 +206,11 @@ export function registerIpc(deps: IpcDeps): void {
     return secrets.set(name, value, bound.origin)
   })
 
+  handle(IPC.shareSecret, (_event, name: unknown, address: unknown) => {
+    if (!isSecretName(name)) throw new Error('Unknown key')
+    return shareSecret(secrets, name, address, readyConnection(core))
+  })
+
   handle(IPC.aiChat, (_event, params: unknown) =>
     aiChat(secrets, params as Parameters<typeof aiChat>[1]),
   )
@@ -229,7 +236,7 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle(IPC.setHandsfree, (event, on: unknown) => setHandsfree(event.sender, on === true))
   handle(IPC.searchGifs, (_event, query: unknown) => searchGifs(secrets, query))
-  handle(IPC.downloadGif, (_event, id: unknown) => downloadGif(secrets, id))
+  handle(IPC.downloadGif, (_event, id: unknown, video: unknown) => downloadGif(secrets, id, video))
   handle(IPC.saveMedia, (event, files: unknown) =>
     saveMedia(files, readyConnection(core), senderWindow(event)),
   )

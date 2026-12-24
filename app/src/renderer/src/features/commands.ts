@@ -12,6 +12,7 @@ import { mailOfRow } from '@/lib/mixed'
 import { markKeyboardNav } from '@/lib/navIntent'
 import { networkInfo } from '@/lib/networks'
 import { favourites, privateByDefault } from '@/lib/prefs'
+import { isTouch } from '@/lib/screen'
 import { resolveTheme } from '@/lib/theme'
 import { snoozePresets } from '@/lib/time'
 import type { Message } from '@/api/types'
@@ -36,7 +37,7 @@ import {
   toggleRead,
   unmute,
 } from './chatActions'
-import { allows, askRow, copyText, isSettled } from './messageActions'
+import { allows, askRow, copyText, isSettled, pointedRow } from './messageActions'
 import { mailHere } from '@/lib/home'
 
 export interface Command {
@@ -55,6 +56,15 @@ const targetKey = (s: AppState): string | null => {
 
 export function focusComposer(): void {
   document.querySelector<HTMLElement>('[data-composer]')?.focus()
+}
+
+/**
+ * Whoever picks a chat, in the list or in the search bar, wants to write in it. This waits until the
+ * chat is there and the search bar has given the focus back. With a finger the on-screen keyboard
+ * would cover the chat.
+ */
+export function writeNext(): void {
+  if (!isTouch()) setTimeout(focusComposer, 0)
 }
 
 /** The composer listens for these; the shortcut layer does not know how it attaches files. */
@@ -140,6 +150,9 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
     if (s.side?.type === 'find') {
       document.querySelector<HTMLInputElement>('[data-find-input]')?.select()
     } else s.setSide({ type: 'find' })
+  },
+  goDate: (s) => {
+    if (s.activeKey && !mailOfRow(s.activeKey)) s.openDialog({ type: 'go-date' })
   },
   next: (s) => s.moveCursor(1),
   previous: (s) => s.moveCursor(-1),
@@ -227,6 +240,11 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   archiveRead: (s) => s.archiveRead(),
   readAll: confirmReadAll,
   undo: (s) => s.undoLast(),
+  msgReply: (s) => {
+    // Already answering this one: nothing changes, so only the cursor has to go back.
+    if (s.replyTo && pointedRow()?.dataset.message === s.replyTo.id) focusComposer()
+    else askRow({ action: 'reply' })
+  },
   msgReact: () => askRow({ action: 'react' }),
   msgCopy: () => askRow({ action: 'copy' }),
   msgForward: () => askRow({ action: 'forward' }),
@@ -385,6 +403,16 @@ export function conversationCommands(
       shortcut: shortcutOf(s, 'find'),
       keywords: 'find messages',
       run: () => s.setSide({ type: 'find' }),
+    },
+    {
+      id: 'go-date',
+      label: 'Go to a date…',
+      shortcut: shortcutOf(s, 'goDate'),
+      keywords: 'jump day calendar back history when first message start',
+      run: () => {
+        if (s.activeKey !== key) s.openConversation(key)
+        s.openDialog({ type: 'go-date' })
+      },
     },
     {
       id: 'files',
@@ -742,6 +770,34 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'zoom reset',
       shortcut: hk('zoomReset'),
       run: () => hotkeyActions.zoomReset(s),
+    },
+    {
+      id: 'privacy-screen',
+      label: s.prefs.privacyScreen
+        ? 'Stop hiding Atrium when it is not in front'
+        : 'Hide Atrium when it is not in front',
+      keywords: 'privacy blur screen share sharing presentation meeting',
+      run: () => {
+        s.setPref('privacyScreen', !s.prefs.privacyScreen)
+        s.showToast(
+          s.prefs.privacyScreen
+            ? 'Atrium stays readable in the background'
+            : 'Atrium is blurred while another window is in front',
+        )
+      },
+    },
+    {
+      id: 'quiet-hours',
+      label: s.prefs.quietHours ? 'Turn quiet hours off' : 'Turn quiet hours on',
+      keywords: 'do not disturb night sleep schedule',
+      run: () => {
+        s.setPref('quietHours', !s.prefs.quietHours)
+        s.showToast(
+          s.prefs.quietHours
+            ? 'Quiet hours are off'
+            : `Quiet every day from ${s.prefs.quietFrom} to ${s.prefs.quietTo}`,
+        )
+      },
     },
     {
       id: 'quiet-1h',

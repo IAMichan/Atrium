@@ -14,6 +14,7 @@ export interface HotkeyDef {
 export const HOTKEYS = [
   { id: 'palette', label: 'Search or run a command', keys: 'mod+k', group: 'Move around' },
   { id: 'find', label: 'Search in this chat', keys: 'mod+f', group: 'Move around' },
+  { id: 'goDate', label: 'Go to a date in this chat', keys: 'mod+g', group: 'Move around' },
   { id: 'next', label: 'Next chat', keys: 'j', group: 'Move around' },
   { id: 'previous', label: 'Previous chat', keys: 'k', group: 'Move around' },
   { id: 'nextUnread', label: 'Next unread chat', keys: 'mod+shift+u', group: 'Move around' },
@@ -64,6 +65,7 @@ export const HOTKEYS = [
   { id: 'archiveRead', label: 'Archive all read chats', keys: '', group: 'Tidy up' },
   { id: 'readAll', label: 'Mark everything as read', keys: '', group: 'Tidy up' },
   { id: 'undo', label: 'Undo the last action', keys: 'mod+z', group: 'Tidy up' },
+  { id: 'msgReply', label: 'Reply', keys: 'mod+r', group: 'On a message' },
   { id: 'msgReact', label: 'Pick a reaction', keys: 'a', group: 'On a message' },
   { id: 'msgCopy', label: 'Copy text', keys: 'c', group: 'On a message' },
   { id: 'msgForward', label: 'Forward', keys: 'f', group: 'On a message' },

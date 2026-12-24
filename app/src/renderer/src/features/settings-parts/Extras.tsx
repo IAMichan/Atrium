@@ -1,8 +1,10 @@
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { SecretName } from '@shared/ipc'
-import { askAi } from '@/lib/ai'
+import { askAi, bridgeError } from '@/lib/ai'
+import { isOwnService, lookInCloud, moveToCloud, saveInCloud, useCloudKeys } from '@/lib/cloudKeys'
 import { useHasAi } from '@/lib/helper'
+import { td } from '@/lib/i18n'
 import { useVoiceText } from '@/lib/voiceText'
 import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
@@ -11,44 +13,72 @@ import { AgentSettings } from './Agents'
 import { Group, Problem, Row, Switch, TextSetting, hasBridge } from './kit'
 import { SpeechModelRow } from './SpeechModel'
 
+/** Keys are saved on the computer, or in the cloud with the chats. A browser only has the last. */
+export function useCanSaveKeys(): boolean {
+  const cloud = useCloudKeys((s) => s.where === 'cloud')
+  useEffect(() => void lookInCloud(true), [])
+  return cloud || (hasBridge('hasSecret') && hasBridge('setSecret'))
+}
+
 export function SecretRow({
   id,
   name,
   title,
   hint,
+  address,
   children,
 }: {
   id: string
   name: SecretName
   title: string
   hint: string
+  /** The service that the key is for. */
+  address?: string
   children?: React.ReactNode
 }) {
-  const aiUrl = useStore((s) => s.prefs.aiUrl)
-  const [saved, setSaved] = useState<boolean | null>(null)
+  const { where, keys } = useCloudKeys()
+  // The cloud cannot reach a service on this computer, so the key for that stays here.
+  const own = address !== undefined && isOwnService(address)
+  const cloud = where === 'cloud' && !own
+  const unsure = !own && (where === 'looking' || where === 'away')
+  const [here, setHere] = useState<boolean | null>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const saved = unsure ? null : cloud ? !!keys?.[name] : here
 
   useEffect(() => {
     void window.atrium
       ?.hasSecret(name)
-      .then(setSaved)
-      .catch(() => setSaved(false))
+      .then(setHere)
+      .catch(() => setHere(false))
   }, [name])
 
-  const store = async (next: string): Promise<void> => {
+  const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      await window.atrium?.setSecret(name, next, name === 'ai' ? aiUrl : undefined)
-      setSaved(next !== '')
+      await action()
       setValue('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not store the key. Try again.')
+      setError(bridgeError(e, 'Could not store the key. Try again.'))
     }
     setBusy(false)
   }
+
+  const store = (next: string): Promise<void> =>
+    run(async () => {
+      if (cloud) await saveInCloud(name, { value: next, url: address })
+      // A key that is in the cloud does not stay here as well.
+      if (!cloud || next) await window.atrium?.setSecret(name, cloud ? '' : next, address)
+      setHere(cloud ? (next ? false : here) : next !== '')
+    })
+
+  const share = (): Promise<void> =>
+    run(async () => {
+      await moveToCloud(name, address)
+      setHere(false)
+    })
 
   return (
     <Row id={id} title={title} hint={hint} stacked>
@@ -69,7 +99,7 @@ export function SecretRow({
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <button type="submit" className="btn" disabled={busy || !value.trim()}>
+        <button type="submit" className="btn" disabled={busy || unsure || !value.trim()}>
           Save key
         </button>
         {saved && (
@@ -77,18 +107,36 @@ export function SecretRow({
             Remove
           </button>
         )}
+        {cloud && !saved && here && (
+          <button type="button" className="btn" disabled={busy} onClick={() => void share()}>
+            Use on all devices
+          </button>
+        )}
       </form>
       <span className="secret-state">
         {saved ? (
           <>
-            <Check size={14} aria-hidden="true" /> Key saved on this computer
+            <Check size={14} aria-hidden="true" />{' '}
+            {cloud ? 'Key saved in the cloud, for all your devices' : 'Key saved on this computer'}
           </>
         ) : saved === false ? (
-          'No key saved. This stays off until you add one.'
+          cloud && here ? (
+            'This key is only on this computer.'
+          ) : (
+            'No key saved. This stays off until you add one.'
+          )
         ) : (
           ' '
         )}
       </span>
+      {where === 'old' && !own && (
+        <span className="secret-state">
+          Atrium in the cloud has an older version, so this key stays on this computer.
+        </span>
+      )}
+      {where === 'away' && !own && (
+        <Problem text="Atrium in the cloud cannot be reached right now. Try again in a moment." />
+      )}
       {error && <Problem text={error} />}
       {children}
     </Row>
@@ -161,7 +209,27 @@ export function ExtrasSettings() {
   const sample = useStore((s) => s.sample)
   const { setPref } = useStore.getState()
   const ai = useHasAi()
-  const secrets = hasBridge('hasSecret') && hasBridge('setSecret')
+  const secrets = useCanSaveKeys()
+  const cloud = useCloudKeys((s) => (s.where === 'cloud' ? s.keys : null))
+  // An address that was typed and waits for its key.
+  const [typed, setTyped] = useState<string | null>(null)
+  const [moved, setMoved] = useState<string | null>(null)
+  const own = isOwnService(prefs.aiUrl)
+  const address = typed ?? (cloud?.ai && !own ? cloud.ai_url : prefs.aiUrl)
+  useEffect(() => {
+    setTyped(null)
+    setMoved(null)
+  }, [cloud?.ai_url])
+  const setAddress = (url: string): void => {
+    setPref('aiUrl', url)
+    setMoved(null)
+    if (!cloud?.ai || isOwnService(url)) return setTyped(null)
+    setTyped(url)
+    // The cloud keeps the key for the service it was saved for, and says so with another address.
+    saveInCloud('ai', { url }).catch((e: unknown) =>
+      setMoved(e instanceof Error ? td(e.message) : 'Could not save this.'),
+    )
+  }
   const [test, setTest] = useState<{ busy: boolean; ok: boolean; text: string | null }>({
     busy: false,
     ok: false,
@@ -194,7 +262,12 @@ export function ExtrasSettings() {
             id="ai-key"
             name="ai"
             title="AI key"
-            hint="Stored encrypted by your operating system and kept for the service address you chose. If you change the address, save the key again. It is never shown again."
+            hint={
+              cloud && !own
+                ? 'Kept in the cloud with your chats, for the service address you chose. Your questions go to the service from there. If you change the address, save the key again. It is never shown again.'
+                : 'Stored encrypted by your operating system and kept for the service address you chose. If you change the address, save the key again. It is never shown again.'
+            }
+            address={address}
           >
             <div className="secret">
               <button
@@ -230,10 +303,11 @@ export function ExtrasSettings() {
           id="ai-url"
           title="Service address"
           hint="Any service that works like the OpenAI API."
-          value={prefs.aiUrl}
+          value={address}
           validate={checkUrl}
-          onCommit={(v) => setPref('aiUrl', v)}
+          onCommit={setAddress}
         />
+        {moved && <Problem text={moved} />}
         <TextSetting
           id="ai-model"
           title="Model"

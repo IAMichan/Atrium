@@ -1,6 +1,6 @@
 import { viaName } from '@/lib/accounts'
 import { td } from '@/lib/i18n'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, CalendarDays } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -20,6 +20,7 @@ import { findMoments, type Moment } from '@/lib/moments'
 import { formatClock } from '@/lib/time'
 import {
   buildTimeline,
+  dayOnTop,
   findFirstUnreadId,
   holds,
   movedOn,
@@ -30,6 +31,7 @@ import { typedText } from '@/lib/typed'
 import { useStore } from '@/store'
 import type { PastWindow } from '@/store/reducers'
 import type { TimelineMeta } from '@/store/types'
+import { focusComposer } from './commands'
 import { MessageRow } from './MessageRow'
 import { AgentRun } from './thread-parts/Agents'
 import { HistoryStart } from './thread-parts/HistoryStart'
@@ -39,6 +41,10 @@ const NEAR_BOTTOM = 80
 const LOAD_OLDER_AT = 600
 /** Rows that are always drawn where a chat opens: more than a phone shows. */
 const START_ROWS = 16
+/** How long the day above the messages stays after the scrolling stopped. */
+const DAY_STAYS = 1400
+
+const goToDate = (): void => useStore.getState().openDialog({ type: 'go-date' })
 
 interface Props {
   conversation: Conversation
@@ -346,6 +352,16 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     setTimeout(go, 60)
   }, [])
 
+  // The day of what is at the top, while the reader scrolls through older messages.
+  const [dayAbove, setDayAbove] = useState<string | null>(null)
+  const [dayShown, setDayShown] = useState(false)
+  const dayTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const hideDaySoon = useCallback(() => {
+    clearTimeout(dayTimer.current)
+    dayTimer.current = setTimeout(() => setDayShown(false), DAY_STAYS)
+  }, [])
+  useEffect(() => () => clearTimeout(dayTimer.current), [])
+
   const maybeLoadOlder = useCallback(() => {
     const el = scroller.current
     if (!el || el.scrollTop >= LOAD_OLDER_AT) return
@@ -373,6 +389,18 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     else if (movedUp && byReader) atBottom.current = false
     setShowJump(!atBottom.current)
     if (near) setNewBelow(0)
+    const handle = list.current
+    const label =
+      byReader && !near && handle
+        ? dayOnTop(items, handle.findItemIndex(handle.scrollOffset), now)
+        : null
+    if (label) {
+      setDayAbove(label)
+      setDayShown(true)
+      hideDaySoon()
+    } else if (near || byReader) {
+      setDayShown(false)
+    }
     followMoment()
     maybeLoadOlder()
     maybeLoadNewer()
@@ -470,6 +498,11 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
     event.preventDefault()
     const at = onRow ? rows.indexOf(target) : -1
     const step = event.key === 'ArrowDown' ? 1 : -1
+    if (step === 1 && at === rows.length - 1 && !detached) {
+      // Below the newest message is the field where you write.
+      focusComposer()
+      return
+    }
     const next = at < 0 ? (step === 1 ? rows[0] : rows.at(-1)) : rows[at + step]
     next?.focus({ preventScroll: false })
   }
@@ -563,6 +596,20 @@ export function Timeline({ conversation, messages, merged, choiceKey, past }: Pr
           )}
         </div>
       </div>
+      <button
+        type="button"
+        className={`day-float${dayShown ? ' on' : ''}`}
+        tabIndex={-1}
+        aria-hidden={!dayShown}
+        aria-label={`${dayAbove ?? ''}, go to a date`}
+        title="Go to a date"
+        onClick={goToDate}
+        onPointerEnter={() => clearTimeout(dayTimer.current)}
+        onPointerLeave={hideDaySoon}
+      >
+        <CalendarDays size={13} aria-hidden="true" />
+        {dayAbove}
+      </button>
       <Moments moments={moments} current={reading} now={now} onJump={jumpTo} />
       <div className="sr-only" role="status" aria-live="polite">
         {heard}
@@ -606,7 +653,19 @@ interface ItemProps {
 function Item({ item, highlighted, dm, onOpenAgents, showStatus, readAt, seenBy }: ItemProps) {
   switch (item.type) {
     case 'day':
-      return <div className="separator">{item.label}</div>
+      return (
+        <div className="separator">
+          <button
+            type="button"
+            className="separator-day"
+            tabIndex={-1}
+            title="Go to a date"
+            onClick={goToDate}
+          >
+            {item.label}
+          </button>
+        </div>
+      )
     case 'network':
       return (
         <NetworkSeparator

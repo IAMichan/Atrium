@@ -101,6 +101,8 @@ export type Lightbox = MediaLightbox | { photo: { name: string; url: string } }
 /** The one dialog that can be open on top of the app. */
 export type DialogState =
   | { type: 'snooze'; key: string }
+  /** Go to a day in the chat that is open. */
+  | { type: 'go-date' }
   | { type: 'merge'; key: string }
   | { type: 'new-chat' }
   | { type: 'broadcast' }
@@ -188,6 +190,8 @@ export interface UiState {
   settingsSection: SettingsSection
   /** On a phone: whether a page of the settings is open, or the list of pages. */
   settingsPage: boolean
+  /** The setting to scroll to once its page is shown: the id of a SettingEntry. */
+  settingsTarget: string | null
   tab: InboxTab
   networkFilter: NetworkID | null
   /** One account of the filtered network, when the user has several there. */
@@ -271,8 +275,11 @@ export interface Actions {
   setView(view: View): void
   /** Opens the sign-in page of one network. */
   signIn(network: NetworkID): void
-  /** With a section it opens that page, also where the list of pages comes first. */
-  openSettings(section?: SettingsSection): void
+  /**
+   * With a section it opens that page, also where the list of pages comes first. With a target it
+   * goes to that setting on the page.
+   */
+  openSettings(section?: SettingsSection, target?: string): void
   setTab(tab: InboxTab): void
   /** Shows one network only, or with an account only that account of it. */
   setNetworkFilter(network: NetworkID | null, account?: string | null): void
@@ -322,6 +329,8 @@ export interface Actions {
   openChat(chatId: string, jumping?: boolean): void
   /** Opens the conversation of a search hit and pages back until the message is loaded. */
   openMessage(message: Pick<Message, 'id' | 'chat_id'>): Promise<void>
+  /** Shows the first message of a day in the open chat, or the first one after it. */
+  openDate(day: number): Promise<void>
   openReminder(reminder: Reminder): Promise<void>
   clearHighlight(): void
   /** Adds chats the store does not know yet, such as archived search results. */
@@ -397,8 +406,10 @@ export interface Actions {
   loadStatuses(): Promise<void>
   /** Loads only the updates that are stored here. */
   readStatuses(): Promise<void>
-  /** Remembers that the updates of someone were looked at. Nobody is told. */
-  seeStatus(senderId: string, at: number): void
+  /** Remembers until when the updates of people were looked at. Nobody is told. */
+  seeStatuses(seen: Record<string, number>): void
+  /** Takes over what was looked at elsewhere, such as on the phone. */
+  adoptStatusSeen(seen: Record<string, number>): void
 
   mergeContacts(contactIds: string[]): Promise<void>
   unmerge(contactId: string, identity: { account_id: string; remote_id: string }): Promise<void>

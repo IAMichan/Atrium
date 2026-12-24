@@ -4,6 +4,7 @@ import type { Attachment, Chat } from '@/api/types'
 import type { Gif } from '@shared/ipc'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
+import { useCloudKeys } from '@/lib/cloudKeys'
 import { downloadGif, searchGifs } from '@/lib/helper'
 import { isWebVersion } from '@/lib/web'
 import { useSecret } from './hooks'
@@ -45,7 +46,7 @@ export function PickerPanel({ chat, onEmoji, onGif, onSticker, onPackSticker }: 
         </div>
       )}
       {tab === 'emoji' && <EmojiGrid onPick={onEmoji} />}
-      {tab === 'gif' && <GifTab onPick={onGif} />}
+      {tab === 'gif' && <GifTab video={!!chat.capabilities.gif_video} onPick={onGif} />}
       {tab === 'sticker' && <StickerTab onPick={onSticker} onPack={onPackSticker} />}
     </div>
   )
@@ -61,11 +62,15 @@ function sniff(bytes: Uint8Array): string {
 }
 
 function GifTab({
+  video,
   onPick,
 }: {
+  /** The network shows a video that loops as a GIF. */
+  video: boolean
   onPick: (file: File, size: { width: number; height: number }) => void
 }) {
   const hasKey = useSecret('giphy')
+  const cloud = useCloudKeys((s) => s.where === 'cloud')
   const [query, setQuery] = useState('')
   const [gifs, setGifs] = useState<Gif[] | null>(null)
   const [error, setError] = useState('')
@@ -94,7 +99,7 @@ function GifTab({
     }
   }, [hasKey, query])
 
-  if (!hasKey && isWebVersion)
+  if (!hasKey && isWebVersion && !cloud)
     return (
       <div className="picker-empty">
         <p>
@@ -110,7 +115,7 @@ function GifTab({
         <button
           type="button"
           className="btn"
-          onClick={() => useStore.getState().openSettings('writing')}
+          onClick={() => useStore.getState().openSettings('writing', 'giphy-key')}
         >
           Add a key in settings
         </button>
@@ -121,7 +126,7 @@ function GifTab({
   const choose = async (gif: Gif): Promise<void> => {
     setBusy(gif.id)
     try {
-      const data = await (await downloadGif(gif.id)).arrayBuffer()
+      const data = await (await downloadGif(gif.id, video)).arrayBuffer()
       if (data.byteLength === 0) throw new Error('empty')
       const mime = sniff(new Uint8Array(data))
       const ext = mime.split('/')[1] ?? 'gif'

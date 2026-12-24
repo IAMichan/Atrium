@@ -52,15 +52,17 @@ export function Page({
   title,
   sub,
   actions,
+  className,
   children,
 }: {
   title: string
   sub?: ReactNode
   actions?: ReactNode
+  className?: string
   children: ReactNode
 }) {
   return (
-    <section className="mail-page scroll" aria-label={title}>
+    <section className={`mail-page scroll${className ? ` ${className}` : ''}`} aria-label={title}>
       <div className="mail-page-in">
         <header className="mail-page-head">
           <div>
@@ -95,15 +97,18 @@ export function PageState<T>({ from, empty }: { from: MailData<T>; empty?: React
 
 export function Section({
   title,
+  id,
   action,
   children,
 }: {
   title: string
+  /** For a button that goes to it. */
+  id?: string
   action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section className="mail-section">
+    <section className="mail-section" id={id}>
       <header>
         <h2>{title}</h2>
         {action}
@@ -122,6 +127,7 @@ export function useBoxOf(id: string): Mailbox | null {
 
 /** One line of a page: somebody or something on the left, buttons on the right. */
 export function Line({
+  at,
   mark,
   title,
   sub,
@@ -132,6 +138,8 @@ export function Line({
   children,
   mail,
 }: {
+  /** The time in front, in a list that follows the day. */
+  at?: string
   mark?: ReactNode
   title: ReactNode
   sub?: ReactNode
@@ -146,6 +154,7 @@ export function Line({
   const own = useBoxOf(box ?? '')
   const text = (
     <>
+      {at && <span className="mail-line-at">{at}</span>}
       {mark}
       <span className="mail-line-text">
         <span className="mail-line-top">
@@ -176,10 +185,12 @@ export function Line({
 /** A mail on a page. It disappears at once when it is archived, moved or put off. */
 export function MailLine({
   m,
+  at,
   time,
   children,
 }: {
   m: MailMessage
+  at?: string
   time?: string
   children?: ReactNode
 }) {
@@ -190,6 +201,7 @@ export function MailLine({
   return (
     <Line
       mail={m.id}
+      at={at}
       mark={<MailFace who={m.from} size={34} />}
       title={
         <>
@@ -203,7 +215,7 @@ export function MailLine({
           {m.snippet && <span className="mail-line-snippet"> · {m.snippet}</span>}
         </>
       }
-      time={time ?? formatRelative(m.date, now)}
+      time={time ?? (at ? undefined : formatRelative(m.date, now))}
       box={m.mailbox_id}
       onOpen={() => useStore.getState().openMessageMail(m.id)}
     >

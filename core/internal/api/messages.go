@@ -273,12 +273,22 @@ func (s *Server) shareContacts(r *http.Request, chat *model.Chat, cards []model.
 }
 
 // sendStored sends a file that Atrium already has, such as a sticker.
-func (s *Server) sendStored(r *http.Request, chat *model.Chat, mediaID string, sticker bool, out model.Outgoing) (*model.Message, error) {
+func (s *Server) sendStored(r *http.Request, chat *model.Chat, up model.Upload, out model.Outgoing) (*model.Message, error) {
 	if !chat.Capabilities.Attachments {
 		return nil, badRequest("This network does not support attachments")
 	}
 	// A network without stickers gets the sticker as a picture.
-	return s.Backend.SendMedia(r.Context(), chat, model.Upload{MediaID: mediaID, Sticker: sticker && chat.Capabilities.Stickers}, out)
+	up.Sticker = up.Sticker && chat.Capabilities.Stickers
+	if up.ViewOnce {
+		meta, err := s.Store.GetMediaMeta(r.Context(), up.MediaID)
+		if err != nil {
+			return nil, err
+		}
+		if err = checkViewOnce(chat, meta.Mime, out); err != nil {
+			return nil, err
+		}
+	}
+	return s.Backend.SendMedia(r.Context(), chat, up, out)
 }
 
 // forward sends a copy of a message to another chat, on any network.

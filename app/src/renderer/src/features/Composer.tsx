@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,8 +48,10 @@ import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
+import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
-import { pendingFile, release, type PendingFile } from './staging/pendingFile'
+import { OnceMark } from './staging/OnceMark'
+import { pendingFile, release, takesOnce, type PendingFile } from './staging/pendingFile'
 import { Stage } from './staging/Stage'
 import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
@@ -56,6 +59,7 @@ import { Floating } from './thread-parts/Floating'
 import { firstName } from './thread-parts/format'
 import { useMembers } from './thread-parts/hooks'
 import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
+import { cleanLinks } from '@/lib/cleanLinks'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
 import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
@@ -327,8 +331,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     if (replyTo && replyTo.chat_id !== chat.id && canSwitch) onSwitch(replyTo.chat_id)
   }, [replyTo, chat.id, canSwitch, onSwitch])
 
-  // Opening a conversation with the mouse puts the cursor in the field; with the keyboard it does
-  // not, and with a finger the on-screen keyboard would cover what you came to read.
+  // A conversation that opens puts the cursor in the field. Not after a shortcut such as archive,
+  // so the next one keeps working (picking a chat with Enter does, see writeNext), and with a
+  // finger the on-screen keyboard would cover what you came to read.
   useEffect(() => {
     if (!lastWasKeyboard && !openedByKeyboard() && !isTouch())
       input.current?.focus({ preventScroll: true })
@@ -535,6 +540,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
   const setEdits = (item: PendingFile, edits: History): void =>
     setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, edits } : f)))
+  const toggleOnce = (item: PendingFile): void =>
+    setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, once: !f.once } : f)))
   const moveFile = (item: PendingFile, delta: -1 | 1): void =>
     setFiles((current) => {
       const i = current.findIndex((f) => f.id === item.id)
@@ -558,6 +565,12 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     const queue = withCaption()
     const long = queue.find((f) => maxLength > 0 && [...f.caption].length > maxLength)
     if (long) return showFile(long)
+    // Changed to another account meanwhile: never send it as an ordinary photo without a word.
+    if (queue.some((f) => f.once && !takesOnce(chat, f.file))) {
+      setFiles(queue.map((f) => ({ ...f, once: f.once && takesOnce(chat, f.file) })))
+      showToast('View once is not possible in this chat', { tone: 'error' })
+      return
+    }
     const reply = replyTo
     const outs = queue.map((f, i) => ({
       reply_to: i === 0 ? reply?.id : undefined,
@@ -570,7 +583,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now)))
       ready.forEach(({ file, size }, i) => {
         const item = queue[i] as PendingFile
-        void sendFile(chat.id, file, item.caption.trim(), outs[i], size ?? item.size)
+        const caption = item.caption.trim()
+        const options = { ...(size ?? item.size), view_once: item.once || undefined }
+        if (item.once && caps.view_once_plain) {
+          // Such a file goes alone on this network, so its caption follows as a message.
+          void sendFile(chat.id, file, '', {}, options)
+          if (caption) void sendText(chat.id, caption, outs[i])
+        } else void sendFile(chat.id, file, caption, outs[i], options)
       })
       release(queue)
     } catch {
@@ -594,17 +613,6 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     if (files.length > 0) return void sendFiles()
     void sendText(chat.id, text, { reply_to: replyTo?.id, mentions: keptMentions() })
     clear()
-  }
-
-  const editLast = (): boolean => {
-    const last = messages.findLast(
-      (m) =>
-        m.sender.is_me && !m.deleted && m.text && m.status !== 'pending' && m.status !== 'failed',
-    )
-    const target = conversation.chats.find((c) => c.id === last?.chat_id)?.capabilities
-    if (!last || !target?.edit) return false
-    setEditing(last)
-    return true
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
@@ -649,9 +657,18 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       // Ctrl, Shift and Enter together is the shortcut for sending later.
       if (event.shiftKey || (newLine && !mod)) return
       event.preventDefault()
-      submit()
-    } else if (event.key === 'ArrowUp' && text === '' && !editing && !active) {
-      if (editLast()) event.preventDefault()
+      // Enter that is still held from picking this chat must not send its draft.
+      if (!event.repeat) submit()
+    } else if (
+      event.key === 'ArrowUp' &&
+      !(mod || event.altKey || event.shiftKey) &&
+      text === '' &&
+      !editing &&
+      !active
+    ) {
+      // From the empty field up into the messages; the arrow keys go on from there.
+      event.preventDefault()
+      hotkeyActions.messages(useStore.getState())
     } else if (event.key === 'Escape') {
       if (editing || replyTo) {
         event.stopPropagation()
@@ -661,6 +678,29 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         event.currentTarget.blur()
       }
     }
+  }
+
+  /** A pasted link goes in without what follows people; the toast puts it back as it was. */
+  const pasteClean = (event: ReactClipboardEvent<HTMLTextAreaElement>): void => {
+    if (!useStore.getState().prefs.cleanLinks) return
+    const pasted = event.clipboardData.getData('text/plain')
+    const clean = cleanLinks(pasted)
+    if (clean === pasted) return
+    event.preventDefault()
+    const el = event.currentTarget
+    insertText(el, clean)
+    const end = el.selectionStart
+    useStore.getState().showToast('Tracking taken out of the link', {
+      action: {
+        label: 'Keep it',
+        run: () => {
+          // Only when it still stands where it was pasted.
+          const from = end - clean.length
+          if (input.current === el && el.value.slice(from, end) === clean)
+            insertText(el, pasted, from, end)
+        },
+      },
+    })
   }
 
   const insert = (emoji: string): void => {
@@ -686,7 +726,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const sendGif = (file: File, size: { width: number; height: number }): void => {
     setPicker(false)
-    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, size)
+    const gif = file.type.startsWith('video/')
+    void sendFile(chat.id, file, '', { reply_to: replyTo?.id }, { ...size, gif })
     setReplyTo(null)
   }
 
@@ -978,13 +1019,28 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   setMarked(false)
                 }}
                 onPaste={(e) => {
-                  if (e.clipboardData.files.length === 0) return
+                  if (e.clipboardData.files.length === 0) {
+                    pasteClean(e)
+                    return
+                  }
                   e.preventDefault()
                   addFiles(e.clipboardData.files)
                 }}
               />
               {over > 0 && <span className="composer-over">{over} too long</span>}
               {help.button}
+              {active && !editing && takesOnce(chat, active.file) && (
+                <button
+                  type="button"
+                  className="tool-btn once-btn"
+                  aria-label="View once"
+                  title="View once"
+                  aria-pressed={active.once}
+                  onClick={() => toggleOnce(active)}
+                >
+                  <OnceMark />
+                </button>
+              )}
               <button
                 ref={emojiButton}
                 type="button"

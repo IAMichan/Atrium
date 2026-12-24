@@ -30,6 +30,7 @@ var prefKinds = map[string]int{
 	"chatBackground": kindString, "font": kindString, "showAvatars": kindBool, "logoSize": kindString, "logoTone": kindString,
 	"clock": kindString, "inboxWidth": kindNumber, "panelSide": kindString,
 	"notifications": kindBool, "notificationPreview": kindBool, "sound": kindString, "quietUntil": kindNumber,
+	"quietHours": kindBool, "quietFrom": kindString, "quietTo": kindString, "privacyScreen": kindBool, "cleanLinks": kindBool,
 	"hideReceipts": kindBool, "hideTyping": kindBool, "hideDeleted": kindBool, "mirror": kindBool,
 	"undoSend": kindNumber, "hotkeys": kindStringMap, "aiModel": kindString, "transcribeModel": kindString, "voiceText": kindBool,
 	"language": kindString, "uiLanguage": kindString,
@@ -40,6 +41,7 @@ var prefKinds = map[string]int{
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
 	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 	"notifyReactions": kindBool, "copyCodes": kindBool, "playNextVoice": kindBool, "readOnArchive": kindBool,
+	"channelsInInbox": kindBool, "mailInInbox": kindBool,
 }
 
 var (
@@ -86,6 +88,8 @@ func settingAllowed(key string, v json.RawMessage) bool {
 		}
 		return json.Unmarshal(v, &s) == nil && s.Name != nil && s.Text != nil &&
 			len(*s.Name) <= 200 && len(*s.Text) <= maxSnippetText
+	case "hidden": // an account whose chats stay out of All chats; computers without it ignore it
+		return idPattern.MatchString(rest) && (remove || string(v) == "true")
 	case "chatpref":
 		if len(rest) > 200 {
 			return false

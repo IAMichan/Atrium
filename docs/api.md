@@ -243,7 +243,7 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 | Route | Body | Notes |
 | --- | --- | --- |
 | `POST /v1/chats/{id}/messages` | `{text}` | Text must not be empty and must fit `capabilities.max_text_length`. |
-| | `{media_id, text?, sticker?}` | Sends a file the core already has, such as a sticker, with `text` as caption. A sticker goes as a picture when the network has no stickers. |
+| | `{media_id, text?, sticker?, view_once?}` | Sends a file the core already has, such as a sticker, with `text` as caption. A sticker goes as a picture when the network has no stickers. |
 | | multipart form | A file. See below. Needs `capabilities.attachments`. |
 | `POST /v1/chats/{id}/polls` | `{question, options: [text], multiple?}` | 2 or more distinct options up to `poll_max_options` (12 when not set), each at most 100 characters. Without `capabilities.polls` the poll goes as a text message: the question, then the options as a numbered list. |
 | `POST /v1/chats/{id}/location` | `{lat, lng, name?}` | Without `capabilities.location` it goes as a text message with a map link, under the name when there is one. |
@@ -252,7 +252,9 @@ All send routes return the new `Message`, first with `status: "pending"`. The fi
 
 A message does not fail because the account happens to have no connection: it stays `pending` for up to 5 minutes and goes out when the account is back, in the order of the chat. When it did fail, `POST /v1/messages/{id}/retry` sends it again, and so does the same request with the same `client_txn_id`. It keeps its ID, and WhatsApp shows it once even when the first attempt arrived after all.
 
-**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus.
+**File upload.** `POST /v1/chats/{id}/messages` with `Content-Type: multipart/form-data`. One part named `file` (its file name and content type are used) and optional text parts: `caption`, `reply_to`, `thread_root`, `client_txn_id`, `mentions` (JSON), `voice` (`true`), `sticker` (`true`), `gif` (`true`, for a video that loops without sound), `view_once` (`true`), `duration_ms`, `width`, `height` and `waveform` (JSON array of at most 256 numbers from 0 to 1024). Without `capabilities.voice` or `capabilities.stickers` the file goes as an ordinary file. WebM voice recordings are converted to Ogg Opus. With `capabilities.gif_video` a GIF should go as an MP4 with `gif`. A photo or video of a kind that the network does not take, such as a GIF picture on WhatsApp, goes as a document. A JPEG with an EXIF rotation is turned upright and loses its EXIF data, also when it is sent with `media_id` or forwarded; `width` and `height` are then those of the turned photo.
+
+**View once.** With `view_once` the other person can open the file once. `capabilities.view_once` lists the kinds that can (`image`, `video`); another file, or a chat without it, answers `400` and is not sent. With `capabilities.view_once_plain` (Signal) the file goes without a caption and is not a reply. The answer is a message of `kind: "view_once"` without the file. The core removes the file once the network has it, unless `GET /v1/keep` says that such messages are kept.
 
 ### Messages
 
@@ -396,6 +398,20 @@ Only for [Atrium in the browser](web.md).
 | `GET /v1/web` | | `{window, has_mail, mail}`: whether this Atrium has an app window that can help, has mail, and lets browsers use it. |
 | `POST /v1/web/window/{call}` | what the call needs | What the window answered. `call` is `can`, `ai`, `transcribe`, `gifs` or `gif`. `404` on an always-on Atrium, which has no window. |
 
+### Keys on an always-on Atrium
+
+Only an [always-on Atrium](always-on.md) has these; elsewhere they answer `404`. An app that shows its chats passes them on.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/keys` | | `{giphy, ai, ai_url}`: which keys it has. The keys themselves never come back. |
+| `PUT /v1/keys/{name}` | `{value?, url?}` | The same. `name` is `giphy` or `ai`. An empty `value` removes the key. `ai` needs the `url` of the service, `https` and on the internet; without a `value` only the path of that address can change. |
+| `GET /v1/gifs?q=…` | | `[{id, title, preview, width, height}]`, with `preview` as a data URL. Without `q` the popular ones. |
+| `GET /v1/gifs/{id}?video=true` | | `{data}`: the GIF, in base64. With `video` it is an MP4, when GIPHY has one. |
+| `POST /v1/ai/chat` | `{model, messages: [{role, content}]}` | `{text}` |
+| `POST /v1/ai/transcribe` | `{model, media_id}` | `{text}` |
+| `POST /v1/ai/hear` | `{model, language, audio}`: a wav file in base64, at most 8 MB | `{text}` |
+
 ### Storage
 
 | Route | Answer |
@@ -412,6 +428,8 @@ Only for [Atrium in the browser](web.md).
 | Route | Answer |
 | --- | --- |
 | `POST /v1/statuses/refresh` | `204`, when it is known who posted which Instagram stories. A `message.upserted` event tells about each of them meanwhile, the newest people first. Their files are not fetched. Does nothing when it was asked less than ten minutes ago. WhatsApp sends its status updates by itself. |
+| `GET /v1/statuses/seen` | `{seen: {sender_id: timestamp}}`: the newest update of each person that was looked at, in Atrium or in the app of the network. |
+| `POST /v1/statuses/seen` | Body `{seen}`, the same. `204`. A time only goes forward. No network is told. |
 
 ### Backup
 
@@ -462,6 +480,7 @@ The first frame is always `hello`:
 | `label.updated` | the `Label` |
 | `rules.updated` | `{}`: the rules, their log or the words changed. |
 | `typed.updated` | `{chat_id}`: ask again who began to write in that chat and sent nothing. An empty `chat_id` means every chat, and the settings. |
+| `status.seen` | `{seen: {sender_id: timestamp}}`: until when the status updates of these people were looked at, only what changed. |
 | `label.removed` | `{id}` |
 | `reminder.updated` | the `Reminder` |
 | `reminder.removed` | `{id}` |

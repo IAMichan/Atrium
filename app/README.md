@@ -102,7 +102,7 @@ The icons come from the logo in `src/renderer/src/components/Logo.tsx`. After ch
 [build/installer.nsh](build/installer.nsh), with their texts in English, Dutch, German, French and
 Spanish; the wizard is always in English, whatever language Windows has. `installer-progress.nsh` is the percentage and the list of steps, `installer-extract.nsh` replaces
 the unpacking of electron-builder to count the bytes; after an update of electron-builder compare it with
-`extractUsing7za` there. electron-builder does the rest of the installing itself. The Mac disk image is set up under `dmg` in
+`extractUsing7za` there. `installer-locks.nsh` waits until no file of the old version is in use, because the old uninstaller gives up after five tries. electron-builder does the rest of the installing itself. The Mac disk image is set up under `dmg` in
 `electron-builder.yml`; the places of the icons there must match the picture. To try the wizard without
 touching an Atrium you use, build with another `appId` and `productName`: an installer with the same
 `appId` replaces the installed one.
@@ -119,6 +119,7 @@ touching an Atrium you use, build with another `appId` and `productName`: an ins
   Keys never go back to the page and never into logs. The AI key is saved together with the origin
   (scheme, host and port) of the service address it was saved for and is sent only there; a key goes
   over plain http only to this computer. After changing the address, save the key again.
+  With the chats of an always-on Atrium the keys go there instead ([docs/cloud.md](../docs/cloud.md#keys-and-settings)).
 - **Changes that need a click**: a new proxy is confirmed in a native dialog of the main process that
   shows the host, so a compromised page cannot redirect your traffic. The page cannot click it for
   itself. Shortcuts and start at login stay one click.

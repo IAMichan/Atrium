@@ -164,6 +164,15 @@ export function PrivacySettings() {
         <KeepVanishing />
       </Group>
       <TypedNothing />
+      <Group title="On this screen">
+        <Switch
+          id="privacy-screen"
+          title="Hide Atrium when it is not in front"
+          hint="Your chats and mail are blurred while you work in another window, so nobody reads along and a shared screen shows nothing. They are back when you click Atrium."
+          checked={prefs.privacyScreen}
+          onChange={(v) => setPref('privacyScreen', v)}
+        />
+      </Group>
       {own.length > 0 && (
         <Group title="Different for some chats">
           {own.map(([key, c]) => {

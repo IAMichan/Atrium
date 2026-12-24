@@ -1,4 +1,4 @@
-import type { CoreConnection } from '@shared/ipc'
+import type { AiChatParams, CoreConnection, Gif } from '@shared/ipc'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
 import { mailClient } from './mail'
 import { openReconnectingStream, type StreamSocket } from './stream'
@@ -57,6 +57,7 @@ import type {
   SyncCloud,
   SyncCodeSent,
   SyncCredentials,
+  CloudKeys,
   SyncDevice,
   SyncMethod,
   SyncPairStatus,
@@ -183,6 +184,19 @@ export function createHttpClient(
     /** Only for the browser version: lets the window of the desktop app do something. */
     webWindow: <T>(call: string, data: Record<string, unknown> = {}) =>
       post<T>(`/v1/web/window/${enc(call)}`, data),
+    /** The keys that an always-on Atrium keeps for all devices, and what it does with them. */
+    keys: () => get<CloudKeys>('/v1/keys'),
+    setKey: (name: string, change: { value?: string; url?: string }) =>
+      put<CloudKeys>(`/v1/keys/${enc(name)}`, change),
+    gifs: (q: string) => get<Gif[]>('/v1/gifs', { q }),
+    gif: (id: string, video: boolean) =>
+      get<{ data: string }>(`/v1/gifs/${enc(id)}`, { video: video ? 'true' : undefined }),
+    aiChat: (model: string, messages: AiChatParams['messages']) =>
+      post<{ text: string }>('/v1/ai/chat', { model, messages }),
+    aiTranscribe: (model: string, media_id: string) =>
+      post<{ text: string }>('/v1/ai/transcribe', { model, media_id }),
+    aiHear: (body: { model: string; language: string; audio: string }) =>
+      post<{ text: string }>('/v1/ai/hear', body),
     networks: () => get<Network[]>('/v1/networks'),
     storage: () => get<Storage>('/v1/storage'),
     /** What is kept besides deleted messages. */
@@ -385,6 +399,10 @@ export function createHttpClient(
       request<Message>(on ? 'PUT' : 'DELETE', message(id, '/bookmark')),
     /** Gets new Instagram stories; WhatsApp sends its updates by itself. Can take a while. */
     refreshStatuses: () => post<void>('/v1/statuses/refresh'),
+    /** Until when the updates of each person were looked at, here or in the app of the network. */
+    statusSeen: async () => (await get<{ seen: Record<string, number> }>('/v1/statuses/seen')).seen,
+    /** Remembers that updates were looked at. No network is told. */
+    seeStatuses: (seen: Record<string, number>) => post<void>('/v1/statuses/seen', { seen }),
     historyImport: () => get<HistoryAnswer>('/v1/history'),
     setHistoryImport: (network: NetworkID, run: boolean, askPhone = false) =>
       post<HistoryAnswer>('/v1/history', { network, run, ask_phone: askPhone }),

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { defaultPrefs, type Prefs } from '@/lib/prefs'
-import { applyChanges, desiredDoc, diffDoc, reconcile, type Names } from './mirror'
+import { readFileSync } from 'node:fs'
+import { ApiError } from '@/api/client'
+import {
+  applyChanges,
+  desiredDoc,
+  diffDoc,
+  NEVER_SYNCED,
+  putKnown,
+  reconcile,
+  type Changes,
+  type Names,
+} from './mirror'
 
 const names: Names = {
   stable: (k) => (k.startsWith('chat:') ? `signal|a|dm:${k.slice(5)}` : null),
@@ -57,6 +68,49 @@ describe('desiredDoc', () => {
     )
     for (const key of Object.keys(doc))
       expect(key).not.toMatch(/secret|token|password|api[-_]?key/i)
+  })
+})
+
+describe('the list of the core', () => {
+  it('has every setting that the app sends', () => {
+    const path = '../../../../../../core/internal/sync/settings_policy.go'
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8')
+    const own = ['chats', 'snippets', 'hiddenAccounts'] // these have keys of their own
+    const missing = Object.keys(defaultPrefs).filter(
+      (k) => !NEVER_SYNCED.has(k) && !own.includes(k) && !source.includes(`"${k}": kind`),
+    )
+    expect(missing).toEqual([])
+  })
+
+  it('does not hold up the others when it misses one', async () => {
+    const saved: Changes = {}
+    const refused = new Set<string>()
+    const put = async (c: Changes): Promise<void> => {
+      if ('pref:new' in c) throw new ApiError(400, 'bad_request', 'That setting cannot be synced')
+      Object.assign(saved, c)
+    }
+    await putKnown({ 'pref:new': 1, 'pref:accent': 'red' }, put, refused)
+    expect(saved).toEqual({ 'pref:accent': 'red' })
+    expect([...refused]).toEqual(['pref:new'])
+    const offline = (): Promise<void> => Promise.reject(new ApiError(503, 'offline', 'x'))
+    await expect(putKnown({ a: 1 }, offline, refused)).rejects.toThrow()
+  })
+})
+
+describe('hidden accounts', () => {
+  it('travel one by one', () => {
+    expect(desiredDoc(state({ hiddenAccounts: ['a1'] }), false, names)).toEqual({
+      'hidden:a1': true,
+    })
+    const more = applyChanges(
+      state({ hiddenAccounts: ['a1'] }),
+      { 'hidden:a1': true, 'hidden:b2': true },
+      false,
+      ctx(),
+    )
+    expect(more.state.prefs.hiddenAccounts).toEqual(['a1', 'b2'])
+    const less = applyChanges(more.state, { 'hidden:a1': null }, false, ctx())
+    expect(less.state.prefs.hiddenAccounts).toEqual(['b2'])
   })
 })
 

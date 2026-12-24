@@ -99,6 +99,8 @@ var remoteRoutes = map[string]bool{
 	"DELETE /v1/messages/{id}/reactions/{key}":   true,
 	"GET /v1/bookmarks":                          true,
 	"POST /v1/statuses/refresh":                  true,
+	"GET /v1/statuses/seen":                      true,
+	"POST /v1/statuses/seen":                     true,
 	"GET /v1/contacts":                           true,
 	"GET /v1/contacts/{id}":                      true,
 	"PATCH /v1/contacts/{id}":                    true,
@@ -278,7 +280,7 @@ func (s *Server) webRoutes(route func(string, handlerFunc)) {
 
 func (s *Server) openToBrowser(pattern string) bool {
 	return remoteRoutes[pattern] || webRoutes[pattern] || mailRoutes[pattern] && s.webMail() ||
-		s.AlwaysOn && (connectRoutes[pattern] || moveInRoutes[pattern])
+		s.AlwaysOn && (connectRoutes[pattern] || moveInRoutes[pattern] || keyRoutes[pattern])
 }
 
 // Remote is the API for a browser elsewhere. It has no check of its own: only the browser

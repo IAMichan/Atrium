@@ -20,8 +20,8 @@ import (
 
 func TestParseTray(t *testing.T) {
 	people, err := parseTray([]byte(`{"tray":[
-		{"id":101,"reel_type":"user_reel","user":{"pk":101,"username":"noor","full_name":"Noor Films","fbid_v2":"17841400","profile_pic_url":"https://a.cdninstagram.com/noor.jpg"}},
-		{"id":"102","user":{"username":"kai","full_name":""}},
+		{"id":101,"reel_type":"user_reel","user":{"pk":101,"username":"noor","full_name":"Noor Films","fbid_v2":"17841400","profile_pic_url":"https://a.cdninstagram.com/noor.jpg"},"seen":1700000000.0},
+		{"id":"102","seen":null,"user":{"username":"kai","full_name":""}},
 		{"id":103,"muted":true,"user":{"username":"quiet"}},
 		{"id":"highlight:9","reel_type":"highlight_reel","user":{"username":"x"}},
 		{"id":104,"reel_type":"user_reel"}
@@ -29,10 +29,10 @@ func TestParseTray(t *testing.T) {
 	if err != nil || len(people) != 2 {
 		t.Fatalf("got %+v %v", people, err)
 	}
-	if p := people[0]; p.id != "101" || p.person != "17841400" || p.name != "Noor Films" || p.photo != "https://a.cdninstagram.com/noor.jpg" {
+	if p := people[0]; p.id != "101" || p.person != "17841400" || p.name != "Noor Films" || p.photo != "https://a.cdninstagram.com/noor.jpg" || p.seen.Unix() != 1700000000 {
 		t.Errorf("first: %+v", p)
 	}
-	if p := people[1]; p.id != "102" || p.person != "" || p.name != "kai" {
+	if p := people[1]; p.id != "102" || p.person != "" || p.name != "kai" || !p.seen.IsZero() {
 		t.Errorf("second: %+v", p)
 	}
 	if _, err = parseTray([]byte("<html>sign in</html>")); err == nil {
@@ -183,7 +183,7 @@ func TestStoriesComeAndGo(t *testing.T) {
 	src := &fakeStories{
 		list: []storyPerson{
 			{id: "1", name: "Noor", person: "17841", photo: srv.URL + "/noor.jpg", latest: now.Add(-23 * time.Hour)},
-			{id: "2", name: "Kai", latest: now.Add(-time.Hour)},
+			{id: "2", name: "Kai", latest: now.Add(-time.Hour), seen: now.Add(-time.Hour)},
 		},
 		reels: map[string][]story{
 			"1": {{id: "a", at: now.Add(-23 * time.Hour), url: srv.URL + "/a.jpg", cover: srv.URL + "/a-small.jpg"}, {id: "old", at: now.Add(-25 * time.Hour), url: srv.URL + "/old.jpg"}},
@@ -200,6 +200,9 @@ func TestStoriesComeAndGo(t *testing.T) {
 	}
 	if srv.total() != 1 || srv.count("/noor.jpg") != 1 {
 		t.Errorf("only a profile photo comes in by itself, got %v", srv.hits)
+	}
+	if seen, _ := st.StatusSeen(ctx); len(seen) != 1 || seen["story:2"] != now.Add(-time.Hour).UnixMilli() {
+		t.Errorf("seen on the phone: %v", seen)
 	}
 	msgs, _, _ := st.ListMessages(ctx, []string{chat.ID}, 0, 50)
 	if len(msgs) != 2 || msgs[0].Sender.Name != "Noor" || msgs[0].Sender.ID != "17841" || msgs[1].Sender.ID != "story:2" || msgs[1].Attachments[0].Kind != "video" {

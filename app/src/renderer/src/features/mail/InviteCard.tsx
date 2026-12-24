@@ -27,6 +27,7 @@ import {
 import { formatAddress } from '@/lib/mail'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
+import { forgetInvite } from './invites'
 import { saveMailFile } from './openFile'
 import { canOpenEvent, openEvent } from '@/lib/calendar'
 
@@ -233,6 +234,7 @@ function askAnswer(i: MailInvite, said: MailAnswer, state: InviteState): void {
     run: async () => {
       try {
         state.put(await getClient().mail.answerInvite(i.message_id, said, uiLanguage, again))
+        forgetInvite(i.message_id)
       } catch (error) {
         void state.load()
         throw error

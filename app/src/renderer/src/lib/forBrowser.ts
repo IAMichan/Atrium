@@ -1,17 +1,16 @@
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
 import { isLocalService } from './ask'
-import type { Can } from './helper'
+import { downloadGif, hasSecret, searchGifs, type Can } from './helper'
 import { hereReady } from './voiceText'
 
 /** The other side of lib/helper.ts: what a browser asks of this window. Only in the desktop app. */
 export async function doForBrowser(call: string, data: Record<string, unknown>): Promise<unknown> {
-  const bridge = window.atrium
-  if (!bridge) throw new Error('This only works in the desktop app')
+  if (!window.atrium) throw new Error('This only works in the desktop app')
   switch (call) {
     case 'can': {
       const { aiUrl } = useStore.getState().prefs
-      const [key, giphy] = await Promise.all([bridge.hasSecret('ai'), bridge.hasSecret('giphy')])
+      const [key, giphy] = await Promise.all([hasSecret('ai'), hasSecret('giphy')])
       return {
         ai: key || isLocalService(aiUrl),
         giphy,
@@ -29,10 +28,11 @@ export async function doForBrowser(call: string, data: Record<string, unknown>):
       return { text: await textOf(getClient().mediaUrl(`/v1/media/${media}`)) }
     }
     case 'gifs':
-      return bridge.searchGifs(String(data.query ?? '').slice(0, 200))
+      return searchGifs(String(data.query ?? '').slice(0, 200))
     case 'gif': {
       const { base64 } = await import('@shared/office/zip')
-      return { data: base64(new Uint8Array(await bridge.downloadGif(String(data.id ?? '')))) }
+      const gif = await downloadGif(String(data.id ?? ''), data.video === true)
+      return { data: base64(new Uint8Array(await gif.arrayBuffer())) }
     }
   }
   throw new Error('This version of Atrium cannot do that')

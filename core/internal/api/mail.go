@@ -78,7 +78,14 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		// The names have the whole path here, like those of other mailboxes.
 		list, err := s.Mail.WebFolders(r.Context(), id, false)
 		for i := range list {
-			list[i].Name = strings.ReplaceAll(list[i].ID, " > ", " / ")
+			first, rest, inside := strings.Cut(list[i].ID, " > ")
+			list[i].Role = mail.WebFolderRole(list[i].ID)
+			if mail.WebFolderRole(first) == mail.RoleInbox {
+				first = "Inbox" // in any language, as the app knows it
+			}
+			if list[i].Name = first; inside {
+				list[i].Name += " / " + strings.ReplaceAll(rest, " > ", " / ")
+			}
 		}
 		return list, err
 	})
@@ -121,10 +128,18 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 	})
 	route("GET /v1/mail/messages", s.listMail)
 	route("POST /v1/mail/refresh", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		return nil, s.Mail.Refresh(r.Context(), mailQuery(r))
+		q := mailQuery(r)
+		if s.isWebBox(r.Context(), q.MailboxID) {
+			return nil, s.Mail.RefreshWeb(r.Context(), q.MailboxID, q.FolderID)
+		}
+		return nil, s.Mail.Refresh(r.Context(), q)
 	})
 	route("POST /v1/mail/older", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		n, err := s.Mail.Older(r.Context(), mailQuery(r))
+		q := mailQuery(r)
+		if s.isWebBox(r.Context(), q.MailboxID) {
+			return map[string]int{"added": 0}, nil // all that can be had is in the list already
+		}
+		n, err := s.Mail.Older(r.Context(), q)
 		return map[string]int{"added": n}, err
 	})
 	route("POST /v1/mail/search", func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -170,15 +185,21 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 	route("POST /v1/mail/mark", s.markMail)
 	route("POST /v1/mail/move", s.moveMail)
 	route("POST /v1/mail/send", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := decodeMail(w, r)
+		out, all, err := decodeMail(w, r)
 		if err != nil {
+			return nil, err
+		}
+		if web, err := s.writeWeb(r.Context(), out, all, mail.JobSend); web || err != nil {
 			return nil, err
 		}
 		return nil, s.Mail.Send(r.Context(), out)
 	})
 	route("POST /v1/mail/drafts", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := decodeMail(w, r)
+		out, all, err := decodeMail(w, r)
 		if err != nil {
+			return nil, err
+		}
+		if web, err := s.writeWeb(r.Context(), out, all, mail.JobDraft); web || err != nil {
 			return nil, err
 		}
 		_, err = s.Mail.SaveDraft(r.Context(), out)
@@ -329,16 +350,20 @@ func (s *Server) moveMail(w http.ResponseWriter, r *http.Request) (any, error) {
 	return nil, s.Mail.Move(r.Context(), own, in.Role, in.FolderID)
 }
 
-func decodeMail(w http.ResponseWriter, r *http.Request) (mail.Outgoing, error) {
-	var out mail.Outgoing
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(&out); err != nil {
+// decodeMail also tells whether an answer goes to everybody. Only the page of a web mailbox needs that.
+func decodeMail(w http.ResponseWriter, r *http.Request) (out mail.Outgoing, all bool, err error) {
+	var in struct {
+		mail.Outgoing
+		ReplyAll bool `json:"reply_all"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMailBody)).Decode(&in); err != nil {
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
-			return out, badRequest("The files are larger than 25 MB together, which most mail servers refuse")
+			return out, false, badRequest("The files are larger than 25 MB together, which most mail servers refuse")
 		}
-		return out, badRequest("Invalid JSON body")
+		return out, false, badRequest("Invalid JSON body")
 	}
-	return out, nil
+	return in.Outgoing, in.ReplyAll, nil
 }
 
 // maxJobBody has room for a conversation with its HTML, and for a file of 30 MB in base64.

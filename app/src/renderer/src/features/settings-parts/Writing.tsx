@@ -4,8 +4,8 @@ import { newTxnId } from '@/lib/id'
 import { UNDO_SECONDS, snippetName, type Snippet } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { showCombo } from '@/lib/hotkeys'
-import { SecretRow } from './Extras'
-import { Group, Problem, Row, Segmented, Switch, hasBridge } from './kit'
+import { SecretRow, useCanSaveKeys } from './Extras'
+import { Group, Problem, Row, Segmented, Switch } from './kit'
 import { LabelSettings } from './LabelSettings'
 
 const UNDO = UNDO_SECONDS.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v} s` }))
@@ -16,8 +16,9 @@ export function WritingSettings() {
   const formatBar = useStore((s) => s.prefs.formatBar)
   const spellcheck = useStore((s) => s.prefs.spellcheck)
   const smileys = useStore((s) => s.prefs.smileys)
+  const cleanLinks = useStore((s) => s.prefs.cleanLinks)
   const { setPref } = useStore.getState()
-  const secrets = hasBridge('hasSecret') && hasBridge('setSecret')
+  const secrets = useCanSaveKeys()
   return (
     <>
       <Group title="Message field">
@@ -60,6 +61,13 @@ export function WritingSettings() {
           checked={smileys}
           onChange={(v) => setPref('smileys', v)}
         />
+        <Switch
+          id="clean-links"
+          title="Clean links"
+          hint="A link you paste loses the parts that only tell a site who clicked it, such as utm_source and fbclid. The link still works."
+          checked={cleanLinks}
+          onChange={(v) => setPref('cleanLinks', v)}
+        />
       </Group>
       <Group>
         <Row
@@ -101,7 +109,7 @@ export function WritingSettings() {
             hint="Lets you search GIFs from the message box. Optional: without a key the GIF button stays hidden."
           />
         ) : (
-          <Row title="Giphy key" hint="Adding a key needs the desktop app." />
+          <Row id="giphy-key" title="Giphy key" hint="Adding a key needs the desktop app." />
         )}
       </Group>
     </>

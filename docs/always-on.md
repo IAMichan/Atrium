@@ -108,7 +108,7 @@ Make backups of the data folder only while it is stopped, and treat them like th
   end to end with keys that the sync server does not have.
 - Only a fixed list of routes is allowed (`core/internal/api/remote.go`). On top of what a browser
   may do with a computer that is connecting and removing networks, taking in accounts that move there,
-  and cleaning up files. Your
+  saving and using the keys for GIFs and the AI service (they never come back out), and cleaning up files. Your
   account, its password and other devices cannot be changed through it.
 - An answer from it is not trusted by the app either: the local core sets its own content security
   policy and only shows safe media types.

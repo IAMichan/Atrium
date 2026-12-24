@@ -313,6 +313,33 @@
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
 }
 
+/* View once: the button in the message field, and the mark on a file */
+.once-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px dashed currentcolor;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.once-btn[aria-pressed='true'] .once-mark,
+.strip-thumb .once-mark {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.strip-thumb .once-mark {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+}
+
 .strip-add {
   border: 1px solid var(--border-strong);
   background: none;

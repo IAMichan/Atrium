@@ -358,7 +358,7 @@ func deepestOf(table string) string { return strings.ReplaceAll(deepest, "%s", t
 // archiveList searches in the archives of web mailboxes, one more than the limit when there is more.
 func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 	search := ParseSearch(q.Text)
-	if _, _, known := search.webWhere(); !known || search.empty() {
+	if _, _, known := search.webWhere(); q.Text != "" && (!known || search.empty()) {
 		return nil, nil
 	}
 	where, args := []string{`1 = 1`}, []any{}
@@ -368,6 +368,9 @@ func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 	}
 	if q.MailboxID != "" {
 		add(`l.mailbox_id = ?`, q.MailboxID)
+	}
+	if q.FolderID != "" {
+		add(`l.path = ?`, q.FolderID)
 	}
 	if !search.After.IsZero() {
 		add(`l.date >= ?`, search.After.UnixMilli())

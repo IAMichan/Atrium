@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { memo, type KeyboardEvent, type MouseEvent } from 'react'
 import { useNow } from '@/hooks/useNow'
-import { pageDoesMore, pageLabel, personName, placeOf } from '@/lib/mail'
+import { inAtrium, pageDoesMore, pageLabel, personName, placeOf } from '@/lib/mail'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
 import { mailRowKey } from '@/lib/mixed'
 import { formatRelative } from '@/lib/time'
@@ -205,7 +205,7 @@ export function InboxMailMenu({ id, close }: { id: string; close: () => void }) 
   const { moveMail, openInboxMail, openInPage } = useStore.getState()
   // The answer is written beside the list, with the mail behind it, or in the page of a web mailbox.
   const answer = (kind: 'reply' | 'forward'): void => {
-    if (!m.web) openInboxMail(id)
+    if (!m.web || inAtrium(box)) openInboxMail(id)
     void answerMail(id, kind)
   }
   const item = (action: MailKey, icon: LucideIcon, label: string, run: () => void) => (

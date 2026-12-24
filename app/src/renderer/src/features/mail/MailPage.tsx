@@ -3,6 +3,7 @@ import type { ComponentType } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { later } from '@/lib/later'
 import { useHome, type MailState } from '@/lib/home'
+import { inAtrium } from '@/lib/mail'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import type { MailPageId } from '@/store/mail'
@@ -30,7 +31,7 @@ export function MailPage() {
   const none = useStore((s) => s.mail.boxes.length === 0)
   const web = useStore((s) => {
     const box = s.mail.boxes.find((b) => b.id === s.mail.view.mailbox)
-    return box?.kind === 'web' ? box : null
+    return box && !inAtrium(box) ? box : null
   })
   const page = useStore((s) => s.mail.page)
   const openId = useStore((s) => s.mail.openId)

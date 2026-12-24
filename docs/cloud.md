@@ -53,6 +53,22 @@ themselves: they show the cloud again when you turned it on again, and their own
 it off. Deleting your account turns it off as well. Backups of the server can keep the sealed copy for
 some days longer.
 
+### Keys and settings
+
+While the app shows the chats of the cloud, the keys you save for GIFs and the AI service go there and
+not on the computer. They work on every device, also in a browser with your computers off.
+
+- **No device gets a key back.** The cloud searches the GIFs and asks the AI service itself. So what
+  you send to that service, also from a mail, passes through the server, which does not keep it.
+- They are sealed there like your chats, and readable for the running server in the same way.
+- The address of the AI service belongs to its key. It has to be an `https://` address on the internet.
+  A model on your own computer or network stays with that computer.
+- A key that is already on a computer stays there until you press **Use on all devices**.
+- Turning the cloud off removes the keys with everything else.
+
+An [always-on Atrium](always-on.md) of your own does the same. It keeps keys like the sign-ins of your
+networks. Other settings travel with your Atrium account, sealed: see [what syncs](sync.md#what-syncs-and-what-does-not).
+
 ### Moving the accounts of a computer
 
 Settings, Cloud and browser, **Move your accounts** takes the accounts of the desktop app to the cloud,
@@ -107,7 +123,7 @@ of the service. That is what makes the choice show up in the app and the browser
 - A backup has everything in it that the server has, sealed, and keeps it after somebody turned it
   off. Backups from before the version that seals still have it as it was: remove those.
 - `deploy/cloud/Dockerfile.upload` is for a server that cannot compile the program itself: `.github/workflows/cloud.yml`
-  builds it, and brings the newest beta to the service of Infaris every day.
+  builds it, and brings every beta that changes the core to the service of Infaris, in daytime.
 - After every restart the accounts wait for one of their devices. Restart it when people are awake.
 - At its first start this version seals the folders of an older one. That needs free space for a
   second copy of the largest database, and the account starts when it is done. When it is interrupted

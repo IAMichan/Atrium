@@ -210,6 +210,8 @@ export interface OutgoingMail {
   html?: string
   /** The message this answers. */
   reply_to_id?: string
+  /** For an answer from a web mailbox, where the page fills in the people. */
+  reply_all?: boolean
   /** The message whose files go along. */
   forward_id?: string
   /** `data` is base64. */
@@ -447,6 +449,8 @@ export interface MailFileQuery {
   kind?: MailFileKind
   from?: string
   mailbox?: string
+  /** Only of mail from this time on. */
+  after?: number
   before?: number
   before_id?: string
   limit?: number

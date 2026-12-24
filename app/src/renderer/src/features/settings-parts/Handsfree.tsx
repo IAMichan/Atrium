@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
 import type { HandsfreePatch, HandsfreeStatus } from '@/api/types'
 import { useHands } from '@/lib/handsfree'
+import { hasSecret } from '@/lib/helper'
 import { showCombo } from '@/lib/hotkeys'
 import { td, voiceLanguage } from '@/lib/i18n'
 import { speak, voicesFor } from '@/lib/speech'
@@ -71,7 +72,7 @@ function Computer() {
   const aiUrl = useStore((s) => s.prefs.aiUrl)
   const here = useVoiceText((s) => s.model.status === 'ready')
   useEffect(() => {
-    void window.atrium?.hasSecret('ai').then(setKey, () => setKey(null))
+    void hasSecret('ai').then(setKey, () => setKey(null))
   }, [])
   // A speech service on this computer needs no key.
   const deaf = !here && key === false && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(aiUrl)

@@ -78,6 +78,11 @@ describe('keysOf and findHotkey', () => {
     }
   })
 
+  it('Ctrl+R replies and Ctrl+Shift+R records', () => {
+    expect(findHotkey('mod+r', {})).toBe('msgReply')
+    expect(findHotkey('mod+shift+r', {})).toBe('voice')
+  })
+
   it('returns null for an unknown combination', () => {
     expect(findHotkey('mod+q', {})).toBeNull()
     expect(findHotkey('', {})).toBeNull()

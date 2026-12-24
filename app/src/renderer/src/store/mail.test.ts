@@ -258,6 +258,15 @@ describe('the pages of mail', () => {
     expect(get().mail).toMatchObject({ page: null, openId: 'm3' })
   })
 
+  it('opens a mail of the Today of chats and mail in the mail screen', () => {
+    get().openMail({ mailbox: null, folder: null })
+    get().setView('today')
+    get().adoptMail([mail(1)])
+    get().openMessageMail('m1')
+    expect(get().view).toBe('mail')
+    expect(get().mail).toMatchObject({ page: 'today', openId: 'm1' })
+  })
+
   it('closes a mail that is archived from a page instead of opening the next', async () => {
     get().openMailPage('today')
     get().adoptMail([mail(1)])
@@ -653,6 +662,14 @@ describe('mail between the chats', () => {
     expect(get().closeInboxMail()).toBe(true)
     expect(mailBeside(get())).toBe(false)
     expect(get().closeInboxMail()).toBe(false)
+  })
+
+  it('leaves no row marked after closing a chat, and the arrows go on from it', () => {
+    get().openConversation('chat:g')
+    expect(get().closeConversation()).toBe(true)
+    expect(get().cursorKey).toBeNull()
+    get().moveCursor(1)
+    expect(get().cursorKey).toBe('mail:m2')
   })
 
   it('writes the answer beside the list too', () => {

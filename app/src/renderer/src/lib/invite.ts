@@ -18,7 +18,7 @@ const longDay = (at: number): string => capital(`${weekday.format(at)} ${shortDa
 const monthShort = new Intl.DateTimeFormat('en-GB', { month: 'short' })
 
 /** "2026-12-24" as that day here, whatever the time zone. */
-function dayOf(day: string): number {
+export function dayOf(day: string): number {
   const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
   return new Date(y, m - 1, d).getTime()
 }

@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
 import { isLocalService } from './ask'
+import { inCloud, useCloudKeys } from './cloudKeys'
 import { useHome } from './home'
 import { isWebVersion } from './web'
 
 /**
- * What needs the keys of the person: the AI service, speech as text and GIFs. The desktop app does
- * it itself. A browser asks the window of the app on a computer, so the keys never leave that one.
+ * What needs the keys of the person: the AI service, speech as text and GIFs. With the chats in the
+ * cloud, that has the keys and does it for every device (cloudKeys.ts). Else the desktop app does it
+ * itself, and a browser asks the window of the app on a computer, so the keys never leave that one.
  */
 
 /** What the window says about itself, on the question "can". */
@@ -39,6 +41,7 @@ function can(): Promise<Can | null> {
 }
 
 async function hasKey(name: SecretName): Promise<boolean> {
+  if (await inCloud(name)) return true
   if (isWebVersion) return (await can())?.[name === 'ai' ? 'ai' : 'giphy'] ?? false
   return (await window.atrium?.hasSecret(name)) ?? false
 }
@@ -46,6 +49,7 @@ async function hasKey(name: SecretName): Promise<boolean> {
 /** Null until it is known. */
 function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true): T | null {
   const home = useHome((s) => s.window)
+  const cloud = useCloudKeys((s) => s.keys)
   const [answer, setAnswer] = useState<T | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -59,7 +63,7 @@ function useAnswer<T>(ask: () => Promise<T>, none: T, enabled = true): T | null 
     }
     // `ask` is the same question on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [home, enabled])
+  }, [home, cloud, enabled])
   return answer
 }
 
@@ -78,26 +82,36 @@ export function useHasAi(): boolean | null {
 /** True once speech can be turned into text for a click. */
 export const useSpeech = (enabled: boolean): boolean =>
   useAnswer(
-    async () => (isWebVersion ? ((await can())?.speech ?? false) : hasKey('ai')),
+    async () => (await hasKey('ai')) || (isWebVersion && ((await can())?.speech ?? false)),
     false,
     enabled,
   ) ?? false
 
-/** The address of the AI service that is used: in a browser that of the computer. */
+/** The address of the AI service that is used: that of the cloud, or in a browser of the computer. */
 export function useAiUrl(): string {
   const own = useStore((s) => s.prefs.aiUrl)
-  return useAnswer(async () => (await can())?.ai_url ?? null, null) ?? own
+  const used = useAnswer(async () => {
+    if (await inCloud('ai')) return useCloudKeys.getState().keys?.ai_url ?? null
+    return (await can())?.ai_url ?? null
+  }, null)
+  return used ?? own
 }
 
 export const hasSecret = hasKey
 
 export const canSearchGifs = (): boolean => isWebVersion || !!window.atrium
 
-export const searchGifs = (query: string): Promise<Gif[]> =>
-  window.atrium ? window.atrium.searchGifs(query) : getClient().webWindow<Gif[]>('gifs', { query })
+export async function searchGifs(query: string): Promise<Gif[]> {
+  if (await inCloud('giphy')) return getClient().gifs(query)
+  if (window.atrium) return window.atrium.searchGifs(query)
+  return getClient().webWindow<Gif[]>('gifs', { query })
+}
 
-export async function downloadGif(id: string): Promise<Blob> {
-  if (window.atrium) return new Blob([await window.atrium.downloadGif(id)])
-  const { data } = await getClient().webWindow<{ data: string }>('gif', { id })
+export async function downloadGif(id: string, video: boolean): Promise<Blob> {
+  const cloud = await inCloud('giphy')
+  if (!cloud && window.atrium) return new Blob([await window.atrium.downloadGif(id, video)])
+  const { data } = cloud
+    ? await getClient().gif(id, video)
+    : await getClient().webWindow<{ data: string }>('gif', { id, video })
   return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))])
 }

@@ -101,6 +101,12 @@ export interface ChatCapabilities {
   location: boolean
   /** Contacts go as a contact file; without it as text. */
   contacts?: boolean
+  /** The kinds of files that can go so that they open once. */
+  view_once?: string[]
+  /** Such a file goes without a caption, and is not a reply. */
+  view_once_plain?: boolean
+  /** A GIF goes as an MP4 that loops. An older core does not say. */
+  gif_video?: boolean
   threads: boolean
   polls: boolean
   poll_max_options?: number
@@ -823,6 +829,9 @@ export interface SendMessageBody extends Outgoing {
 export interface FileOptions {
   voice?: boolean
   sticker?: boolean
+  view_once?: boolean
+  /** A video that loops without sound. */
+  gif?: boolean
   duration_ms?: number
   waveform?: number[]
   width?: number
@@ -942,6 +951,8 @@ export interface SyncMove {
   copied: number
   sent: number
   total: number
+  /** How much the other Atrium has put in its place, in percent. Missing or 0: it does not tell. */
+  placed?: number
   /** Why the last move did not happen. */
   error?: string
   moved: string[]
@@ -957,6 +968,14 @@ export interface SyncMoveChoice {
 }
 
 /** Another Atrium of the account: a computer that is on, or an always-on one. */
+/** Which keys an always-on Atrium has. The keys themselves never come back. */
+export interface CloudKeys {
+  giphy: boolean
+  ai: boolean
+  /** The address of the AI service that the key is for. */
+  ai_url: string
+}
+
 export interface SyncSource {
   id: string
   name: string

@@ -385,6 +385,8 @@ export interface AtriumBridge {
   setBadgeCount(count: number): void
   /** Whether somebody uses this computer now, also when they work in another app. */
   atComputer(): Promise<boolean>
+  /** Whether this window is the one in front, also while a page of a mailbox in it has the keys. */
+  inFront(): Promise<boolean>
   setTheme(mode: ThemeMode): void
   /** The language of the tray, the Mac menu and native dialogs. */
   setLanguage(language: Language): void
@@ -404,6 +406,8 @@ export interface AtriumBridge {
    * to the origin of `address` and is refused for any other address.
    */
   setSecret(name: SecretName, value: string, address?: string): Promise<void>
+  /** Moves a key to the always-on Atrium that the chats come from, and forgets it here. */
+  shareSecret(name: SecretName, address?: string): Promise<void>
   aiChat(params: AiChatParams): Promise<string>
   aiTranscribe(params: AiTranscribeParams): Promise<string>
   getSpeechState(): Promise<SpeechState>
@@ -430,7 +434,8 @@ export interface AtriumBridge {
   onTalk(listener: () => void): () => void
   /** Trending GIFs for an empty query. */
   searchGifs(query: string): Promise<Gif[]>
-  downloadGif(id: string): Promise<ArrayBuffer>
+  /** With `video` it is an MP4, when GIPHY has one. */
+  downloadGif(id: string, video?: boolean): Promise<ArrayBuffer>
   /** Asks for a folder and saves core media there. Returns how many files were saved, or null when cancelled. */
   saveMedia(files: { url: string; name: string }[]): Promise<number | null>
   /** Shows a PDF, Word, Excel, csv or text file of a chat or a mail in a window of its own. */
@@ -514,6 +519,7 @@ export const IPC = {
   openLoginWindow: 'atrium:open-login-window',
   setBadgeCount: 'atrium:set-badge-count',
   atComputer: 'atrium:at-computer',
+  inFront: 'atrium:in-front',
   setTheme: 'atrium:set-theme',
   setLanguage: 'atrium:set-language',
   notify: 'atrium:notify',
@@ -524,6 +530,7 @@ export const IPC = {
   setDesktopSettings: 'atrium:set-desktop-settings',
   hasSecret: 'atrium:has-secret',
   setSecret: 'atrium:set-secret',
+  shareSecret: 'atrium:share-secret',
   aiChat: 'atrium:ai-chat',
   aiTranscribe: 'atrium:ai-transcribe',
   getSpeechState: 'atrium:get-speech-state',

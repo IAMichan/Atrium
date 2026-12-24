@@ -88,11 +88,17 @@ export interface Prefs {
   sound: SoundId
   /** Do not disturb until this time; -1 is until turned off. */
   quietUntil: number
+  /** Do not disturb every day between two times, "22:00" to "07:00"; the end may be the next day. */
+  quietHours: boolean
+  quietFrom: string
+  quietTo: string
 
   /** Read without telling the other side. */
   hideReceipts: boolean
   hideTyping: boolean
   hideDeleted: boolean
+  /** Chats and mail are blurred while Atrium is not the window in front. */
+  privacyScreen: boolean
   /** Pin, mute and mark as unread on the network itself too. */
   mirror: boolean
   chats: Record<string, ChatPrefs>
@@ -136,6 +142,8 @@ export interface Prefs {
   spellcheck: boolean
   /** ":)" becomes an emoji while typing. */
   smileys: boolean
+  /** A link you paste in the message field loses the parts that only follow who clicks it. */
+  cleanLinks: boolean
   bigEmoji: boolean
   linkPreviews: boolean
 
@@ -188,9 +196,13 @@ export const defaultPrefs: Prefs = {
   copyCodes: false,
   sound: 'soft',
   quietUntil: 0,
+  quietHours: false,
+  quietFrom: '22:00',
+  quietTo: '07:00',
   hideReceipts: false,
   hideTyping: false,
   hideDeleted: false,
+  privacyScreen: false,
   mirror: false,
   chats: {},
   hiddenAccounts: [],
@@ -216,6 +228,7 @@ export const defaultPrefs: Prefs = {
   formatBar: true,
   spellcheck: true,
   smileys: false,
+  cleanLinks: true,
   bigEmoji: true,
   linkPreviews: true,
   playNextVoice: true,
@@ -261,8 +274,32 @@ export function withIncognito(prefs: Prefs, key: string, incognito: boolean): Pr
   return withChatPref(prefs, key, { incognito: general ? undefined : incognito })
 }
 
+/** Minutes after midnight of a time such as "22:00"; -1 when it is not a time. */
+export function clockMinutes(clock: string): number {
+  const parts = /^(\d{1,2}):(\d{2})$/.exec(clock)
+  const hours = Number(parts?.[1])
+  const minutes = Number(parts?.[2])
+  return parts && hours < 24 && minutes < 60 ? hours * 60 + minutes : -1
+}
+
+/** When the quiet hours that are going on end, or 0 outside them. They may run past midnight. */
+export function quietHoursEnd(prefs: Prefs, now: number): number {
+  if (!prefs.quietHours) return 0
+  const from = clockMinutes(prefs.quietFrom)
+  const to = clockMinutes(prefs.quietTo)
+  if (from < 0 || to < 0 || from === to) return 0
+  const date = new Date(now)
+  const at = date.getHours() * 60 + date.getMinutes()
+  const inside = from < to ? at >= from && at < to : at >= from || at < to
+  if (!inside) return 0
+  // The end is today, or tomorrow when the hours started before midnight.
+  date.setHours(Math.floor(to / 60), to % 60, 0, 0)
+  if (date.getTime() <= now) date.setDate(date.getDate() + 1)
+  return date.getTime()
+}
+
 export function isQuiet(prefs: Prefs, now: number): boolean {
-  return prefs.quietUntil === -1 || prefs.quietUntil > now
+  return prefs.quietUntil === -1 || prefs.quietUntil > now || quietHoursEnd(prefs, now) > 0
 }
 
 function read<T>(key: string, fallback: T): T {

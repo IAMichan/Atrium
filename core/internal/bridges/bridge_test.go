@@ -97,6 +97,8 @@ type fakeClient struct {
 	failing atomic.Bool
 	// older is how many pages of older messages the network has.
 	older int
+	// files is what the network takes, when a test wants something else than everything.
+	files event.FileFeatureMap
 	// phone sends older messages later, like WhatsApp does.
 	phone *historyPhone
 }
@@ -113,12 +115,18 @@ func (c *fakeClient) IsThisUser(_ context.Context, id networkid.UserID) bool {
 	return string(id) == string(c.login.ID)
 }
 func (c *fakeClient) GetCapabilities(context.Context, *bridgev2.Portal) *event.RoomFeatures {
+	c.mu.Lock()
+	files := c.files
+	c.mu.Unlock()
 	yes := event.CapLevelFullySupported
 	file := &event.FileFeatures{MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": yes}, Caption: yes}
+	if files == nil {
+		files = event.FileFeatureMap{event.MsgImage: file, event.MsgFile: file, event.CapMsgVoice: file}
+	}
 	return &event.RoomFeatures{
 		MaxTextLength: 1000, Reply: yes, Edit: yes, Delete: yes, Reaction: yes, LocationMessage: yes, Poll: yes, PollMaxOptions: 5,
 		BlockUser: true, DeleteChat: true,
-		File:  event.FileFeatureMap{event.MsgImage: file, event.MsgFile: file, event.CapMsgVoice: file},
+		File:  files,
 		State: event.StateFeatureMap{event.StateRoomName.Type: {Level: yes}},
 		MemberActions: event.MemberFeatureMap{
 			event.MemberActionInvite: yes, event.MemberActionKick: yes, event.MemberActionLeave: yes,
@@ -155,6 +163,9 @@ func (c *fakeClient) HandleMatrixMessage(_ context.Context, msg *bridgev2.Matrix
 	c.sent = append(c.sent, msg.Content.Body)
 	n := len(c.sent)
 	c.did = append(c.did, string(msg.Content.MsgType)+" "+msg.Content.Body)
+	if msg.Content.Info != nil && msg.Content.Info.MauGIF {
+		c.did = append(c.did, "gif")
+	}
 	if msg.ReplyTo != nil {
 		c.did = append(c.did, "reply to "+string(msg.ReplyTo.ID))
 	}

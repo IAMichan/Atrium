@@ -116,7 +116,7 @@ func mediaContent(att model.Attachment, rel *event.RelatesTo) (event.Type, *even
 	}
 	content := &event.MessageEventContent{
 		MsgType: msgType, FileName: att.Name, URL: contentURI(att.ID), RelatesTo: rel,
-		Info: &event.FileInfo{MimeType: att.Mime, Size: int(att.Size), Width: att.Width, Height: att.Height, Duration: att.DurationMS},
+		Info: &event.FileInfo{MimeType: att.Mime, Size: int(att.Size), Width: att.Width, Height: att.Height, Duration: att.DurationMS, MauGIF: att.GIF},
 	}
 	if att.Voice {
 		content.MSC3245Voice = &event.MSC3245Voice{}
@@ -140,11 +140,20 @@ func (m *Manager) SendMedia(ctx context.Context, chat *model.Chat, up model.Uplo
 	if content.Body == "" {
 		content.Body = att.Name
 	}
-	msg, evtID, done, err := m.insert(ctx, chat, out, store.NewMessage{
+	n := store.NewMessage{
 		Kind: "media", Text: plain, HTML: html, Attachments: []model.Attachment{*att},
-	})
+	}
+	if up.ViewOnce {
+		limit := openOnce
+		content.BeeperViewLimited = &limit
+		n = store.NewMessage{Kind: model.KindViewOnce, Text: model.ViewOnceText}
+	}
+	msg, evtID, done, err := m.insert(ctx, chat, out, n)
 	if done || err != nil {
 		return msg, err
+	}
+	if up.ViewOnce {
+		m.holdOnce(att.ID)
 	}
 	return msg, m.queue(chat, &event.Event{ID: evtID, Type: evtType, Content: event.Content{Parsed: content}})
 }
@@ -271,6 +280,7 @@ func (m *Manager) Delete(ctx context.Context, chat *model.Chat, msg *model.Messa
 	if _, err := m.store.MarkMessageDeleted(ctx, msg.ID); err != nil {
 		return err
 	}
+	m.forgetFailed(msg.ID)
 	return m.queue(chat, &event.Event{
 		Type: event.EventRedaction, Redacts: target,
 		Content: event.Content{Parsed: &event.RedactionEventContent{Redacts: target}},
@@ -311,6 +321,9 @@ var mentionLink = regexp.MustCompile(`https://matrix\.to/#/([^"?]+)`)
 // rebuild makes the event of a stored message again, for one that failed before a restart. It
 // returns nil for what cannot be made from what is stored.
 func rebuild(msg *model.Message) *event.Event {
+	if msg.Kind == model.KindViewOnce {
+		return nil // the message does not say which file it was
+	}
 	if msg.Agent {
 		marked := *msg
 		if marked.Text = model.MarkAgent(msg.Text); msg.HTML != "" {

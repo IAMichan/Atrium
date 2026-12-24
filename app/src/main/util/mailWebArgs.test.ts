@@ -72,12 +72,15 @@ describe('parseJob', () => {
     }
     expect(parseJob({ ...send, mail: { ...mail, subject: 'a\nb' } })).toBeNull()
   })
-  it('takes an answer only as a draft, and leaves the people to the page', () => {
+  it('leaves the people of a draft to the page, and sends an answer only to people who are named', () => {
     const answer = { ...mail, to: [], subject: '' }
     const job = { ...send, action: 'draft', key: 'k', mail: answer }
     expect(parseJob({ ...job, reply_all: true })).toMatchObject({ key: 'k', reply_all: true })
     expect(parseJob(job)).toMatchObject({ reply_all: false })
     expect(parseJob({ ...job, action: 'send' })).toBeNull()
+    const named = { ...answer, to: mail.to }
+    expect(parseJob({ ...job, action: 'send', mail: named })).toMatchObject({ key: 'k' })
+    expect(parseJob({ ...job, action: 'send', mail: { ...named, subject: 'Re' } })).toBeNull()
     expect(parseJob({ ...job, mail })).toBeNull()
     expect(parseJob({ ...job, mail: { ...answer, text: ' ' } })).toBeNull()
   })

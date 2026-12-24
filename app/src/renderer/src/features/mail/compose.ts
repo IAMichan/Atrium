@@ -5,6 +5,8 @@ import {
   addPeople,
   forwardSubject,
   forwardText,
+  inAtrium,
+  listedMail,
   parseMailto,
   quoteMail,
   replyPeople,
@@ -35,7 +37,11 @@ export type AnswerKind = 'reply' | 'replyAll' | 'forward'
 export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
   const s = useStore.getState()
   // The page of a web mailbox sends with its own signature and drafts, so the answer is written there.
-  if (webMailOf(id)) return s.openInPage(id, kind)
+  const web = webMailOf(id)
+  if (web) {
+    const box = s.mail.boxes.find((b) => b.id === web.mailbox)
+    return inAtrium(box) ? answerWeb(listedMail(id), kind) : s.openInPage(id, kind)
+  }
   // One answer per mail: go on with the one that was started.
   const started = s.mail.drafts.find(
     (d) => d.state === 'writing' && (kind === 'forward' ? d.forward === id : d.replyTo === id),
@@ -69,6 +75,46 @@ export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
     subject: replySubject(m.subject),
     text: quoteMail(m, mailWhen(m.date)),
     replyTo: id,
+  })
+}
+
+/**
+ * In a browser: an answer that the computer writes in the page of the mailbox. That page puts the old
+ * mail and the signature under it, and answers the newest mail of the conversation.
+ */
+async function answerWeb(id: string, kind: AnswerKind): Promise<void> {
+  const s = useStore.getState()
+  const m = await s.loadMailBody(id, true)
+  if (!m) return s.showToast('This mail could not be opened', { tone: 'error' })
+  const box = s.mail.boxes.find((b) => b.id === m.mailbox_id)
+  if (kind === 'forward') {
+    if (m.attachments?.some((a) => !a.inline))
+      return s.showToast(
+        'The files of this mail cannot go along from here. Forward it on your computer.',
+        {
+          tone: 'error',
+        },
+      )
+    s.startMail({
+      mailboxId: m.mailbox_id,
+      subject: forwardSubject(m.subject),
+      text: forwardText(m, mailWhen(m.date)),
+    })
+    return
+  }
+  const all = kind === 'replyAll'
+  const people = replyPeople(m, box?.email ?? '', all)
+  const started = s.mail.drafts.find((d) => d.state === 'writing' && d.replyTo === id)
+  if (started) {
+    s.patchDraft(started.id, { ...people, replyAll: all })
+    return s.resumeMail(started.id)
+  }
+  s.startMail({
+    mailboxId: m.mailbox_id,
+    ...people,
+    subject: replySubject(m.subject),
+    replyTo: id,
+    replyAll: all,
   })
 }
 
@@ -150,6 +196,7 @@ async function outgoing(d: MailDraft): Promise<OutgoingMail> {
     text: d.text,
     ...(d.html !== undefined && { html: wrapMail(d.html) }),
     reply_to_id: d.replyTo,
+    reply_all: d.replyAll,
     forward_id: d.forward,
     remind_days: d.remindDays,
     files: await Promise.all(

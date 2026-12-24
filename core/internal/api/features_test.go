@@ -117,6 +117,25 @@ func TestKeepSetting(t *testing.T) {
 	}
 }
 
+func TestStatusSeen(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	now := time.Now().UnixMilli()
+	type seen struct {
+		Seen map[string]int64 `json:"seen"`
+	}
+	for _, at := range []int64{now - 1000, now - 5000} { // it never goes back
+		if code := call(t, ts, "POST", "/v1/statuses/seen", seen{map[string]int64{"noor": at, "old": 1, "ahead": now + 1e9}}, nil); code != 204 {
+			t.Fatalf("unexpected answer: %d", code)
+		}
+	}
+	var got seen
+	call(t, ts, "GET", "/v1/statuses/seen", nil, &got)
+	if len(got.Seen) != 2 || got.Seen["noor"] != now-1000 || got.Seen["ahead"] > time.Now().UnixMilli() {
+		t.Errorf("got %v", got.Seen)
+	}
+}
+
 func TestTypedSettings(t *testing.T) {
 	t.Parallel()
 	ts := serve(t)
