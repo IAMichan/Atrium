@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	telegram "go.mau.fi/mautrix-telegram/pkg/connector"
 	whatsapp "go.mau.fi/mautrix-whatsapp/pkg/connector"
 	"go.mau.fi/util/dbutil"
 	"maunium.net/go/mautrix/bridgev2"
@@ -29,6 +30,7 @@ import (
 	"maunium.net/go/mautrix/bridgev2/networkid"
 
 	"github.com/IAMichan/atrium/core/internal/atrest"
+	"github.com/IAMichan/atrium/core/internal/calls"
 	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
@@ -143,6 +145,11 @@ type Manager struct {
 	own ownFirst
 	// docPages has the page count of documents that just came in, by WhatsApp message ID.
 	docPages sync.Map
+	// book has the calls that are going on and callers what places them per account, see calls.go.
+	book *calls.Book
+	// ownCalls has the message IDs of WhatsApp calls that rang here, see keepCall.
+	ownCalls sync.Map
+	callers  sync.Map
 }
 
 func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir string) *Manager {
@@ -153,6 +160,7 @@ func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir st
 		dataDir: dataDir,
 		nets:    make(map[string]*netBridge),
 		logins:  make(map[string]*loginSession),
+		book:    calls.NewBook(st.Emit),
 	}
 }
 
@@ -265,6 +273,9 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	if wa, ok := nc.(*whatsapp.WhatsAppConnector); ok {
 		nc = &waConnector{WhatsAppConnector: wa, m: m}
 	}
+	if tc, ok := nc.(*telegram.TelegramConnector); ok {
+		nc = &tgConnector{TelegramConnector: tc, m: m}
+	}
 	marks := c.MarksViewOnce || m.marksViewOnce(ctx, c, nc)
 	dsn, err := bridgeDSN(m.Vault, c.Network, filepath.Join(dir, c.Network+".db"))
 	if err != nil {
@@ -305,6 +316,7 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	go m.restoreMedia(ctx, nb)
 	go m.restoreTexts(ctx, nb)
 	go m.tendFiles(ctx, nb)
+	go m.restoreCalls(ctx, nb)
 	go m.repairGroupReads(ctx, nb)
 	if c.Later {
 		go m.fetchLater(ctx, nb)
@@ -476,6 +488,7 @@ func (m *Manager) Logout(ctx context.Context, accountID string) error {
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
+	m.endCalls(accountID)
 	if ul != nil {
 		ul.Logout(ctx)
 	}
