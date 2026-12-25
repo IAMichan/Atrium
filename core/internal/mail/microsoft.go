@@ -736,7 +736,7 @@ func (s *Service) sendLarge(ctx context.Context, c *composed) error {
 		return errors.New(sentence(err))
 	}
 	defer func() { _ = sc.Close() }()
-	err = guarded(ctx, 5*time.Minute, sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) })
+	err = guarded(ctx, sendLimit(len(c.raw)), sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) })
 	var refused *smtp.SMTPError
 	switch {
 	case errors.As(err, &refused):

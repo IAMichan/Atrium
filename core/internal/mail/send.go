@@ -261,7 +261,7 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 		return errors.New(sentence(err))
 	}
 	defer func() { _ = sc.Close() }()
-	if err = guarded(ctx, 5*time.Minute, sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) }); err != nil {
+	if err = guarded(ctx, sendLimit(len(c.raw)), sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) }); err != nil {
 		var refused *smtp.SMTPError
 		if errors.As(err, &refused) {
 			return &refusal{Invalid{"The mail server refused this mail: " + clip(oneLine(refused.Message), 200)}, refused.Code < 500}
@@ -271,6 +271,13 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 	_ = sc.Quit()
 	s.sent(ctx, c)
 	return nil
+}
+
+// sendLimit is how long the upload of a mail may take. A fixed limit cuts off every mail with large
+// files on a slow line, each time at the same point.
+func sendLimit(size int) time.Duration {
+	const slow = 32 << 10 // bytes per second
+	return 5*time.Minute + time.Duration(size/slow)*time.Second
 }
 
 // sent does the housekeeping after a mail went out, which must not make it look as if it failed.
@@ -360,7 +367,10 @@ func (s *Service) keepDraft(ctx context.Context, c *composed) error {
 	if w == nil {
 		return ErrOffline
 	}
-	return w.do(ctx, func() error {
+	if state, _ := w.status(); state == StateNeedsPassword {
+		return ErrPassword
+	}
+	return w.doFor(ctx, copyLimit, func() error {
 		f, err := s.db.folderByRole(ctx, c.box.ID, RoleDrafts)
 		if errors.Is(err, ErrNotFound) {
 			f, err = w.create(ctx, "Drafts", RoleDrafts)
