@@ -498,6 +498,10 @@
   color: var(--text);
 }
 
+.wrapped :is(.btn:not(.primary), .icon-btn):hover:not(:disabled) {
+  background: var(--hover);
+}
+
 .wr-steps {
   position: absolute;
   top: calc(44px + var(--safe-top));

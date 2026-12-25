@@ -38,6 +38,7 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   border-width: 2px;
+  background-color: var(--scroll-thumb-hover);
 }
 
 ::-webkit-scrollbar-button,

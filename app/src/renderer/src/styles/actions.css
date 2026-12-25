@@ -118,7 +118,7 @@
 .row-wrap.swiping > .row {
   z-index: 1;
   border-radius: 0;
-  background: var(--bg);
+  background: var(--ring, var(--bg));
   transform: translateX(var(--swipe, 0));
   transition: transform var(--dur-slow) var(--ease);
 }

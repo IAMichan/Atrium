@@ -6,63 +6,6 @@
   min-width: 0;
 }
 
-.thread-head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 14px;
-  height: 64px;
-  padding: 0 20px 0 24px;
-  border-bottom: 1px solid var(--border);
-}
-
-.thread-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.thread-title h2 {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
-.thread-title span {
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-.thread-actions {
-  display: flex;
-  gap: 2px;
-}
-
-.segmented {
-  display: flex;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--field);
-}
-
-.segmented button {
-  padding: 5px 10px;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-.segmented button:hover {
-  color: var(--text);
-}
-
-.segmented button[aria-pressed='true'] {
-  background: var(--bg);
-  color: var(--text);
-}
-
 /* The messages and the message field, on one background. */
 .thread-body {
   position: relative;
@@ -437,7 +380,7 @@ button.msg-sender:hover {
   padding: 9px 14px;
   border-radius: var(--r-xl);
   background: var(--bubble);
-  line-height: 1.45;
+  line-height: var(--lh-text);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -478,7 +421,7 @@ button.msg-sender:hover {
 .msg .bubble.big {
   padding: 2px 0;
   background: none;
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale));
   line-height: 1.15;
 }
 
@@ -512,9 +455,9 @@ button.msg-sender:hover {
 }
 
 .msg-text :is(code, pre) {
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, currentColor 12%, transparent);
-  font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: calc(12.5px * var(--text-scale));
 }
 
@@ -927,8 +870,7 @@ button.msg-sender:hover {
   border-radius: var(--r-sm);
 }
 
-.menu-react button:hover,
-.menu-react button[aria-pressed='true'] {
+.menu-react button:hover {
   background: var(--hover);
 }
 
@@ -1695,7 +1637,6 @@ button.msg-sender:hover {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  background: var(--surface);
 }
 
 /* A message that opens once, on the phone */
@@ -1708,7 +1649,6 @@ button.msg-sender:hover {
   padding: 8px 12px 8px 8px;
   border: 1px dashed var(--border);
   border-radius: var(--r-lg);
-  background: var(--surface);
 }
 
 .contact-head {
@@ -1878,7 +1818,7 @@ button.msg-sender:hover {
 }
 
 .poll-mark.square {
-  border-radius: 4px;
+  border-radius: var(--r-xs);
 }
 
 .poll-option[aria-pressed='true'] .poll-mark {
@@ -2055,7 +1995,7 @@ button.msg-sender:hover {
 }
 
 .hover-emoji {
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   line-height: 1;
 }
 
@@ -2115,7 +2055,7 @@ button.msg-sender:hover {
 }
 
 .who-emoji {
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale));
 }
 
 .who-add {

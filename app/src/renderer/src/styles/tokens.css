@@ -58,7 +58,6 @@
   --warn: #a84b06;
   --danger: #c62828;
   --danger-soft: #fdf1f1;
-  --info: var(--link);
 
   /* Spacing: a 4px scale */
   --space-1: 4px;
@@ -110,7 +109,6 @@
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --dur-fast: 100ms;
   --dur: 160ms;
   --dur-slow: 240ms;
@@ -316,6 +314,7 @@
     --rail: #14161b;
     --border: #23262e;
     --text: #e8eaee;
+    --soft: #b4bac6;
     --field: #1a1d24;
   }
 }

@@ -1094,7 +1094,7 @@ button.mail-file:hover:not(:disabled) {
 }
 
 .rich-tools option {
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .rich-font {

@@ -40,18 +40,6 @@
   margin-bottom: 10px;
 }
 
-.rail-networks {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 0;
-  padding: 2px 0;
-  scrollbar-width: none;
-}
-
 .rail-btn {
   position: relative;
   display: flex;
@@ -968,12 +956,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.menu-sep {
-  height: 1px;
-  margin: 5px 4px;
-  background: var(--border);
 }
 
 .menu-check,

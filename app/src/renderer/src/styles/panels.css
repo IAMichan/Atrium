@@ -122,18 +122,6 @@
   background: var(--bg);
 }
 
-.identity-name {
-  flex-shrink: 0;
-}
-
-.identity-handle {
-  flex: 1;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  text-align: right;
-  user-select: text;
-}
-
 .identities .link-btn {
   position: absolute;
   inset: 1px 1px 1px auto;
@@ -459,20 +447,11 @@ mark {
 .switch {
   position: relative;
   flex-shrink: 0;
-  width: 34px;
+  width: 36px;
   height: 20px;
   border-radius: var(--r-md);
   background: var(--border-strong);
-  color: var(--soft);
   transition: background-color 120ms var(--ease);
-}
-
-.switch > svg {
-  position: absolute;
-  top: 4.5px;
-  left: 4.5px;
-  z-index: 1;
-  transition: translate 120ms var(--ease);
 }
 
 .switch::before {
@@ -482,22 +461,18 @@ mark {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg);
+  background: #fff;
   content: '';
   transition: translate 120ms var(--ease);
 }
 
 .switch[aria-checked='true'] {
   background: var(--accent);
-  color: var(--accent);
 }
 
 .switch[aria-checked='true']::before {
-  translate: 14px 0;
-}
-
-.switch[aria-checked='true'] > svg {
-  translate: 14px 0;
+  background: var(--on-accent);
+  translate: 16px 0;
 }
 
 @media (forced-colors: active) {
