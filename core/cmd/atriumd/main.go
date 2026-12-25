@@ -147,8 +147,7 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
-	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: true}).
-		Level(level).With().Timestamp().Logger()
+	log := newLog(os.Stderr, level)
 
 	if o.dataDir == "" {
 		base, err := os.UserConfigDir()
