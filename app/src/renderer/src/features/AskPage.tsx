@@ -11,6 +11,7 @@ import {
   serviceName,
   type Answer,
 } from '@/lib/ask'
+import { useCloudKeys } from '@/lib/cloudKeys'
 import { displayName } from '@/lib/files'
 import { formatRelative } from '@/lib/time'
 import { wordsOf as saidIn } from '@/lib/voiceText'
@@ -35,6 +36,7 @@ export function AskPage() {
   const { openSettings } = useStore.getState()
   const local = isLocalService(url)
   const ready = useAiReady()
+  const cloud = useCloudKeys((s) => s.where === 'cloud')
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [state, setState] = useState<State>({ step: 'idle' })
@@ -67,7 +69,7 @@ export function AskPage() {
     )
   }
 
-  if (isWebVersion ? !ready : !window.atrium)
+  if (isWebVersion ? !ready && !cloud : !window.atrium)
     return (
       <main className="page ask-page not-yet">
         <div className="empty">
@@ -103,10 +105,14 @@ export function AskPage() {
         {!ready ? (
           <div className="ask-setup">
             <Sparkles size={20} aria-hidden="true" />
-            <p>
-              This needs an AI service. Add a key in the settings, or use a model on your own
-              computer, such as Ollama: then nothing leaves it.
-            </p>
+            {isWebVersion ? (
+              <p>This needs an AI service. Add a key in the settings.</p>
+            ) : (
+              <p>
+                This needs an AI service. Add a key in the settings, or use a model on your own
+                computer, such as Ollama: then nothing leaves it.
+              </p>
+            )}
             <button type="button" className="btn primary" onClick={() => openSettings('extras')}>
               Set up AI
             </button>

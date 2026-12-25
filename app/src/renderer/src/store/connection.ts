@@ -414,8 +414,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       loadsInFlight += 1
       void useCalls.getState().load()
       if (!get().soloKey) {
-        void get().loadAgentRequests()
-        if (!isWebVersion) void useHands.getState().connected()
+        if (!isWebVersion) {
+          void get().loadAgentRequests()
+          void useHands.getState().connected()
+        }
         void get().loadMail()
       }
       try {

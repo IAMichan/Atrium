@@ -11,6 +11,7 @@ vi.stubGlobal('window', Object.assign(globalThis, { open: openWindow }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 vi.stubGlobal('document', { hasFocus: () => true })
 const { useStore } = await import('./index')
+const { useHome } = await import('@/lib/home')
 const { answerMail } = await import('@/features/mail/compose')
 
 const box = (id: string, patch: Partial<Mailbox> = {}): Mailbox => ({
@@ -87,6 +88,25 @@ describe('web mailboxes in a browser', () => {
     expect(useStore.getState().mail.reading).toBe(useStore.getState().mail.showing)
     done()
     await vi.waitFor(() => expect(useStore.getState().mail.reading).toBeNull())
+  })
+  it('does not offer to add a mailbox, which only the computer can', () => {
+    const start = (): unknown => {
+      useStore.setState({ dialog: null, toast: null, view: 'inbox' })
+      expect(useStore.getState().startMail({})).toBeNull()
+      return useStore.getState().toast
+    }
+    useHome.setState({ mail: 'here' })
+    useStore.setState((s) => ({ mail: { ...s.mail, boxes: [] } }))
+    expect(start()).toMatchObject({ text: 'You add a mailbox in Atrium on your computer.' })
+    expect(start()).not.toHaveProperty('action.label')
+    useStore.setState((s) => ({
+      mail: { ...s.mail, boxes: [box('g1', { provider: 'gmail-web' })] },
+    }))
+    expect(start()).not.toHaveProperty('action.label')
+    // Mail is off: its page says how to turn it on.
+    useHome.setState({ mail: 'off' })
+    expect(start()).toBeNull()
+    expect(useStore.getState().view).toBe('mail')
   })
   it('opens the page of the mailbox in the browser itself', () => {
     useStore.getState().openInPage('web:w1:k')

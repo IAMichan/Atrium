@@ -3241,6 +3241,7 @@
   "An answer from everything in your chats, with links to the messages it comes from.": "Une réponse tirée de tout le contenu de vos discussions, avec des liens vers les messages d’origine.",
   "Ask about all chats": "Interroger toutes les discussions",
   "This needs an AI service. Add a key in the settings, or use a model on your own computer, such as Ollama: then nothing leaves it.": "Ceci nécessite un service d’IA. Ajoutez une clé dans les réglages, ou utilisez un modèle sur votre propre ordinateur, comme Ollama : rien ne le quitte alors.",
+  "This needs an AI service. Add a key in the settings.": "Ceci nécessite un service d’IA. Ajoutez une clé dans les réglages.",
   "Set up AI": "Configurer l’IA",
   "What did we agree about the move?": "Qu’avons-nous convenu pour le déménagement ?",
   "Your question": "Votre question",

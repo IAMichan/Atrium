@@ -1398,12 +1398,20 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         senders.find((b) => b.kind === 'imap') ??
         senders[0]
       if (!from) {
-        get().showToast(
-          boxes.length > 0
-            ? 'In a web mailbox you write in its own page. Add a Gmail or IMAP mailbox to write here.'
-            : 'Add a mailbox first',
-          { action: { label: 'Add mailbox', run: () => get().openDialog({ type: 'mail-add' }) } },
-        )
+        const own =
+          'In a web mailbox you write in its own page. Add a Gmail or IMAP mailbox to write here.'
+        if (isWebVersion) {
+          // A mailbox is added on the computer. When mail is not here, its page says why.
+          if (!mailHere()) get().openMail()
+          else
+            get().showToast(
+              boxes.length > 0 ? own : 'You add a mailbox in Atrium on your computer.',
+            )
+          return null
+        }
+        get().showToast(boxes.length > 0 ? own : 'Add a mailbox first', {
+          action: { label: 'Add mailbox', run: () => get().openDialog({ type: 'mail-add' }) },
+        })
         return null
       }
       const draft: MailDraft = {
