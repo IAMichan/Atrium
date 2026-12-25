@@ -262,7 +262,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium takes much less memory while nothing happens: its background program gives back what it does not need after half a minute, and a hidden window stops updating its times.
 - Clicking the name above a chat again closes the details, and the profile photo there is larger.
 - Sync between your computers is faster: a change is usually on the other one within half a second, instead of about two. It also asks the server half as often.
-- A notification from a group says who wrote the message, before the text.
+- A notification from a group says who wrote the message, before the text. Somebody who sends more messages in a row is named once.
 - The AppImage starts on Linux without libfuse2, such as on Arch, Omarchy and Fedora. It puts itself in the menu of your desktop once, and uses your keyring under Hyprland, Sway and other window managers too.
 - Signing in to a web mailbox with 1Password asks one 1Password account at a time and stops when it has the login, tells it when an account wants a passkey, and says sooner that a password was not accepted.
 - Web mailboxes are ready before you open them: after a start Atrium opens as many as may stay awake, out of sight, so a click shows your mail at once and new mail comes in without waiting for the next check. Archive, trash and mark as read happen in that page, without loading Outlook again first. A button in a web mailbox moves it to Atrium itself, with the sign-in of Microsoft or an app password of Gmail, which is faster still ([docs/mail.md](docs/mail.md)).

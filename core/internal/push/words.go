@@ -98,25 +98,36 @@ func (n news) note(preview bool, t words) note {
 	default:
 		// The newest first: a phone may show no more than the first line.
 		body := make([]string, len(n.list))
+		var above *model.Message
 		for i, m := range n.list {
 			most := 300
 			if i > 0 {
 				most = 80
 			}
-			body[i] = n.line(m, most, t)
+			body[i] = n.line(m, above, most, t)
+			above = m
 		}
 		out.Body = strings.Join(body, "\n")
 	}
 	return out
 }
 
-func (n news) line(m *model.Message, most int, t words) string {
+// line is a message with who wrote it, unless the line above it says that already.
+func (n news) line(m, above *model.Message, most int, t words) string {
 	text := clip(summary(m, t), most)
+	name := m.Sender.Name
 	// That somebody calls is not what somebody wrote.
-	if name := m.Sender.Name; m.Call == nil && n.chat.Kind != "dm" && name != "" && name != n.chat.Title {
-		return clip(name, 40) + ": " + text
+	if m.Call != nil || n.chat.Kind == "dm" || name == "" {
+		return text
 	}
-	return text
+	if above == nil || above.Call != nil || above.Sender.Name == "" {
+		if name == n.chat.Title { // the title says it
+			return text
+		}
+	} else if above.Sender.ID == m.Sender.ID && above.Sender.Name == name {
+		return text
+	}
+	return clip(name, 40) + ": " + text
 }
 
 // summary is a message in one line, also when it has no text.
