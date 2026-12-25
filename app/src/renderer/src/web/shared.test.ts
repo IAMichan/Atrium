@@ -4,6 +4,7 @@ const kept = new Map<string, Response>()
 const cache = {
   keys: () => Promise.resolve([...kept.keys()]),
   match: (key: string) => Promise.resolve(kept.get(key)),
+  delete: (key: string) => Promise.resolve(kept.delete(key)),
 }
 
 // The store reads these while it is created, and these tests run without a browser.
@@ -18,7 +19,7 @@ vi.stubGlobal('caches', {
   delete: () => Promise.resolve(kept.clear()),
 })
 const { useStore } = await import('@/store')
-const { followShared } = await import('./shared')
+const { followShared, forgetOldShared } = await import('./shared')
 
 /** As sw.js leaves it. */
 function share(at: number): void {
@@ -58,4 +59,16 @@ it('drops what was shared long ago', async () => {
   await vi.waitFor(() => expect(kept.size).toBe(0))
   await new Promise((r) => setTimeout(r))
   expect(useStore.getState().dialog).toBeNull()
+})
+
+it('drops after an hour what nobody signed in to take', async () => {
+  vi.useFakeTimers()
+  share(Date.now())
+  const stop = forgetOldShared()
+  await vi.advanceTimersByTimeAsync(59 * 60_000)
+  expect(kept.size).toBe(2)
+  await vi.advanceTimersByTimeAsync(3 * 60_000)
+  expect(kept.size).toBe(0)
+  stop()
+  vi.useRealTimers()
 })

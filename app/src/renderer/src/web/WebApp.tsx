@@ -33,7 +33,7 @@ import { followBackButton } from './backButton'
 import { followMoved } from './moved'
 import { followMainWindow } from './ownWindow'
 import { followNotifications } from './push'
-import { followShared } from './shared'
+import { followShared, forgetOldShared } from './shared'
 import { sessionEnded, signOutOfBrowser } from './runtime'
 import {
   chooseComputer,
@@ -62,6 +62,7 @@ export function WebApp() {
   const picked = useRef<string | null>(null)
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
+  useEffect(forgetOldShared, [])
   useEffect(() => (solo ? followMainWindow() : watchWebUpdate()), [solo])
   useEffect(() => (main ? followBackButton() : undefined), [main])
   useEffect(() => (main ? followNotifications() : undefined), [main])
