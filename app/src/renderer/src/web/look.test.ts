@@ -12,6 +12,8 @@ const style = { cssText: '' }
 vi.stubGlobal('document', {
   documentElement: { style, setAttribute: (k: string, v: string) => shown.set(k, v) },
   querySelector: (name: string) => ({
+    dataset: { colours: 'ffffff fbf9f5 0f1115 000000' },
+    getAttribute: () => '/assets/atrium-1a2b3c4d-ffffff.webmanifest',
     setAttribute: (_: string, v: string) => shown.set(/"(.+)"/.exec(name)?.[1] ?? '', v),
   }),
 })
@@ -56,6 +58,18 @@ describe('the look before the app is there', () => {
     expect(shown.has('onclick')).toBe(false)
     expect(style.cssText).toBe('--accent: red')
     expect(shown.get('theme-color')).toBe('#fbf9f5')
+  })
+
+  it('takes the start screen in the colour of the page, or else of light or dark', () => {
+    showLook()
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-0f1115.webmanifest')
+    const dark = { data: {}, style: '', bg: '#000' }
+    kept.set('atrium.web.look', JSON.stringify({ dark }))
+    showLook()
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-000000.webmanifest')
+    kept.set('atrium.web.look', JSON.stringify({ dark: { ...dark, bg: '#123456' } }))
+    showLook()
+    expect(shown.get('manifest')).toBe('/assets/atrium-1a2b3c4d-0f1115.webmanifest')
   })
 
   it('reads the settings of a sign-in that ends with the tab, and survives damage', () => {
