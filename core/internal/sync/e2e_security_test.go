@@ -561,3 +561,28 @@ func httpJSON(t *testing.T, url, token string, in, out any) {
 		_ = json.NewDecoder(res.Body).Decode(out)
 	}
 }
+
+// A setting of a newer Atrium, which this one refuses, stays as it is for the others: not taking it
+// over is not the same as removing it.
+func TestARefusedSettingIsNotRemovedElsewhere(t *testing.T) {
+	t.Parallel()
+	e := newServer(t, nil)
+	a, b := newDevice(t, "alpha", "bob"), newDevice(t, "beta", "bob")
+	pairUp(t, e, a, b)
+	a.eng.Forge("set", "pref:fromNewer", map[string]any{"v": []string{"chats", "mail"}})
+	if err := a.eng.PushForged(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		b.sync()
+		if doc, err := b.eng.Settings(); err != nil || doc["pref:fromNewer"] != nil {
+			t.Fatalf("a refused setting got in: %v %v", doc, err)
+		}
+		if b.eng.Records("set")["pref:fromNewer"] == nil {
+			t.Fatal("the setting was removed by a computer that does not know it")
+		}
+		if b.eng.Unsent() != 0 {
+			t.Fatal("a refused setting must not be written back")
+		}
+	}
+}

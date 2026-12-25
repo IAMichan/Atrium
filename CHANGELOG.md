@@ -282,6 +282,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Atrium in the cloud no longer runs out of memory when several accounts start or load photos at the same moment. The service divides the memory of its container over the accounts ([docs/cloud.md](docs/cloud.md#running-it)).
+- A setting that you change in a newer Atrium, such as the pages in the bar at the bottom of a phone, no longer goes back to the default after a while because another device of yours has an older version. That other device needs this version too.
 - A large photo or video of an import no longer says that it could not be downloaded when it came in just before you clicked it.
 - On Windows, Atrium no longer flashes white when you bring it back after closing its window: it shows once your chats are drawn.
 - On a phone or tablet the keyboard stays open after you send a message, so you can go on writing.

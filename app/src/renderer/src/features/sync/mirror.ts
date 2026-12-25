@@ -162,6 +162,20 @@ export function reconcile(doc: Doc, local: Doc, known: ReadonlySet<string>): Rec
   return { apply, push }
 }
 
+/**
+ * What the document holds, as far as it is for this app. A key that was not taken over, such as a
+ * setting of a newer Atrium, stays out: it would look like one that was removed here.
+ */
+export function mirrored(before: Doc, changes: Changes, applied: Applied): Doc {
+  const out = { ...before }
+  for (const [key, value] of Object.entries(changes)) {
+    if (key in applied.waiting) continue
+    if (value === null || !applied.done.includes(key)) delete out[key]
+    else out[key] = value
+  }
+  return out
+}
+
 export interface ApplyContext extends Names {
   /** True while the person is typing in that conversation. */
   typing: (localKey: string) => boolean

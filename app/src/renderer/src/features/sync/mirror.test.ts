@@ -6,6 +6,7 @@ import {
   applyChanges,
   desiredDoc,
   diffDoc,
+  mirrored,
   NEVER_SYNCED,
   putKnown,
   reconcile,
@@ -117,6 +118,24 @@ describe('hidden accounts', () => {
 describe('diffDoc', () => {
   it('lists changes and removals', () => {
     expect(diffDoc({ a: 1, b: 2, c: 3 }, { a: 1, b: 5, d: 4 })).toEqual({ b: 5, d: 4, c: null })
+  })
+})
+
+describe('mirrored', () => {
+  it('never removes a setting that was not taken over here', () => {
+    const doc = { 'pref:accent': 'red', 'pref:fromNewer': ['a'], 'pref:textSize': 'huge' }
+    const applied = applyChanges(state(), doc, false, ctx())
+    const mirror = mirrored(doc, doc, applied)
+    expect(diffDoc(mirror, desiredDoc(applied.state, false, names))).toEqual({})
+    // One that was taken over can still be removed here.
+    expect(diffDoc(mirror, desiredDoc(state(), false, names))).toEqual({ 'pref:accent': null })
+  })
+
+  it('keeps what waits, and forgets what was removed elsewhere', () => {
+    const changes = { 'draft:other|x': { text: 'x', at: 1 }, 'pref:accent': null }
+    const before = { 'draft:other|x': { text: 'x', at: 1 }, 'pref:accent': 'red' }
+    const applied = applyChanges(state({ accent: 'red' }), changes, false, ctx())
+    expect(mirrored(before, changes, applied)).toEqual({ 'draft:other|x': { text: 'x', at: 1 } })
   })
 })
 

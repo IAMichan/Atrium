@@ -1,6 +1,9 @@
 package sync
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+)
 
 // Forge writes fields of a record as a computer that has the key of the account but not the
 // manners of Atrium. The next round sends it.
@@ -64,4 +67,11 @@ func (e *Engine) Unlearn(typ, key, name string) {
 	f.A = nil
 	r.Fields[name] = f
 	_ = e.st.saveRecs([]*rec{r})
+}
+
+// PushForged sends what was forged without looking at what is here first.
+func (e *Engine) PushForged(ctx context.Context) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.push(ctx)
 }
