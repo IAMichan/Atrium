@@ -25,7 +25,13 @@
   background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 
+.msg[data-swipe] {
+  isolation: isolate;
+}
+
+/* Above the sign, which can be behind it. */
 .msg[data-swipe] .msg-body {
+  z-index: 1;
   transform: translateX(var(--swipe, 0));
 }
 
@@ -37,16 +43,30 @@
   margin: -13px 0 0 -13px;
   border-radius: 50%;
   background: var(--field);
-  color: var(--muted);
-  content: '↩';
-  font-size: 15px;
-  line-height: 26px;
-  text-align: center;
+  height: 26px;
+  content: '';
+}
+
+/* The Reply icon of lucide. A character for it turns into an emoji on a phone. */
+.msg[data-swipe]::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+  background: var(--muted);
+  content: '';
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 18v-2a4 4 0 0 0-4-4H4'/%3E%3Cpath d='m9 17-5-5 5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .msg[data-swipe='ready']::before {
   background: var(--accent);
-  color: var(--on-accent);
+}
+
+.msg[data-swipe='ready']::after {
+  background: var(--on-accent);
 }
 
 /* ---- On a chat in the inbox ---- */
