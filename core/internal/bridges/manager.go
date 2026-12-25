@@ -146,6 +146,8 @@ type Manager struct {
 	aside asideLanes
 	// out is the way out of each chat, see outbox.go.
 	out outbox
+	// changes has the edits and deletes without an answer by event ID, see undo.go.
+	changes sync.Map
 	// lines looks after the connections, see line.go.
 	lines lineStates
 	// viewers holds the open chat of each account, see viewing.go.

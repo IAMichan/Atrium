@@ -473,6 +473,7 @@ The first frame is always `hello`:
 | `history.updated` | the `HistoryImport` of WhatsApp, at most every two seconds while it runs. |
 | `history.network` | the same for another network. |
 | `message.upserted` | the `Message`. New, changed (edit, reaction, status, vote, deletion). Replace by `id` or `client_txn_id`. |
+| `change.refused` | `{chat_id, message_id, action, reason}`: the network did not take an edit or a delete (`action` is `edit` or `delete`), so the others still see the message as it was. The old text of an edit came back with a `message.upserted` before it; a deleted message stays deleted here. |
 | `reaction.added` | `{message, name, key, timestamp}`: somebody just reacted to a message of the user. A `message.upserted` with the reaction in it comes before it. |
 | `typing` | `{chat_id, sender_name, typing, timeout_ms?}`. Without a repeat it ends after `timeout_ms`. |
 | `receipt` | the `Receipt` |

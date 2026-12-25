@@ -233,11 +233,15 @@ func startFake(t *testing.T) (*Manager, *store.Store, *fakeClient, string) {
 	return startConnector(t, Connector{Network: "signal", New: func() (bridgev2.NetworkConnector, error) { return net, nil }}, net)
 }
 
+// testHub gets what the core of the last startConnector announces.
+var testHub *events.Hub
+
 func startConnector(t *testing.T, c Connector, net *fakeNetwork) (*Manager, *store.Store, *fakeClient, string) {
 	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
-	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), events.NewHub())
+	testHub = events.NewHub()
+	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), testHub)
 	if err != nil {
 		t.Fatal(err)
 	}

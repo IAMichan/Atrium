@@ -30,7 +30,7 @@ func (m *Manager) refused(ctx context.Context, evtID id.EventID, typ event.Type,
 	case typ == event.EventReaction:
 		_, err = m.store.RemoveReaction(ctx, string(evtID))
 	}
-	return err
+	return errors.Join(err, m.changeRefused(ctx, evtID, reason))
 }
 
 // isMessage tells which events show up as a message with a delivery state.
@@ -268,10 +268,16 @@ func (m *Manager) Edit(ctx context.Context, chat *model.Chat, msg *model.Message
 		MsgType: event.MsgText, Body: "* " + plain, NewContent: fresh,
 		RelatesTo: (&event.RelatesTo{}).SetReplace(EventIDFromMessage(msg.ID)),
 	}
-	if _, err := m.store.EditMessage(ctx, msg.ID, plain, html, 0); err != nil {
+	before, err := m.store.MessageText(ctx, msg.ID)
+	if err != nil {
 		return err
 	}
-	return m.queue(chat, &event.Event{Type: event.EventMessage, Content: event.Content{Parsed: content}})
+	if _, err = m.store.EditMessage(ctx, msg.ID, plain, html, 0); err != nil {
+		return err
+	}
+	evtID := newEventID()
+	m.remember(evtID, change{chatID: chat.ID, messageID: msg.ID, before: before, text: plain})
+	return m.queue(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: content}})
 }
 
 // Delete removes a message for everyone (when the network allows it).
@@ -281,8 +287,12 @@ func (m *Manager) Delete(ctx context.Context, chat *model.Chat, msg *model.Messa
 		return err
 	}
 	m.forgetFailed(msg.ID)
+	evtID := newEventID()
+	if !msg.Deleted && msg.Status != model.StatusFailed && msg.Status != model.StatusPending {
+		m.remember(evtID, change{chatID: chat.ID, messageID: msg.ID})
+	}
 	return m.queue(chat, &event.Event{
-		Type: event.EventRedaction, Redacts: target,
+		ID: evtID, Type: event.EventRedaction, Redacts: target,
 		Content: event.Content{Parsed: &event.RedactionEventContent{Redacts: target}},
 	})
 }

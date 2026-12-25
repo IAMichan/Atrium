@@ -405,6 +405,7 @@ func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageSt
 	case event.MessageStatusPending:
 	case event.MessageStatusSuccess:
 		mx.m.finish(info.SourceEventID, nil)
+		mx.m.changes.Delete(info.SourceEventID)
 	default:
 		mx.m.finish(info.SourceEventID, errors.New(reason))
 	}
