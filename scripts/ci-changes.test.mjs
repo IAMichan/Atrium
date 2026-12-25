@@ -14,13 +14,14 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('README.md', 'docs/api.md', 'docs/images/logo.svg'), '')
   assert.equal(jobs('core/internal/api/server.go'), 'core smoke')
   assert.equal(jobs('core/internal/api/server_test.go'), 'core')
-  assert.equal(jobs('core/internal/syncserver/server.go'), 'core smoke image')
+  assert.equal(jobs('core/internal/syncserver/server.go'), 'workflows core smoke image')
+  assert.equal(jobs('core/internal/syncserver/server_test.go'), 'core')
   assert.equal(jobs('Dockerfile'), 'image')
   assert.equal(jobs('.dockerignore'), 'image')
   assert.equal(jobs('scripts/changelog.mjs'), 'workflows image')
   assert.equal(jobs('deploy/always-on/Dockerfile'), 'image')
   assert.equal(jobs('deploy/cloud/Dockerfile'), 'image')
-  assert.equal(jobs('core/cmd/atriumd/alwayson.go'), 'core smoke image')
+  assert.equal(jobs('core/cmd/atriumd/alwayson.go'), 'workflows core smoke image')
   assert.equal(jobs('app/src/renderer/src/App.tsx'), 'app smoke')
   assert.equal(jobs('app/src/renderer/src/lib/chats.test.ts', 'app/README.md'), 'app')
   assert.equal(jobs('app/scripts/perf.mjs'), 'app')
@@ -33,6 +34,9 @@ test('the installers are tried when they or the updater change', () => {
   assert.equal(jobs('app/src/main/util/updateFlow.test.ts'), 'app')
   // The update test reads this card and clicks on it.
   assert.equal(jobs('app/src/renderer/src/features/UpdateNotice.tsx'), 'app smoke installers')
+  assert.equal(jobs('app/src/main/util/installing.ts'), 'app smoke installers')
+  // The update test signs its release with it.
+  assert.equal(jobs('scripts/sign-release.mjs'), 'workflows installers')
   assert.equal(jobs('.github/workflows/build.yml'), 'workflows installers')
   assert.equal(jobs('.github/actions/go/action.yml'), 'workflows core smoke image installers')
   assert.equal(jobs('core/scripts/build-signal.sh'), 'core smoke installers')
@@ -56,6 +60,21 @@ test('only a new Electron, builder or updater counts in the lock file', () => {
   })
   assert.equal(packersChanged(lock('1.0.0', '1.0.0'), lock('1.0.0', '2.0.0')), false)
   assert.equal(packersChanged(lock('1.0.0', '1.0.0'), lock('1.0.1', '1.0.0')), true)
+})
+test('tests run when a file of another folder that they read changes', () => {
+  const root = new URL('../', import.meta.url)
+  const reads = (folder, tests, outside) =>
+    readdirSync(new URL(folder, root), { recursive: true })
+      .filter((name) => tests.test(name))
+      .flatMap((name) => [
+        ...readFileSync(new URL(folder + name.replaceAll('\\', '/'), root), 'utf8').matchAll(outside),
+      ])
+      .map(([, file]) => file)
+  const app = reads('app/src/', /\.test\.tsx?$/, /\.\.\/((?:core|docs)\/[\w./-]+\.\w+)'/g)
+  const core = reads('core/internal/', /_test\.go$/, /"(?:\.\.\/)+((?:app|docs)\/[\w./-]+\.\w+)"/g)
+  assert.ok(app.length > 0 && core.length > 0)
+  for (const file of app) assert.equal(jobsFor([file]).app, true, file)
+  for (const file of core) assert.equal(jobsFor([file]).core, true, file)
 })
 test('the image is built for every package that the sync server uses', () => {
   const core = new URL('../core/', import.meta.url)
