@@ -251,11 +251,15 @@ func (e *Engine) signedInOnly() (*Credentials, error) {
 // that request. It shows that this device has the data key, without sending
 // anything that could be used for another request.
 func (e *Engine) proof(ctx context.Context, action string, bind []byte) (*proto.Proof, error) {
+	srv, c := e.srv, e.creds // Approve is here without the lock, so signing out can take them away
+	if srv == nil || c == nil {
+		return nil, errBusy
+	}
 	var ch proto.ChallengeResponse
-	if err := e.srv.do(ctx, "POST", "/v1/challenge", nil, &ch); err != nil {
+	if err := srv.do(ctx, "POST", "/v1/challenge", nil, &ch); err != nil {
 		return nil, err
 	}
-	return &proto.Proof{Challenge: ch.ID, Sig: crypt.ProofSign(e.creds.DataKey, ch.Challenge, action, bind)}, nil
+	return &proto.Proof{Challenge: ch.ID, Sig: crypt.ProofSign(c.DataKey, ch.Challenge, action, bind)}, nil
 }
 
 // passwordAuth is the login key of a password the person typed, checked by the
@@ -847,11 +851,12 @@ func (e *Engine) PendingApprovals(ctx context.Context, take string) ([]Approval,
 func (e *Engine) approvals(ctx context.Context, take func(id string) bool) ([]Approval, error) {
 	e.approveMu.Lock() // two windows asking at once must not both offer a key
 	defer e.approveMu.Unlock()
-	if e.creds == nil {
+	srv := e.srv
+	if srv == nil {
 		return []Approval{}, nil
 	}
 	var list []proto.PairState
-	if err := e.srv.do(ctx, "GET", "/v1/pair", nil, &list); err != nil {
+	if err := srv.do(ctx, "GET", "/v1/pair", nil, &list); err != nil {
 		return nil, err
 	}
 	out := []Approval{}
@@ -871,7 +876,7 @@ func (e *Engine) approvals(ctx context.Context, take func(id string) bool) ([]Ap
 			// The commitment is pinned now, before our key is known to anybody:
 			// whatever the server shows later, only this one can be opened.
 			p = &pairing{id: st.ID, old: crypt.NewPairOld(st.Commit)}
-			if err := e.srv.do(ctx, "POST", "/v1/pair/"+st.ID+"/offer", proto.PairOfferRequest{PublicKey: p.old.Public()}, nil); err != nil {
+			if err := srv.do(ctx, "POST", "/v1/pair/"+st.ID+"/offer", proto.PairOfferRequest{PublicKey: p.old.Public()}, nil); err != nil {
 				continue
 			}
 			e.pairMu.Lock()
@@ -889,7 +894,7 @@ func (e *Engine) approvals(ctx context.Context, take func(id string) bool) ([]Ap
 					// The key shown does not belong to the commitment: somebody is
 					// in the way. Cancel it.
 					e.dropPairing(st.ID)
-					_ = e.srv.do(ctx, "POST", "/v1/pair/"+st.ID+"/deny", nil, nil)
+					_ = srv.do(ctx, "POST", "/v1/pair/"+st.ID+"/deny", nil, nil)
 					continue
 				}
 				p.sess = sess
@@ -907,18 +912,20 @@ var ErrWrongCode = &APIError{Status: 422, Code: "wrong_code", Message: "That cod
 // open it, once the person has typed the code the new device shows. A wrong
 // code three times cancels the request.
 func (e *Engine) Approve(ctx context.Context, id, typed string) error {
+	e.approveMu.Lock() // codes that are tried at the same moment count one by one
+	defer e.approveMu.Unlock()
 	e.pairMu.Lock()
 	p := e.pairings[id]
 	e.pairMu.Unlock()
-	c := e.creds
-	if c == nil || p == nil || p.sess == nil {
+	srv, c := e.srv, e.creds
+	if srv == nil || c == nil || p == nil || p.sess == nil {
 		return errors.New("This request is not ready yet")
 	}
 	if !p.sess.CodeMatches(typed) {
 		p.tries++
 		if p.tries >= maxCodeTries {
 			e.dropPairing(id)
-			_ = e.srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
+			_ = srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
 			return &APIError{Status: 422, Code: "too_many_codes", Message: "That was the third wrong code. The request was cancelled; the new computer can ask again."}
 		}
 		return ErrWrongCode
@@ -928,12 +935,12 @@ func (e *Engine) Approve(ctx context.Context, id, typed string) error {
 	if err != nil {
 		return err
 	}
-	if err = e.srv.do(ctx, "POST", "/v1/pair/"+id+"/approve", proto.ProofRequest{Proof: proof}, &minted); err != nil {
+	if err = srv.do(ctx, "POST", "/v1/pair/"+id+"/approve", proto.ProofRequest{Proof: proof}, &minted); err != nil {
 		return err
 	}
 	payload, _ := json.Marshal(proto.PairPayload{DataKey: c.DataKey, Token: minted.Token, DeviceID: minted.DeviceID,
 		UserID: minted.UserID, Epoch: minted.Epoch, KDF: c.KDF})
-	if err = e.srv.do(ctx, "POST", "/v1/pair/"+id+"/deliver", proto.PairApproveRequest{Sealed: p.sess.Seal(payload)}, nil); err != nil {
+	if err = srv.do(ctx, "POST", "/v1/pair/"+id+"/deliver", proto.PairApproveRequest{Sealed: p.sess.Seal(payload)}, nil); err != nil {
 		return err
 	}
 	e.dropPairing(id)
@@ -942,10 +949,11 @@ func (e *Engine) Approve(ctx context.Context, id, typed string) error {
 
 func (e *Engine) Deny(ctx context.Context, id string) error {
 	e.dropPairing(id)
-	if e.creds == nil {
+	srv := e.srv
+	if srv == nil {
 		return errBusy
 	}
-	return e.srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
+	return srv.do(ctx, "POST", "/v1/pair/"+id+"/deny", nil, nil)
 }
 
 // --- settings document and options ------------------------------------------------------------

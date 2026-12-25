@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -131,6 +132,73 @@ func TestPairingServerCannotSwapTheNewDevicesKey(t *testing.T) {
 	}
 	if st, _ := c.eng.PairStatus(ctx); st.State == "confirm" || c.eng.Status(ctx).SignedIn {
 		t.Fatal("the new device must not get in")
+	}
+}
+
+// Signing out while a new device is being approved took the key away under it, which ended the program.
+func TestSigningOutWhileApprovingADevice(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newServer(t, nil)
+	a, c := newDevice(t, "alpha", "bob"), newDevice(t, "gamma", "bob")
+	tp := newTamper(nil)
+	var approving atomic.Bool
+	tp.answer = func(r *http.Request, _ []byte) []byte {
+		if r.URL.Path == "/v1/challenge" && approving.CompareAndSwap(true, false) {
+			if err := a.eng.SignOut(ctx); err != nil {
+				t.Error(err)
+			}
+		}
+		return nil
+	}
+	signUp(t, front(t, e, tp), a)
+	a.sync()
+	pairStarted(t, e, a, c)
+	ready, code := walk(t, a, c)
+	if !ready {
+		t.Fatal("the request never became ready")
+	}
+	id := mustApproval(t, a).ID
+	approving.Store(true)
+	if err := a.eng.Approve(ctx, id, code); err == nil {
+		t.Error("a device was approved by an account that was signed out")
+	}
+	if approving.Load() {
+		t.Error("it did not sign out meanwhile")
+	}
+}
+
+// Codes that are tried at the same moment count too, so nobody gets more than three.
+func TestWrongCodesAtTheSameMomentCount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newServer(t, nil)
+	a, c := newDevice(t, "alpha", "bob"), newDevice(t, "gamma", "bob")
+	signUp(t, e, a)
+	a.sync()
+	pairStarted(t, e, a, c)
+	ready, code := walk(t, a, c)
+	if !ready {
+		t.Fatal("the request never became ready")
+	}
+	id := mustApproval(t, a).ID
+	wrong := "000 000"
+	if code == wrong {
+		wrong = "111 111"
+	}
+	var tried atomic.Int32
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Go(func() {
+			err := a.eng.Approve(ctx, id, wrong)
+			if errors.Is(err, async.ErrWrongCode) || err != nil && strings.Contains(err.Error(), "third wrong code") {
+				tried.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := tried.Load(); n != 3 {
+		t.Errorf("%d codes were looked at", n)
 	}
 }
 

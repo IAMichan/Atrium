@@ -181,8 +181,9 @@ func (e *Engine) loadStamp() merge.Stamp {
 // attach makes creds the current account.
 func (e *Engine) attach(c *Credentials) {
 	e.creds = c
-	e.srv = newServer(c.Server, c.Token)
-	e.srv.skew, e.srv.now = &e.skew, e.Now
+	srv := newServer(c.Server, c.Token)
+	srv.skew, srv.now = &e.skew, e.Now
+	e.srv = srv
 	e.clock = merge.NewClock(c.DeviceID, e.loadStamp())
 	e.clock.SetNow(e.corrected)
 	e.shareLogin()
@@ -978,7 +979,8 @@ func (e *Engine) poller(ctx context.Context) {
 	fails := 0
 	for ctx.Err() == nil {
 		s := e.snapshot()
-		if e.creds == nil || s.State == StateNeedsLogin || s.State == StateNeedsKey {
+		srv := e.srv // signing out takes it away at any moment
+		if srv == nil || s.State == StateNeedsLogin || s.State == StateNeedsKey {
 			sleep(ctx, 2*time.Second)
 			continue
 		}
@@ -990,7 +992,6 @@ func (e *Engine) poller(ctx context.Context) {
 		q := url.Values{"since": {strconv.FormatInt(rev, 10)}, "tag": {tag}, "wait": {strconv.Itoa(wait)}}
 		var resp proto.ChangesResponse
 		started := time.Now()
-		srv := e.srv
 		err := srv.do(ctx, "GET", "/v1/changes?"+q.Encode(), nil, &resp)
 		switch {
 		case isCode(err, "rate_limited") || isCode(err, "busy"):
