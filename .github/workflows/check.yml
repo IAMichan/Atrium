@@ -50,7 +50,10 @@ jobs:
         run: |
           gh release view "$TAG" --json body --jq .body | grep -oE "https://github.com/$GH_REPO/releases/download/[^\"]+" | sort -u > links.txt
           test "$(wc -l < links.txt)" -ge 9
-          while read -r url; do curl -fsSIL --retry 5 --retry-all-errors -o /dev/null "$url" && echo "ok $url"; done < links.txt
+          while read -r url; do
+            curl -fsSIL --retry 5 --retry-all-errors -o /dev/null "$url" || { echo "::error::$url does not work"; exit 1; }
+            echo "ok $url"
+          done < links.txt
       - name: Installed copies are offered the right version
         run: |
           latest="$(gh release list --exclude-drafts --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
