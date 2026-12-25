@@ -543,13 +543,14 @@ func TestSending(t *testing.T) {
 
 // Signing in takes a moment. Adding the same mailbox again in that time gave two of them.
 func TestAddingAMailboxTwiceAtOnceGivesOne(t *testing.T) {
-	p := startProvider(t, modern...)
 	s := open(t, t.TempDir())
+	s.demo = true // no sign-in: the keychain of the tests cannot take two passwords at once
+	server := &Server{"mail.example.com", 993, SecurityTLS}
 	var added atomic.Int32
 	var wg sync.WaitGroup
-	for range 6 {
+	for range 20 {
 		wg.Go(func() {
-			switch _, err := s.Add(t.Context(), New{Provider: ProviderIMAP, Email: me, Password: password, IMAP: p.in, SMTP: p.out}); {
+			switch _, err := s.Add(t.Context(), New{Provider: ProviderIMAP, Email: me, Password: password, IMAP: server, SMTP: server}); {
 			case err == nil:
 				added.Add(1)
 			case !errors.Is(err, ErrDuplicate):
