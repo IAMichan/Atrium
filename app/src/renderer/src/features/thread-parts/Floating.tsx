@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { BottomSheet } from '@/components/BottomSheet'
 import { usePhone } from '@/hooks/useNarrow'
+import { safeArea } from '@/lib/safeArea'
 import { isTouch } from '@/lib/screen'
 import { clamp } from './format'
 
@@ -58,8 +59,13 @@ function FloatingPanel({
     const el = panel.current
     if (!el) return
     const { width, height } = el.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // The part of the screen that a camera, a clock or a home bar leaves free.
+    const safe = safeArea()
+    const from = { x: safe.left + EDGE, y: safe.top + EDGE }
+    const to = {
+      x: window.innerWidth - safe.right - EDGE,
+      y: window.innerHeight - safe.bottom - EDGE,
+    }
     let left: number
     let top: number
     if ('el' in anchor) {
@@ -68,16 +74,16 @@ function FloatingPanel({
       const below = r.bottom + GAP
       const above = r.top - GAP - height
       const preferTop = side === 'top'
-      const fitsBelow = below + height <= vh - EDGE
-      const fitsAbove = above >= EDGE
+      const fitsBelow = below + height <= to.y
+      const fitsAbove = above >= from.y
       top = (preferTop ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove) ? above : below
     } else {
       left = anchor.x
       top = anchor.y
     }
     setPlace({
-      left: clamp(left, EDGE, Math.max(EDGE, vw - width - EDGE)),
-      top: clamp(top, EDGE, Math.max(EDGE, vh - height - EDGE)),
+      left: clamp(left, from.x, Math.max(from.x, to.x - width)),
+      top: clamp(top, from.y, Math.max(from.y, to.y - height)),
     })
   }, [anchor, align, side, resized])
 

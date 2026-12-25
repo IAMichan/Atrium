@@ -1,8 +1,8 @@
 /* Calls: cards in the top corner, over everything but messages about what just happened. */
 .calls {
   position: fixed;
-  top: calc(var(--titlebar) + 12px);
-  right: 16px;
+  top: calc(var(--titlebar) + var(--safe-top) + 12px);
+  right: calc(16px + var(--safe-right));
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -181,6 +181,9 @@
 .call[data-size='large'] {
   position: fixed;
   inset: var(--titlebar) 0 0;
+  /* The whole screen of a phone: keep the buttons clear of the clock and the camera. */
+  padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
   border: 0;
   border-radius: 0;
   animation: none;
@@ -192,8 +195,8 @@
 
 @media (max-width: 700px) {
   .calls {
-    right: 8px;
-    left: 8px;
+    right: calc(8px + var(--safe-right));
+    left: calc(8px + var(--safe-left));
     width: auto;
     max-width: none;
   }

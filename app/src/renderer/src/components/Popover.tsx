@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useDismiss } from '@/hooks/useDismiss'
 import { usePhone } from '@/hooks/useNarrow'
 import { EDGE, menuSide } from '@/lib/menuSide'
+import { safeArea } from '@/lib/safeArea'
 import { BottomSheet } from './BottomSheet'
 
 interface TriggerProps {
@@ -56,11 +57,12 @@ export function Popover({
     if (!open || !menu.current || !root.current) return
     const box = menu.current.getBoundingClientRect()
     const anchor = root.current.getBoundingClientRect()
+    const safe = safeArea()
     let nextAlign = align
-    if (align === 'end' && box.left < EDGE) nextAlign = 'start'
-    if (align === 'start' && box.right > window.innerWidth - EDGE) nextAlign = 'end'
+    if (align === 'end' && box.left < safe.left + EDGE) nextAlign = 'start'
+    if (align === 'start' && box.right > window.innerWidth - safe.right - EDGE) nextAlign = 'end'
     setPlaced({
-      ...menuSide(side, menu.current.scrollHeight, anchor, window.innerHeight),
+      ...menuSide(side, menu.current.scrollHeight, anchor, window.innerHeight, safe),
       align: nextAlign,
     })
   }, [open, side, align])

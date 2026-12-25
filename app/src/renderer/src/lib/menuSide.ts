@@ -9,10 +9,12 @@ export function menuSide(
   height: number,
   anchor: { top: number; bottom: number },
   windowHeight: number,
+  /** What the phone itself takes, see safeArea. */
+  safe = { top: 0, bottom: 0 },
 ): { side: 'top' | 'bottom'; maxHeight?: number } {
   const room = {
-    top: anchor.top - GAP - EDGE,
-    bottom: windowHeight - anchor.bottom - GAP - EDGE,
+    top: anchor.top - safe.top - GAP - EDGE,
+    bottom: windowHeight - safe.bottom - anchor.bottom - GAP - EDGE,
   }
   const other = side === 'top' ? 'bottom' : 'top'
   if (height <= room[side]) return { side }

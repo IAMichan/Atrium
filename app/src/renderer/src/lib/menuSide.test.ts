@@ -22,4 +22,13 @@ describe('menuSide', () => {
       maxHeight: 276,
     })
   })
+
+  it('stays clear of the clock and the home bar of a phone', () => {
+    const safe = { top: 59, bottom: 21 }
+    expect(menuSide('top', 200, { top: 250, bottom: 280 }, 800, safe)).toEqual({ side: 'bottom' })
+    expect(menuSide('bottom', 420, { top: 60, bottom: 100 }, 390, safe)).toEqual({
+      side: 'bottom',
+      maxHeight: 255,
+    })
+  })
 })

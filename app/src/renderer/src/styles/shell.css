@@ -443,8 +443,8 @@
 .toast {
   position: fixed;
   /* Over the inbox footer: it hides neither the header, the composer nor the chat list. */
-  bottom: 12px;
-  left: 72px;
+  bottom: calc(12px + var(--safe-bottom));
+  left: calc(72px + var(--safe-left));
   z-index: 70;
   display: flex;
   align-items: center;
@@ -996,7 +996,7 @@
 .menu.context {
   position: fixed;
   min-width: 232px;
-  max-height: calc(100vh - 16px);
+  max-height: calc(100vh - 16px - var(--safe-top) - var(--safe-bottom));
   overflow-y: auto;
 }
 
@@ -1406,8 +1406,8 @@
 /* A new version waits. Out of the flow, so nothing moves; a toast may lie over it for a moment. */
 .update-notice {
   position: fixed;
-  bottom: 12px;
-  left: 72px;
+  bottom: calc(12px + var(--safe-bottom));
+  left: calc(72px + var(--safe-left));
   z-index: 45;
   width: 340px;
   max-width: calc(100vw - 84px);

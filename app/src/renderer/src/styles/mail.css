@@ -2599,7 +2599,7 @@ button.mail-file:hover:not(:disabled) {
     width: auto !important;
   }
 
-  .mail:not(.reading) > .mail-reader,
+  .mail:not(.reading, .on-page) > .mail-reader,
   .mail.reading > .mail-list {
     display: none;
   }

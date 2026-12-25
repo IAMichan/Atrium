@@ -20,6 +20,13 @@
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 }
 
+/* On a smaller screen every page goes on to the edge and keeps clear of the home bar by itself. */
+@media (min-width: 721px) {
+  .app {
+    padding-bottom: var(--safe-bottom);
+  }
+}
+
 /* ===== Two columns, but tight ===== */
 @media (max-width: 980px) {
   /* It is on a second line here: nothing to keep apart. */
@@ -1248,15 +1255,11 @@
   }
 
   .lightbox-nav.prev {
-    left: 8px;
+    left: calc(8px + var(--safe-left));
   }
 
   .lightbox-nav.next {
-    right: 8px;
-  }
-
-  .lightbox-thumbs {
-    padding-bottom: calc(14px + var(--safe-bottom));
+    right: calc(8px + var(--safe-right));
   }
 
   .status-frame {
@@ -1743,6 +1746,7 @@
 
 @media (max-height: 500px) and (min-width: 721px) {
   .scrim {
-    padding: calc(var(--titlebar) + 12px) 24px 12px;
+    padding: calc(var(--titlebar) + var(--safe-top) + 12px) calc(24px + var(--safe-right))
+      calc(12px + var(--safe-bottom)) calc(24px + var(--safe-left));
   }
 }

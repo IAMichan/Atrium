@@ -1,15 +1,15 @@
 /* Hands-free: a small panel over the bottom corner, for a glance and not to look at. */
 .hands {
   position: fixed;
-  right: 16px;
-  bottom: 84px;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(84px + var(--safe-bottom));
   z-index: 44;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 330px;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 150px);
+  max-height: calc(100vh - 150px - var(--safe-top) - var(--safe-bottom));
   padding: var(--space-3) 14px;
   overflow-y: auto;
   border: 1px solid var(--border);

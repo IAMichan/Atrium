@@ -284,6 +284,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a phone the buttons of photos, videos, status updates, calls, the lock screen and your year in numbers are no longer behind the clock and the camera, so you can close them again. On its side, menus, pickers and the bar with pages stay clear of the camera and the home bar too.
+- A mail that you open or write from a page of Mail, such as Today, shows on a phone and in a window up to 1000 pixels wide. It was an empty screen.
 - **Read privately** also holds with Atrium open in the app and in a browser at the same time: a change of a setting on one now reaches the other at once, not after loading the page again. And a chat that you open right after the start no longer tells that you read it before your settings are in.
 - Atrium no longer keeps a copy of every photo, video and file you send in memory until you close it.
 - On a phone on its side and in a low window everything can be reached again: the whole **More** menu, the chats in **Send to several chats**, and the text and buttons of a new mail. Dialogs use more of the height, and a long text leaves the messages in sight.
