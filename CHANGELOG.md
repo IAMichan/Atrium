@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).
 - Search in a chat on a phone keeps the chat on the screen: the field is on top, and below the messages are arrows to the older and newer match and a calendar to go to a date. In a large window the calendar is next to the search field.
 - The browser does more of what the app does. Open a chat in its own window, let Atrium open the mail links of web pages (Settings, Accounts), and turn copying sign-in codes on or off. Settings that only work on the computer say so instead of giving an error, and the search in Settings no longer finds what a browser does not have ([docs/web.md](docs/web.md)).
 - Atrium in the browser shows what is new in every version and who made it, in Settings, About, as the app does. The card about a new version looks better, in the app and in the browser.

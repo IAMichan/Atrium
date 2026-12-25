@@ -260,6 +260,7 @@ func run(o options) error {
 		On:     func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
 		MailOn: syncer.WebMail,
 		Photo:  md.Read,
+		Leave:  syncer.LeavePicture,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
 			list, err := syncer.Devices(ctx)
 			for _, d := range list {

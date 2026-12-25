@@ -102,6 +102,8 @@ type note struct {
 	Network string `json:"network,omitempty"`
 	// Icon is the photo of who wrote, or of the group, as a data address.
 	Icon string `json:"icon,omitempty"`
+	// Photo says where the photo that somebody sent is, with its key (picture.go).
+	Photo string `json:"photo,omitempty"`
 }
 
 // plain is what goes to the browser. Text that takes too much room loses its end: a notification
@@ -140,6 +142,9 @@ type Service struct {
 	Unread func(ctx context.Context, id string) bool
 	// Photo reads a stored picture; nil is no photos.
 	Photo func(id string) ([]byte, error)
+	// Leave puts a sealed photo where a browser can get it and gives its name there; nil is no photos
+	// of messages.
+	Leave func(ctx context.Context, sealed []byte) (string, error)
 	// HTTP is a variable for the tests.
 	HTTP *http.Client
 
@@ -410,8 +415,12 @@ func (s *Service) tell(chatID string) {
 		}
 	}
 	photo := s.photo(chat, w.msg)
+	sent := sync.OnceValue(func() string { return s.leave(ctx, news.list) }) // one for all browsers
 	s.toAll(ctx, list, chatID, func(d Device) *note {
 		n := news.note(d.Preview, wordsIn(d.Lang))
+		if d.Preview && d.showsPictures() {
+			n.Photo = sent()
+		}
 		if plain, err := n.plain(); err == nil && photo != nil {
 			n.Icon = media.Face(photo, maxPlain-len(plain)-len(`,"icon":""`))
 		}

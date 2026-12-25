@@ -6,7 +6,7 @@ const LINES = 4
 const OLDER = 80
 
 interface Pile {
-  lines: { id: string; text: string }[]
+  lines: { id: string; text: string; photo?: string }[]
   count: number
 }
 
@@ -17,9 +17,9 @@ const short = (text: string, max: number): string => {
   return signs.length > max ? `${signs.slice(0, max).join('')}…` : text
 }
 
-export function pileUp(chatId: string, id: string, text: string): number {
+export function pileUp(chatId: string, id: string, text: string, photo?: string): number {
   const pile = piles.get(chatId) ?? { lines: [], count: 0 }
-  pile.lines = [{ id, text }, ...pile.lines].slice(0, LINES)
+  pile.lines = [{ id, text, photo }, ...pile.lines].slice(0, LINES)
   pile.count += 1
   piles.set(chatId, pile)
   return pile.count
@@ -33,6 +33,10 @@ export function pileText(chatId: string, top?: string): string {
     .map((text, i) => short(text, i === 0 ? 300 : OLDER))
     .join('\n')
 }
+
+/** The newest photo in those lines. */
+export const pilePhoto = (chatId: string): string | undefined =>
+  piles.get(chatId)?.lines.find((l) => l.photo)?.photo
 
 /** A message was edited, or taken back when there is no text. */
 export function amendPile(chatId: string, id: string, text: string | null): void {

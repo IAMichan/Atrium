@@ -139,6 +139,10 @@ async function shared(request) {
 
 self.addEventListener('push', (event) => event.waitUntil(notify(event)))
 
+/** The last one of each chat. */
+const latest = new Map()
+let count = 0
+
 async function notify(event) {
   let note = {}
   try {
@@ -159,15 +163,25 @@ async function notify(event) {
     .then((r) => r?.text())
     .catch(() => undefined)
   const tag = chat || mail || 'atrium'
+  const mine = (count += 1)
+  latest.set(tag, mine)
   // Safari puts it next to the one before.
   if (safari) for (const old of await self.registration.getNotifications({ tag })) old.close()
-  const icon = quiet ? undefined : await iconOf(note).catch(() => undefined)
+  const [icon, image] = quiet
+    ? []
+    : await Promise.all([
+        iconOf(note).catch(() => undefined),
+        photoOf(note.photo).catch(() => undefined),
+      ])
+  // A newer one of this chat did not have to wait for a photo.
+  if (!safari && latest.get(tag) !== mine) return
   await self.registration.showNotification(quiet ? 'Atrium' : String(note.title || 'Atrium'), {
     body: quiet || String(note.body || 'New message'),
     // One for each chat, with all that is unread in it: a newer one takes the place of the one
     // before, and does make a sound.
     tag,
     ...(icon && { icon }),
+    ...(image && { image }),
     renotify: true,
     data: { chat, mail },
   })
@@ -187,8 +201,7 @@ async function iconOf({ icon, network }) {
   const logo = kept && (await kept.blob())
   const data = /^data:image\/jpeg;base64,([\w+/=]+)$/.exec(icon ?? '')?.[1]
   if (!data) return logo && address(logo)
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-  const face = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }))
+  const face = await createImageBitmap(new Blob([bytesOf(data)], { type: 'image/jpeg' }))
   const canvas = new OffscreenCanvas(ICON, ICON)
   const ctx = canvas.getContext('2d')
   ctx.save()
@@ -208,6 +221,40 @@ async function iconOf({ icon, network }) {
   }
   return address(await canvas.convertToBlob())
 }
+
+/** How long a notification waits for the photo that somebody sent. */
+const PHOTO_MS = 5000
+const WIDE = [1440, 720]
+
+/**
+ * The photo that somebody sent. It is too large for a push message, so the person's own Atrium left it
+ * on the server, sealed with a key that only came along here: "name.key" (core/internal/push). It is
+ * drawn whole, with its own colours beside it, as src/lib/noticeIcon.ts does for the desktop app.
+ */
+async function photoOf(photo) {
+  const [, name, key] = /^([\w-]+)\.([\w-]{43})$/.exec(photo ?? '') ?? []
+  if (!name) return undefined
+  const response = await fetch(`/v1/pictures/${name}`, { signal: AbortSignal.timeout(PHOTO_MS) })
+  if (!response.ok) return undefined
+  const sealed = bytesOf((await response.json()).data)
+  const raw = bytesOf(key.replace(/-/g, '+').replace(/_/g, '/'))
+  const opener = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt'])
+  const how = { name: 'AES-GCM', iv: sealed.subarray(0, 12) }
+  const jpeg = await crypto.subtle.decrypt(how, opener, sealed.subarray(12))
+  const image = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }))
+  const [w, h] = WIDE
+  const tiny = new OffscreenCanvas(16, 8)
+  tiny.getContext('2d').drawImage(image, 0, 0, 16, 8)
+  const canvas = new OffscreenCanvas(w, h)
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(tiny, 0, 0, w, h)
+  const scale = Math.min(w / image.width, h / image.height)
+  const [iw, ih] = [image.width * scale, image.height * scale]
+  ctx.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih)
+  return address(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }))
+}
+
+const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
 
 const address = (blob) =>
   new Promise((resolve, reject) => {

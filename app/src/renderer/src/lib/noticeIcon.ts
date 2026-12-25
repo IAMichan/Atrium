@@ -54,9 +54,10 @@ async function drawLogo(
   return true
 }
 
-function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function canvas(width: number, height = width): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const el = document.createElement('canvas')
-  el.width = el.height = size
+  el.width = width
+  el.height = height
   const ctx = el.getContext('2d')
   if (!ctx) throw new Error('No canvas')
   return [el, ctx]
@@ -109,6 +110,33 @@ export async function noticeIcon(face: Face, src: string | undefined): Promise<s
     return el.toDataURL('image/png')
   } catch {
     return undefined // the notification goes without
+  }
+}
+
+/** The room for a photo in a notification is twice as wide as it is high, on Windows and Android. */
+const WIDE = [1440, 720] as const
+
+/**
+ * A photo that somebody sent, whole, with its own colours blurred beside it: the system would cut off
+ * what does not fit. sw.js draws the same for a browser.
+ */
+export async function noticePhoto(src: string): Promise<string | undefined> {
+  try {
+    const image = await photo(src)
+    if (!image) return undefined
+    const [w, h] = WIDE
+    const [tiny, small] = canvas(16, 8)
+    small.fillStyle = '#fff' // below a sticker
+    small.fillRect(0, 0, 16, 8)
+    small.drawImage(image, 0, 0, 16, 8)
+    const [el, ctx] = canvas(w, h)
+    ctx.drawImage(tiny, 0, 0, w, h)
+    const scale = Math.min(w / image.width, h / image.height)
+    const [iw, ih] = [image.width * scale, image.height * scale]
+    ctx.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih)
+    return el.toDataURL('image/jpeg', 0.85)
+  } catch {
+    return undefined
   }
 }
 
