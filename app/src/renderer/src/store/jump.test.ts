@@ -73,6 +73,7 @@ beforeEach(async () => {
     unreadHeld: null,
     jumps: 0,
     soloKey: null,
+    settled: true,
     networkFilter: null,
     accountFilter: null,
     showToast: vi.fn(),

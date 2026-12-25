@@ -283,6 +283,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Read privately** also holds with Atrium open in the app and in a browser at the same time: a change of a setting on one now reaches the other at once, not after loading the page again. And a chat that you open right after the start no longer tells that you read it before your settings are in.
 - Atrium no longer keeps a copy of every photo, video and file you send in memory until you close it.
 - On a phone on its side and in a low window everything can be reached again: the whole **More** menu, the chats in **Send to several chats**, and the text and buttons of a new mail. Dialogs use more of the height, and a long text leaves the messages in sight.
 - On a narrow phone the buttons of newsletters and the search field of mail files no longer run off the screen, the message field has room for its text, and why a mail was not sent is shown in full. Choices in settings and dialogs are easier to tap.
