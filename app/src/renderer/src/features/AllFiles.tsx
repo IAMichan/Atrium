@@ -1,5 +1,5 @@
 import { Link2, MessageSquare, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Message, NetworkID, SharedKind } from '@/api/types'
 import { displayName } from '@/lib/files'
 import { linkify } from '@/lib/links'
@@ -17,6 +17,7 @@ const KINDS: { id: SharedKind; label: string }[] = [
   { id: 'links', label: 'Links' },
 ]
 const SEARCH_MS = 200
+const NONE: Message[] = []
 
 const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -63,7 +64,7 @@ export function AllFiles() {
     return () => watcher.disconnect()
   }, [next, error])
 
-  const messages = found?.messages ?? []
+  const messages = found?.messages ?? NONE
   return (
     <main className="page all-files scroll">
       <div className="all-files-in">
@@ -168,7 +169,8 @@ export function AllFiles() {
 
 const chatOf = (m: Message): string => displayName(m.chat_title || m.sender.name)
 
-function Photos({ messages }: { messages: Message[] }) {
+// These three keep every page that came in, so typing in the search field must not draw them again.
+const Photos = memo(function Photos({ messages }: { messages: Message[] }) {
   // The photos of one message stay in the order in which they were sent.
   const items = useMemo<MediaItem[]>(
     () =>
@@ -194,7 +196,7 @@ function Photos({ messages }: { messages: Message[] }) {
       </div>
     </section>
   ))
-}
+})
 
 function ShowInChat({ message }: { message: Message }) {
   return (
@@ -210,7 +212,7 @@ function ShowInChat({ message }: { message: Message }) {
   )
 }
 
-function FileList({ messages }: { messages: Message[] }) {
+const FileList = memo(function FileList({ messages }: { messages: Message[] }) {
   const items = useMemo<MediaItem[]>(
     () =>
       messages.flatMap((message) =>
@@ -234,9 +236,9 @@ function FileList({ messages }: { messages: Message[] }) {
       ))}
     </section>
   ))
-}
+})
 
-function Links({ messages }: { messages: Message[] }) {
+const Links = memo(function Links({ messages }: { messages: Message[] }) {
   const items = useMemo(
     () =>
       messages.flatMap((message) => {
@@ -271,4 +273,4 @@ function Links({ messages }: { messages: Message[] }) {
       ))}
     </section>
   ))
-}
+})

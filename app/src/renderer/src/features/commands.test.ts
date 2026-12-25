@@ -2,7 +2,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '@/store/types'
 
 vi.stubGlobal('location', { search: '' })
-const { hotkeyActions, writeNext } = await import('./commands')
+const { hotkeyActions, matches, writeNext } = await import('./commands')
+
+describe('finding a name', () => {
+  it('needs a word that starts with each word of the query', () => {
+    expect(matches('van zo', 'Zoë van der Berg')).toBe(true)
+    expect(matches('zoe', 'Zoë van der Berg')).toBe(true)
+    expect(matches('BERG', 'zoe.berg@example.com')).toBe(true)
+    // In the middle of a word, and half of the query.
+    expect(matches('erg', 'Zoë van der Berg')).toBe(false)
+    expect(matches('zoe piet', 'Zoë van der Berg')).toBe(false)
+  })
+  it('goes along with a query that changes', () => {
+    expect(matches('zoe', 'Zoë')).toBe(true)
+    expect(matches('piet', 'Zoë')).toBe(false)
+    expect(matches('', 'Zoë')).toBe(true)
+    expect(matches('zoe', 'Zoë')).toBe(true)
+  })
+})
 
 describe('the shortcut to merge', () => {
   const press = (keys: Pick<AppState, 'cursorKey' | 'activeKey'>) => {

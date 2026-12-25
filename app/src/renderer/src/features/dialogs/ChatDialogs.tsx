@@ -121,7 +121,7 @@ export function MergeDialog({ chatKey }: { chatKey: string }) {
       </label>
       <div className="dlg-scroll scroll">
         <div className="palette-list">
-          {people.map((c) => (
+          {people.slice(0, 150).map((c) => (
             <button
               key={c.key}
               type="button"
@@ -139,6 +139,9 @@ export function MergeDialog({ chatKey }: { chatKey: string }) {
               </span>
             </button>
           ))}
+          {people.length > 150 && (
+            <p className="dlg-hint">Showing 150 of {people.length}. Type to narrow it down.</p>
+          )}
           {people.length === 0 && <Empty>No one matches.</Empty>}
         </div>
       </div>
