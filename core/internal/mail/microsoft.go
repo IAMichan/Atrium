@@ -550,7 +550,7 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 	if m.SecretIn, err = s.secrets.set(m.ID, string(raw)); err != nil {
 		return nil, err
 	}
-	if err = s.db.addMailbox(ctx, &m); err != nil {
+	if err = s.keep(ctx, &m); err != nil {
 		_ = s.secrets.remove(m.ID, m.SecretIn)
 		return nil, err
 	}

@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -537,6 +538,28 @@ func TestSending(t *testing.T) {
 		if err = s.Send(t.Context(), bad); !errors.As(err, &wrong) {
 			t.Errorf("%+v was accepted: %v", bad, err)
 		}
+	}
+}
+
+// Signing in takes a moment. Adding the same mailbox again in that time gave two of them.
+func TestAddingAMailboxTwiceAtOnceGivesOne(t *testing.T) {
+	p := startProvider(t, modern...)
+	s := open(t, t.TempDir())
+	var added atomic.Int32
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			switch _, err := s.Add(t.Context(), New{Provider: ProviderIMAP, Email: me, Password: password, IMAP: p.in, SMTP: p.out}); {
+			case err == nil:
+				added.Add(1)
+			case !errors.Is(err, ErrDuplicate):
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if list, err := s.db.mailboxes(t.Context()); err != nil || len(list) != 1 || added.Load() != 1 {
+		t.Errorf("%d were added and %d are there: %v", added.Load(), len(list), err)
 	}
 }
 

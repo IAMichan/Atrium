@@ -59,6 +59,9 @@ type Service struct {
 	talks   webTalks
 	left    webLeft
 
+	// adding is held from the look whether a mailbox is there already until it is.
+	adding sync.Mutex
+
 	mu      sync.Mutex
 	ctx     context.Context
 	workers map[string]*worker
@@ -464,7 +467,7 @@ func (s *Service) Add(ctx context.Context, n New) (*Mailbox, error) {
 			return nil, err
 		}
 	}
-	if err = s.db.addMailbox(ctx, &m); err != nil {
+	if err = s.keep(ctx, &m); err != nil {
 		_ = s.secrets.remove(m.ID, m.SecretIn)
 		return nil, err
 	}
@@ -491,6 +494,16 @@ func (s *Service) free(ctx context.Context, m Mailbox) error {
 		}
 	}
 	return nil
+}
+
+// keep stores a new mailbox. Signing in took a while, so the same one can be there by now.
+func (s *Service) keep(ctx context.Context, m *Mailbox) error {
+	s.adding.Lock()
+	defer s.adding.Unlock()
+	if err := s.free(ctx, *m); err != nil {
+		return err
+	}
+	return s.db.addMailbox(ctx, m)
 }
 
 // sharesSignIn says whether a mailbox can use the sign-in of another one.

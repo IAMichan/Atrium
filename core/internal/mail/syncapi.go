@@ -125,6 +125,8 @@ func (s *Service) AddSynced(ctx context.Context, n Synced, replace string) (*Mai
 	if err != nil {
 		return nil, err
 	}
+	s.adding.Lock()
+	defer s.adding.Unlock()
 	list, err := s.db.mailboxes(ctx)
 	if err != nil {
 		return nil, err
