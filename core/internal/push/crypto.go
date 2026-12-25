@@ -27,8 +27,8 @@ func unb64(s string) ([]byte, error) { return b64.DecodeString(strings.TrimRight
 // recordSize is above the most that a push service takes, so a message is always one record.
 const recordSize = 4096
 
-// maxPlain keeps a message under the 4096 bytes that every push service takes.
-const maxPlain = 3000
+// maxPlain keeps a message under the 4096 bytes that every push service takes: sealing adds 103.
+const maxPlain = 3900
 
 // seal encrypts a message for one browser (RFC 8291, aes128gcm of RFC 8188). The push service that
 // carries it cannot read it.

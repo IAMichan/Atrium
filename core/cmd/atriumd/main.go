@@ -259,6 +259,7 @@ func run(o options) error {
 	pusher := &push.Service{Log: log.With().Str("component", "push").Logger(), Store: st,
 		On:     func() bool { return syncer.WebLogin() != nil && syncer.WebAccess() },
 		MailOn: syncer.WebMail,
+		Photo:  md.Read,
 		Sessions: func(ctx context.Context) (ids []string, err error) {
 			list, err := syncer.Devices(ctx)
 			for _, d := range list {

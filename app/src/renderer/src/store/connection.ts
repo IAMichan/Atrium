@@ -1,4 +1,4 @@
-import { accountLabel, sharesNetwork } from '@/lib/accounts'
+import { viaName } from '@/lib/accounts'
 import type { CoreConnection, CoreStatus } from '@shared/ipc'
 import type { StreamHandle } from '@/api/client'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -22,7 +22,9 @@ import type {
 import { inUse } from '@/lib/appLock'
 import { notify as notifyComputer } from '@/lib/notify'
 import { codeToCopy, shouldNotify } from '@/lib/chats'
-import { notificationText, reactionText } from '@/lib/notification'
+import { networkInfo } from '@/lib/networks'
+import { notificationText, notificationTitle, reactionText } from '@/lib/notification'
+import { amendPile, pileText, pileUp } from '@/lib/piles'
 import { announceMessage } from '@/lib/arrivals'
 import { isQuiet } from '@/lib/prefs'
 import { td } from '@/lib/i18n'
@@ -269,8 +271,11 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     })
   }
 
-  /** Shows a notification with its sound, when the settings and the chat allow it. */
-  function notify(message: Message, chat: Chat, isNew: boolean, body: () => string): void {
+  /**
+   * Shows a notification with its sound, when the settings and the chat allow it. A chat has one: a
+   * message comes on top of the ones that are not read yet, and so does a reaction.
+   */
+  function notify(message: Message, chat: Chat, isNew: boolean, reaction?: NewReaction): void {
     const state = get()
     const now = Date.now()
     const wanted = shouldNotify({
@@ -286,19 +291,33 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     if (!wanted) return
     const key = conversationKeyOfChat(state, chat.id) ?? ''
     playSound(state.prefs.chats[key]?.sound ?? state.prefs.sound)
-    // With two accounts on one network, the title says which one the message came in on.
-    const account = state.accounts[chat.account_id]
-    notifyComputer({
-      title: [
-        chat.title,
-        account && sharesNetwork(state.accounts, account) && accountLabel(account),
-        state.prefs.notificationPreview && message.alert?.word,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      body: body(),
-      chatId: chat.id,
-    })
+    const preview = state.prefs.notificationPreview
+    const network = networkInfo(state.networks, chat.network)
+    const via = viaName(state.accounts, chat.account_id, network.name)
+    const text = reaction
+      ? reactionText(reaction, chat, preview)
+      : notificationText(message, chat, preview)
+    const count = reaction ? 1 : pileUp(chat.id, message.id, text)
+    const body = !preview && count > 1 ? `${count} new messages` : text
+    notifyComputer(
+      {
+        title: notificationTitle(
+          chat,
+          via,
+          preview ? count : 1,
+          preview ? message.alert?.word : '',
+        ),
+        body: preview ? pileText(chat.id, reaction && text) : body,
+        chatId: chat.id,
+      },
+      undefined,
+      {
+        name: chat.title,
+        seed: chat.contact_id ?? chat.id,
+        url: chat.avatar_url || message.sender.avatar_url,
+        network: chat.network,
+      },
+    )
   }
 
   function onCoreStatus(status: CoreStatus): void {
@@ -509,6 +528,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
             title: `Reminder: ${reminder.chat_title ?? 'chat'}`,
             body: state.prefs.notificationPreview ? text : 'You asked to be reminded',
             chatId: reminder.chat_id,
+            tag: `reminder:${reminder.id}`, // next to the one of its chat
           })
         }
         state.showToast(`Reminder: ${reminder.chat_title ?? 'chat'}`, {
@@ -528,11 +548,13 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
               (!!message.client_txn_id && m.client_txn_id === message.client_txn_id),
           )
         const chat = state.chats[message.chat_id]
-        const { notificationPreview } = state.prefs
+        if (known && chat) {
+          const text = notificationText(message, chat, state.prefs.notificationPreview)
+          amendPile(chat.id, message.id, message.deleted ? null : text)
+        }
         const key = message.agent ? conversationKeyOfChat(state, message.chat_id) : null
         const folded = !!key && !!state.prefs.chats[key]?.hideAgents
-        if (chat && !folded)
-          notify(message, chat, !known, () => notificationText(message, chat, notificationPreview))
+        if (chat && !folded) notify(message, chat, !known)
         const code =
           state.prefs.copyCodes && !known && chat && codeToCopy(message, chat, Date.now())
         if (code) {
@@ -554,8 +576,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         const reaction = event.data as NewReaction
         const { message, name, timestamp } = reaction
         const chat = state.chats[message.chat_id]
-        const { notifyReactions, notificationPreview } = state.prefs
-        if (chat && notifyReactions && !state.soloKey) {
+        if (chat && state.prefs.notifyReactions && !state.soloKey) {
           // The rules for a message count for a reaction too, as if it was one.
           const as: Message = {
             ...message,
@@ -563,7 +584,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
             timestamp,
             sender: { id: '', name, is_me: false },
           }
-          notify(as, chat, true, () => reactionText(reaction, chat, notificationPreview))
+          notify(as, chat, true, reaction)
         }
         return
       }

@@ -15,6 +15,7 @@ import { useCalls } from '@/calls'
 import { callStatus, clock } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
+import { viaName } from '@/lib/accounts'
 import { isMuted } from '@/lib/chats'
 import { networkInfo } from '@/lib/networks'
 import { isQuiet } from '@/lib/prefs'
@@ -65,7 +66,13 @@ function Incoming({ call }: { call: Call }) {
     if (muted || !prefs.notifications || isQuiet(prefs, Date.now())) return
     if (!inUse()) {
       const body = call.video ? 'Incoming video call' : 'Incoming call'
-      notify({ title: name, body, chatId: call.chat_id ?? '' }, body)
+      const via = viaName(useStore.getState().accounts, call.account_id ?? '', network)
+      notify({ title: `${name} · ${via}`, body: `📞 ${body}`, chatId: call.chat_id ?? '' }, body, {
+        name,
+        seed: seed ?? name,
+        url: photo,
+        network: call.network,
+      })
     }
     // In a call the sound of the phone would go right through the other person.
     if (prefs.sound === 'none' || inCall) return

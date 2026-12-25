@@ -5,6 +5,7 @@ package push
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -22,7 +23,9 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/IAMichan/atrium/core/internal/calls"
+	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
@@ -95,6 +98,32 @@ type note struct {
 	Chat  string `json:"chat,omitempty"`
 	// Mail is what to open instead of a chat: "mail:" with a message, or "mailbox:" with a mailbox.
 	Mail string `json:"mail,omitempty"`
+	// Network is where the chat is, for its logo.
+	Network string `json:"network,omitempty"`
+	// Icon is the photo of who wrote, or of the group, as a data address.
+	Icon string `json:"icon,omitempty"`
+}
+
+// plain is what goes to the browser. Text that takes too much room loses its end: a notification
+// that is too long would not come at all.
+func (n note) plain() ([]byte, error) {
+	for {
+		var out bytes.Buffer
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false) // six bytes for each < and &
+		if err := enc.Encode(n); err != nil {
+			return nil, err
+		}
+		size := utf8.RuneCountInString(n.Body)
+		switch {
+		case out.Len() <= maxPlain || n.Icon == "" && size < 20:
+			return out.Bytes(), nil
+		case n.Icon != "":
+			n.Icon = ""
+		default:
+			n.Body = clip(n.Body, size/2)
+		}
+	}
 }
 
 // Service sends the notifications.
@@ -109,6 +138,8 @@ type Service struct {
 	MailOn func() bool
 	// Unread says whether a mail is still there and unread; nil without mail here.
 	Unread func(ctx context.Context, id string) bool
+	// Photo reads a stored picture; nil is no photos.
+	Photo func(id string) ([]byte, error)
 	// HTTP is a variable for the tests.
 	HTTP *http.Client
 
@@ -117,6 +148,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	waiting map[string]*waiting // by chat
+	piles   map[string]*pile    // by chat
 	letters map[string]*letters // by mailbox
 	key     *signer
 	known   []string
@@ -125,15 +157,21 @@ type Service struct {
 
 type waiting struct {
 	msg    *model.Message
-	count  int
 	unread bool        // it counted as unread when it came in
 	call   *calls.Call // what rings, when msg is about that
+}
+
+// pile is what a chat gave a notification about since it was last read. A chat has one notification,
+// which shows the last of these. Only the ids: what is deleted or edited meanwhile shows that way.
+type pile struct {
+	ids   []string // oldest first, at most lines
+	count int
 }
 
 // Start makes the service ready; it stops with ctx.
 func (s *Service) Start(ctx context.Context) {
 	s.ctx, s.slots, s.waiting = ctx, make(chan struct{}, atOnce), map[string]*waiting{}
-	s.letters = map[string]*letters{}
+	s.letters, s.piles = map[string]*letters{}, map[string]*pile{}
 	if s.HTTP == nil {
 		s.HTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
@@ -268,17 +306,28 @@ func (s *Service) Test(ctx context.Context, endpoint string) error {
 
 // Incoming hears of every new message of somebody else (store.OnIncoming).
 func (s *Service) Incoming(m *model.Message, c *model.Chat) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c.UnreadCount <= 1 { // everything before this one was read
+		delete(s.piles, c.ID)
+	}
 	if !Wanted(m, c, time.Now()) {
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	p := s.piles[c.ID]
+	if p == nil {
+		p = &pile{}
+		s.piles[c.ID] = p
+	}
+	p.count++
+	p.ids = append(p.ids, m.ID)
+	p.ids = p.ids[max(0, len(p.ids)-lines):]
 	if w := s.waiting[c.ID]; w != nil {
-		w.msg, w.count = m, w.count+1
+		w.msg, w.call = m, nil
 		w.unread = w.unread || c.UnreadCount > 0
 		return
 	}
-	s.waiting[c.ID] = &waiting{msg: m, count: 1, unread: c.UnreadCount > 0}
+	s.waiting[c.ID] = &waiting{msg: m, unread: c.UnreadCount > 0}
 	time.AfterFunc(settle, func() { s.tell(c.ID) })
 }
 
@@ -296,7 +345,7 @@ func (s *Service) Ringing(c *calls.Call) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.waiting[chat.ID] == nil {
-		s.waiting[chat.ID] = &waiting{msg: m, count: 1, call: c}
+		s.waiting[chat.ID] = &waiting{msg: m, call: c}
 		time.AfterFunc(settle, func() { s.tell(chat.ID) })
 	}
 }
@@ -323,6 +372,10 @@ func (s *Service) tell(chatID string) {
 	s.mu.Lock()
 	w := s.waiting[chatID]
 	delete(s.waiting, chatID)
+	var p pile
+	if at := s.piles[chatID]; at != nil {
+		p = pile{slices.Clone(at.ids), at.count}
+	}
 	s.mu.Unlock()
 	if w == nil || s.ctx.Err() != nil || !s.On() {
 		return
@@ -343,10 +396,62 @@ func (s *Service) tell(chatID string) {
 	if w.msg.Alert == nil && s.labelQuiet(ctx, chat) {
 		return
 	}
+	news := news{chat: chat, via: s.via(ctx, chat), last: w.msg, count: p.count}
+	if w.call == nil {
+		for _, id := range slices.Backward(p.ids) {
+			if m, err := s.Store.GetMessage(ctx, id); err == nil && !m.Deleted {
+				news.list = append(news.list, m)
+			} else {
+				news.count--
+			}
+		}
+		if len(news.list) == 0 {
+			return // taken back in the meantime
+		}
+	}
+	photo := s.photo(chat, w.msg)
 	s.toAll(ctx, list, chatID, func(d Device) *note {
-		n := noteFor(w, chat, d.Preview, wordsIn(d.Lang))
+		n := news.note(d.Preview, wordsIn(d.Lang))
+		if plain, err := n.plain(); err == nil && photo != nil {
+			n.Icon = media.Face(photo, maxPlain-len(plain)-len(`,"icon":""`))
+		}
 		return &n
 	})
+}
+
+// via names the network of a chat, and the account too when there are more on that network, as viaName
+// in the app does.
+func (s *Service) via(ctx context.Context, c *model.Chat) string {
+	info, ok := networks.Get(c.Network)
+	if !ok {
+		return ""
+	}
+	list, err := s.Store.ListAccounts(ctx)
+	if err != nil {
+		return info.Name
+	}
+	list = slices.DeleteFunc(list, func(a *model.Account) bool { return a.Network != c.Network })
+	if i := slices.IndexFunc(list, func(a *model.Account) bool { return a.ID == c.AccountID }); i >= 0 && len(list) > 1 {
+		if name := cmp.Or(list[i].CustomName, list[i].Handle, list[i].DisplayName); name != "" {
+			return info.Name + " · " + clip(name, 30)
+		}
+	}
+	return info.Name
+}
+
+// photo is the picture of the chat, or else of who wrote.
+func (s *Service) photo(c *model.Chat, m *model.Message) []byte {
+	if s.Photo == nil {
+		return nil
+	}
+	for _, url := range []string{c.AvatarURL, m.Sender.AvatarURL} {
+		if id, ok := strings.CutPrefix(url, "/v1/media/"); ok && id != "" {
+			if data, err := s.Photo(id); err == nil {
+				return data
+			}
+		}
+	}
+	return nil
 }
 
 // toAll sends to every browser that is still signed in what it is to show. nil is nothing.
@@ -431,61 +536,6 @@ func clip(s string, most int) string {
 	return string([]rune(s)[:most]) + "…"
 }
 
-// words are the texts that Atrium itself puts in a notification. The other texts are translated in
-// the app, but it is closed when these are shown.
-type words struct{ one, more, voice, file, works, call, missed, mail, mails string }
-
-var languages = map[string]words{
-	"en": {"New message", "%d new messages", "Voice message", "Sent an attachment", "Notifications work on this device.", "Incoming call", "Missed call", "New mail", "%d new mails"},
-	"nl": {"Nieuw bericht", "%d nieuwe berichten", "Spraakbericht", "Stuurde een bijlage", "Meldingen werken op dit apparaat.", "Inkomende oproep", "Gemiste oproep", "Nieuwe mail", "%d nieuwe mails"},
-	"de": {"Neue Nachricht", "%d neue Nachrichten", "Sprachnachricht", "Hat einen Anhang gesendet", "Benachrichtigungen funktionieren auf diesem Gerät.", "Eingehender Anruf", "Verpasster Anruf", "Neue E-Mail", "%d neue E-Mails"},
-	"fr": {"Nouveau message", "%d nouveaux messages", "Message vocal", "A envoyé une pièce jointe", "Les notifications fonctionnent sur cet appareil.", "Appel entrant", "Appel manqué", "Nouvel e-mail", "%d nouveaux e-mails"},
-	"es": {"Nuevo mensaje", "%d mensajes nuevos", "Mensaje de voz", "Ha enviado un adjunto", "Las notificaciones funcionan en este dispositivo.", "Llamada entrante", "Llamada perdida", "Correo nuevo", "%d correos nuevos"},
-}
-
-func wordsIn(lang string) words {
-	if t, ok := languages[lang]; ok {
-		return t
-	}
-	return languages["en"]
-}
-
-func noteFor(w *waiting, c *model.Chat, preview bool, t words) note {
-	n := note{Title: clip(c.Title, 100), Chat: c.ID}
-	if a := w.msg.Alert; a != nil && a.Word != "" && preview {
-		n.Title += " · " + clip(a.Word, 40)
-	}
-	switch {
-	case w.msg.Call != nil: // that somebody calls is not what somebody wrote
-		n.Body = t.call
-		if w.msg.Call.Result == model.CallMissed {
-			n.Body = t.missed
-		}
-		return n
-	case !preview && w.count > 1:
-		n.Body = fmt.Sprintf(t.more, w.count)
-		return n
-	case !preview:
-		n.Body = t.one
-		return n
-	case w.msg.Text != "":
-		n.Body = clip(w.msg.Text, 300)
-	case len(w.msg.Attachments) > 0 && w.msg.Attachments[0].Voice:
-		n.Body = t.voice
-	case len(w.msg.Attachments) > 0:
-		n.Body = t.file
-	default:
-		n.Body = t.one
-	}
-	if name := w.msg.Sender.Name; c.Kind != "dm" && name != "" && name != c.Title {
-		n.Body = clip(name, 60) + ": " + n.Body
-	}
-	if w.count > 1 {
-		n.Body += fmt.Sprintf(" (+%d)", w.count-1)
-	}
-	return n
-}
-
 func (s *Service) send(ctx context.Context, d Device, n note, topic string) error {
 	to, err := d.check()
 	if err != nil {
@@ -495,7 +545,7 @@ func (s *Service) send(ctx context.Context, d Device, n note, topic string) erro
 	if err != nil {
 		return err
 	}
-	plain, err := json.Marshal(n)
+	plain, err := n.plain()
 	if err != nil {
 		return err
 	}

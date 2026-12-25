@@ -157,14 +157,64 @@ async function notify(event) {
     .match('/lock', { cacheName: 'atrium-lock' })
     .then((r) => r?.text())
     .catch(() => undefined)
+  const tag = chat || mail || 'atrium'
+  // Safari puts it next to the one before.
+  if (safari) for (const old of await self.registration.getNotifications({ tag })) old.close()
+  const icon = quiet ? undefined : await iconOf(note).catch(() => undefined)
   await self.registration.showNotification(quiet ? 'Atrium' : String(note.title || 'Atrium'), {
     body: quiet || String(note.body || 'New message'),
-    // One for each chat: a newer message takes the place of the one before, and does make a sound.
-    tag: chat || mail || 'atrium',
+    // One for each chat, with all that is unread in it: a newer one takes the place of the one
+    // before, and does make a sound.
+    tag,
+    ...(icon && { icon }),
     renotify: true,
     data: { chat, mail },
   })
 }
+
+const ICON = 128
+const LOGO = 54
+
+/**
+ * The photo that came along, with the logo of the network on its corner, or only that logo. The page
+ * keeps the logos (src/lib/noticeIcon.ts, which draws the same for the desktop app).
+ */
+async function iconOf({ icon, network }) {
+  const kept = await caches.match(`/logo/${encodeURIComponent(String(network))}`, {
+    cacheName: 'atrium-logos-1',
+  })
+  const logo = kept && (await kept.blob())
+  const data = /^data:image\/jpeg;base64,([\w+/=]+)$/.exec(icon ?? '')?.[1]
+  if (!data) return logo && address(logo)
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+  const face = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }))
+  const canvas = new OffscreenCanvas(ICON, ICON)
+  const ctx = canvas.getContext('2d')
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(ICON / 2, ICON / 2, ICON / 2, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.drawImage(face, 0, 0, ICON, ICON)
+  ctx.restore()
+  if (logo) {
+    const at = ICON - LOGO
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.beginPath()
+    ctx.roundRect(at - 5, at - 5, LOGO + 10, LOGO + 10, LOGO * 0.34)
+    ctx.fill()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.drawImage(await createImageBitmap(logo), at, at, LOGO, LOGO)
+  }
+  return address(await canvas.convertToBlob())
+}
+
+const address = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

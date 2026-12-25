@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import { uiLanguage } from '@/lib/i18n'
+import { keepLogos } from '@/lib/noticeIcon'
 import { useStore } from '@/store'
 import { isAppleTouch } from './installed'
 import { loadSession, staysSignedIn } from './session'
@@ -119,6 +120,7 @@ export async function testPush(): Promise<void> {
 /** Opens the chat or mail of a notification that was pressed, also one that started this page. */
 export function followNotifications(): () => void {
   followLanguage().catch(() => undefined) // the next start tries again
+  keepLogos().catch(() => undefined)
   const open = (chat: unknown): void => {
     if (typeof chat === 'string' && chat) useStore.getState().openChat(chat)
   }

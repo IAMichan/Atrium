@@ -56,7 +56,12 @@ export type LoginWindowResult =
 export interface NotifyPayload {
   title: string
   body: string
+  /** What a click opens. */
   chatId: string
+  /** One that is shown with the same tag makes place for this one. Without it, that is the chat. */
+  tag?: string
+  /** A picture as a PNG data address, such as the photo of who wrote. */
+  icon?: string
 }
 
 /** Settings that belong to the computer instead of the window. */
@@ -409,6 +414,8 @@ export interface AtriumBridge {
   /** The language of the tray, the Mac menu and native dialogs. */
   setLanguage(language: Language): void
   notify(payload: NotifyPayload): void
+  /** Takes the notification of a chat away. Not in an older desktop shell. */
+  clearNotification?(tag: string): void
   /** Puts text on the clipboard. The web page itself can only do that while its window is in front. */
   copyText(text: string): void
   /** Scales the whole window; 1 is normal. */
@@ -545,6 +552,7 @@ export const IPC = {
   setTheme: 'atrium:set-theme',
   setLanguage: 'atrium:set-language',
   notify: 'atrium:notify',
+  clearNotification: 'atrium:clear-notification',
   copyText: 'atrium:copy-text',
   notificationClick: 'atrium:notification-click',
   openChatWindow: 'atrium:open-chat-window',
