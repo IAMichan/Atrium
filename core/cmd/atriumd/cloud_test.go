@@ -193,6 +193,18 @@ func TestCloudForgets(t *testing.T) {
 	until(t, "it is removed", func() bool { return cloudState(t, e).State == proto.CloudOff })
 }
 
+func TestTheCloudIsNotForSearchEngines(t *testing.T) {
+	_, ts := newCloudRig(t)
+	resp, err := http.Get(ts.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if got := resp.Header.Get("X-Robots-Tag"); resp.StatusCode != http.StatusOK || got != "noindex, nofollow" {
+		t.Errorf("%d, X-Robots-Tag %q", resp.StatusCode, got)
+	}
+}
+
 func TestCloudRefuses(t *testing.T) {
 	r, _ := newCloudRig(t)
 	e, other := desk(t, r.sync, "alex"), desk(t, r.sync, "sam")

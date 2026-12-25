@@ -497,7 +497,10 @@ func (e *cloudError) Error() string { return e.text }
 
 func (c *cloudServer) handler() http.Handler {
 	mux := http.NewServeMux()
-	health := func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok\n") }
+	health := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow") // no page for a search engine
+		_, _ = io.WriteString(w, "ok\n")
+	}
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /{$}", health)
 	mux.HandleFunc("GET /v1/cloud", c.route(c.status))

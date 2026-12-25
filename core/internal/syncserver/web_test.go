@@ -65,6 +65,52 @@ func TestWebFilesGoPacked(t *testing.T) {
 	}
 }
 
+// A search engine lists nothing of a server: not the page, its files or the API. What is not there is
+// a real 404, and not the page again.
+func TestNothingIsForSearchEngines(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index.html", "sw.js", "assets/icon-1.png"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, web := range []string{dir, ""} {
+		s, err := New(Config{DataDir: t.TempDir(), WebDir: web, Signup: SignupClosed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		page := func(status int) int {
+			if web == "" {
+				return http.StatusNotFound
+			}
+			return status
+		}
+		for path, want := range map[string]int{
+			"/":                  http.StatusOK,
+			"/healthz":           http.StatusOK,
+			"/v1/auth":           http.StatusOK,
+			"/v1/account":        http.StatusUnauthorized,
+			"/frame":             page(http.StatusOK),
+			"/assets/icon-1.png": page(http.StatusOK),
+			"/assets/icon-2.png": http.StatusNotFound,
+			"/assets/":           http.StatusNotFound,
+			"/index.html":        http.StatusNotFound,
+			"/chats/1":           http.StatusNotFound,
+			"/v1/nothing":        http.StatusNotFound,
+		} {
+			w := httptest.NewRecorder()
+			s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+			if got := w.Header().Get("X-Robots-Tag"); w.Code != want || got != "noindex, nofollow" {
+				t.Errorf("%s with page %t: %d (want %d), X-Robots-Tag %q", path, web != "", w.Code, want, got)
+			}
+		}
+	}
+}
+
 // The page and its files have the same guards, whichever way they are served.
 func TestWebFilesAreGuarded(t *testing.T) {
 	dir := t.TempDir()

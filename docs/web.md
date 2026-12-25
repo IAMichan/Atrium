@@ -333,6 +333,14 @@ list of devices on your computer then.
 Of your chats only [the list](#the-chat-list-right-away) is kept, and only with
 **Stay signed in**.
 
+## Search engines
+
+The sync server asks search engines to leave out everything it has: the page to sign in, its files and
+the API. Whoever knows the address can open the page, but a server of your own does not have to be one
+search away for people who try passwords. There is no `robots.txt`, on purpose: an address that a
+search engine may not read can still end up in its list. A link to your server in a chat can show the
+name Atrium with one line about it, the same for every server.
+
 ## Running it on your own server
 
 The sync server serves the page when `ATRIUM_SYNC_WEB` names the folder with the built app. The
