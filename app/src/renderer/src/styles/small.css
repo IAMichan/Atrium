@@ -859,15 +859,40 @@
     padding: 0 10px 0 16px;
   }
 
-  /* Find: only the bar with the arrows stays, over the message you picked. */
-  .sheet:has(> .side-panel.aside) {
-    bottom: auto;
-    border-bottom: 1px solid var(--border);
-    box-shadow: var(--shadow-pop);
+  /* ---- Find: around the messages, in the place of the name and the message field ---- */
+  .find-bar,
+  .find-foot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px 0 12px;
   }
 
-  .sheet > .side-panel.aside {
-    padding-bottom: 0;
+  .find-bar {
+    height: 56px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .find-bar .side-field {
+    height: 40px;
+  }
+
+  /* After the messages on the screen, right after the field for the keyboard. */
+  .find-foot {
+    order: 1;
+    padding: 4px 6px max(4px, var(--safe-bottom));
+    border-top: 1px solid var(--border);
+  }
+
+  .find-foot > span {
+    flex: 1;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .find-foot ~ .thread-body > .composer-wrap {
+    display: none;
   }
 
   /* ---- Settings: the list of pages, then one page ---- */
