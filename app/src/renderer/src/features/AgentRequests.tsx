@@ -3,11 +3,14 @@ import type { AgentRequest } from '@/api/types'
 import { actCopy } from '@/lib/agentAct'
 import { networkInfo } from '@/lib/networks'
 import { inUse } from '@/lib/appLock'
+import { later } from '@/lib/later'
 import { notify } from '@/lib/notify'
 import { useStore } from '@/store'
-import { ActQuestion } from './AgentAct'
 import { Modal, useAction } from './dialogs/kit'
-import { MailQuestion, mailQuestionTitle } from './mail/MailQuestion'
+import { mailQuestionTitle } from './mail/questionTitle'
+
+const ActQuestion = later(() => import('./AgentAct').then((m) => m.ActQuestion))
+const MailQuestion = later(() => import('./mail/MailQuestion').then((m) => m.MailQuestion))
 
 /** Asks the person about what an AI agent wants, one question at a time. */
 export function AgentRequests() {

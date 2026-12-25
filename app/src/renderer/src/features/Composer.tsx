@@ -47,6 +47,7 @@ import { gist } from '@/lib/moments'
 import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
 import { completeSmiley } from '@/lib/quick'
 import { openedByKeyboard } from '@/lib/navIntent'
+import { later } from '@/lib/later'
 import { isTouch } from '@/lib/screen'
 import { movedTo } from '@/lib/moved'
 import type { Conversation } from '@/lib/merge'
@@ -57,7 +58,6 @@ import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
 import { OnceMark } from './staging/OnceMark'
 import { pendingFile, release, takesOnce, type PendingFile } from './staging/pendingFile'
-import { Stage } from './staging/Stage'
 import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
 import { AddPanel, type AddActions } from './thread-parts/AddPanel'
@@ -80,6 +80,8 @@ import {
   MARKERS,
   toggleMarker,
 } from './thread-parts/typing'
+
+const Stage = later(() => import('./staging/Stage').then((m) => m.Stage))
 
 interface Props {
   conversation: Conversation

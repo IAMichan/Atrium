@@ -296,6 +296,8 @@ export default defineConfig({
     },
   ],
   define: { 'import.meta.env.VITE_ATRIUM_WEB': 'true' },
+  // Read as JSON: much faster than as a script, and every other language than English waits for it.
+  json: { namedExports: false, stringify: true },
   resolve: { alias },
   build: {
     outDir: resolve(__dirname, 'out-web'),

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Stats } from '@/api/types'
 import { displayName } from '@/lib/files'
+import { later } from '@/lib/later'
 import type { Conversation } from '@/lib/merge'
 import { num } from '@/lib/stats'
-import { Details } from './Details'
+
+const Details = later(() => import('./Details').then((m) => m.Details))
 
 /** In the details of a chat: how much you two wrote. Counted when someone opens it. */
 export function ChatNumbers({ conversation }: { conversation: Conversation }) {

@@ -19,7 +19,6 @@ import { Conversation } from './features/Conversation'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
 import { SharedIn } from './features/SharedIn'
-import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
 import { SyncBridge } from './features/sync/SyncBridge'
@@ -28,6 +27,7 @@ import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
 
 const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
+const MailDialogs = later(() => import('./features/mail/MailDialogs').then((m) => m.MailDialogs))
 
 const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
@@ -36,6 +36,7 @@ export function App() {
   const status = useStore((s) => s.coreStatus)
   const loaded = useStore((s) => s.loaded)
   const solo = useStore((s) => s.soloKey !== null)
+  const mailDialog = useStore((s) => !!s.dialog?.type.startsWith('mail-'))
   const calls = useCalls(
     (s) => !!s.mine || !!s.starting || !!s.over || Object.keys(s.calls).length > 0,
   )
@@ -57,7 +58,7 @@ export function App() {
       {!solo && <AgentRequests />}
       {!solo && <ApprovalRequests />}
       {!solo && <Handsfree />}
-      {!solo && <MailDialogs />}
+      {!solo && mailDialog && <MailDialogs />}
       <Overlays />
       {calls && <Calls />}
       <SyncBridge />
