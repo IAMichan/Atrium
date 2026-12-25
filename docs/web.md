@@ -139,9 +139,17 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   is on top. The title also names the network, and the account when you have more on that network, such
   as “Sanne (3) · WhatsApp · Work”. A sticker, photo or voice message is called what it is.
 - The picture is the profile photo with the logo of the network. An iPhone or iPad always shows the icon
-  of Atrium there: Safari does not let a web app choose another one. Photos that people send are not in the
-  notification, because a push message takes no more than 4 KB.
-- When you read a chat, its notification goes away in a browser that has Atrium open.
+  of Atrium there: Safari does not let a web app choose another one.
+- A photo or sticker that somebody sends is in the notification: hold it, or pull it open, to see it large. This
+  works in Chrome, Edge and Samsung Internet on Android and on a computer. Safari, so every iPhone and
+  iPad, and Firefox cannot show a photo there. In the app on a computer it is there on Windows and macOS, not on Linux.
+- A push message takes no more than 4 KB, so the photo goes another way. Your Atrium makes it smaller, seals it with a new
+  key and leaves it on the sync server; the key is only in the sealed push message. The server keeps it
+  in memory for at most 12 hours, never on its disk, and cannot open it. View-once photos never go there,
+  and without **Show message text** none do. An older sync server does not have this: then there is no photo.
+- When you read a chat, here, in the app or on your phone, its notification goes away within a few seconds, also
+  when Atrium is closed there. Safari and Firefox do not allow that while Atrium is closed: there it goes away when
+  you open Atrium. Notifications of mail stay until you take them away.
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
   the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.

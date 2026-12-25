@@ -468,6 +468,7 @@ in memory for rate limiting, and as a one-way hash for "known address" checks,
 not logged). Device names, networks, chat names and everything else are inside
 sealed records. With [Atrium in the browser](web.md) turned on it also sees which devices
 are connected to each other and how much passes between them, not what.
+A photo for a [notification](web.md#notifications) is in its memory for at most 12 hours, sealed: it sees the size and when a browser gets it.
 
 ## Threat model
 

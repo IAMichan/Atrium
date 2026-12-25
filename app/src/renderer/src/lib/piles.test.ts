@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { amendPile, dropPile, pileText, pileUp } from './piles'
+import { amendPile, dropPile, pilePhoto, pileText, pileUp } from './piles'
 
 describe('the messages in the notification of a chat', () => {
   beforeEach(() => void dropPile('c'))
@@ -25,6 +25,17 @@ describe('the messages in the notification of a chat', () => {
     amendPile('c', 'm2', null)
     expect(pileText('c')).toBe('uno')
     expect(pileUp('c', 'm3', 'three')).toBe(2)
+  })
+
+  it('keeps the newest photo until it is taken back', () => {
+    pileUp('c', 'm1', 'one', '/a')
+    pileUp('c', 'm2', 'two', '/b')
+    pileUp('c', 'm3', 'do you see it?')
+    expect(pilePhoto('c')).toBe('/b')
+    amendPile('c', 'm2', null)
+    expect(pilePhoto('c')).toBe('/a')
+    dropPile('c')
+    expect(pilePhoto('c')).toBeUndefined()
   })
 
   it('leaves the room to the newest message', () => {

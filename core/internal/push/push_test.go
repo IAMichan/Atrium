@@ -419,7 +419,7 @@ func TestCalls(t *testing.T) {
 		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
 	}
 	c := ring()
-	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp"})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp", Loose: true})
 	c.Close(calls.NoAnswer)
 	n := store.NewMessage{ID: "call", ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true}
 	n.SetCall(c.Record())

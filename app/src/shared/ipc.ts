@@ -62,6 +62,8 @@ export interface NotifyPayload {
   tag?: string
   /** A picture as a PNG data address, such as the photo of who wrote. */
   icon?: string
+  /** The photo that somebody sent, whole, as a JPEG data address. */
+  photo?: string
 }
 
 /** Settings that belong to the computer instead of the window. */

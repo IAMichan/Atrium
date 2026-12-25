@@ -61,6 +61,8 @@ type Server struct {
 	proxyWarn time.Time // when the last proxy warning was logged
 	proxySeen time.Time // when a forwarded header last came from an untrusted peer
 
+	pictures pictures
+
 	sizeMu   sync.Mutex
 	sizeAt   time.Time
 	sizeLast int64
@@ -168,6 +170,7 @@ func (s *Server) cleanup(ctx context.Context) {
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE last_seen < ? AND epoch < (SELECT key_epoch FROM users WHERE users.id = sessions.user_id)`,
 		s.now().Add(-7*24*time.Hour).UnixMilli())
 	s.rl.sweep()
+	s.pictures.sweep(s.now())
 }
 
 // --- plumbing -------------------------------------------------------------
@@ -457,6 +460,8 @@ func (s *Server) Handler() http.Handler {
 		current("GET /v1/relay/accept/{id}", s.relayAccept)
 		current("GET /v1/relay/spare", s.relaySpare)
 		route("GET /v1/relay/client", 60, s.relayClient)
+		current("POST /v1/pictures", s.putPicture)
+		route("GET /v1/pictures/{id}", 120, s.getPicture)
 	}
 	route("GET /v1/auth", 60, s.authInfo)
 	route("POST /v1/identity", 20, s.whoIs)

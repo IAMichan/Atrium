@@ -23,8 +23,8 @@ import { inUse } from '@/lib/appLock'
 import { notify as notifyComputer } from '@/lib/notify'
 import { codeToCopy, shouldNotify } from '@/lib/chats'
 import { networkInfo } from '@/lib/networks'
-import { notificationText, notificationTitle, reactionText } from '@/lib/notification'
-import { amendPile, pileText, pileUp } from '@/lib/piles'
+import { notificationText, notificationTitle, reactionText, sentPhoto } from '@/lib/notification'
+import { amendPile, pilePhoto, pileText, pileUp } from '@/lib/piles'
 import { announceMessage } from '@/lib/arrivals'
 import { isQuiet } from '@/lib/prefs'
 import { td } from '@/lib/i18n'
@@ -297,7 +297,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     const text = reaction
       ? reactionText(reaction, chat, preview)
       : notificationText(message, chat, preview)
-    const count = reaction ? 1 : pileUp(chat.id, message.id, text)
+    const count = reaction ? 1 : pileUp(chat.id, message.id, text, sentPhoto(message))
     const body = !preview && count > 1 ? `${count} new messages` : text
     notifyComputer(
       {
@@ -317,6 +317,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         url: chat.avatar_url || message.sender.avatar_url,
         network: chat.network,
       },
+      preview && !reaction ? pilePhoto(chat.id) : undefined,
     )
   }
 

@@ -36,6 +36,14 @@ function summary(message: Message, preview: boolean): string {
   return tcore(message.text.replace(/\s+/g, ' ').trim()) || 'New message'
 }
 
+/** The address of the photo or sticker of a message, when it is here already. */
+export function sentPhoto(message: Message): string | undefined {
+  if (message.kind === 'view_once') return undefined
+  return message.attachments.find(
+    (a) => (a.kind === 'image' || a.kind === 'sticker') && a.url && !a.state,
+  )?.url
+}
+
 /**
  * The title of a notification: the chat, how many messages, and the way it came in, such as
  * "Sanne (3) · WhatsApp · Work". A long name is cut, so that the network still shows.

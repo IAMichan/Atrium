@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import {
   app,
   BrowserWindow,
@@ -165,7 +166,8 @@ export function registerIpc(deps: IpcDeps): void {
   listen(IPC.copyText, (_event, text: unknown) => {
     if (isString(text, 1000) && text) clipboard.writeText(text)
   })
-  const notifications = new Notifications()
+  const notifications = new Notifications(join(app.getPath('userData'), 'notices'))
+  app.on('will-quit', () => notifications.empty())
   listen(IPC.notify, (event, raw: unknown) => {
     const p = parseNotification(raw)
     if (!p || !Notification.isSupported() || isInFront(senderWindow(event))) return
