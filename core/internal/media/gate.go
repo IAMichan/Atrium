@@ -5,14 +5,22 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/IAMichan/atrium/core/internal/memlimit"
 )
 
 // Making a thumbnail takes a processor and the memory of a whole photo, so only a few are made at
 // the same time. What a person waits for goes first, the newest request before older ones: that
 // is what is on the screen now. Background work only starts when nobody waits.
 
-// workers is how many thumbnails are made side by side.
-func workers() int { return max(2, min(4, runtime.NumCPU()/2)) }
+// workers is how many thumbnails are made side by side. A large photo takes up to 100 MB while it is
+// open, so with little memory it is one.
+func workers() int {
+	if memlimit.Low() {
+		return 1
+	}
+	return max(2, min(4, runtime.NumCPU()/2))
+}
 
 type gate struct {
 	mu      sync.Mutex

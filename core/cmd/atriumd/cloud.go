@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	gosync "sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/IAMichan/atrium/core/internal/atrest"
+	"github.com/IAMichan/atrium/core/internal/memlimit"
 	"github.com/IAMichan/atrium/core/internal/sync"
 	"github.com/IAMichan/atrium/core/internal/sync/crypt"
 	"github.com/IAMichan/atrium/core/internal/sync/proto"
@@ -59,6 +61,7 @@ type cloudServer struct {
 	server string // the sync server; accounts of other ones are refused
 	max    int
 	limit  callers
+	memory int64 // GOMEMLIMIT of each account; 0 is no limit
 	ctx    context.Context
 	work   gosync.WaitGroup
 
@@ -100,7 +103,7 @@ func runCloud(ctx context.Context, o options, _ console) error {
 	hs := &http.Server{Addr: cloudAddr(), Handler: c.handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	failed := make(chan error, 1)
 	go func() { failed <- hs.ListenAndServe() }()
-	log.Info().Str("addr", hs.Addr).Str("sync", server).Int("max", most).Msg("Atrium in the cloud is on")
+	log.Info().Str("addr", hs.Addr).Str("sync", server).Int("max", most).Int64("go_mb_each", c.memory>>20).Msg("Atrium in the cloud is on")
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
@@ -140,7 +143,7 @@ func newCloud(ctx context.Context, log zerolog.Logger, dir, server string, most 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	c := &cloudServer{log: log, dir: dir, server: server, max: most, ctx: ctx, accounts: map[string]*cloudAccount{}}
+	c := &cloudServer{log: log, dir: dir, server: server, max: most, ctx: ctx, memory: memlimit.Share(memlimit.Container(), most, debug.SetMemoryLimit(-1)), accounts: map[string]*cloudAccount{}}
 	ids, err := c.ids()
 	if err != nil {
 		return nil, err
@@ -315,13 +318,16 @@ func (c *cloudServer) state(id string) string {
 
 // child runs this program again with other arguments. It ends when ctx does: closing its stdin asks
 // it to stop, which works the same on every system and also when this program is gone.
-func child(ctx context.Context, stdin string, args ...string) error {
+func (c *cloudServer) child(ctx context.Context, stdin string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	cmd := exec.Command(exe, args...) // #nosec G204 -- this program itself
 	cmd.Stderr = os.Stderr
+	if c.memory > 0 { // the last one counts, so this takes the place of our own
+		cmd.Env = append(os.Environ(), "GOMEMLIMIT="+strconv.FormatInt(c.memory, 10))
+	}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -362,7 +368,7 @@ func (c *cloudServer) start(id string, a *cloudAccount) {
 		for retry := time.Second; ; retry = min(retry*2, 5*time.Minute) {
 			began := time.Now()
 			// Its log would come in that of the server, with names and numbers in it. How it ended does.
-			err := child(ctx, keyLine(*key), "serve", "-with-parent", "-sealed", "-log-level", "disabled", "-data-dir", c.path(id))
+			err := c.child(ctx, keyLine(*key), "serve", "-with-parent", "-sealed", "-log-level", "disabled", "-data-dir", c.path(id))
 			if ctx.Err() != nil {
 				return
 			}
@@ -441,7 +447,7 @@ func (c *cloudServer) signOut(id string, a *cloudAccount) error {
 	}
 	ctx, cancel := context.WithTimeout(c.ctx, eraseTime)
 	defer cancel()
-	return child(ctx, stdin, args...)
+	return c.child(ctx, stdin, args...)
 }
 
 // sweep removes what was signed out long ago, and tries again what could not be removed.

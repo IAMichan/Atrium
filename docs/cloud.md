@@ -112,12 +112,14 @@ of the service. That is what makes the choice show up in the app and the browser
 | `ATRIUM_DATA`                              | The data folder.                                                                           |
 | `ATRIUM_CREDENTIALS_KEY` | Only when an older version of the service had it: it opens the sign-ins that were sealed with it. Remove it when every account has started once. |
 | `ATRIUM_MAX_FILE_MB`, `ATRIUM_MIN_FREE_MB` | Largest file that is kept, and the free space below which nothing is downloaded by itself. |
-| `GOMEMLIMIT`                               | Memory aimed for by each account and by the service itself, such as `200MiB`.              |
+| `GOMEMLIMIT`                               | Most memory aimed for by each account, such as `200MiB`. Not needed in a container with a memory limit: see below. |
 | `PORT`                                     | Default 8080.                                                                              |
 
 - Run exactly one instance, on a disk that stays, with room for the media of everybody.
-- Every account is a process of its own. Measure the memory with a few real accounts before you raise
-  `ATRIUM_CLOUD_MAX`.
+- Every account is a process of its own. In a container with a memory limit the service divides that
+  over `ATRIUM_CLOUD_MAX` accounts, so set that to what you really need. Count on 240 MB for each: with
+  less an account gets slow, or is stopped when the memory is full. Measure it with a few real
+  accounts before you raise the number.
 - There is no limit per account to the disk it uses.
 - You keep messages of the people who use it, and of the people they talk to. Sort out what privacy
   law asks of you before you offer it to others.
