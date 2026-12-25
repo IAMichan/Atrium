@@ -176,6 +176,10 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 		chatIDs = append(chatIDs, c)
 	}
 	_ = rows.Close()
+	files, err := filesOf(ctx, tx, `m.chat_id IN (SELECT id FROM chats WHERE account_id = ?)`, id)
+	if err != nil {
+		return err
+	}
 	for _, q := range []string{
 		`DELETE FROM chats WHERE account_id = ?`,
 		`DELETE FROM accounts WHERE id = ?`,
@@ -188,6 +192,7 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
+	s.dropped(files)
 	for _, c := range chatIDs {
 		s.emit("chat.removed", map[string]string{"id": c})
 	}

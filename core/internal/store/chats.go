@@ -583,12 +583,25 @@ func IsMuted(c *model.Chat) bool {
 // DeleteChatByRoom removes a chat and its messages.
 func (s *Store) DeleteChatByRoom(ctx context.Context, roomID string) error {
 	id := ChatIDFromRoom(roomID)
-	res, err := s.w.ExecContext(ctx, `DELETE FROM chats WHERE id = ?`, id)
+	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	files, err := filesOf(ctx, tx, `m.chat_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
 		return err
 	}
 	s.chats.Delete(roomID)
 	if n, _ := res.RowsAffected(); n > 0 {
+		s.dropped(files)
 		s.emit("chat.removed", map[string]string{"id": id})
 	}
 	return nil

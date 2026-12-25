@@ -91,4 +91,38 @@ func TestFilesOfDeletedMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually("the file is gone", func() bool { return !md.Has(alone) })
+
+	// Of a message whose time is up and of a chat that is removed, no file stays, in clear or not.
+	vanished, both := put("vanishes", "4"), put("in a message that stays", "5", "6")
+	for _, id := range []string{"4", "5"} {
+		if _, err = st.ExpireMessage(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eventually("the file of the vanished message is gone", func() bool { return !md.Has(vanished) })
+	if !md.Plain(both) || !md.Plain(shared) {
+		t.Error("a file that another message still shows was removed")
+	}
+	sealed2 := put("deleted before the chat", "7")
+	if _, err = st.MarkMessageDeleted(ctx, "7"); err != nil {
+		t.Fatal(err)
+	}
+	eventually("the file is encrypted", func() bool { return !md.Plain(sealed2) })
+	unrelated := put("being saved for a new message")
+	if err = st.DeleteChatByRoom(ctx, "!signal.1:x"); err != nil {
+		t.Fatal(err)
+	}
+	eventually("the files of the chat are gone", func() bool { return !md.Has(both) && !md.Has(shared) && !md.Has(sealed2) })
+	if !md.Plain(unrelated) {
+		t.Error("a file that no removed message had is gone")
+	}
+
+	if chat, err = st.ResolveChat(ctx, "!signal.2:x", store.ChatMeta{AccountID: "a", Network: "signal", Kind: "group"}); err != nil {
+		t.Fatal(err)
+	}
+	last := put("of the account", "8")
+	if err = st.DeleteAccount(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	eventually("the files of the account are gone", func() bool { return !md.Has(last) })
 }

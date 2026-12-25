@@ -18,6 +18,8 @@ type Keep struct {
 	Vault *vault.Vault
 	// Changed is called after something was kept, or forgotten: its files follow, see the kept package.
 	Changed func(forgotten bool)
+	// Dropped is told which files the messages had that are gone and not kept.
+	Dropped func(media []string)
 	// Failed is told why a message could not be kept.
 	Failed func(error)
 }
@@ -112,6 +114,7 @@ func (s *Store) removeMessage(ctx context.Context, id string, keep bool) (*model
 	}
 	defer func() { _ = tx.Rollback() }()
 	gone := []string{"reactions", "poll_votes", "transcripts", "message_edits"}
+	var files []string
 	if keep {
 		// A second time, such as the echo of the network, finds an empty message and keeps what is there.
 		if err = s.keepRow(ctx, tx, id); err != nil {
@@ -119,6 +122,9 @@ func (s *Store) removeMessage(ctx context.Context, id string, keep bool) (*model
 		}
 	} else {
 		gone = append(gone, "deleted_messages")
+		if files, err = filesOf(ctx, tx, `m.id = ?`, id); err != nil {
+			return nil, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE messages SET deleted = 1, text = '', html = '', attachments = '[]', extra = '', bookmarked_at = 0 WHERE id = ?`, id)
 	if err != nil {
@@ -137,6 +143,8 @@ func (s *Store) removeMessage(ctx context.Context, id string, keep bool) (*model
 	}
 	if keep {
 		s.keptChanged(false)
+	} else {
+		s.dropped(files)
 	}
 	m, err := s.emitMessage(ctx, id)
 	if err == nil {
@@ -301,6 +309,45 @@ func (s *Store) keptChanged(forgotten bool) {
 	if s.keep.Changed != nil {
 		s.keep.Changed(forgotten)
 	}
+}
+
+func (s *Store) dropped(media []string) {
+	if s.keep.Dropped != nil {
+		s.keep.Dropped(media)
+	}
+}
+
+// filesOf lists the stored files of the messages that where picks, also of what is kept of them.
+func filesOf(ctx context.Context, tx *sql.Tx, where, arg string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT m.attachments, m.extra, COALESCE(d.media, '')
+		FROM messages m LEFT JOIN deleted_messages d ON d.message_id = m.id
+		WHERE `+where+` AND (m.attachments <> '[]' OR m.extra <> '' OR d.media IS NOT NULL)`, arg) // #nosec G202 -- where is fixed text
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var k kept
+		var before string
+		if err = rows.Scan(&k.Attachments, &k.Extra, &before); err != nil {
+			return nil, err
+		}
+		out = append(out, k.media()...)
+		for _, a := range readAttachments(k.Attachments) {
+			if a.CoverID != "" {
+				out = append(out, a.CoverID)
+			}
+		}
+		if before != "" {
+			var ids []string
+			if err = json.Unmarshal([]byte(before), &ids); err != nil {
+				return nil, err
+			}
+			out = append(out, ids...)
+		}
+	}
+	return out, rows.Err()
 }
 
 // KeptMedia lists the files that only kept messages still show, of those that pending says yes to.
