@@ -336,11 +336,12 @@ export function CommandPalette() {
       })
     }
     const p = fold(partial)
-    const starts = (v: string): boolean =>
-      !p ||
-      fold(v)
-        .split(/[\s.@/_-]+/)
-        .some((w) => w.startsWith(p))
+    const starts = (v: string): boolean => {
+      if (!p) return true
+      const folded = fold(v)
+      // Most names do not have it anywhere, and finding that out is cheaper than taking them apart.
+      return folded.includes(p) && folded.split(/[\s.@/_-]+/).some((w) => w.startsWith(p))
+    }
     if (key === 'from') {
       if (starts('me')) add({ key, value: 'me' }, 'Me')
       const seen = new Set<string>()
