@@ -105,15 +105,35 @@ func TestCommunity(t *testing.T) {
 		p.UpdateInfo(ctx, info, client.login, nil, time.Time{})
 	}
 	in(group.MXID, "Community")
+	leads := func(name, photo string) {
+		t.Helper()
+		eventually(t, "leads to "+name, func() (bool, bool) {
+			chat, err := m.store.GetChat(ctx, store.ChatIDFromRoom(string(group.MXID)))
+			if err != nil {
+				return false, false
+			}
+			c := chat.InCommunity
+			return true, c != nil && c.ID == store.ChatIDFromRoom(string(community.MXID)) && c.Name == name && (c.AvatarURL != "") == (photo != "")
+		})
+	}
+	leads("Community", "")
+	setPhoto(community, "fourth")
+	leads("Community", "fourth")
+	setPhoto(community, "")
+	leads("Community", "")
 	change(community, &bridgev2.ChatInfo{Name: ptr.Ptr("Neighbours")})
 	in(group.MXID, "Neighbours")
 	// The announcements have the name of the community: once is enough.
 	change(group, &bridgev2.ChatInfo{Name: ptr.Ptr("Neighbours")})
 	in(group.MXID, "")
+	leads("Neighbours", "")
 	change(group, &bridgev2.ChatInfo{Name: ptr.Ptr("Garden")})
 	in(group.MXID, "Neighbours")
 	change(group, &bridgev2.ChatInfo{ParentID: ptr.Ptr(networkid.PortalID(""))})
 	in(group.MXID, "")
+	if chat, err := m.store.GetChat(ctx, store.ChatIDFromRoom(string(group.MXID))); err != nil || chat.InCommunity != nil {
+		t.Fatalf("still in %v, %v", chat, err)
+	}
 }
 
 func mediaOf(chat *model.Chat) (string, bool) {

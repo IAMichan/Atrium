@@ -38,6 +38,7 @@ export type View =
   | 'today'
   | 'files'
   | 'calls'
+  | 'communities'
   | 'ask'
   | 'status'
   | 'stats'
@@ -199,6 +200,10 @@ export interface UiState {
   /** One account of the filtered network, when the user has several there. */
   accountFilter: string | null
   labelFilter: string | null
+  /** The community whose groups the list shows. */
+  communityFilter: string | null
+  /** Where somebody was when they opened it. */
+  communityFrom: View
   activeKey: string | null
   /** Unread count when the active conversation was opened; places the "New" divider. */
   openedUnread: number
@@ -288,6 +293,11 @@ export interface Actions {
   /** Shows one network only, or with an account only that account of it. */
   setNetworkFilter(network: NetworkID | null, account?: string | null): void
   setLabelFilter(label: string | null): void
+  /** Shows the groups of one community. */
+  openCommunity(id: string): void
+  /** Back to where it was opened. Returns false when none is open. */
+  leaveCommunity(): boolean
+  loadArchived(): Promise<void>
   setPanelOpen(open: boolean): void
   setPaletteOpen(open: boolean): void
   openDialog(dialog: DialogState): void

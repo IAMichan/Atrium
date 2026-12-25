@@ -724,3 +724,43 @@
   gap: var(--space-3);
   padding-top: var(--space-2);
 }
+
+/* The pages in the bar of a phone */
+.bar-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.bar-editor ol {
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  list-style: none;
+}
+
+.bar-editor li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.bar-editor li + li {
+  border-top: 1px solid var(--border);
+}
+
+.bar-editor li > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.bar-editor li > .truncate {
+  flex: 1;
+}

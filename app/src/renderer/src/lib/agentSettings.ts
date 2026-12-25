@@ -5,6 +5,7 @@ import { isPictureId } from './chatPictures'
 import { HOTKEYS } from './hotkeys'
 import { newTxnId } from './id'
 import { ACCENTS, accentHex } from './palette'
+import { MAX_PHONE_TABS, PHONE_TABS } from './phoneTabs'
 import { UNDO_SECONDS, clockMinutes, snippetName, type Prefs, type Snippet } from './prefs'
 import {
   CHAT_ACTIONS,
@@ -232,6 +233,11 @@ const APP: Record<AppName, Setting<any>> = {
   ),
   mailInInbox: onOff(
     'Show mail among the chats in All chats and Unread, by date, instead of only on the mail screen.',
+  ),
+  phoneTabs: someOf(
+    'Pages in the bar at the bottom of a phone, in their order; the others are under More. Empty: Atrium chooses.',
+    MAX_PHONE_TABS,
+    PHONE_TABS,
   ),
   clock: oneOf('Clock with 12 or 24 hours.', 'system', '12', '24'),
   inboxWidth: width,

@@ -52,7 +52,7 @@ function onKeyDown(event: KeyboardEvent): void {
       done()
     } else if (!event.repeat && !document.querySelector('[data-unsent]')) {
       // Text stays as a draft, but files and a recording would be gone with the chat.
-      if (s.closeConversation()) done()
+      if (s.closeConversation() || s.leaveCommunity()) done()
     }
     return
   }

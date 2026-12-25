@@ -41,7 +41,7 @@ var prefKinds = map[string]int{
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
 	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 	"notifyReactions": kindBool, "copyCodes": kindBool, "playNextVoice": kindBool, "readOnArchive": kindBool,
-	"channelsInInbox": kindBool, "mailInInbox": kindBool,
+	"channelsInInbox": kindBool, "mailInInbox": kindBool, "phoneTabs": kindStringList,
 }
 
 var (

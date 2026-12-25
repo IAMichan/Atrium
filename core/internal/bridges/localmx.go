@@ -812,6 +812,11 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		meta.Kind = "space"
 		mx.resolveTeamChannels(ctx, portal)
 		if hasCommunities[mx.network] {
+			if portal.AvatarMXC == "" {
+				if err := mx.m.store.ClearChatAvatar(ctx, string(roomID)); err != nil {
+					mx.log.Warn().Err(err).Stringer("room_id", roomID).Msg("Failed to clear community photo")
+				}
+			}
 			mx.queueChildren(ctx, portal)
 		}
 	default:
@@ -824,6 +829,9 @@ func (mx *localMX) resolve(roomID id.RoomID) bool {
 		}
 		if hasCommunities[mx.network] && portal.Parent != nil {
 			meta.Community = portal.Parent.Name
+			if portal.Parent.MXID != "" {
+				meta.CommunityID = store.ChatIDFromRoom(string(portal.Parent.MXID))
+			}
 		}
 		if hasCommunities[mx.network] && portal.AvatarMXC == "" {
 			if portal.Parent != nil && portal.Parent.AvatarMXC != "" {

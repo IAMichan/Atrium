@@ -42,6 +42,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -54,6 +55,7 @@ import { Virtualizer, type VirtualizerHandle } from 'virtua'
 import { useShallow } from 'zustand/react/shallow'
 import type { Label } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
+import { GroupAvatar } from '@/components/GroupAvatar'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
 import { useAllConversations, useVisibleConversations } from '@/hooks/useConversations'
@@ -83,6 +85,7 @@ import { formatRelative, formatWake } from '@/lib/time'
 import { touchGesture, type Direction } from '@/lib/touchSwipe'
 import { useStore } from '@/store'
 import { mixedMail, mixedMore, mixedView } from '@/store/selectors'
+import { groupCount } from './CommunitiesPage'
 import { InboxEdge } from './InboxEdge'
 import { InboxMailMenu, InboxMailRow } from './mail/InboxMailRow'
 import { NetworkMenu } from './NetworkMenu'
@@ -158,7 +161,7 @@ const EMPTY_TOUCH: Partial<typeof EMPTY> = {
 
 type Item =
   | { type: 'mail'; id: string; mail: string }
-  | { type: 'quiet'; id: 'requests' | 'low'; count: number }
+  | { type: 'quiet'; id: 'requests' | 'low' | 'archived'; count: number }
   /** `at` counts the chats only, for the keys that open one by its number. */
   | { type: 'chat'; id: string; conversation: Conversation; at: number }
 
@@ -179,6 +182,7 @@ export function Inbox() {
   const accountFilter = useStore((s) => s.accountFilter)
   const accounts = useStore((s) => s.accounts)
   const labelFilter = useStore((s) => s.labelFilter)
+  const communityFilter = useStore((s) => s.communityFilter)
   const label = useStore((s) => (s.labelFilter ? s.labels[s.labelFilter] : undefined))
   const networks = useStore((s) => s.networks)
   // Which chats have a draft, not what it says: typing must not render the inbox.
@@ -189,6 +193,13 @@ export function Inbox() {
   const { setTab, setPaletteOpen, loadAll, setNetworkFilter, setLabelFilter } = useStore.getState()
   const all = useAllConversations()
   const visible = useVisibleConversations(all)
+  const community = useMemo(
+    () =>
+      communityFilter
+        ? all.find((c) => c.inCommunity?.id === communityFilter)?.inCommunity
+        : undefined,
+    [all, communityFilter],
+  )
   const mixed = useStore((s) => mixedView(s) !== null)
   const mails = useStore(useShallow(mixedMail))
   const moreMail = useStore(mixedMore)
@@ -198,6 +209,18 @@ export function Inbox() {
   const unread = useVisibleConversations(all, 'unread').length + unreadMail
   const list = useRef<VirtualizerHandle>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  // A community starts at its top, and going back brings you to where you were in the list.
+  // By row: the list forgets the heights of rows that were gone.
+  const listTop = useRef({ top: 0, row: 0, past: 0 })
+  const inCommunity = communityFilter !== null
+  const wasInCommunity = useRef(inCommunity)
+  useLayoutEffect(() => {
+    if (wasInCommunity.current === inCommunity) return
+    wasInCommunity.current = inCommunity
+    const { top, row, past } = listTop.current
+    if (!inCommunity && row > 0) list.current?.scrollToIndex(row, { offset: past })
+    else if (scroller.current) scroller.current.scrollTop = inCommunity ? 0 : top
+  }, [inCommunity])
   const [filtersHeight, setFiltersHeight] = useState(0)
   const selecting = useStore((s) => s.selected.length > 0)
   const hints = useJumpHints()
@@ -237,7 +260,10 @@ export function Inbox() {
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = []
-    if (tab === 'all' && !labelFilter) {
+    if (tab === 'all' && !labelFilter && !communityFilter) {
+      // Where WhatsApp has them. On a computer they are in the side bar.
+      if (phone && !networkFilter && visible.length + mails.length > 0)
+        out.push({ type: 'quiet', id: 'archived', count: 0 })
       if (counts.requests > 0) out.push({ type: 'quiet', id: 'requests', count: counts.requests })
       if (counts.lowUnread > 0) out.push({ type: 'quiet', id: 'low', count: counts.lowUnread })
     }
@@ -247,7 +273,7 @@ export function Inbox() {
       else out.push({ type: 'chat', id: row.key, conversation: row.conversation, at: at++ })
     }
     return out
-  }, [visible, mails, moreMail, tab, labelFilter, counts])
+  }, [visible, mails, moreMail, tab, networkFilter, labelFilter, communityFilter, counts, phone])
 
   useEffect(() => {
     if (mixed) void useStore.getState().loadInboxMail()
@@ -324,18 +350,23 @@ export function Inbox() {
   const network = networkFilter ? networkInfo(networks, networkFilter) : null
   const networkTitle =
     network && accountFilter ? viaName(accounts, accountFilter, network.name) : network?.name
-  const filtered = extra || !!networkFilter || !!labelFilter
+  const filtered = extra || !!networkFilter || !!labelFilter || !!communityFilter
   const title = extra
     ? TITLES[tab]
-    : (label?.name ?? networkTitle ?? (tab === 'archived' ? 'Archived' : 'Inbox'))
+    : communityFilter
+      ? displayName(community?.name ?? 'Community')
+      : (label?.name ?? networkTitle ?? (phone ? 'Chats' : 'Inbox'))
   const backToAll = (): void => {
+    if (useStore.getState().leaveCommunity()) return
     setTab('all')
     setNetworkFilter(null)
     setLabelFilter(null)
   }
 
   let empty = (isTouch() && EMPTY_TOUCH[tab]) || EMPTY[tab]
-  if (label) {
+  if (communityFilter) {
+    empty = { title: 'No groups here', text: 'You are no longer in a group of this community.' }
+  } else if (label) {
     empty = {
       title: `No chats with ${label.name}`,
       text: 'Add the label to a chat from its menu and it shows up here.',
@@ -395,12 +426,21 @@ export function Inbox() {
             {filtered && (
               <button
                 className="icon-btn small back"
-                aria-label="Back to all chats"
-                title="Back to all chats"
+                aria-label={communityFilter ? 'Back' : 'Back to all chats'}
+                title={communityFilter ? 'Back' : 'Back to all chats'}
                 onClick={backToAll}
               >
                 <ArrowLeft size={16} />
               </button>
+            )}
+            {community && (
+              <Avatar
+                name={community.name}
+                seed={community.id}
+                url={community.avatar_url}
+                size={phone ? 36 : 28}
+                square
+              />
             )}
             {label && <LabelIcon label={label} size={18} />}
             {!label &&
@@ -410,12 +450,12 @@ export function Inbox() {
               ) : (
                 <NetworkBadge id={network.id} size={20} />
               ))}
-            {phone ? (
+            {phone && !communityFilter ? (
               <NetworkMenu title={title} all={!filtered} onAll={backToAll} />
             ) : (
               <h1 className="truncate">{title}</h1>
             )}
-            {phone && (
+            {phone && !communityFilter && (
               <button
                 className="inbox-new"
                 aria-label="New chat"
@@ -430,15 +470,28 @@ export function Inbox() {
         ) : (
           <h1 className="sr-only">{title}</h1>
         )}
+        {communityFilter && (
+          <p className="inbox-community">Community · {groupCount(visible.length)}</p>
+        )}
         {!phone && search}
-        {selecting ? <SelectionBar visible={visible} /> : !phone && tabs}
+        {selecting ? <SelectionBar visible={visible} /> : !phone && !communityFilter && tabs}
       </div>
-      <div className="inbox-list inbox-chats scroll" ref={scroller} onKeyDown={onListKey}>
+      <div
+        className="inbox-list inbox-chats scroll"
+        ref={scroller}
+        onKeyDown={onListKey}
+        onScroll={(event) => {
+          const top = event.currentTarget.scrollTop
+          const row = list.current?.findItemIndex(top) ?? 0
+          const start = filtersHeight + (list.current?.getItemOffset(row) ?? 0)
+          if (!inCommunity) listTop.current = { top, row, past: top - start }
+        }}
+      >
         {/* On a phone they scroll away with the chats, which leaves more room for those. */}
         {phone && (
           <div className="inbox-filters" ref={measureFilters}>
             {search}
-            {!selecting && tabs}
+            {!selecting && !communityFilter && tabs}
           </div>
         )}
         {!loaded && !loadError && <Skeleton />}
@@ -697,12 +750,14 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
   )
 }
 
-function QuietRow({ id, count }: { id: 'requests' | 'low'; count: number }) {
+function QuietRow({ id, count }: { id: 'requests' | 'low' | 'archived'; count: number }) {
   const requests = id === 'requests'
-  const Icon = requests ? UserPlus : ArrowDownToLine
+  const Icon = requests ? UserPlus : id === 'archived' ? Archive : ArrowDownToLine
   const text = requests
     ? `${count} message ${count === 1 ? 'request' : 'requests'}`
-    : `${count} low priority ${count === 1 ? 'chat' : 'chats'} with new messages`
+    : id === 'archived'
+      ? 'Archived'
+      : `${count} low priority ${count === 1 ? 'chat' : 'chats'} with new messages`
   return (
     <div className="row-wrap">
       <button className="row-quiet" onClick={() => useStore.getState().setTab(id)}>
@@ -843,7 +898,9 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
   const title = c.title || 'Unnamed chat'
   // On a phone the community has a line of its own, in the place of the second line of the message.
   // Elsewhere it takes what the name of the group leaves.
-  const community = compact ? undefined : c.community
+  // In the list of the community itself it goes without saying.
+  const inside = useStore((s) => s.communityFilter !== null)
+  const community = compact || inside ? undefined : c.community
   const above = !!community && phone
 
   const openMenuAt = (x: number, y: number): void => onMenu(c, x, y)
@@ -860,6 +917,15 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
 
   const onClick = (event: MouseEvent): void => {
     const s = useStore.getState()
+    const onCommunity = event.target instanceof Element && event.target.closest('.row-community')
+    if (
+      onCommunity &&
+      c.inCommunity &&
+      s.selected.length === 0 &&
+      !event.shiftKey &&
+      !hasMod(event)
+    )
+      return s.openCommunity(c.inCommunity.id)
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
     if (event.shiftKey || hasMod(event) || s.selected.length > 0) s.select(c.key, event.shiftKey)
     else {
@@ -962,6 +1028,8 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           <span className="row-check" aria-hidden="true">
             <Check size={compact ? 16 : 20} />
           </span>
+        ) : above && c.inCommunity ? (
+          <GroupAvatar conversation={c} size={face} />
         ) : (
           <Avatar
             name={title}

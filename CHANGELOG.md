@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Atrium in the browser shows what is new in every version and who made it, in Settings, About, as the app does. The card about a new version looks better, in the app and in the browser.
 - Answer a photo, video or file from the viewer: a **Reply** button next to **Forward**.
+- WhatsApp communities: click the name of the community above a group to see all its groups together, with the announcements on top. **Communities** in the menu with more pages lists them all. Not yet tested with a real account.
+- Choose which pages are in the bar at the bottom of a phone, and in which order: **More**, **Change this bar**. When you do not choose, it now has the pages that you have something in, such as your mail and communities, and the settings are under **More**.
 - Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. Your chats only show after a code of 4 or 6 digits, a passcode of your own, or Face ID, a fingerprint or Windows Hello in the browser and Touch ID in the app on a Mac. Not yet tested on a real iPhone or Mac. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Keep Atrium out of screenshots, recordings and the screen you share in a meeting, on Windows and macOS: Settings, Privacy. You still see it yourself.
 - Make the list of chats wider or narrower by dragging its edge. Double-click the edge for the normal width.

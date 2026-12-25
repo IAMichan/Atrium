@@ -18,6 +18,9 @@ type UiActions = Pick<
   | 'setPanelOpen'
   | 'setPaletteOpen'
   | 'setLabelFilter'
+  | 'openCommunity'
+  | 'leaveCommunity'
+  | 'loadArchived'
   | 'openDialog'
   | 'closeDialog'
   | 'setSide'
@@ -61,7 +64,12 @@ const NONE: readonly string[] = []
 export function createUiActions(set: Set, get: Get): UiActions {
   let last: { run: () => void; until: number } | null = null
   return {
-    setView: (view) => set({ view, signInTo: null }),
+    setView: (view) =>
+      set((s) => ({
+        view,
+        signInTo: null,
+        communityFilter: view === 'inbox' ? s.communityFilter : null,
+      })),
     signIn: (network) => set({ view: 'add-account', signInTo: network }),
     openSettings: (section, target) =>
       set((s) => ({
@@ -71,21 +79,47 @@ export function createUiActions(set: Set, get: Get): UiActions {
         settingsTarget: target ?? null,
       })),
     setTab(tab) {
-      set({ tab, view: 'inbox', selected: NONE })
-      if (tab !== 'archived') return
-      void getClient()
+      set({ tab, communityFilter: null, view: 'inbox', selected: NONE })
+      if (tab === 'archived') void get().loadArchived()
+    },
+    loadArchived: () =>
+      getClient()
         .chats({ filter: 'archived', limit: 200 })
         .then((page) => get().adoptChats(page.chats))
-        .catch(() => get().showToast('Could not load archived chats', { tone: 'error' }))
-    },
+        .catch(() => get().showToast('Could not load archived chats', { tone: 'error' })),
     setNetworkFilter: (networkFilter, account) =>
       set({
         networkFilter,
         accountFilter: networkFilter ? (account ?? null) : null,
+        communityFilter: null,
         view: 'inbox',
         selected: NONE,
       }),
-    setLabelFilter: (labelFilter) => set({ labelFilter, view: 'inbox', selected: NONE }),
+    setLabelFilter: (labelFilter) =>
+      set({ labelFilter, communityFilter: null, view: 'inbox', selected: NONE }),
+    openCommunity(id) {
+      // On a phone a chat lies over the list.
+      if (isPhone()) get().closeConversation()
+      set((s) => ({
+        communityFilter: id,
+        communityFrom: s.view === 'communities' ? s.view : 'inbox',
+        tab: 'all',
+        networkFilter: null,
+        accountFilter: null,
+        labelFilter: null,
+        view: 'inbox',
+        inboxHidden: false,
+        cursorKey: null,
+        selected: NONE,
+      }))
+      // Its archived groups belong to it too.
+      void get().loadArchived()
+    },
+    leaveCommunity() {
+      if (!get().communityFilter) return false
+      set((s) => ({ communityFilter: null, view: s.communityFrom, selected: NONE }))
+      return true
+    },
     setPanelOpen: (panelOpen) => {
       set({ panelOpen, side: null })
       get().setPref('panelOpen', panelOpen)

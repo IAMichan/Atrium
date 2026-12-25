@@ -28,6 +28,7 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Users,
   ArrowDownToLine,
   type LucideIcon,
 } from 'lucide-react'
@@ -332,6 +333,13 @@ export function ChatMenu({
         hotkey="archive"
         onClick={done(() => (c.archived ? s.unarchive(c.key) : s.archive(c.key)))}
       />
+      {c.inCommunity && (
+        <Item
+          icon={Users}
+          label="Open community"
+          onClick={done(() => c.inCommunity && s.openCommunity(c.inCommunity.id))}
+        />
+      )}
       <Separator />
       <Item icon={MoreHorizontal} label="More" more onClick={() => setView('more')} />
       {((!dm && can(c, 'leave')) ||

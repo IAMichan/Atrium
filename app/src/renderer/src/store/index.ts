@@ -36,6 +36,8 @@ export const useStore = create<AppState>()((set, get) => {
     networkFilter: null,
     accountFilter: null,
     labelFilter: null,
+    communityFilter: null,
+    communityFrom: 'inbox',
     activeKey: null,
     openedUnread: 0,
     highlightId: null,

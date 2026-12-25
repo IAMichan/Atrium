@@ -1,5 +1,6 @@
 import type { ThemeMode } from '@shared/ipc'
 import { DEFAULT_ACCENT } from './palette'
+import type { PhoneTab } from './phoneTabs'
 import { storedLanguage, type UiLanguage } from './i18n'
 import {
   cleanReactions,
@@ -108,6 +109,8 @@ export interface Prefs {
   channelsInInbox: boolean
   /** Mail is among the chats, by date, instead of only on its own screen. */
   mailInInbox: boolean
+  /** The pages in the bar at the bottom of a phone, in their order. Empty: Atrium chooses. */
+  phoneTabs: PhoneTab[]
 
   /** Seconds to take back a message before it goes out. */
   undoSend: number
@@ -208,6 +211,7 @@ export const defaultPrefs: Prefs = {
   hiddenAccounts: [],
   channelsInInbox: false,
   mailInInbox: false,
+  phoneTabs: [],
   undoSend: 0,
   snippets: [],
   hotkeys: {},

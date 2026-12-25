@@ -103,7 +103,10 @@ func (s *Sim) resolve(ctx context.Context, room string, m store.ChatMeta) (*mode
 func (s *Sim) change(ctx context.Context, ch *model.Chat, fn func(*store.ChatMeta)) error {
 	m := store.ChatMeta{
 		AccountID: ch.AccountID, Network: ch.Network, Kind: ch.Kind, OtherRemoteID: ch.OtherRemoteID,
-		Request: ch.Request, Blocked: ch.Blocked, ReadOnly: ch.ReadOnly, Disappearing: ch.Disappearing, Community: ch.Community,
+		Request: ch.Request, Blocked: ch.Blocked, ReadOnly: ch.ReadOnly, Disappearing: ch.Disappearing,
+	}
+	if in := ch.InCommunity; in != nil {
+		m.Community, m.CommunityID = in.Name, in.ID
 	}
 	fn(&m)
 	_, err := s.resolve(ctx, ch.RoomID, m)

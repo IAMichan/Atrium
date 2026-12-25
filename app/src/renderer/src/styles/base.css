@@ -267,6 +267,31 @@ textarea::placeholder {
   flex-shrink: 0;
 }
 
+.avatar.square > .avatar-face {
+  border-radius: 28%;
+}
+
+:root[data-corners='square'] .avatar.square > .avatar-face {
+  border-radius: var(--r-md);
+}
+
+/* The photo of a community, with that of one of its groups in front of it. */
+.group-avatar > .avatar {
+  position: absolute;
+}
+
+.group-avatar > .avatar.square {
+  top: 0;
+  left: 0;
+}
+
+.group-avatar > .avatar:not(.square) {
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px var(--ring, var(--bg));
+}
+
 .avatar-zoom {
   padding: 0;
   border-radius: 50%;

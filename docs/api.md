@@ -229,6 +229,7 @@ The `export` route writes headers first. If it fails halfway the connection is a
 
 - `Chat.read_only` is `true` when the user may not write there (a channel, or an announcement group where only admins post). Sending answers `400`; the composer should show one line instead. `capabilities.react` is `false` when reactions are closed too.
 - `Chat.community` is the name of the community a group is in, on WhatsApp. It is left out when the group has the same name, such as the announcements of a community.
+- `Chat.in_community` is that community itself: `{id, name, avatar_url?}`. All groups of a community have the same `id`, the announcements too.
 - `Chat.agents` is `true` where the user lets their AI agent write as an agent. In other chats the agent routes refuse the mark (`400 no_agents_here`), and an agent cannot set `agents` itself. Saving a trigger turns it on.
 - `Message.agent` is `true` when an AI agent wrote it as itself. On the network the text starts with a line `🤖 Agent`; `text` leaves it out. Send with `agent: true` to add it.
 - `Message.forwarded` is `{from?}` for a forwarded message; `from` is the original sender or chat when the network tells it. `text` holds the forwarded text only.

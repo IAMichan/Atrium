@@ -1,26 +1,18 @@
 import {
-  Archive,
   AudioLines,
-  CalendarCheck,
-  ChartNoAxesColumn,
-  CircleDashed,
   Ellipsis,
-  Images,
-  Mail,
-  Megaphone,
-  MessageCircle,
   Moon,
-  Phone,
   Plus,
-  Settings,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   type LucideIcon,
 } from 'lucide-react'
 import { Popover } from '@/components/Popover'
-import { useRail } from '@/hooks/useRail'
+import { PHONE_PAGES, usePhoneTabs } from '@/hooks/usePhoneTabs'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
 import { useHands } from '@/lib/handsfree'
+import { PHONE_TABS, type PhoneTab } from '@/lib/phoneTabs'
 import { resolveTheme } from '@/lib/theme'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -57,81 +49,76 @@ function Tab({ icon: Icon, label, on, unread = 0, onClick, ...rest }: TabProps) 
   )
 }
 
-function StatusTab({ on, onClick }: Pick<TabProps, 'on' | 'onClick'>) {
+function StatusTab(props: TabProps) {
   const fresh = useStatusGroups().filter((g) => g.firstNew >= 0).length
-  return <Tab icon={CircleDashed} label="Status" on={on} unread={fresh} onClick={onClick} />
+  return <Tab {...props} unread={fresh} />
 }
 
-function MailTab({ on }: Pick<TabProps, 'on'>) {
+function MailTab(props: TabProps) {
   const unread = useStore((s) => s.mail.boxes.reduce((n, b) => n + b.unread, 0))
-  return (
-    <Tab
-      icon={Mail}
-      label="Mail"
-      on={on}
-      unread={unread}
-      onClick={() => useStore.getState().openMail()}
-    />
-  )
+  return <Tab {...props} unread={unread} />
 }
 
-/** The pages of Atrium along the bottom of a phone. The networks are behind the title above the chats there. */
-export function PhoneBar() {
-  const { unread, hasStatus, hasChannels } = useRail()
+function show(to: 'all' | 'channels' | 'archived'): void {
+  const s = useStore.getState()
+  s.setNetworkFilter(null)
+  s.setLabelFilter(null)
+  s.setTab(to)
+}
+
+function open(page: PhoneTab): void {
+  const s = useStore.getState()
+  if (page === 'chats') show('all')
+  else if (page === 'channels' || page === 'archived') show(page)
+  else if (page === 'mail') s.openMail()
+  else if (page === 'settings') s.openSettings()
+  else s.setView(page)
+}
+
+/** The page of the bar that is on the screen, null for one that is only under More. */
+function usePage(): PhoneTab | null {
   const view = useStore((s) => s.view)
   const tab = useStore((s) => s.tab)
+  const community = useStore((s) => s.communityFilter !== null && s.communityFrom === 'communities')
+  if (view === 'inbox' && community) return 'communities'
+  if (view === 'inbox') return tab === 'channels' || tab === 'archived' ? tab : 'chats'
+  return PHONE_TABS.find((id) => id === view) ?? null
+}
+
+/**
+ * The pages of Atrium along the bottom of a phone: the ones you chose, and the others under More.
+ * The networks are behind the title above the chats there.
+ */
+export function PhoneBar() {
+  const { tabs, empty, rail } = usePhoneTabs()
+  const page = usePage()
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
   const talking = useHands((h) => h.on)
   const ai = useAiReady()
-  const { setTab, setNetworkFilter, setLabelFilter, setView, openSettings, toggleTheme } =
-    useStore.getState()
-  const list = view === 'inbox' ? tab : null
-  const chats = list !== null && list !== 'channels' && list !== 'archived'
+  const others = PHONE_TABS.filter((id) => !tabs.includes(id) && !(empty.has(id) && id !== 'mail'))
 
-  const show = (to: 'all' | 'channels' | 'archived'): void => {
-    setNetworkFilter(null)
-    setLabelFilter(null)
-    setTab(to)
-  }
-  const showChats = (): void => {
+  const onTab = (id: PhoneTab): void => {
     // A second tap goes back to the top of the list, as in other apps.
-    if (chats) document.querySelector('.inbox-list')?.scrollTo({ top: 0, behavior: 'smooth' })
-    show('all')
+    if (id === 'chats' && page === 'chats')
+      document.querySelector('.inbox-list')?.scrollTo({ top: 0, behavior: 'smooth' })
+    open(id)
   }
 
   return (
     <nav className="phone-bar" aria-label="Pages">
-      <Tab
-        icon={MessageCircle}
-        label="Chats"
-        on={chats}
-        unread={unread.total}
-        onClick={showChats}
-      />
-      <MailTab on={view === 'mail'} />
-      {hasStatus && <StatusTab on={view === 'status'} onClick={() => setView('status')} />}
-      <Tab
-        icon={Settings}
-        label="Settings"
-        on={view === 'settings'}
-        onClick={() => openSettings()}
-      />
+      {tabs.map((id) => {
+        const props = { ...PHONE_PAGES[id], on: page === id, onClick: () => onTab(id) }
+        if (id === 'status') return <StatusTab key={id} {...props} />
+        if (id === 'mail') return <MailTab key={id} {...props} />
+        const unread =
+          id === 'chats' ? rail.unread.total : id === 'channels' ? rail.unread.channels : 0
+        return <Tab key={id} {...props} unread={unread} />
+      })}
       <Popover
         label="More"
         side="top"
         trigger={(p) => (
-          <Tab
-            icon={Ellipsis}
-            label="More"
-            on={
-              list === 'archived' ||
-              list === 'channels' ||
-              ['today', 'calls', 'files', 'ask', 'stats', 'add-account', 'move-accounts'].includes(
-                view,
-              )
-            }
-            {...p}
-          />
+          <Tab icon={Ellipsis} label="More" on={!page || !tabs.includes(page)} {...p} />
         )}
       >
         {(close) => {
@@ -151,25 +138,24 @@ export function PhoneBar() {
           )
           return (
             <>
-              {item(CalendarCheck, 'Today', () => setView('today'))}
-              {hasChannels && item(Megaphone, 'Channels', () => show('channels'))}
-              {item(Archive, 'Archived', () => show('archived'))}
-              {item(Phone, 'Calls', () => setView('calls'))}
-              {item(Images, 'Files', () => setView('files'))}
+              {others.map((id) =>
+                item(PHONE_PAGES[id].icon, PHONE_PAGES[id].label, () => open(id)),
+              )}
               {ai &&
                 item(Sparkles, 'Ask your messages', () =>
                   useStore.setState({ view: 'ask', askIn: null }),
                 )}
-              {item(ChartNoAxesColumn, 'Numbers', () => setView('stats'))}
-              {item(Plus, 'Add account', () => setView('add-account'))}
+              <div className="menu-sep" role="separator" />
+              {item(Plus, 'Add account', () => useStore.getState().setView('add-account'))}
               {!isWebVersion &&
                 item(AudioLines, talking ? 'Stop hands-free' : 'Hands-free', () =>
                   useHands.getState().toggle(),
                 )}
-              {item(
-                dark ? Sun : Moon,
-                dark ? 'Switch to light mode' : 'Switch to dark mode',
-                toggleTheme,
+              {item(dark ? Sun : Moon, dark ? 'Switch to light mode' : 'Switch to dark mode', () =>
+                useStore.getState().toggleTheme(),
+              )}
+              {item(SlidersHorizontal, 'Change this bar', () =>
+                useStore.getState().openSettings('appearance', 'phone-bar'),
               )}
             </>
           )

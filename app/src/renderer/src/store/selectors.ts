@@ -53,7 +53,13 @@ export function conversationByKey(
 export function inboxFilter(
   state: Pick<
     AppState,
-    'tab' | 'networkFilter' | 'accountFilter' | 'labelFilter' | 'labels' | 'drafts'
+    | 'tab'
+    | 'networkFilter'
+    | 'accountFilter'
+    | 'labelFilter'
+    | 'communityFilter'
+    | 'labels'
+    | 'drafts'
   > & { prefs: Pick<AppState['prefs'], 'hiddenAccounts' | 'channelsInInbox'> },
   now: number,
 ): InboxFilter {
@@ -62,6 +68,7 @@ export function inboxFilter(
     network: state.networkFilter,
     account: state.accountFilter,
     label: state.labelFilter,
+    community: state.communityFilter,
     hidden: state.prefs.hiddenAccounts,
     channelsInInbox: state.prefs.channelsInInbox,
     labels: state.labels,
@@ -76,13 +83,13 @@ export function visibleConversations(state: AppState, now: number): Conversation
 
 type MixState = Pick<
   AppState,
-  'tab' | 'networkFilter' | 'labelFilter' | 'soloKey' | 'mail' | 'prefs'
+  'tab' | 'networkFilter' | 'labelFilter' | 'communityFilter' | 'soloKey' | 'mail' | 'prefs'
 >
 
 /** The mail that belongs between the chats of the list that is open, or null for none. */
 export function mixedView(state: MixState): MailView | null {
   if (!state.prefs.mailInInbox || state.soloKey || state.mail.boxes.length === 0) return null
-  if (state.networkFilter || state.labelFilter) return null
+  if (state.networkFilter || state.labelFilter || state.communityFilter) return null
   if (state.tab !== 'all' && state.tab !== 'unread') return null
   return { ...ALL_INBOXES, filter: state.tab, search: '' }
 }

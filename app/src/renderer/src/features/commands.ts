@@ -838,6 +838,12 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       run: () => s.setView('calls'),
     },
     {
+      id: 'communities',
+      label: 'Communities',
+      keywords: 'whatsapp community groups',
+      run: () => s.setView('communities'),
+    },
+    {
       id: 'all-files',
       label: 'Photos, files and links of all chats',
       keywords: 'shared media pictures documents download everything',

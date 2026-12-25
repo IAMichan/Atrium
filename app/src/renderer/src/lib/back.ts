@@ -13,7 +13,7 @@ const onTop = (s: AppState): boolean =>
 /** True while something lies over the list of chats that a step back takes away. */
 export function canStepBack(s: AppState): boolean {
   if (s.soloKey) return false
-  return onTop(s) || s.view !== 'inbox' || !!s.activeKey || mailBeside(s)
+  return onTop(s) || s.view !== 'inbox' || !!s.activeKey || !!s.communityFilter || mailBeside(s)
 }
 
 /** Closes a menu, a dialog or a panel over the page. Returns false when there is none. */

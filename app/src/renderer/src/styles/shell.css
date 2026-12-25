@@ -268,6 +268,41 @@
   flex: 0 1 auto;
 }
 
+/* It opens the community. Not a button of its own: it is in the one of the row, and in the menu. */
+.row-community:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.inbox-community {
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+
+.community-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border-radius: var(--r-lg);
+  text-align: left;
+}
+
+.community-row:hover {
+  background: var(--hover);
+}
+
+.community-side {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
 /* Which of several accounts of one network a chat is on. */
 .account-tag {
   --account: var(--muted);
