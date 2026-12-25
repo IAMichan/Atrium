@@ -1,6 +1,7 @@
 import { clearChatPictures } from '@/lib/chatPictures'
 import { clearMailStore } from '@/lib/mailFiles'
 import { fromBase64, toBase64, type Bytes } from './crypto'
+import { STASH } from './session-keys'
 
 /** A browser that is signed in to an Atrium account. */
 export interface WebSession {
@@ -17,9 +18,16 @@ const HOST = 'atrium.web.computer'
 const ASK = 'atrium.web.choose'
 const STAY = 'atrium.web.stay'
 const NOTICE = 'atrium.web.notice'
-const STASH = 'atrium.web.stash'
 /** The chat list of last time, sealed (copy.ts). Only there when the person wants it. */
 export const COPY = 'atrium.web.copy'
+/** How that list looked, sealed as well (picture.ts). */
+export const PICTURE = 'atrium.web.picture'
+/** '0' once the person does not want them. */
+export const COPY_ON = 'atrium.web.copy.on'
+/** Set when the computer was not there: the page then starts without the copy and says why. */
+export const COPY_SKIP = 'atrium.web.copy.skip'
+/** After this long the list says little, and somebody may have forgotten this browser. */
+export const COPY_DAYS = 7 * 24 * 60 * 60_000
 
 type Stored = Omit<WebSession, 'dataKey'> & { dataKey: string }
 
@@ -50,6 +58,14 @@ export const staysSignedIn = (): boolean => {
   }
 }
 
+export const keepsCopy = (): boolean => staysSignedIn() && localStorage.getItem(COPY_ON) !== '0'
+export const skipsCopy = (): boolean => sessionStorage.getItem(COPY_SKIP) !== null
+
+export function dropCopy(): void {
+  localStorage.removeItem(COPY)
+  localStorage.removeItem(PICTURE)
+}
+
 /** Leaves nothing of the account behind in this browser: drafts and settings go as well. */
 export function forgetEverything(notice?: string): void {
   localStorage.clear()
@@ -69,7 +85,7 @@ export const chosenComputer = (): string | null =>
   sessionStorage.getItem(HOST) ?? localStorage.getItem(HOST)
 
 export function chooseComputer(id: string | null): void {
-  if (id !== chosenComputer()) localStorage.removeItem(COPY) // the chats of another computer
+  if (id !== chosenComputer()) dropCopy() // the chats of another computer
   localStorage.removeItem(HOST)
   sessionStorage.removeItem(HOST)
   sessionStorage.removeItem(ASK)

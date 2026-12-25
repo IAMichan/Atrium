@@ -38,6 +38,10 @@ it off in that browser with **Show the chat list right away** in Settings, Cloud
 - The browser then keeps a copy of your 100 newest chats: names, the last message of each, and your
   accounts and labels. Not the messages in the chats, no photos, no mail, no archived chats. Of a chat
   with disappearing messages the last message is left out.
+- Next to it is a picture of the list as it was drawn last time, as text and not as an image, which is
+  on the screen before the app is read. It has nothing that is not in the copy, is encrypted in the
+  same way and goes with it. With a passcode it is neither made nor shown. After an update of the page
+  the logo shows once instead, because a picture only fits the version that made it.
 - What you do before the connection is there, such as opening a chat, waits for it. Without a
   network the list stays and Atrium keeps trying. When your computer is not there the list goes away
   again and the page says so.
@@ -217,8 +221,11 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   only copies bytes between the two. When there is none ready, the server asks the computer for one
   (`/v1/relay/accept/{id}`). Older browsers first ask for a ticket that works once
   (`/v1/relay/ticket`); that still works, and so does an older app on the computer.
-- A small script of its own (`app/src/renderer/src/web/start.ts`) connects to the computer of last
-  time while the browser still loads the app.
+- Two small scripts of their own run before the app. `app/src/renderer/src/web/look-first.ts` sets the
+  theme and colours of last time before anything is drawn. `app/src/renderer/src/web/start.ts` shows
+  the picture of the chat list, and connects to the computer of last time while the browser still
+  loads the app. The desktop app needs neither: its files are on the computer and its window only
+  opens when there is something to show.
 - The two agree on fresh keys with X25519 for every connection. The exchange is confirmed with a
   key made from the data key of the account, which the server does not have. A server that puts
   itself in between fails that check. Messages are sealed with XChaCha20-Poly1305 and numbered, so
@@ -245,7 +252,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
 - When the connection breaks, what only reads is asked once more over a new one. So is a message you
   send: it has a number, so it cannot arrive twice.
 
-The copy of the chat list is in `app/src/renderer/src/web/copy.ts`.
+The copy of the chat list is in `app/src/renderer/src/web/copy.ts`, its picture in `picture.ts` next to
+it.
 
 The code: `core/internal/webaccess` (computer), `core/internal/syncserver/relay.go` (server),
 `core/internal/sync/crypt/channel.go` and `app/src/renderer/src/web` (browser).

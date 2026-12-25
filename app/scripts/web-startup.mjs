@@ -40,9 +40,18 @@ function slowLine(port, to) {
     const far = connect(to, '127.0.0.1')
     const pipe = (from, into, trips) => {
       let free = performance.now() + rtt * trips
+      // Timers of different lengths can go off in another order; the bytes may not.
+      const waiting = []
       from.on('data', (data) => {
         free = Math.max(free, performance.now()) + data.length / BYTES_PER_MS
-        setTimeout(() => into.writable && into.write(data), free - performance.now() + rtt / 2)
+        waiting.push(data)
+        setTimeout(
+          () => {
+            const next = waiting.shift()
+            if (into.writable) into.write(next)
+          },
+          free - performance.now() + rtt / 2,
+        )
       })
       const end = () => setTimeout(() => into.destroy(), rtt)
       from.on('close', end).on('error', end)

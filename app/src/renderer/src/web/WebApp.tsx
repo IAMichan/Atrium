@@ -345,6 +345,24 @@ function NoComputer({
   )
 }
 
+/** With a slow answer the app shows itself, with what it waits for. */
+const FIRST_CHATS_MS = 6000
+
+/** The logo stays until there are chats, instead of an empty list in between. */
+function firstChats(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer)
+      stop()
+      resolve()
+    }
+    const timer = setTimeout(done, FIRST_CHATS_MS)
+    const stop = useStore.subscribe((s) => (s.loaded || s.loadError) && done())
+    const { loaded, loadError } = useStore.getState()
+    if (loaded || loadError) done()
+  })
+}
+
 /** Finds the computer. With one there is nothing to choose; without one it keeps looking. */
 function Computers({
   session,
@@ -379,6 +397,7 @@ function Computers({
         home.transport,
       )
       await useStore.getState().connect(client)
+      await firstChats()
       followCopy(session, id)
       void home.look()
       reopen()

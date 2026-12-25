@@ -310,6 +310,8 @@ textarea::placeholder {
   height: 100%;
   overflow: hidden;
   border-radius: 50%;
+  /* The place of a photo that is still on its way. */
+  background-color: var(--hover);
   color: #fff;
   font-weight: 600;
   user-select: none;

@@ -1,3 +1,5 @@
+import { keepLook } from './look'
+
 /** True when Atrium was opened from its icon on the home screen, without the bars of a browser. */
 export const isInstalled = (): boolean =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -9,7 +11,7 @@ export const isAppleTouch = (): boolean =>
   // An iPad says that it is a Mac.
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
-/** Gives the bar of the phone above Atrium the colour of the page, also when the look changes. */
+/** Gives the bar of the phone above Atrium the colour of the page, and keeps the look for the next visit. */
 export function followTheme(): () => void {
   const root = document.documentElement
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -19,11 +21,17 @@ export function followTheme(): () => void {
     document.head.append(meta)
   }
   const bar = meta
+  let timer: ReturnType<typeof setTimeout> | undefined
   const paint = (): void => {
     bar.content = getComputedStyle(root).getPropertyValue('--bg').trim()
+    clearTimeout(timer)
+    timer = setTimeout(() => keepLook(bar.content), 300)
   }
   const watch = new MutationObserver(paint)
-  watch.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-variant'] })
+  watch.observe(root, { attributes: true })
   paint()
-  return () => watch.disconnect()
+  return () => {
+    clearTimeout(timer)
+    watch.disconnect()
+  }
 }

@@ -1,14 +1,27 @@
 import { createHttpClient } from '@/api/http'
 import { reopen } from '@/lib/webUpdate'
 import { useStore } from '@/store'
+import { visibleConversations } from '@/store/selectors'
 import type { AppState, ListCopy } from '@/store/types'
+import { useLock } from '@/lib/appLock'
 import { ApiError } from '@/api/client'
 import { isSignedOut, keepCloud } from './account'
 import { fromBase64, openCopy, sealCopy, text, toBase64, utf8 } from './crypto'
 import { Home } from './home'
 import { MEDIA_BASE, serveMedia } from './media'
 import { sessionEnded } from './runtime'
-import { chosenComputer, COPY, staysSignedIn, type WebSession } from './session'
+import { drawPicture, rememberEmptyPane, takeTapped, writePicture, type Shows } from './picture'
+import {
+  chosenComputer,
+  COPY,
+  COPY_DAYS,
+  COPY_ON,
+  COPY_SKIP,
+  dropCopy,
+  keepsCopy,
+  skipsCopy,
+  type WebSession,
+} from './session'
 import { Tunnel } from './tunnel'
 
 /**
@@ -18,14 +31,7 @@ import { Tunnel } from './tunnel'
  * the same browser: the seal keeps it from the server and from who gets the copy alone.
  */
 
-/** '0' once the person does not want it. */
-const ON = 'atrium.web.copy.on'
-/** Set when the computer was not there: the page then starts without the copy and says why. */
-const SKIP = 'atrium.web.copy.skip'
 const CHATS = 100
-const DAY = 24 * 60 * 60_000
-/** After this long the list says little, and somebody may have forgotten this browser. */
-const KEEP = 7 * DAY
 const SAVE_AFTER = 10_000
 /**
  * Raise it when an older copy would break the list. Not the build: an update of the page would then
@@ -41,11 +47,11 @@ interface Stored extends ListCopy {
   at: number
 }
 
-export const keepsCopy = (): boolean => staysSignedIn() && localStorage.getItem(ON) !== '0'
+export { keepsCopy }
 
 export function setKeepsCopy(on: boolean): void {
-  localStorage.setItem(ON, on ? '1' : '0')
-  if (!on) localStorage.removeItem(COPY)
+  localStorage.setItem(COPY_ON, on ? '1' : '0')
+  if (!on) dropCopy()
   saveNow() // when it is off, this only notes that there is nothing kept
 }
 
@@ -83,29 +89,63 @@ export function readCopy(session: WebSession, host: string): ListCopy | null {
     if (!raw) return null
     const stored = JSON.parse(text(openCopy(session.dataKey, host, fromBase64(raw)))) as Stored
     const age = Date.now() - stored.at
-    if (stored.format === FORMAT && age >= 0 && age < KEEP && stored.accounts.length) return stored
+    if (stored.format === FORMAT && age >= 0 && age < COPY_DAYS && stored.accounts.length)
+      return stored
   } catch {
     // Made with another key or for another computer.
   }
-  localStorage.removeItem(COPY)
+  dropCopy()
   return null
 }
 
 let saveNow: () => void = () => undefined
 
+/** What the picture shows of each chat in it, as text, to see whether it is still right. */
+const topOf = (list: ListCopy): string => JSON.stringify(list.chats.slice(0, 30))
+
+/** The start of the app: the whole list from its top, with nothing over it. */
+const showsInbox = (s: AppState): boolean =>
+  s.view === 'inbox' &&
+  s.tab === 'all' &&
+  !s.networkFilter &&
+  !s.labelFilter &&
+  !s.communityFilter &&
+  s.selected.length === 0 &&
+  s.side?.type !== 'find'
+
+/** The same as in the copy: no mail, and no words that go away by themselves. */
+function showsOf(s: AppState): (key: string) => Shows {
+  const chats = new Map(visibleConversations(s, Date.now()).map((c) => [c.key, c.chats]))
+  return (key) => {
+    const of = chats.get(key)
+    return !of ? 'nothing' : of.some((c) => c.disappearing) ? 'name' : 'all'
+  }
+}
+
 /** Keeps the copy up to date while the page is open. */
 export function followCopy(session: WebSession, host: string): void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let dirty = true
+  let drawn = ''
+  const savePicture = (s: AppState): void => {
+    // Behind a passcode the next visit starts with the lock.
+    const html = !useLock.getState().on && showsInbox(s) ? drawPicture(showsOf(s)) : null
+    const top = topOf(listOf(s))
+    // While a page or a filter is open the one before is still good, unless a chat changed.
+    if (html || top !== drawn || useLock.getState().on) writePicture(session, host, html)
+    if (html) drawn = top
+  }
+  setTimeout(rememberEmptyPane, 1000)
   saveNow = () => {
     clearTimeout(timer)
     timer = undefined
     const s = useStore.getState()
     if (!keepsCopy()) dirty = true
     // Another tab can have gone to another computer.
-    else if (dirty && s.loaded && !s.copied && chosenComputer() === host) {
+    else if (s.loaded && !s.copied && chosenComputer() === host) {
+      if (dirty) writeCopy(session, host, listOf(s))
       dirty = false
-      writeCopy(session, host, listOf(s))
+      savePicture(s)
     }
   }
   useStore.subscribe((s, before) => {
@@ -134,8 +174,9 @@ let started: boolean | undefined
 export const startFromCopy = (session: WebSession): boolean => (started ??= start(session))
 
 function start(session: WebSession): boolean {
-  const skip = sessionStorage.getItem(SKIP)
-  sessionStorage.removeItem(SKIP)
+  const tapped = takeTapped()
+  const skip = skipsCopy()
+  sessionStorage.removeItem(COPY_SKIP)
   const host = chosenComputer()
   // Without the worker there, such as after a reload around it, photos would stay empty.
   if (skip || !host || !navigator.serviceWorker?.controller) return false
@@ -156,9 +197,10 @@ function start(session: WebSession): boolean {
   )
   followCopy(session, host)
   reopen()
+  if (tapped) useStore.getState().openConversation(tapped)
   void reach(tunnel).then((reached) => {
     if (reached) return void home.look()
-    sessionStorage.setItem(SKIP, '1')
+    sessionStorage.setItem(COPY_SKIP, '1')
     location.reload()
   })
   return true

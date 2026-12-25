@@ -28,6 +28,10 @@ import './styles/gate.css'
 import './styles/small.css'
 import './styles/lock.css'
 import { loadLanguage } from '@/lib/i18n'
+import { painted } from '@/web/painted'
 
 // Many texts are read once, when their file loads. So the language comes first, then the app.
-void loadLanguage().then(() => import('./start'))
+const language = loadLanguage()
+// In the browser the page shows something already; that goes first.
+const first = import.meta.env.VITE_ATRIUM_WEB === true ? painted() : undefined
+void Promise.all([language, first]).then(() => import('./start'))

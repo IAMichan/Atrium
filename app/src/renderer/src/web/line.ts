@@ -31,9 +31,12 @@ declare global {
   }
 }
 
-/** Connects and agrees on keys. The computer says nothing more until the first message to it. */
-export function openLine(session: WebSession, host: string): Promise<Line> {
-  const offer = offerChannel(session.dataKey, host)
+/**
+ * Connects and agrees on keys. The computer says nothing more until the first message to it.
+ * The keys keep a phone busy for some time. With `calm` they wait for that, not the connection.
+ */
+export function openLine(session: WebSession, host: string, calm?: Promise<void>): Promise<Line> {
+  let offer = calm ? undefined : offerChannel(session.dataKey, host)
   const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/v1/relay/client`)
   ws.binaryType = 'arraybuffer'
   return new Promise((resolve, reject) => {
@@ -51,12 +54,17 @@ export function openLine(session: WebSession, host: string): Promise<Line> {
     ws.onclose = ({ code, reason }) =>
       fail(code > REFUSED ? { status: code - REFUSED, reason } : undefined)
     ws.onopen = () => {
-      // Both at once: the server passes the second on as soon as it knows who this is.
+      // Right behind each other: the server passes the second on as soon as it knows who this is.
       ws.send(JSON.stringify({ token: session.token, host }))
-      ws.send(offer.hello)
+      if (offer) ws.send(offer.hello)
     }
+    void calm?.then(() => {
+      offer = offerChannel(session.dataKey, host)
+      if (ws.readyState === WebSocket.OPEN) ws.send(offer.hello)
+    })
     ws.onmessage = (m: MessageEvent<ArrayBuffer>) => {
       try {
+        if (!offer) return fail() // an answer to nothing
         const channel = offer.accept(new Uint8Array(m.data))
         finish()
         resolve({ ws, channel })
