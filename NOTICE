@@ -34,6 +34,7 @@ Core (Go)
   github.com/coder/websocket                   ISC
   github.com/rs/zerolog                        MIT
   golang.org/x/text and other golang.org/x     BSD-3-Clause
+  google.golang.org/protobuf                   BSD-3-Clause
   gopkg.in/yaml.v3                             MIT and Apache-2.0
   github.com/emersion/go-imap, go-smtp, go-message, go-sasl
                                                MIT
@@ -61,6 +62,9 @@ App (Node)
   zustand                                      MIT
   virtua                                       MIT
   qrcode                                       MIT
+  electron-updater                             MIT
+  @noble/ciphers, @noble/curves, @noble/hashes MIT
+  roosterjs (the mail editor) by Microsoft     MIT
   lucide-react (icons)                         ISC
   emojibase-data (emoji data)                  MIT
   onnxruntime-web, onnxruntime-node (run the speech model)   MIT

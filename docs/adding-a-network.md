@@ -47,6 +47,8 @@ type Connector struct {
 
 `HistoryPause` turns on the import of all older messages, and says how long that waits between two pages. Choose it long for a network that locks accounts which look automated: the import goes on for days, and nobody is in a hurry.
 
+The type in `bridges/manager.go` has more fields, for what only some networks do, such as media that can be seen once. Each has a comment; leave them out until you need one.
+
 Use the `configured` helper to start the connector from its own example config and apply overrides on top:
 
 ```go

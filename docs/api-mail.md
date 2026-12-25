@@ -1,6 +1,6 @@
 # Mail API
 
-The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address, and the newest lines of their inbox. Those are in the lists, the overview and `mail.new` as messages with `web: true` and an id like `web:<mailbox>:<key>`. In a list they have no text or star. The text of Outlook on the web can be read too, see [Reading web mail](#reading-web-mail). `mark` (only `unread`) and `move` (only to the archive or the trash, at most 25 at a time) do it in the page, so that the app has to be open.
+The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Microsoft, Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address, and the newest lines of their inbox. Those are in the lists, the overview and `mail.new` as messages with `web: true` and an id like `web:<mailbox>:<key>`. In a list they have no text, and a star only for Outlook. The text of Outlook on the web can be read too, see [Reading web mail](#reading-web-mail). `mark` and `move` (at most 25 at a time) do it in the page, so that the app has to be open. In Gmail on the web that is only `unread`, the archive and the trash.
 
 A route that changes something and has nothing to give back answers `204`, or `{"ok": true}` for the routes from [Overview](#overview) on.
 
@@ -36,7 +36,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/mailboxes/{id}/folders` | `{name, parent_id?}` | The new folder, inside `parent_id` or at the top. Not for web mailboxes, and not for agents |
 | `GET /v1/mail/guess` | `email` | The provider and servers for an address, and in `app_password` the page about app passwords when the normal password does not work |
 
-- `provider` is `gmail`, `imap`, `outlook`, `outlook-live`, `gmail-web` or `owa`. `kind` is `imap` or `web`.
+- `provider` is `microsoft`, `gmail`, `imap`, `outlook`, `outlook-live`, `gmail-web` or `owa`. `kind` is `web` for the last four and `imap` for the others.
 - `name` is what the person sees. `sender` is the name that others see on a mail, empty for only the address; a web mailbox has none.
 - `logo` in a change is a PNG, JPEG or GIF of at most 5 MB in base64, or empty to take it away. In a `Mailbox` it is a small square PNG as a data address. It is not synced to other computers.
 - A server is `{host, port, security}`, with `tls`, `starttls`, or `none` for a server on this computer.

@@ -17,7 +17,7 @@ Key paths:
 
 - `core/cmd/atriumd`: the daemon entry point.
 - `core/cmd/atrium-agent`: the small program that AI agents start ([docs/ai-agents.md](docs/ai-agents.md)).
-- `core/internal/bridges`: one file per network connector.
+- `core/internal/bridges`: the network connectors. Most are in `connectors.go`; Telegram, Teams and Signal have a file of their own.
 - `core/internal/bridges/localmx.go`: the in-process Matrix connector that feeds the Atrium data model.
 - `core/cmd/atrium-sync` and `core/internal/sync*`: the optional sync server and client ([docs/sync.md](docs/sync.md)).
 - `app/`: UI code. It talks to the core only through the local API in [docs/api.md](docs/api.md).
@@ -96,7 +96,7 @@ To add a language:
 
 1. Put it in `app/src/shared/languages.ts`, with its own name and the locale for dates.
 2. Copy a dictionary to `locales/<code>.json`, translate the values, and let `lib/i18n.ts` and `src/main/lang.ts` load it. `npm run typecheck` and `npm test` tell what is missing.
-3. In the core: the dates of mail templates (`internal/mail/templates.go`), the answer to an invitation (`internal/mail/invite.go`) and the notifications (`internal/push/push.go`).
+3. In the core: the dates of mail templates (`internal/mail/templates.go`), the answer to an invitation (`internal/mail/invite.go`) and the notifications (`internal/push/words.go`).
 4. Optional: times that people type (`lib/when.ts`) and the filters of the mail search (`internal/mail/find.go`).
 
 Atrium starts in English; people choose another language in Settings, System.
