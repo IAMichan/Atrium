@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useDismiss } from '@/hooks/useDismiss'
 import { usePhone } from '@/hooks/useNarrow'
+import { EDGE, menuSide } from '@/lib/menuSide'
 import { BottomSheet } from './BottomSheet'
 
 interface TriggerProps {
@@ -17,8 +18,6 @@ interface Props {
   label: string
   className?: string
 }
-
-const EDGE = 8
 
 /** The buttons of a menu that can be used now; styles hide some of them. */
 const buttons = (menu: HTMLElement | null): HTMLElement[] =>
@@ -38,7 +37,11 @@ export function Popover({
   className,
 }: Props) {
   const [open, setOpen] = useState(false)
-  const [placed, setPlaced] = useState({ side, align })
+  const [placed, setPlaced] = useState<{
+    side: 'top' | 'bottom'
+    align: 'start' | 'end'
+    maxHeight?: number
+  }>({ side, align })
   const phone = usePhone()
   const root = useRef<HTMLSpanElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -53,19 +56,13 @@ export function Popover({
     if (!open || !menu.current || !root.current) return
     const box = menu.current.getBoundingClientRect()
     const anchor = root.current.getBoundingClientRect()
-    let nextSide = side
     let nextAlign = align
-    if (
-      side === 'bottom' &&
-      box.bottom > window.innerHeight - EDGE &&
-      anchor.top - box.height > EDGE
-    )
-      nextSide = 'top'
-    if (side === 'top' && box.top < EDGE && anchor.bottom + box.height < window.innerHeight - EDGE)
-      nextSide = 'bottom'
     if (align === 'end' && box.left < EDGE) nextAlign = 'start'
     if (align === 'start' && box.right > window.innerWidth - EDGE) nextAlign = 'end'
-    setPlaced({ side: nextSide, align: nextAlign })
+    setPlaced({
+      ...menuSide(side, menu.current.scrollHeight, anchor, window.innerHeight),
+      align: nextAlign,
+    })
   }, [open, side, align])
 
   useEffect(() => {
@@ -110,6 +107,7 @@ export function Popover({
           role="group"
           aria-label={label}
           className={`menu ${placed.side} ${placed.align} ${className ?? ''}`}
+          style={placed.maxHeight ? { maxHeight: placed.maxHeight, overflowY: 'auto' } : undefined}
           onKeyDown={onKeyDown}
         >
           {children(close)}
