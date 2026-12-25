@@ -595,17 +595,60 @@ details.sgroup > .srows {
   height: 34px;
 }
 
-/* In a small window a wide control goes under its text. */
-@media (max-width: 980px) {
-  .srow:not(.toggle, .account, .stacked):has(> .srow-control > :is(.segmented, .sounds, .field)) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+/* The control stands beside its text, and goes under it when the text would get too narrow.
+   The text takes the free room (999 to 1), so a control only gets wide on a line of its own. */
+.srow:not(.toggle, .account, .stacked):has(> :is(.srow-control, .srow-actions)) {
+  flex-wrap: wrap;
+  row-gap: 10px;
 
-    .srow-control {
-      align-items: flex-start;
-    }
+  > .srow-text {
+    flex: 999 1 auto;
   }
+
+  > .srow-text:has(> span) {
+    flex-basis: 240px;
+  }
+
+  /* Shortcuts: a long name takes two lines, so all keys stay in one column. */
+  > .srow-text:has(+ .srow-actions):not(:has(> span)) {
+    flex-basis: 120px;
+  }
+
+  > :is(.srow-control, .srow-actions) {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  > .srow-control:has(> .btn + .btn) {
+    flex-direction: row;
+  }
+
+  > .srow-control:has(> .input.select) {
+    flex-basis: 150px;
+  }
+
+  > .srow-control:has(> .input.field) {
+    flex-basis: 260px;
+  }
+
+  > .srow-control > :is(.field, .select, .segmented) {
+    align-self: stretch;
+  }
+
+  > .srow-control > :is(.field, .select) {
+    width: 100%;
+  }
+
+  .segmented button {
+    flex: 1 1 auto;
+  }
+}
+
+#s-global-hotkey.srow > .srow-text:has(> span) {
+  flex-basis: 160px;
 }
 
 .srow.stacked {
@@ -714,7 +757,21 @@ details.sgroup > .srows {
 }
 
 .srow.account > .srow-text {
-  flex-basis: 180px;
+  flex: 999 1 180px;
+}
+
+/* Small buttons stay beside a short name. */
+.srow.account:has(> .srow-actions):not(:has(> .srow-actions > :not(.icon-btn))) > .srow-text {
+  flex-basis: 120px;
+}
+
+.srow.account > .srow-actions:has(> .select) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.srow.account > .srow-actions > .select {
+  flex: 1 1 auto;
 }
 
 .srow.toggle {
@@ -724,6 +781,7 @@ details.sgroup > .srows {
 .srow .input.select {
   width: auto;
   min-width: 130px;
+  max-width: 100%;
   height: 32px;
 }
 
@@ -1147,7 +1205,7 @@ details.sgroup > .srows {
 }
 
 .networks small {
-  min-height: 14px;
+  min-height: 1lh;
   color: var(--muted);
   font-size: var(--fs-sm);
   font-weight: 400;
@@ -1311,35 +1369,6 @@ details.sgroup > .srows {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-/* The buttons stay on the right, under each other when there is little room. */
-#s-update > .srow-text {
-  flex-basis: 180px;
-}
-
-#s-update > .srow-control {
-  flex-shrink: 1;
-}
-
-#s-update .update-actions {
-  justify-content: flex-end;
-}
-
-/* On a phone they go under the text. */
-@media (max-width: 720px) {
-  #s-update {
-    flex-wrap: wrap;
-  }
-
-  #s-update > .srow-control {
-    flex-shrink: 0;
-    max-width: 100%;
-  }
-
-  #s-update .update-actions {
-    justify-content: flex-start;
-  }
 }
 
 /* As large as the icon it replaces. */

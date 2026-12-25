@@ -28,7 +28,7 @@ It builds libsignal once as a static library in `~/.cache/atrium-signal-build` a
 
 ## Releases
 
-The `app-core` jobs in `.github/workflows/build.yml` build the core for the installers, each on its own system: Windows x64, macOS on both processors and Linux x64. From scratch that takes 10 to 20 minutes, most of it libsignal. The `signal` jobs of `ci.yml` do that once on `main` and cache the library and the compiled connectors until the connectors or the scripts change; a release and a pull request then only read those caches and need a minute or two. The separate core downloads (`atrium-core-*`) are the pure Go build, without Signal.
+The `app-core` jobs in `.github/workflows/build.yml` build the core for the installers, each on its own system: Windows x64, macOS on both processors and Linux x64. From scratch that takes 10 to 20 minutes, most of it libsignal. The `signal` jobs of `ci.yml` do that once on `main` and cache the library and the compiled connectors until the connectors or the scripts change; a release and a pull request then only read those caches and need a minute or two. [Atrium in the cloud](cloud.md) of Infaris runs the same core as the Linux installer. The separate core downloads (`atrium-core-*`) and the images of `deploy/` are the pure Go build, without Signal.
 
 ## Good to know
 
