@@ -195,6 +195,14 @@ Put Atrium on your home screen to open it like an app, without the bars of the b
 to Home Screen** in Safari, or **Install app** in the menu of Chrome. **Stay signed in** is ticked
 there, because without it closing the app would sign you out.
 
+The start screen, which the phone shows before Atrium itself is there, has the colour of your theme:
+
+- **Android** and computers take it over by themselves when you change the theme. On Android that can
+  take a day or more, because Chrome decides when it updates the app.
+- An **iPhone or iPad** keeps the one of the moment you added Atrium, in the light or dark of Safari
+  then. Did you add it earlier or choose another theme? Remove it from the home screen and add it
+  again; you then sign in again.
+
 An [always-on Atrium](always-on.md) on a server of your own, or
 [Atrium in the cloud](cloud.md) where the sync server offers it, replaces the computer: then nothing
 has to be on at home, and networks can be connected from the browser.

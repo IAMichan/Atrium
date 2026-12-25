@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, crc32, deflateSync, gzipSync } from 'node:zlib'
 import react from '@vitejs/plugin-react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { build, defineConfig, type HtmlTagDescriptor, type Rollup } from 'vite'
 import { i18n } from './i18n/plugin.mts'
 import { LogoLoading } from './src/renderer/src/components/LogoLoading'
+import { PICTURE, pictureFile, SCREENS, sizesOf } from './src/renderer/src/web/startScreen'
 
 /** The name of a file in /assets, with its content in it: those are kept for a year. */
 const named = (name: string, ending: string, source: string | Buffer) => ({
@@ -25,9 +26,7 @@ const icon = (size: number) =>
 const touchIcon = icon(180)
 const icons = [192, 512].map((size) => ({ size, ...icon(size) }))
 /** Makes Atrium an app of its own on the home screen of a phone. */
-const manifest = named(
-  'atrium',
-  'webmanifest',
+const manifestOf = (colour: string) =>
   JSON.stringify({
     id: '/',
     name: 'Atrium',
@@ -35,8 +34,8 @@ const manifest = named(
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#ffffff',
+    background_color: colour,
+    theme_color: colour,
     // Android, and Edge on Windows, then show Atrium in their share menu. sw.js takes the form.
     share_target: {
       action: '/share',
@@ -60,8 +59,51 @@ const manifest = named(
       type: 'image/png',
       purpose: 'any maskable',
     })),
-  }),
+  })
+/** The page in every theme (styles/tokens.css), the standard light one first. */
+const colours = [
+  ...new Set(
+    readFileSync(resolve(__dirname, 'src/renderer/src/styles/tokens.css'), 'utf8').match(
+      /(?<=--bg: )#[0-9a-f]{6}(?=;)/g,
+    ),
+  ),
+]
+/** One for each colour, with the same name up to that colour: look.ts takes the one of your theme. */
+const manifestName = named('atrium', '', colours.map(manifestOf).join()).fileName.slice(0, -1)
+const manifests = colours.map((colour) => ({
+  fileName: `${manifestName}-${colour.slice(1)}.webmanifest`,
+  source: manifestOf(colour),
+}))
+
+/** A picture of one colour: a few hundred bytes, whatever its size. */
+function plainPicture(colour: string, size: string): Buffer {
+  const [width = 0, height = 0] = size.split('x').map(Number)
+  const part = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    length.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, sum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([1, 3], 8) // one bit for each pixel, which all have the first colour of the palette
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    part('IHDR', header),
+    part('PLTE', Buffer.from(colour.slice(1), 'hex')),
+    part('IDAT', deflateSync(Buffer.alloc((Math.ceil(width / 8) + 1) * height), { level: 9 })),
+    part('IEND', Buffer.alloc(0)),
+  ])
+}
+const pictures = (['light', 'dark'] as const).flatMap((scheme) =>
+  SCREENS.flatMap((screen) => Object.values(sizesOf(screen))).map((size) => ({
+    fileName: pictureFile(scheme, size),
+    source: plainPicture(PICTURE[scheme], size),
+  })),
 )
+
 /** A script and everything it cannot start without. */
 function needs(bundle: Rollup.OutputBundle, file: string, found = new Set<string>()): Set<string> {
   const chunk = bundle[file]
@@ -164,7 +206,14 @@ export default defineConfig({
         ])
       },
       generateBundle() {
-        for (const { fileName, source } of [start, look, manifest, touchIcon, ...icons])
+        for (const { fileName, source } of [
+          start,
+          look,
+          ...manifests,
+          ...pictures,
+          touchIcon,
+          ...icons,
+        ])
           this.emitFile({ type: 'asset', fileName, source })
       },
       // After Vite, which would look for these files in the source.
@@ -182,7 +231,15 @@ export default defineConfig({
               },
             },
             { tag: 'meta', attrs: { name: 'atrium-files', content: `/${kept.fileName}` } },
-            // Light or dark, before anything is drawn.
+            {
+              tag: 'link',
+              attrs: {
+                rel: 'manifest',
+                href: `/${manifests[0]?.fileName}`,
+                'data-colours': colours.map((c) => c.slice(1)).join(' '),
+              },
+            },
+            // Light or dark, before anything is drawn. It also picks the manifest above.
             { tag: 'script', attrs: { src: `/${look.fileName}` } },
             // Known here already, or the texts change their letters after the first picture.
             ...Object.keys(bundle ?? {})
@@ -205,7 +262,6 @@ export default defineConfig({
                 tag: 'link',
                 attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
               })),
-            { tag: 'link', attrs: { rel: 'manifest', href: `/${manifest.fileName}` } },
             { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `/${touchIcon.fileName}` } },
           ]
           // After the styles: with few connections the scripts would hold those up, and the logo too.

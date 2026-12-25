@@ -1,4 +1,5 @@
 import { STASH } from './session-keys'
+import { followManifest, PICTURE } from './startScreen'
 
 /**
  * How the page looked last time: the attributes and variables that lib/appearance.ts put on <html>.
@@ -51,7 +52,10 @@ export function showLook(): void {
   const meta = (name: string, content: string): void =>
     document.querySelector(`meta[name="${name}"]`)?.setAttribute('content', content)
   meta('color-scheme', scheme)
-  meta('theme-color', look?.bg ?? (dark && scheme === 'dark' ? '#0f1115' : '#ffffff'))
+  const bg = look?.bg ?? PICTURE[scheme]
+  meta('theme-color', bg)
+  // Now: a browser reads the manifest once the page is there.
+  followManifest(bg, scheme)
 }
 
 /** Keeps how the page looks now for the next visit. */
