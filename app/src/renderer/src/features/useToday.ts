@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import type { MailOverview } from '@/api/mail'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
@@ -17,7 +18,7 @@ import {
   type TodayChats,
 } from '@/lib/today'
 import { useStore } from '@/store'
-import { inboxFilter } from '@/store/selectors'
+import { inboxFilter, sentLast } from '@/store/selectors'
 import { recentInvites } from './mail/invites'
 import { useMailData } from './mail/pages/kit'
 import { usePages } from './usePages'
@@ -46,6 +47,7 @@ const NONE: readonly never[] = []
 export function useToday(o: MailOverview | null): Today {
   const all = useAllConversations()
   const chats = useStore((s) => s.chats)
+  const sent = useStore(useShallow(sentLast))
   const reminders = useStore((s) => s.reminders)
   const scheduled = useStore((s) => s.scheduled)
   const labels = useStore((s) => s.labels)
@@ -127,8 +129,8 @@ export function useToday(o: MailOverview | null): Today {
     [reminders, scheduled, lists.later, o, invites, said, now],
   )
   const talk = useMemo(
-    () => todayOf({ shown: lists.shown, scheduled: Object.values(scheduled) }, now),
-    [lists.shown, scheduled, now],
+    () => todayOf({ shown: lists.shown, scheduled: Object.values(scheduled), sent }, now),
+    [lists.shown, scheduled, sent, now],
   )
   const missed = useMemo(
     () =>
@@ -136,11 +138,11 @@ export function useToday(o: MailOverview | null): Today {
         calls ?? NONE,
         (id) => {
           const last = chats[id]?.last_message
-          return last?.is_me ? last.timestamp : 0
+          return sent[id] ?? (last?.is_me ? last.timestamp : 0)
         },
         startOfDay(today - DAY / 2),
       ),
-    [calls, chats, today],
+    [calls, chats, sent, today],
   )
   const unsent = useMemo(
     () =>

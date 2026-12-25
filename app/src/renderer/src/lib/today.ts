@@ -2,7 +2,7 @@ import type { MailInvite, MailMessage, PlannedMail } from '@/api/mail'
 import type { Message, Reminder, Scheduled } from '@/api/types'
 import { factsIn } from './facts'
 import { dayOf } from './invite'
-import type { Conversation } from './merge'
+import { waitsForAnswer, type Conversation, type SentLast } from './merge'
 import { dayDiff, startOfDay } from './time'
 
 const DAY = 86_400_000
@@ -24,9 +24,9 @@ export interface TodayChats {
   failed: Scheduled[]
 }
 
-/** What the chats have to say today. `shown` is what is in the inbox. */
+/** What the chats have to say today. `shown` is what is in the inbox, `sent` see `waitsForAnswer`. */
 export function todayOf(
-  data: { shown: Conversation[]; scheduled: Scheduled[] },
+  data: { shown: Conversation[]; scheduled: Scheduled[]; sent?: SentLast },
   now: number,
 ): TodayChats {
   const open = data.shown.filter((c) => !c.muted && !c.blocked)
@@ -35,7 +35,7 @@ export function todayOf(
   const newest = (a: Conversation, b: Conversation): number => last(b) - last(a)
   const groups = open.filter((c) => c.kind !== 'dm')
   return {
-    waiting: recent.filter((c) => !c.lastMessage?.is_me).sort(newest),
+    waiting: recent.filter((c) => waitsForAnswer(c, data.sent)).sort(newest),
     mentioned: groups.filter((c) => c.mentions > 0),
     groups: groups
       .filter((c) => c.unread > 0 && c.mentions === 0)

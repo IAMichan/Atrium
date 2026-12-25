@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import {
   buildConversations,
   filterConversations,
   type Conversation,
   type InboxTab,
+  type SentLast,
 } from '@/lib/merge'
 import { keepSame } from '@/lib/same'
 import { useStore } from '@/store'
-import { conversationByKey, inboxFilter } from '@/store/selectors'
+import { conversationByKey, inboxFilter, sentLast } from '@/store/selectors'
 import { useNow } from './useNow'
 
 // Rail, Inbox, palette and the open conversation all ask for the same list; with thousands of
@@ -35,6 +37,7 @@ export function useAllConversations(): Conversation[] {
 }
 
 const NO_DRAFTS = {}
+const NOTHING_SENT: SentLast = {}
 /** What each list showed last, see keepSame. */
 const shown = new Map<InboxTab, Conversation[]>()
 
@@ -51,6 +54,8 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
   const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
   // Only the drafts tab filters on them; a letter typed in the composer changes nothing here.
   const drafts = useStore((s) => (s.tab === 'drafts' ? s.drafts : NO_DRAFTS))
+  // Only the unanswered tab looks at what was just sent.
+  const sent = useStore(useShallow((s) => (tab === 'unanswered' ? sentLast(s) : NOTHING_SENT)))
   const now = useNow()
   return useMemo(() => {
     const list = keepSame(
@@ -69,6 +74,7 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
             prefs: { hiddenAccounts, channelsInInbox },
           },
           now,
+          sent,
         ),
       ),
     )
@@ -85,6 +91,7 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
     drafts,
     hiddenAccounts,
     channelsInInbox,
+    sent,
     now,
   ])
 }
