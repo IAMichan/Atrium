@@ -288,6 +288,7 @@ export function ExtrasSettings() {
           </SecretRow>
         ) : (
           <Row
+            id="ai-key"
             title="AI key"
             hint={
               ai

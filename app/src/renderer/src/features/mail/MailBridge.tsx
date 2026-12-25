@@ -3,6 +3,7 @@ import type { MailWebBox } from '@shared/ipc'
 import { getClient } from '@/api/session'
 import { flushMailDrafts } from '@/lib/mailDrafts'
 import { loadMailFiles, loadMailPages } from '@/lib/mailFiles'
+import { followMailLinks } from '@/lib/mailLinks'
 import { useStore } from '@/store'
 import { openMailto } from './compose'
 import { mailArrived } from './ready'
@@ -100,10 +101,10 @@ export function MailBridge(): null {
       waiting = []
       urls.forEach(openMailto)
     })
-    const stop = window.atrium?.onMailto?.(open)
+    const stop = window.atrium?.onMailto?.(open) ?? followMailLinks(open)
     return () => {
       stopLoading()
-      stop?.()
+      stop()
     }
   }, [])
 

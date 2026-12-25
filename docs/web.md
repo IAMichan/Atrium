@@ -92,6 +92,19 @@ A key that you [saved in the cloud](cloud.md#keys-and-settings) needs no compute
 
 PDF, Word, Excel and csv files open in the browser itself, without a service in between.
 
+## Chats in their own window
+
+**Open in own window** in the menu of a chat gives it a small window beside the others, as in the app.
+Allow pop-ups for Atrium when the browser asks. A phone or tablet does not have it. Each window has a
+connection of its own, and they close when you sign out.
+
+## Mail links
+
+**Open mail links in Atrium** in Settings, Accounts lets a click on an email address on a web page open a
+new mail here. The browser asks whether Atrium may. It needs an IMAP mailbox and mail in the browser
+turned on. Chrome, Edge and Firefox on a computer can do it, Safari and phones cannot. The address stays
+in the browser: it is behind the `#`, which is not sent to the server.
+
 ## What a browser cannot do
 
 These only work in the app on the computer, and the computer refuses them when a browser asks:
@@ -100,9 +113,17 @@ These only work in the app on the computer, and the computer refuses them when a
 - adding, removing and signing in to mailboxes, and the page of a web mailbox
 - the keys of the AI service and GIF search, unless your chats are in the cloud, and the speech model
 - AI agents, hands-free, backups and cleaning up files
+- keeping view-once and disappearing messages, and showing who typed but sent nothing, unless your chats
+  are in the cloud or on an always-on Atrium: you see here whether they are on
+- searching all mail on the computer, and how the pages of web mailboxes stay awake
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 
 An account is made in the app, not here.
+
+These need the program itself, so a web page does not have them: the tray, opening at login, the proxy, a
+shortcut that works from every app, staying out of screenshots, sending to T3 Code, and locking together
+with the computer. A document opens in the page, not in a window of its own: it stays in the sandbox
+that keeps it away from your chats.
 
 ## Notifications
 

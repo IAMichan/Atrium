@@ -923,9 +923,14 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
     })
   }
   const own = new Set(commands.map((c) => c.id))
-  // In a browser mail can be off, and a mailbox is added on the computer.
+  // In a browser mail can be off, and a mailbox is added on the computer. So are accounts of another app.
   const shown = isWebVersion
-    ? commands.filter((c) => c.id !== 'mail-add' && (mailHere() || !c.id.startsWith('mail-')))
+    ? commands.filter(
+        (c) =>
+          c.id !== 'move-accounts' &&
+          c.id !== 'mail-add' &&
+          (mailHere() || !c.id.startsWith('mail-')),
+      )
     : commands
   return [...shown, ...appearanceCommands.filter((c) => !own.has(c.id))]
 }

@@ -8,7 +8,7 @@ class Storage {
   removeItem = (k: string): void => void this.map.delete(k)
   clear = (): void => this.map.clear()
 }
-const page = { build: 'b1', phone: true, controller: {} as object | null, hash: '' }
+const page = { build: 'b1', phone: true, controller: {} as object | null, hash: '', search: '' }
 const root = { innerHTML: 'logo', querySelector: () => ({}), addEventListener: vi.fn() }
 vi.stubGlobal('localStorage', new Storage())
 vi.stubGlobal('sessionStorage', new Storage())
@@ -40,7 +40,7 @@ const html = '<div class="app">see you at eight</div>'
 
 beforeEach(() => {
   vi.useRealTimers()
-  Object.assign(page, { build: 'b1', phone: true, controller: {}, hash: '' })
+  Object.assign(page, { build: 'b1', phone: true, controller: {}, hash: '', search: '' })
   root.innerHTML = 'logo'
   forgetEverything()
   sessionStorage.clear()
@@ -87,6 +87,7 @@ describe('the picture of the chat list', () => {
   it.each([
     ['behind a passcode', () => localStorage.setItem('atrium.lock', '{}')],
     ['for an address of one chat', () => (page.hash = '#chat')],
+    ['in a window with one chat', () => (page.search = '?chat=c1')],
     ['when the page connects first', () => sessionStorage.setItem(COPY_SKIP, '1')],
     ['without the copy', () => localStorage.removeItem(COPY)],
     ['without the worker', () => (page.controller = null)],

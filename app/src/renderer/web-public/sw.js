@@ -91,7 +91,8 @@ async function add(cache, file) {
 /** What was kept, or else the network. */
 async function kept(request) {
   const found = await caches
-    .match(request, { cacheName: APP, ignoreVary: true })
+    // A window with one chat is the same page, with the chat in its address.
+    .match(request, { cacheName: APP, ignoreVary: true, ignoreSearch: request.mode === 'navigate' })
     .catch(() => undefined)
   return found ?? fetch(request)
 }
@@ -145,7 +146,7 @@ async function notify(event) {
   } catch {
     // Something else than Atrium sent it. A browser wants to see a notification all the same.
   }
-  const open = await self.clients.matchAll({ type: 'window' })
+  const open = await mainWindows()
   // Whoever is looking at Atrium sees the message there. Safari takes the permission away from a
   // page that gets something and shows nothing, so there it is always shown.
   const safari = /^((?!chrome|android|firefox).)*safari/i.test(self.navigator.userAgent)
@@ -221,8 +222,14 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(openNote(event.notification.data ?? {}))
 })
 
+/** Without the windows that show one chat (src/web/ownWindow.ts): those cannot open another. */
+const mainWindows = async () =>
+  (await self.clients.matchAll({ type: 'window' })).filter(
+    (c) => !new URL(c.url).searchParams.has('chat'),
+  )
+
 async function openNote({ chat, mail }) {
-  const [client] = await self.clients.matchAll({ type: 'window' })
+  const [client] = await mainWindows()
   if (!client) {
     const place = mail
       ? `/#open=${encodeURIComponent(mail)}`

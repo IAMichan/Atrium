@@ -125,17 +125,19 @@ export function NotificationSettings() {
           </div>
         </Row>
       </Group>
-      {window.atrium && (
-        <Group title="Sign-in codes">
-          <Switch
-            id="copy-codes"
-            title="Copy sign-in codes by themselves"
-            hint="A code in a new direct message is ready to paste right away. It replaces what you had copied."
-            checked={prefs.copyCodes}
-            onChange={(v) => setPref('copyCodes', v)}
-          />
-        </Group>
-      )}
+      <Group title="Sign-in codes">
+        <Switch
+          id="copy-codes"
+          title="Copy sign-in codes by themselves"
+          hint={
+            isWebVersion
+              ? 'A code in a new direct message is ready to paste right away. It replaces what you had copied. In a browser this only works while you are looking at Atrium.'
+              : 'A code in a new direct message is ready to paste right away. It replaces what you had copied.'
+          }
+          checked={prefs.copyCodes}
+          onChange={(v) => setPref('copyCodes', v)}
+        />
+      </Group>
       <Group title="Do not disturb">
         <Row
           id="quiet"

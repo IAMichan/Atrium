@@ -4328,5 +4328,13 @@
   "No shortcut matches.": "Aucun raccourci trouvé.",
   "Close search": "Fermer la recherche",
   "Older match": "Résultat plus ancien",
-  "Newer match": "Résultat plus récent"
+  "Newer match": "Résultat plus récent",
+  "Your browser blocked the window. Allow pop-ups for Atrium and try again.": "Votre navigateur a bloqué la fenêtre. Autorisez les pop-ups pour Atrium et réessayez.",
+  "When you click an email address on a web page, a new mail opens here.": "Quand vous cliquez sur une adresse e-mail dans une page web, un nouveau message s’ouvre ici.",
+  "Your browser asks whether Atrium may do this. No question? Then you answered it before: look in the settings of your browser.": "Votre navigateur demande si Atrium peut le faire. Pas de question ? Vous y avez déjà répondu : regardez dans les réglages de votre navigateur.",
+  "Your browser did not accept this.": "Votre navigateur ne l’a pas accepté.",
+  "A code in a new direct message is ready to paste right away. It replaces what you had copied. In a browser this only works while you are looking at Atrium.": "Un code reçu dans un nouveau message direct est aussitôt prêt à être collé. Il remplace ce que vous aviez copié. Dans un navigateur, cela ne marche que pendant que vous regardez Atrium.",
+  "{0} on the computer with your chats, of which {1} is no longer used by any message. Clean up in Atrium on that computer.": "{0} sur l’ordinateur où sont vos discussions, dont {1} ne servent plus à aucun message. Faites le ménage dans Atrium sur cet ordinateur.",
+  "You change this in Atrium on the computer with your chats.": "Vous changez cela dans Atrium, sur l’ordinateur où sont vos discussions.",
+  "You choose in Atrium on your computer whether they go to T3 Code.": "Vous choisissez dans Atrium, sur votre ordinateur, s’ils vont à T3 Code."
 }

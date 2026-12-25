@@ -7,6 +7,7 @@ import type { UiLanguage } from '@/lib/i18n'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { matches } from '../commands'
+import { useOtherComputer } from '../sync/elsewhere'
 import { BackupGroup } from './Backup'
 import { ShareSettings } from './ShareSettings'
 import { Group, Problem, Row, Switch, TextSetting, hasBridge } from './kit'
@@ -127,6 +128,7 @@ function LanguageGroup() {
 }
 
 function StorageGroup() {
+  const elsewhere = useOtherComputer()
   const [storage, setStorage] = useState<Storage | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -160,18 +162,22 @@ function StorageGroup() {
         title="Photos, videos and files"
         hint={
           storage
-            ? `${formatFileSize(storage.media_bytes)} on this computer, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
+            ? elsewhere
+              ? `${formatFileSize(storage.media_bytes)} on the computer with your chats, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message. Clean up in Atrium on that computer.`
+              : `${formatFileSize(storage.media_bytes)} on this computer, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
             : 'Reading…'
         }
       >
-        <button
-          type="button"
-          className="btn"
-          disabled={busy || !storage || storage.unused_bytes === 0}
-          onClick={() => void clean()}
-        >
-          {busy ? 'Cleaning…' : 'Clean up'}
-        </button>
+        {!elsewhere && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || !storage || storage.unused_bytes === 0}
+            onClick={() => void clean()}
+          >
+            {busy ? 'Cleaning…' : 'Clean up'}
+          </button>
+        )}
       </Row>
       {(message || error) && (
         <div className="srow">

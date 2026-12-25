@@ -1,4 +1,5 @@
 import { formatShortcut, hasMod, isMac } from './keys'
+import { isWebVersion } from './web'
 
 export interface HotkeyDef {
   id: string
@@ -90,6 +91,9 @@ export const HOTKEYS = [
 ] as const satisfies readonly HotkeyDef[]
 
 export type HotkeyId = (typeof HOTKEYS)[number]['id']
+
+/** The ones to show: hands-free is not in the browser. */
+export const hotkeysHere = HOTKEYS.filter((h) => !isWebVersion || h.id !== 'handsfree')
 
 /** "mod+shift+k" for a key press, or null for a modifier on its own. */
 export function comboOf(event: KeyboardEvent): string | null {

@@ -4328,5 +4328,13 @@
   "No shortcut matches.": "Geen sneltoets gevonden.",
   "Close search": "Zoeken sluiten",
   "Older match": "Ouder resultaat",
-  "Newer match": "Nieuwer resultaat"
+  "Newer match": "Nieuwer resultaat",
+  "Your browser blocked the window. Allow pop-ups for Atrium and try again.": "Je browser hield het venster tegen. Sta pop-ups toe voor Atrium en probeer het opnieuw.",
+  "When you click an email address on a web page, a new mail opens here.": "Als je op een webpagina op een e-mailadres klikt, opent hier een nieuwe mail.",
+  "Your browser asks whether Atrium may do this. No question? Then you answered it before: look in the settings of your browser.": "Je browser vraagt of Atrium dit mag. Geen vraag? Dan heb je die al eerder beantwoord: kijk in de instellingen van je browser.",
+  "Your browser did not accept this.": "Je browser accepteerde dit niet.",
+  "A code in a new direct message is ready to paste right away. It replaces what you had copied. In a browser this only works while you are looking at Atrium.": "Een code in een nieuw direct bericht kun je meteen plakken. Hij vervangt wat je had gekopieerd. In een browser werkt dit alleen terwijl je naar Atrium kijkt.",
+  "{0} on the computer with your chats, of which {1} is no longer used by any message. Clean up in Atrium on that computer.": "{0} op de computer met je chats, waarvan {1} door geen enkel bericht meer wordt gebruikt. Opruimen doe je in Atrium op die computer.",
+  "You change this in Atrium on the computer with your chats.": "Dit wijzig je in Atrium op de computer met je chats.",
+  "You choose in Atrium on your computer whether they go to T3 Code.": "In Atrium op je computer kies je of ze naar T3 Code gaan."
 }

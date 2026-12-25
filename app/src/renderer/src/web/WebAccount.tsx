@@ -20,6 +20,7 @@ export default function WebAccount() {
   return (
     <Group title="Account">
       <Row
+        id="sync"
         title={session?.name ?? 'Signed in'}
         hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
       >

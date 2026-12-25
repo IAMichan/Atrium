@@ -73,15 +73,7 @@ export function Settings() {
   const search = useRef<HTMLInputElement>(null)
   const searching = query.trim() !== ''
 
-  const results = useMemo(
-    () =>
-      searchSettings(
-        SETTING_ENTRIES.filter((e) => isHere(e.section)),
-        query,
-        SECTION_TITLES,
-      ),
-    [query],
-  )
+  const results = useMemo(() => searchSettings(SETTING_ENTRIES, query, SECTION_TITLES), [query])
 
   const find = (value: string): void => {
     setQuery(value)

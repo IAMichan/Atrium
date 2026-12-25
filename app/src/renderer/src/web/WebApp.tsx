@@ -31,6 +31,7 @@ import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
 import { followMoved } from './moved'
+import { followMainWindow } from './ownWindow'
 import { followNotifications } from './push'
 import { followShared } from './shared'
 import { sessionEnded, signOutOfBrowser } from './runtime'
@@ -54,16 +55,19 @@ export function WebApp() {
   const [ready, setReady] = useState(() => !!session && startFromCopy(session))
   // Only for who has to sign in; it stays until the app is there, so that nothing jumps.
   const [arcade] = useState(!session)
+  // A window with one chat leaves what is about all chats to the tab that opened it.
+  const [solo] = useState(() => useStore.getState().soloKey !== null)
+  const main = ready && !solo
   /** The computer that the person chose from the list just now. */
   const picked = useRef<string | null>(null)
   useEffect(followKeyboard, [])
   useEffect(followTheme, [])
-  useEffect(watchWebUpdate, [])
-  useEffect(() => (ready ? followBackButton() : undefined), [ready])
-  useEffect(() => (ready ? followNotifications() : undefined), [ready])
-  useEffect(() => (ready ? followShared() : undefined), [ready])
-  useEffect(() => (ready ? followAhead() : undefined), [ready])
-  useEffect(() => (ready ? followMoved(picked.current) : undefined), [ready])
+  useEffect(() => (solo ? followMainWindow() : watchWebUpdate()), [solo])
+  useEffect(() => (main ? followBackButton() : undefined), [main])
+  useEffect(() => (main ? followNotifications() : undefined), [main])
+  useEffect(() => (main ? followShared() : undefined), [main])
+  useEffect(() => (main ? followAhead() : undefined), [main])
+  useEffect(() => (main ? followMoved(picked.current) : undefined), [main])
   if (ready) return <App />
   return (
     <div className="app">
