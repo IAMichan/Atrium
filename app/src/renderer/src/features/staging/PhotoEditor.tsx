@@ -136,6 +136,8 @@ export function PhotoEditor(props: Props) {
     const free = tool === null || tool === 'text'
     const index = free ? labelUnder(from) : null
     if (index === null && tool === null) return
+    // The stage would take it for a swipe.
+    event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     const edit = index === null ? next(from, from, null) : (edits[index] ?? null)
     drag.current = { from, edit, moving: index }

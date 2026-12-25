@@ -88,7 +88,8 @@ export function Strip(props: {
   onPick: (file: PendingFile) => void
   onRemove: (file: PendingFile) => void
   onMove: (file: PendingFile, delta: -1 | 1) => void
-  onAdd: () => void
+  /** Without it there is a button for more files elsewhere. */
+  onAdd?: () => void
 }) {
   const { files, active, onPick, onRemove, onMove, onAdd } = props
   const at = files.indexOf(active)
@@ -116,17 +117,19 @@ export function Strip(props: {
             onRemove={() => onRemove(item)}
           />
         ))}
-        <li>
-          <button
-            type="button"
-            className="strip-thumb strip-add"
-            aria-label="Add files"
-            title="Add files"
-            onClick={onAdd}
-          >
-            <Plus size={18} />
-          </button>
-        </li>
+        {onAdd && (
+          <li>
+            <button
+              type="button"
+              className="strip-thumb strip-add"
+              aria-label="Add files"
+              title="Add files"
+              onClick={onAdd}
+            >
+              <Plus size={18} />
+            </button>
+          </li>
+        )}
       </ul>
       {files.length > 1 && (
         <button

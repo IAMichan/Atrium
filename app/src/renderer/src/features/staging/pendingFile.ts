@@ -12,6 +12,8 @@ export interface PendingFile {
   caption: string
   /** The other person can open it once. */
   once: boolean
+  /** A photo goes out in its own size; without this it is made smaller first. */
+  hd: boolean
   edits: History
 }
 
@@ -24,6 +26,7 @@ export function pendingFile(file: File): PendingFile {
     preview: /^(image|video)\//.test(file.type) ? URL.createObjectURL(file) : null,
     caption: '',
     once: false,
+    hd: true,
     edits: NO_EDITS,
   }
 }

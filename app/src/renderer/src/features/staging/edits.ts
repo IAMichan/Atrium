@@ -11,8 +11,20 @@ export interface Size {
 
 export interface Box extends Point, Size {}
 
+export type Filter = 'pop' | 'mono' | 'cool' | 'warm' | 'film'
+
+export const FILTERS: { id: Filter; name: string }[] = [
+  { id: 'pop', name: 'Pop' },
+  { id: 'mono', name: 'B&W' },
+  { id: 'cool', name: 'Cool' },
+  { id: 'warm', name: 'Warm' },
+  { id: 'film', name: 'Film' },
+]
+
 /** Places and sizes are in pixels of the photo as it was at that moment. */
 export type Edit =
+  /** Always the first one: it is for the photo, not for what is drawn on it. */
+  | { type: 'filter'; name: Filter }
   | { type: 'rotate' }
   | { type: 'crop'; box: Box }
   | { type: 'draw'; points: Point[]; color: string; width: number }
@@ -45,6 +57,28 @@ export function undo(h: History): History {
 export function redo(h: History): History {
   const [next, ...future] = h.future
   return next ? { past: [...h.past, h.now], now: next, future } : h
+}
+
+export const filterOf = (edits: Edit[]): Filter | null =>
+  edits.find((e) => e.type === 'filter')?.name ?? null
+
+/** The same changes with another filter, or without one. */
+export function withFilter(edits: Edit[], name: Filter | null): Edit[] {
+  const rest = edits.filter((e) => e.type !== 'filter')
+  return name ? [{ type: 'filter', name }, ...rest] : rest
+}
+
+/** The longest side of a photo that is not sent in HD. */
+export const SMALL_SIDE = 1600
+export const hasHd = (size: Size): boolean => Math.max(size.width, size.height) > SMALL_SIDE
+
+/** The size a photo goes out in without HD, in the same shape. */
+export function smaller(size: Size): Size {
+  const scale = Math.min(1, SMALL_SIDE / Math.max(size.width, size.height))
+  return {
+    width: Math.max(1, Math.round(size.width * scale)),
+    height: Math.max(1, Math.round(size.height * scale)),
+  }
 }
 
 /** The size of the photo after these changes, never the photo itself: that cannot be spread. */
@@ -166,6 +200,40 @@ function pixelate(ctx: Context, box: Box): void {
   ctx.restore()
 }
 
+/** Colours laid over the photo, or the photo over itself (null). Safari has no `ctx.filter`. */
+const LAYERS: Record<Filter, [GlobalCompositeOperation, string | null, number][]> = {
+  pop: [['overlay', null, 0.45]],
+  mono: [
+    ['saturation', '#808080', 1],
+    ['soft-light', null, 0.35],
+  ],
+  cool: [['soft-light', '#2f7bff', 0.45]],
+  warm: [['soft-light', '#ff9a3c', 0.5]],
+  film: [
+    ['saturation', '#808080', 0.35],
+    ['soft-light', '#e0a060', 0.35],
+    ['lighten', '#2a2a3a', 1],
+  ],
+}
+
+/** Puts a filter over the photo on this canvas. What is see-through in the photo stays so. */
+export function applyFilter(ctx: Context, name: Filter, photo: CanvasImageSource): void {
+  const { canvas } = ctx
+  ctx.save()
+  for (const [mode, color, alpha] of LAYERS[name]) {
+    ctx.globalCompositeOperation = mode
+    ctx.globalAlpha = alpha
+    if (color) {
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    } else ctx.drawImage(canvas, 0, 0)
+  }
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.drawImage(photo, 0, 0)
+  ctx.restore()
+}
+
 /** Draws one change on top of what is there; a crop or a turn needs a new canvas, see `render`. */
 export function drawEdit(ctx: Context, e: Edit): void {
   if (e.type === 'blur') return pixelate(ctx, e.box)
@@ -201,7 +269,8 @@ export function render(photo: ImageBitmap, edits: Edit[]): Canvas {
   let canvas = blank(photo)
   contextOf(canvas).drawImage(photo, 0, 0)
   for (const e of edits) {
-    if (e.type === 'rotate') {
+    if (e.type === 'filter') applyFilter(contextOf(canvas), e.name, photo)
+    else if (e.type === 'rotate') {
       const next = blank({ width: canvas.height, height: canvas.width })
       const ctx = contextOf(next)
       ctx.translate(next.width, 0)
@@ -229,15 +298,34 @@ export function savedAs(file: { name: string; type: string }): { name: string; t
   return { name: `${base}.${jpeg ? 'jpg' : 'png'}`, type: jpeg ? 'image/jpeg' : 'image/png' }
 }
 
-/** Makes the file with all changes in it. Without changes it is the file itself. */
-export async function bake(file: File, edits: Edit[]): Promise<{ file: File; size?: Size }> {
-  if (edits.length === 0) return { file }
+/**
+ * Makes the file with all changes in it, smaller when it does not go out in HD. Without either it
+ * is the file itself.
+ */
+export async function bake(
+  file: File,
+  edits: Edit[],
+  hd = true,
+): Promise<{ file: File; size?: Size }> {
+  if (edits.length === 0 && (hd || !canEdit(file))) return { file }
   const photo = await createImageBitmap(file)
   try {
-    const canvas = render(photo, edits)
+    const full = sizeAfter(photo, edits)
+    const shrink = !hd && hasHd(full)
+    if (edits.length === 0 && !shrink) return { file }
+    let canvas = render(photo, edits)
+    if (shrink) {
+      const next = blank(smaller(full))
+      const ctx = contextOf(next)
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(canvas, 0, 0, next.width, next.height)
+      canvas = next
+    }
     const { name, type } = savedAs(file)
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.92))
     if (!blob) throw new Error('The photo could not be made')
+    // Made smaller only to save data, so never send more than there was.
+    if (edits.length === 0 && blob.size >= file.size) return { file }
     return {
       file: new File([blob], name, { type }),
       size: { width: canvas.width, height: canvas.height },
