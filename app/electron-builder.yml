@@ -151,7 +151,12 @@ linux:
   extraResources:
     - from: node_modules/onnxruntime-node/bin/napi-v6/linux/${arch}
       to: onnxruntime
-  category: Network;InstantMessaging;Chat
+  # The menu entry of the AppImage says the same, in src/main/util/linux.ts.
+  category: Network;InstantMessaging;Chat;Email
+  description: One calm inbox for all your chats and mail
+  desktop:
+    entry:
+      Keywords: chat;messages;messenger;mail;email;inbox;
   maintainer: Atrium contributors
   # Lets the desktop link the window to the menu entry, so the dock shows the right icon.
   syncDesktopName: true
@@ -165,7 +170,7 @@ linux:
     - video/webm
     - video/quicktime
     - application/pdf
-  synopsis: One calm inbox for all your chats
+  synopsis: Inbox for WhatsApp, Telegram, Signal, Slack, Gmail and more
   target:
     - AppImage
     - deb

@@ -22,6 +22,9 @@ const MARK = 'X-Atrium-Entry=AppImage'
 /** The name of the entry in the .deb too, and what the window calls itself. */
 export const ENTRY_NAME = 'atrium-app'
 
+/** What finds Atrium in the menu besides its name. The .deb has the same. */
+const KEYWORDS = 'chat;messages;messenger;mail;email;inbox;'
+
 /** For these Atrium is under Open with. The .deb has the same list, in electron-builder.yml. */
 const FILE_TYPES = [
   ...['png', 'jpeg', 'gif', 'webp'].map((t) => `image/${t}`),
@@ -35,7 +38,7 @@ export function menuEntry(image: string, icon: string): string {
     .replace('X-GNOME-Autostart-enabled=true\n', '')
     .replace(
       'Terminal=false\n',
-      `Icon=${icon}\nTerminal=false\nCategories=Network;InstantMessaging;Chat;Email;\n` +
+      `Icon=${icon}\nTerminal=false\nCategories=Network;InstantMessaging;Chat;Email;\nKeywords=${KEYWORDS}\n` +
         `MimeType=${[...FILE_TYPES, 'x-scheme-handler/mailto'].join(';')};\nStartupWMClass=${ENTRY_NAME}\n${MARK}\n`,
     )
 }
