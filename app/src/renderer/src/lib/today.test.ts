@@ -38,6 +38,17 @@ describe('todayOf', () => {
     expect(ids(t.groups)).toEqual(['news'])
   })
 
+  it('lets go of somebody as soon as the answer is sent, also on another network', () => {
+    const shown = list(
+      from('here', false, HOUR),
+      from('there', false, HOUR, { contact_id: 'p1' }),
+      from('other', false, DAY, { contact_id: 'p1' }),
+      from('again', false, HOUR),
+    )
+    const sent = { here: now, other: now, again: now - DAY }
+    expect(ids(todayOf({ shown, scheduled: [], sent }, now).waiting)).toEqual(['again'])
+  })
+
   it('lists the questions of before today that nobody answered', () => {
     const asked = (id: string, text: string, ago: number) =>
       from(id, true, ago, {

@@ -75,7 +75,22 @@ export interface InboxFilter {
   channelsInInbox?: boolean
   labels: Record<string, Label>
   drafts: Record<string, Draft>
+  /** See `waitsForAnswer`. */
+  sent?: SentLast
   now: number
+}
+
+/** Per chat when the user wrote something that the chat list of the core does not have yet. */
+export type SentLast = Readonly<Record<string, number>>
+
+/**
+ * Somebody wrote last and the user did not answer. An answer counts from the moment it is sent
+ * here: the core only hears of it after the time to take it back.
+ */
+export function waitsForAnswer(c: Conversation, sent: SentLast = {}): boolean {
+  const last = c.lastMessage
+  if (c.kind !== 'dm' || !last || last.is_me) return false
+  return !c.chatIds.some((id) => (sent[id] ?? 0) > last.timestamp)
 }
 
 /** The person whose conversation a direct chat is part of; undefined for one that stands alone. */
@@ -275,7 +290,7 @@ export function filterConversations(
       case 'groups':
         return c.kind !== 'dm' && c.kind !== 'channel'
       case 'unanswered':
-        return c.kind === 'dm' && !!c.lastMessage && !c.lastMessage.is_me
+        return waitsForAnswer(c, filter.sent)
       default:
         return true
     }

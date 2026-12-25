@@ -6,6 +6,7 @@ import type * as files from '@/lib/files'
 import { imageSize } from '@/lib/files'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat, message } from '@/testing/fixtures'
+import { sentLast } from './selectors'
 import { createSendingActions } from './sending'
 import type { Get, Set } from './slice'
 import type { AppState } from './types'
@@ -725,5 +726,33 @@ describe('sending from old messages', () => {
     void actions.sendText('c1', 'nice', { reply_to: 'once' })
     expect(answer('photo')).toMatchObject({ attachment: picture })
     expect(answer('once')).toMatchObject({ attachment: undefined })
+  })
+})
+
+describe('an answer that the chat list does not know yet', () => {
+  const last = (timestamp: number): void => {
+    const last_message = { sender_name: 'Ann', is_me: false, text: 'hi?', timestamp }
+    state.chats = { c1: chat('c1', { last_message }) }
+  }
+
+  it('counts while it can be taken back, and not after that was done', () => {
+    setup(5)
+    last(1)
+    void actions.sendText('c1', 'yes')
+    expect(Object.keys(sentLast(state))).toEqual(['c1'])
+    actions.undoSend()
+    expect(sentLast(state)).toEqual({})
+  })
+
+  it('does not count when it failed, or when a newer message came in', async () => {
+    client.sendMessage?.mockRejectedValueOnce(new Error('Not connected'))
+    last(1)
+    await actions.sendText('c1', 'yes')
+    expect(sentLast(state)).toEqual({})
+    setup(5)
+    last(Date.now() + 1000)
+    void actions.sendText('c1', 'yes')
+    expect(sentLast(state)).toEqual({})
+    actions.undoSend()
   })
 })

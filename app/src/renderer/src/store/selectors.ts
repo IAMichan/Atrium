@@ -7,6 +7,7 @@ import {
   personOf,
   type Conversation,
   type InboxFilter,
+  type SentLast,
 } from '@/lib/merge'
 import { ALL_INBOXES, viewKey, webMailOf, type MailView } from '@/lib/mail'
 import { mailOfRow, mixRows } from '@/lib/mixed'
@@ -50,6 +51,18 @@ export function conversationByKey(
   return buildConversations(members, state.contacts, now)[0] ?? null
 }
 
+/** What the user wrote after the last message that the chat list knows, see `waitsForAnswer`. */
+export function sentLast(state: Pick<AppState, 'chats' | 'messages'>): SentLast {
+  const out: Record<string, number> = {}
+  for (const id in state.messages) {
+    // An answer in a thread is not part of the timeline.
+    const last = state.messages[id]?.findLast((m) => !m.thread_root && !m.deleted)
+    if (!last?.sender.is_me || last.status === 'failed') continue
+    if (last.timestamp > (state.chats[id]?.last_message?.timestamp ?? 0)) out[id] = last.timestamp
+  }
+  return out
+}
+
 export function inboxFilter(
   state: Pick<
     AppState,
@@ -62,6 +75,7 @@ export function inboxFilter(
     | 'drafts'
   > & { prefs: Pick<AppState['prefs'], 'hiddenAccounts' | 'channelsInInbox'> },
   now: number,
+  sent?: SentLast,
 ): InboxFilter {
   return {
     tab: state.tab,
@@ -73,12 +87,14 @@ export function inboxFilter(
     channelsInInbox: state.prefs.channelsInInbox,
     labels: state.labels,
     drafts: state.drafts,
+    sent,
     now,
   }
 }
 
 export function visibleConversations(state: AppState, now: number): Conversation[] {
-  return filterConversations(allConversations(state, now), inboxFilter(state, now))
+  const sent = state.tab === 'unanswered' ? sentLast(state) : undefined
+  return filterConversations(allConversations(state, now), inboxFilter(state, now, sent))
 }
 
 type MixState = Pick<
