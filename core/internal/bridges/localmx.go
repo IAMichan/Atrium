@@ -70,6 +70,7 @@ type localMX struct {
 	// groupsBusy has the accounts whose groups are being added, see allchats.go.
 	groupsBusy sync.Map
 	resolveMu  sync.Mutex
+	// resolving has the rooms that wait for the resolver or are with it. True: it was asked again.
 	resolving  map[id.RoomID]bool
 	resolveCh  chan id.RoomID
 	stopCh     chan struct{}
@@ -660,11 +661,12 @@ func (mx *localMX) intentFor(userID id.UserID) *intent {
 // knows its room ID after CreateRoom has returned.
 func (mx *localMX) queueResolve(roomID id.RoomID) {
 	mx.resolveMu.Lock()
-	if mx.resolving[roomID] {
+	if _, known := mx.resolving[roomID]; known {
+		mx.resolving[roomID] = true
 		mx.resolveMu.Unlock()
 		return
 	}
-	mx.resolving[roomID] = true
+	mx.resolving[roomID] = false
 	mx.resolveMu.Unlock()
 	select {
 	case mx.resolveCh <- roomID:
@@ -692,6 +694,10 @@ func (mx *localMX) resolveLoop() {
 		case roomID := <-mx.resolveCh:
 			ok := false
 			for attempt := 0; attempt < 20 && !ok; attempt++ {
+				// From here on a change can come too late for what this reads.
+				mx.resolveMu.Lock()
+				mx.resolving[roomID] = false
+				mx.resolveMu.Unlock()
 				ok = mx.resolve(roomID)
 				if !ok {
 					select {
@@ -702,8 +708,12 @@ func (mx *localMX) resolveLoop() {
 				}
 			}
 			mx.resolveMu.Lock()
+			again := ok && mx.resolving[roomID]
 			delete(mx.resolving, roomID)
 			mx.resolveMu.Unlock()
+			if again {
+				mx.queueResolve(roomID)
+			}
 			if ok {
 				// Only now the store knows the network of a new chat, and so which files wait there.
 				mx.later.kick("")

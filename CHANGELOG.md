@@ -286,6 +286,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The old photo of a WhatsApp group or community no longer comes back when it is removed while Atrium is just updating that chat.
 - A chat that you answered is gone from **Today** and from the unanswered chats at once, instead of staying there until your answer has left. It comes back when you take the answer back or when it could not be sent.
 - On a phone the buttons of photos, videos, status updates, calls, the lock screen and your year in numbers are no longer behind the clock and the camera, so you can close them again. On its side, menus, pickers and the bar with pages stay clear of the camera and the home bar too.
 - A mail that you open or write from a page of Mail, such as Today, shows on a phone and in a window up to 1000 pixels wide. It was an empty screen.

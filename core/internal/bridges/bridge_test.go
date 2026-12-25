@@ -101,6 +101,8 @@ type fakeClient struct {
 	files event.FileFeatureMap
 	// phone sends older messages later, like WhatsApp does.
 	phone *historyPhone
+	// onCaps runs when somebody asks what a chat can do.
+	onCaps func()
 }
 
 var _ bridgev2.IdentifierResolvingNetworkAPI = (*fakeClient)(nil)
@@ -116,8 +118,11 @@ func (c *fakeClient) IsThisUser(_ context.Context, id networkid.UserID) bool {
 }
 func (c *fakeClient) GetCapabilities(context.Context, *bridgev2.Portal) *event.RoomFeatures {
 	c.mu.Lock()
-	files := c.files
+	files, onCaps := c.files, c.onCaps
 	c.mu.Unlock()
+	if onCaps != nil {
+		onCaps()
+	}
 	yes := event.CapLevelFullySupported
 	file := &event.FileFeatures{MimeTypes: map[string]event.CapabilitySupportLevel{"*/*": yes}, Caption: yes}
 	if files == nil {
