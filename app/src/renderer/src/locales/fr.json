@@ -79,6 +79,8 @@
   "Where your chats run, and where else you can open them.": "Où vos discussions fonctionnent, et où vous pouvez aussi les ouvrir.",
   "Send all Atrium traffic directly, without the proxy {0}.": "Faire passer tout le trafic d’Atrium en direct, sans le proxy {0}.",
   "Show {0} as {1}, only for you?": "Afficher {0} sous le nom {1}, seulement pour vous ?",
+  "{0} photos": "{0} photos",
+  "GIF": "GIF",
   "Show {0} with the name on the network again?": "Afficher de nouveau {0} avec le nom sur le réseau ?",
   "The update is not signed by the makers of Atrium.": "La mise à jour n’est pas signée par les créateurs d’Atrium.",
   "Sign in first": "Connectez-vous d’abord",

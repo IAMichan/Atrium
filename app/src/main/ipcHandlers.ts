@@ -22,6 +22,7 @@ import { downloadGif, gifPreview, searchGifs } from './giphy'
 import { setHandsfree } from './handsfree'
 import { openLoginWindow } from './loginWindow'
 import type { Mailto } from './mailto'
+import { Notifications, parseNotification } from './notifications'
 import type { Shared } from './shared'
 import { shareSecret } from './shareSecret'
 import type { MailWeb } from './mailWeb'
@@ -37,7 +38,6 @@ import { confirmationFor } from './util/confirmChange'
 import { originForKey } from './util/keyOrigin'
 import { parsePatch } from './util/settings'
 import type { Updates } from './update'
-import { truncate } from './util/text'
 import { isTrustedPage } from './util/urls'
 import type { Windows } from './windows'
 
@@ -165,24 +165,18 @@ export function registerIpc(deps: IpcDeps): void {
   listen(IPC.copyText, (_event, text: unknown) => {
     if (isString(text, 1000) && text) clipboard.writeText(text)
   })
-  listen(IPC.notify, (event, payload: unknown) => {
-    const p = payload as { title?: unknown; body?: unknown; chatId?: unknown } | null
-    if (!p || !isString(p.title, 2000) || !isString(p.body, 5000) || !isString(p.chatId, 500))
-      return
-    if (!Notification.isSupported() || isInFront(senderWindow(event))) return
-    const chatId = p.chatId
-    // The renderer plays its own sound.
-    const notification = new Notification({
-      title: truncate(p.title, 120),
-      body: truncate(p.body, 400),
-      silent: true,
-    })
-    notification.on('click', () => {
+  const notifications = new Notifications()
+  listen(IPC.notify, (event, raw: unknown) => {
+    const p = parseNotification(raw)
+    if (!p || !Notification.isSupported() || isInFront(senderWindow(event))) return
+    notifications.show(p, () => {
       windows.showMain()
-      windows.mainWindow?.webContents.send(IPC.notificationClick, chatId)
+      windows.mainWindow?.webContents.send(IPC.notificationClick, p.chatId)
     })
-    notification.show()
     senderWindow(event)?.flashFrame(true)
+  })
+  listen(IPC.clearNotification, (_event, tag: unknown) => {
+    if (isString(tag, 500)) notifications.clear(tag)
   })
 
   handle(IPC.getDesktopSettings, () => desktop.view())

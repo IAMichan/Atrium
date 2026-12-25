@@ -1,6 +1,7 @@
 package push
 
 import (
+	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -11,6 +12,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
 	"io"
 	"math/big"
 	"net/http"
@@ -25,6 +28,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/calls"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/media"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 )
@@ -260,7 +264,7 @@ func TestAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
 	line("late", time.Now())
 	w.expect()
 	fill("late", "Dinner?")
-	w.expect(note{Title: "Friends", Body: "Bob: Dinner?", Chat: w.bob.ID})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "Bob: Dinner?", Chat: w.bob.ID, Network: "whatsapp"})
 
 	line("old", time.Now().Add(-time.Hour))
 	fill("old", "Lunch?")
@@ -272,14 +276,17 @@ func TestNotifications(t *testing.T) {
 	chat := w.bob.ID
 	w.says("nobody asked")
 	w.expect()
+	if _, err := w.Store.MarkChatRead(ctx, chat); err != nil {
+		t.Fatal(err)
+	}
 
 	w.add(w.phone.device("phone", true))
 	w.says("Hello")
-	w.expect(note{Title: "Friends", Body: "Bob: Hello", Chat: chat})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "Bob: Hello", Chat: chat, Network: "whatsapp"})
 	w.says("one")
 	w.says("two")
 	w.says("three")
-	w.expect(note{Title: "Friends", Body: "Bob: three (+2)", Chat: chat})
+	w.expect(note{Title: "Friends (4) · WhatsApp", Body: "Bob: three\nBob: two\nBob: one\nBob: Hello", Chat: chat, Network: "whatsapp"})
 
 	w.says("read at once")
 	if _, err := w.Store.MarkChatRead(ctx, chat); err != nil {
@@ -289,13 +296,13 @@ func TestNotifications(t *testing.T) {
 
 	w.add(w.phone.device("phone", false))
 	w.says("secret")
-	w.expect(note{Title: "Friends", Body: "New message", Chat: chat})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "New message", Chat: chat, Network: "whatsapp"})
 
 	dutch := w.phone.device("phone", false)
 	dutch.Lang = "nl"
 	w.add(dutch)
 	w.says("secret")
-	w.expect(note{Title: "Friends", Body: "Nieuw bericht", Chat: chat})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "2 nieuwe berichten", Chat: chat, Network: "whatsapp"})
 	w.add(w.phone.device("phone", false))
 
 	forever := int64(-1)
@@ -308,10 +315,10 @@ func TestNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.says("er is een storing")
-	w.expect(note{Title: "Friends", Body: "New message", Chat: chat})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "3 new messages", Chat: chat, Network: "whatsapp"})
 	w.add(w.phone.device("phone", true))
 	w.says("weer een storing")
-	w.expect(note{Title: "Friends · storing", Body: "Bob: weer een storing", Chat: chat})
+	w.expect(note{Title: "Friends (4) · WhatsApp · storing", Body: "Bob: weer een storing\nBob: er is een storing\nBob: secret\nBob: secret", Chat: chat, Network: "whatsapp"})
 }
 
 func TestABrowserThatWasSignedOutHearsNothing(t *testing.T) {
@@ -412,14 +419,14 @@ func TestCalls(t *testing.T) {
 		return book.Open(model.Call{ChatID: w.bob.ID}, func(*calls.Call) calls.Line { return quietLine{} })
 	}
 	c := ring()
-	w.expect(note{Title: "Friends", Body: "Incoming call", Chat: w.bob.ID})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Incoming call", Chat: w.bob.ID, Network: "whatsapp"})
 	c.Close(calls.NoAnswer)
 	n := store.NewMessage{ID: "call", ChatID: w.bob.ID, SenderID: "bob", SenderName: "Bob", CountUnread: true}
 	n.SetCall(c.Record())
 	if _, err := w.Store.InsertMessage(ctx, n); err != nil {
 		t.Fatal(err)
 	}
-	w.expect(note{Title: "Friends", Body: "Missed call", Chat: w.bob.ID})
+	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Missed call", Chat: w.bob.ID, Network: "whatsapp"})
 
 	if err := ring().Answer(ctx, "this-app"); err != nil {
 		t.Fatal(err)
@@ -480,4 +487,92 @@ func TestMailOnlyWhereItMayBeRead(t *testing.T) {
 	if got, _ := w.Has(ctx, d.Endpoint); got != nil {
 		t.Errorf("still there: %+v", got)
 	}
+}
+
+func TestWhichAccountAndWhoseFace(t *testing.T) {
+	w, ctx := start(t), context.Background()
+	img := image.NewRGBA(image.Rect(0, 0, 400, 300))
+	for i := range img.Pix {
+		img.Pix[i] = byte(i * i >> 7)
+	}
+	var file bytes.Buffer
+	if err := png.Encode(&file, img); err != nil {
+		t.Fatal(err)
+	}
+	w.Photo = func(id string) ([]byte, error) {
+		if id != "face" {
+			return nil, store.ErrNotFound
+		}
+		return file.Bytes(), nil
+	}
+	if _, err := w.Store.UpsertAccount(ctx, "b", store.AccountPatch{Network: "whatsapp", State: model.StateConnected}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Store.SetAccountName(ctx, "a", "Work"); err != nil {
+		t.Fatal(err)
+	}
+	chat := *w.bob
+	chat.AvatarURL = "/v1/media/face"
+	if got := w.via(ctx, &chat); got != "WhatsApp · Work" {
+		t.Errorf("got %q", got)
+	}
+	photo := w.photo(&chat, &model.Message{})
+	// The longest text still goes, with the photo that fits next to it.
+	for _, text := range []string{"Hi", strings.Repeat("🎉<&", 100)} {
+		n := news{chat: &chat, via: "WhatsApp", last: &model.Message{}, count: 4}
+		for range lines {
+			n.list = append(n.list, &model.Message{Text: text, Sender: model.Sender{Name: strings.Repeat("é", 60)}})
+		}
+		out := n.note(true, wordsIn("en"))
+		plain, err := out.plain()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out.Icon = media.Face(photo, maxPlain-len(plain)-len(`,"icon":""`))
+		if text == "Hi" && out.Icon == "" {
+			t.Error("no photo")
+		}
+		if plain, err = out.plain(); err != nil || len(plain) > maxPlain || !json.Valid(plain) || out.Icon != "" && !bytes.Contains(plain, []byte(out.Icon)) {
+			t.Error(len(plain), err)
+		}
+	}
+	long := note{Title: "a", Body: strings.Repeat("\x01", 2000), Icon: "b"}
+	if plain, err := long.plain(); err != nil || len(plain) > maxPlain {
+		t.Error(len(plain), err)
+	}
+}
+
+func TestSummary(t *testing.T) {
+	att := func(a ...model.Attachment) *model.Message { return &model.Message{Attachments: a} }
+	photo := model.Attachment{Kind: "image"}
+	caption := att(photo)
+	caption.Text = "On\nthe beach"
+	for want, m := range map[string]*model.Message{
+		"🙂 Sticker":              att(model.Attachment{Kind: "sticker", Name: "x.webp"}),
+		"📷 Foto":                 att(photo),
+		"📷 3 foto’s":             att(photo, photo, photo),
+		"📷 On the beach":         caption,
+		"🎞️ Gif":                 att(model.Attachment{Kind: "video", GIF: true}),
+		"🎥 Video":                att(model.Attachment{Kind: "video"}),
+		"🎤 Spraakbericht (1:05)": att(model.Attachment{Kind: "audio", Voice: true, DurationMS: 65_400}),
+		"📎 offer.pdf":            att(model.Attachment{Kind: "file", Name: "offer.pdf"}),
+		"📍 Locatie":              {Location: &model.Location{}},
+		"📊 When?":                {Poll: &model.Poll{Question: "When?"}},
+		"👤 Ann":                  {Contacts: []model.ContactCard{{Name: "Ann"}}},
+		"Nieuw bericht":          {},
+	} {
+		if got := summary(m, wordsIn("nl")); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestATakenBackMessageGivesNothing(t *testing.T) {
+	w, ctx := start(t), context.Background()
+	w.add(w.phone.device("phone", true))
+	w.says("oops")
+	if _, err := w.Store.MarkMessageDeleted(ctx, "mb"); err != nil {
+		t.Fatal(err)
+	}
+	w.expect()
 }

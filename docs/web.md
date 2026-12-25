@@ -110,12 +110,19 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   Atrium in the cloud your computers can be off.
 - Muted, archived and low priority chats stay quiet, as in the app. [Words and rules](../README.md)
   that always notify do so here too. What you read elsewhere within a few seconds does not come.
+- Each chat has one notification, with its last four unread messages and how many there are. The newest
+  is on top. The title also names the network, and the account when you have more on that network, such
+  as “Sanne (3) · WhatsApp · Work”. A sticker, photo or voice message is called what it is.
+- The picture is the profile photo with the logo of the network. An iPhone or iPad always shows the icon
+  of Atrium there: Safari does not let a web app choose another one. Photos that people send are not in the
+  notification, because a push message takes no more than 4 KB.
+- When you read a chat, its notification goes away in a browser that has Atrium open.
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
   the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.
 - **Do not disturb** in the app is about that computer. Use the one of your phone here.
 - They go through the push service of the browser: Google, Apple, Mozilla or Microsoft. The text is
-  sealed for your browser, so that service cannot read it. It does see that something came, when,
+  sealed for your browser, and so is the profile photo, so that service cannot read it. It does see that something came, when,
   how large it is and from which address. Without **Show message text** the text is not sent at all.
 - Turning off **Open this computer elsewhere** ends them for every browser, and without mail in the browser there
   are none for mail. Turn them on again in the browser when you want them back.

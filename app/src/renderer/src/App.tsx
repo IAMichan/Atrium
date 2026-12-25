@@ -4,6 +4,7 @@ import { Logo } from '@/components/Logo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useHere } from '@/hooks/useHere'
+import { useReadNotifications } from '@/hooks/useReadNotifications'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
 import { inUse } from '@/lib/appLock'
@@ -152,6 +153,7 @@ function SystemHooks(): null {
 
   useViewing()
   useHere()
+  useReadNotifications()
 
   // Messages that arrive in the open conversation are read as soon as somebody looks at the window.
   const active = useActiveConversation()

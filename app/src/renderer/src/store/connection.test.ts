@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtriumClient } from '@/api/http'
 import { setClient } from '@/api/session'
 import type { Chat, ChatFilter, Message, StreamEvent } from '@/api/types'
+import { dropPile } from '@/lib/piles'
 import { chat as fullChat, message } from '@/testing/fixtures'
 import type { AppState } from './types'
 
@@ -140,6 +141,8 @@ describe('handleEvent', () => {
   const copyText = vi.fn()
   const event = (type: string, data: unknown): void =>
     useStore.getState().handleEvent({ seq: 1, type, data })
+  /** A notification waits for the photo that goes on it. */
+  const drawn = (): Promise<void> => new Promise((done) => setTimeout(done, 5))
   const setPrefs = (patch: Partial<typeof initial.prefs>): void =>
     useStore.setState({ prefs: { ...initial.prefs, sound: 'none', ...patch } })
 
@@ -148,6 +151,7 @@ describe('handleEvent', () => {
     vi.stubGlobal('atrium', { notify, copyText })
     notify.mockClear()
     copyText.mockClear()
+    dropPile('c1')
     useStore.setState({ chats: { c1: fullChat('c1', { title: 'Sanne' }) } })
     setPrefs({})
   })
@@ -160,38 +164,62 @@ describe('handleEvent', () => {
     timestamp: Date.now(),
   })
 
-  it('tells about a reaction to your message', () => {
+  it('tells about a reaction to your message', async () => {
     event('reaction.added', reaction())
+    await drawn()
     expect(notify).toHaveBeenCalledWith({
-      title: 'Sanne',
+      title: 'Sanne · WhatsApp',
       body: '👍 Reacted to “Hello”',
       chatId: 'c1',
     })
   })
 
-  it('stays quiet about a reaction when that is off, or the chat is muted', () => {
+  it('stays quiet about a reaction when that is off, or the chat is muted', async () => {
     setPrefs({ notifyReactions: false })
     event('reaction.added', reaction())
     setPrefs({})
     useStore.setState({ chats: { c1: fullChat('c1', { muted_until: -1 }) } })
     event('reaction.added', reaction())
+    await drawn()
     expect(notify).not.toHaveBeenCalled()
   })
 
-  it('tells once about a message that could not be read at first', () => {
+  it('tells once about a message that could not be read at first', async () => {
     const at = Date.now()
     const line = message('m2', { kind: 'notice', text: 'Could not be read', timestamp: at })
     const text = message('m2', { text: 'Dinner?', timestamp: at })
     event('message.upserted', line)
+    await drawn()
     expect(notify).not.toHaveBeenCalled()
     event('message.upserted', text)
     event('message.upserted', text)
+    await drawn()
     expect(notify).toHaveBeenCalledTimes(1)
 
     // Also when the line is on screen already.
     useStore.setState({ messages: { c1: [{ ...line, id: 'm3' }] } })
     event('message.upserted', { ...text, id: 'm3' })
+    await drawn()
     expect(notify).toHaveBeenCalledTimes(2)
+  })
+
+  it('has one notification for a chat, with what is not read yet', async () => {
+    const say = (id: string, text: string): void =>
+      event('message.upserted', message(id, { text, timestamp: Date.now() }))
+    say('p1', 'one')
+    say('p2', 'two')
+    await drawn()
+    expect(notify.mock.calls).toEqual([
+      [{ title: 'Sanne (2) · WhatsApp', body: 'two\none', chatId: 'c1' }],
+    ])
+    setPrefs({ notificationPreview: false })
+    say('p3', 'secret')
+    await drawn()
+    expect(notify).toHaveBeenLastCalledWith({
+      title: 'Sanne · WhatsApp',
+      body: '3 new messages',
+      chatId: 'c1',
+    })
   })
 
   it('copies a sign-in code once, and only when that is on', () => {
