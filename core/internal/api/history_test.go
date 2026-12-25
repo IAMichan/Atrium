@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/api"
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -72,5 +74,43 @@ func TestTheDemoHasNoImport(t *testing.T) {
 	}
 	if code := call(t, serve(t), "GET", "/v1/history", nil, &got); code != 200 || got.Chats != 0 || got.Networks == nil || len(got.Networks) != 0 {
 		t.Errorf("got %d %+v", code, got)
+	}
+}
+
+func TestAnAgentGetsOlderMessagesAndFiles(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	c := startMCP(t, dir)
+	allow(t, ts, "ask")
+	chat := aChat(c)
+	var got struct {
+		Added    int
+		More     bool
+		OldestAt string `json:"oldest_at"`
+	}
+	c.must("load_history", map[string]any{"chat_id": chat}, &got)
+	if got.Added != 20 || !got.More || got.OldestAt == "" {
+		t.Errorf("load_history: %+v", got)
+	}
+	var files struct {
+		Messages []struct{ Attachments []struct{ ID string } }
+	}
+	c.must("list_files", map[string]any{"kind": "media"}, &files)
+	if len(files.Messages) == 0 || len(files.Messages[0].Attachments) == 0 {
+		t.Errorf("list_files: %+v", files)
+	}
+	c.must("get_history_import", nil, nil)
+
+	// Starting the import of a network is for the user to approve; pausing it is not.
+	asked := make(chan agent.Request, 1)
+	go func() { asked <- answer(t, ts, "declined") }()
+	if text, failed := c.tool("set_history_import", map[string]any{"network": "whatsapp", "run": true, "ask_phone": true}); !failed {
+		t.Errorf("it started after a no: %s", text)
+	}
+	if r := <-asked; r.Act == nil || r.Act.Kind != "import_history" || r.Act.Network != "whatsapp" || !r.Act.AskPhone {
+		t.Errorf("the question: %+v", r.Act)
+	}
+	if text, _ := c.tool("set_history_import", map[string]any{"network": "whatsapp", "run": false}); strings.Contains(text, "request_id") {
+		t.Errorf("pausing asked the user: %s", text)
 	}
 }

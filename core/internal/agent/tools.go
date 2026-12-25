@@ -322,8 +322,35 @@ var readTools = []tool{
 	},
 	{
 		group: "Reading", name: "load_history", title: "Get older messages", level: LevelRead,
-		help:   "Asks the network for messages from before the oldest one that is stored here. Can take 45 seconds. \"more\" is false when there is nothing older.",
-		params: []param{chatID}, run: simple("POST", "/chats/%s/history", []string{"chat_id"}),
+		help: "Asks the network for messages from before the oldest one that is stored here, with their photos and files. One call gets one batch; with until or all it goes on, for at most 45 seconds over MCP. \"more\" is false when there is nothing older; while it is true, call again to go further back. oldest_at is how far back the chat goes now. For every chat of a network use set_history_import.",
+		params: []param{
+			chatID, moment("until", "Go on until the messages of this time are here."),
+			yesNo("all", "Go on until the start of the chat."),
+		},
+		run: loadHistory,
+	},
+	{
+		group: "Reading", name: "get_history_import", title: "How far the older messages are", level: LevelRead, reads: true,
+		help: "By itself a network only gives the newest messages of a chat. This tells, for each network, how many of its chats are complete, how many messages are here and whether an import of all older ones runs (state). source is where the older ones are: on the user's phone, here on this computer, or at the network.",
+		run:  get("/history"),
+	},
+	{
+		group: "Reading", name: "set_history_import", title: "Get all older messages of a network", level: LevelAsk,
+		help: "Starts or pauses the import of all older messages of a network, for all its direct and group chats. It runs in the background, slowly on purpose, and goes on after a restart; it can take hours or days. Follow it with get_history_import. Start it only when the user asked for everything: a network can limit an account that asks for a lot. For one chat use load_history.",
+		params: []param{
+			need(text("network", "The network id from get_history_import, such as \"telegram\".")),
+			need(yesNo("run", "true starts it, false pauses it.")),
+			yesNo("ask_phone", "WhatsApp only: also ask the user's phone for what is not on this computer. The phone then shows a notification for every 50 messages."),
+		},
+		run: simple("POST", "/history", nil, "network", "run", "ask_phone"),
+	},
+	{
+		group: "Reading", name: "list_files", title: "List photos, files and links", level: LevelRead, reads: true,
+		help:   "What was shared, newest first: the messages with photos and videos, files or links. An attachment without a state is here: use its id with view_image or download_file. With a state such as on_demand get it with fetch_files or fetch_file. At the end of the list, load_history can bring older ones.",
+		params: []param{fileKind, someChat, text("query", "Words in the name of the file, the text, the person or the chat."), text("network", "Only this network."), whole("limit", "How many messages, 30 by default and at most 200."), cursor},
+		run: func(ctx context.Context, c *client, a args) (any, error) {
+			return c.call(ctx, "GET", filesQuery(a, 30), nil)
+		},
 	},
 	{
 		group: "Reading", name: "list_members", title: "List members", level: LevelRead, reads: true,
@@ -374,6 +401,12 @@ var readTools = []tool{
 		help:   "For an attachment with a state such as on_demand or failed: gets the file from the network. Read the message again to see when it is here.",
 		params: []param{messageID, need(text("retry_ref", "The retry_ref of the attachment."))},
 		run:    simple("POST", "/messages/%s/retry-media", []string{"message_id"}, "retry_ref:ref"),
+	},
+	{
+		group: "Reading", name: "fetch_files", title: "Fetch many files that are not here yet", level: LevelRead,
+		help:   "Goes through the same list as list_files and asks the network for each file in it that is not here yet. They come in one after another: use list_files with the same arguments to see which are here. Go on with next_cursor for older ones.",
+		params: []param{fileKind, need(someChat), whole("limit", "How many messages to go through, 20 by default and at most 50."), cursor},
+		run:    fetchFiles,
 	},
 	{
 		group: "Reading", name: "export_chat", title: "Export a chat", level: LevelRead, reads: true, exact: true,

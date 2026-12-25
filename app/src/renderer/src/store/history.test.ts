@@ -55,6 +55,13 @@ describe('loadHistory', () => {
     expect(client.messages).toHaveBeenCalled()
   })
 
+  it('asks once when the timeline and a list of files want the same', async () => {
+    await Promise.all([actions.loadHistory(key), actions.fetchHistory(key)])
+    expect(client.loadHistory).toHaveBeenCalledTimes(1)
+    await actions.fetchHistory(key)
+    expect(client.loadHistory).toHaveBeenCalledTimes(2)
+  })
+
   it('lets the chat offer another try when it did not work', async () => {
     client.loadHistory.mockRejectedValue(new Error('This account is not connected right now'))
     await expect(actions.loadHistory(key)).rejects.toThrow('not connected')

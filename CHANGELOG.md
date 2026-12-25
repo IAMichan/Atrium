@@ -29,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Shared** in a chat goes further back than what is on your computer: at the end of the photos, links and files it gets older messages from the network by itself, until the start of the chat. **Files** has a button to the import of everything.
+- AI agents can go all the way back: `load_history` goes on until a date or the start of a chat, `set_history_import` gets everything of a network, and `list_files` and `fetch_files` find and get the photos and files ([docs/ai-agents.md](docs/ai-agents.md#older-messages-photos-and-files)).
 - See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).
 - Search in a chat on a phone keeps the chat on the screen: the field is on top, and below the messages are arrows to the older and newer match and a calendar to go to a date. In a large window the calendar is next to the search field.
 - The browser does more of what the app does. Open a chat in its own window, let Atrium open the mail links of web pages (Settings, Accounts), and turn copying sign-in codes on or off. Settings that only work on the computer say so instead of giving an error, and the search in Settings no longer finds what a browser does not have ([docs/web.md](docs/web.md)).

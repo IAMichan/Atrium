@@ -29,6 +29,7 @@ type ConversationActions = Pick<
   | 'loadTimeline'
   | 'preloadTimeline'
   | 'loadOlder'
+  | 'fetchHistory'
   | 'loadHistory'
   | 'markConversationRead'
   | 'settingsIn'
@@ -59,6 +60,19 @@ export { chatKey }
 
 function applyPatch(chat: Chat, patch: ChatPatch): Chat {
   return { ...chat, ...patch }
+}
+
+/** Questions that are on their way, so the timeline and a list of files share the same one. */
+const asking = new Map<string, Promise<{ added: number; more: boolean }>>()
+
+function askHistory(chatId: string): Promise<{ added: number; more: boolean }> {
+  const now = asking.get(chatId)
+  if (now) return now
+  const ask = getClient()
+    .loadHistory(chatId)
+    .finally(() => asking.delete(chatId))
+  asking.set(chatId, ask)
+  return ask
 }
 
 export function createConversationActions(
@@ -318,13 +332,13 @@ export function createConversationActions(
       }
     },
 
-    async loadHistory(key) {
+    async fetchHistory(key) {
       const ids = timelineChats(key).filter((id) => !get().historyEnd[id])
       let added = 0
       let problem: unknown
       for (const id of ids) {
         try {
-          const result = await getClient().loadHistory(id)
+          const result = await askHistory(id)
           added += result.added
           if (!result.more) set((s) => ({ historyEnd: { ...s.historyEnd, [id]: true } }))
         } catch (error) {
@@ -336,8 +350,15 @@ export function createConversationActions(
         const meta = s.timelines[key]
         return meta ? { timelines: { ...s.timelines, [key]: { ...meta, hasMore: true } } } : s
       })
-      await get().loadOlder(key)
       if (added === 0 && problem) throw problem
+    },
+
+    async loadHistory(key) {
+      try {
+        await get().fetchHistory(key)
+      } finally {
+        await get().loadOlder(key)
+      }
     },
 
     markConversationRead(key) {

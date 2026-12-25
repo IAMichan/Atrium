@@ -81,6 +81,43 @@ export async function allShared(question: Question): Promise<Message[]> {
   return out
 }
 
+/**
+ * What came in since `found` was read, from before the messages in it. Each chat has its own place to
+ * go on from: older messages of one can be newer than what another has already.
+ */
+export async function earlier(question: Question, found: Found): Promise<Message[]> {
+  const chats = question.chatIds ?? []
+  // Later pages bring what is older than this.
+  const end = found.cursor ? Number(found.cursor.split('.')[0]) : 0
+  if (end && chats.length === 1) return []
+  const known = new Set(found.messages.map((m) => m.id))
+  const out: Message[] = []
+  for (const chat of chats) {
+    const oldest = found.messages.filter((m) => m.chat_id === chat).at(-1)
+    // A cursor is a time and a place among the messages of that time, see store/shared.go.
+    let cursor = oldest ? `${oldest.timestamp + 1}.0` : ''
+    do {
+      const page = await getClient().shared({
+        ...asQuery({ ...question, chatIds: [chat] }),
+        limit: ALL_PAGE,
+        cursor,
+      })
+      out.push(...page.messages.filter((m) => m.timestamp >= end && !known.has(m.id)))
+      cursor = (page.messages.at(-1)?.timestamp ?? 0) >= end ? page.next_cursor : ''
+    } while (cursor)
+  }
+  return out
+}
+
+/** The list with more messages in it, newest first and each of them once. */
+export function withEarlier(found: Found, more: Message[]): Found {
+  const known = new Set(found.messages.map((m) => m.id))
+  const fresh = more.filter((m) => !known.has(m.id))
+  if (fresh.length === 0) return found
+  const messages = [...found.messages, ...fresh].sort((a, b) => b.timestamp - a.timestamp)
+  return { ...found, messages }
+}
+
 /** The pages that came in for one question, and a way to get the next one. */
 export function useShared(kind: SharedKind, q: string, network: NetworkID | '' = '', chats = '') {
   const key = JSON.stringify([kind, q, network, chats])
@@ -140,10 +177,24 @@ export function useShared(kind: SharedKind, q: string, network: NetworkID | '' =
       })
   }, [found, key, question])
 
+  /** Waits for older messages to come in and adds the ones for this list. Answers how many. */
+  const takeIn = async (coming: Promise<unknown>): Promise<number> => {
+    const before = found?.key === key ? found : null
+    await coming
+    if (!before) {
+      setAgain((n) => n + 1)
+      return 0
+    }
+    const more = await earlier(question(), before)
+    setFound((f) => (f?.key === key ? withEarlier(f, more) : f))
+    return more.length
+  }
+
   return {
     found: found?.key === key ? found : null,
     error,
     next,
+    takeIn,
     retry: () => (found?.key === key ? (setError(null), next()) : setAgain((n) => n + 1)),
   }
 }

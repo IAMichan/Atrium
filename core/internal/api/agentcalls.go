@@ -53,6 +53,8 @@ var agentCalls = []agentCall{
 	{"GET /v1/chats/{id}/receipts", agent.LevelRead, ""},
 	{"GET /v1/chats/{id}/export", agent.LevelRead, ""},
 	{"POST /v1/chats/{id}/history", agent.LevelRead, ""},
+	{"GET /v1/history", agent.LevelRead, ""},
+	{"GET /v1/shared", agent.LevelRead, ""},
 	{"GET /v1/messages", agent.LevelRead, ""},
 	{"GET /v1/messages/{id}", agent.LevelRead, ""},
 	{"GET /v1/messages/{id}/thread", agent.LevelRead, ""},
@@ -103,6 +105,7 @@ var agentCalls = []agentCall{
 	{"PUT /v1/style", agent.LevelAsk, "style"},
 	{"PUT /v1/accounts/{id}/spaces/{space}", agent.LevelAsk, ""},
 	{"POST /v1/storage/clean", agent.LevelAsk, ""},
+	{"POST /v1/history", agent.LevelAsk, "import_history"},
 	{"POST /v1/sync/now", agent.LevelAsk, ""},
 
 	{"POST /v1/chats/{id}/read", agent.LevelAsk, "read_receipt"},
@@ -202,7 +205,7 @@ func (s *Server) agentServe(w http.ResponseWriter, r *http.Request, api *http.Se
 		fail(err)
 		return
 	}
-	if call.notice != alwaysAsk && (call.notice == "" || level != agent.LevelAsk || quietRead(call, body) || keepsNames(call, body)) {
+	if call.notice != alwaysAsk && (call.notice == "" || level != agent.LevelAsk || quietRead(call, body) || keepsNames(call, body) || pausesImport(call, body)) {
 		to.ServeHTTP(w, inner)
 		return
 	}
@@ -240,7 +243,7 @@ func sameAct(shown, now agent.Act) bool {
 	answers := shown.Kind == "send" || shown.Kind == "schedule"
 	return shown.Kind == now.Kind && shown.Chat == now.Chat && shown.ChatWas == now.ChatWas && shown.Name == now.Name &&
 		slices.Equal(shown.People, now.People) && shown.Text == now.Text && shown.File == now.File && shown.Size == now.Size &&
-		shown.At == now.At && shown.Network == now.Network && (answers || shown.Was == now.Was)
+		shown.At == now.At && shown.Network == now.Network && shown.AskPhone == now.AskPhone && (answers || shown.Was == now.Was)
 }
 
 // ownTxn gives what an agent sends a new client_txn_id. With that of an earlier message the network
@@ -323,6 +326,14 @@ func quietRead(call agentCall, body []byte) bool {
 		Receipt *bool `json:"receipt"`
 	}
 	return call.notice == "read_receipt" && json.Unmarshal(body, &in) == nil && in.Receipt != nil && !*in.Receipt
+}
+
+// pausesImport says whether the import of older messages stops, which asks nothing of a network.
+func pausesImport(call agentCall, body []byte) bool {
+	var in struct {
+		Run bool `json:"run"`
+	}
+	return call.notice == "import_history" && json.Unmarshal(body, &in) == nil && !in.Run
 }
 
 // newTitle reads the name that a change of chats gives them; nil when it gives none. It looks at the
@@ -432,6 +443,8 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		Seconds  int64    `json:"seconds"`
 		Note     string   `json:"note"`
 		ViewOnce bool     `json:"view_once"`
+		Network  string   `json:"network"`
+		AskPhone bool     `json:"ask_phone"`
 
 		DisplayName string   `json:"display_name"`
 		ContactIDs  []string `json:"contact_ids"`
@@ -620,6 +633,9 @@ func (s *Server) describe(r *http.Request, call agentCall, body []byte) (agent.A
 		}
 	case "disappearing":
 		act.Seconds = in.Seconds
+	case "import_history":
+		// Without a name the route means WhatsApp.
+		act.Network, act.AskPhone = cmp.Or(in.Network, "whatsapp"), in.AskPhone
 	}
 	return act, nil
 }

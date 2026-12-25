@@ -57,7 +57,7 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 | | Tools |
 | --- | --- |
 | Accounts | `get_status` `list_accounts` `list_networks` `add_account` `move_accounts` `remove_account` `check_request` `rename_account` `reconnect_account` `list_spaces` `set_space` |
-| Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `get_writing_style` `check_writing` `load_history` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `export_chat` `refresh_stories` |
+| Reading | `list_chats` `get_chat` `unread_messages` `read_messages` `get_message` `search` `get_writing_style` `check_writing` `load_history` `get_history_import` `set_history_import` `list_files` `list_members` `list_read_receipts` `list_saved_messages` `list_contacts` `find_people` `download_file` `view_image` `fetch_file` `fetch_files` `export_chat` `refresh_stories` |
 | Messages | `send_message` `send_file` `send_poll` `vote` `refresh_poll` `send_location` `forward_message` `edit_message` `delete_message` `react` `schedule_message` `list_scheduled` `update_scheduled` `cancel_scheduled` `send_scheduled_now` `start_chat` `save_draft` `list_drafts` `save_writing_style` |
 | Organize | `update_chats` `mark_read` `mark_unread` `list_labels` `save_label` `delete_label` `set_chat_labels` `list_reminders` `save_reminder` `delete_reminder` `save_message` `rename_contact` `merge_contacts` `split_contact` `list_merge_suggestions` `dismiss_merge_suggestion` |
 | Groups | `create_group` `rename_group` `set_group_photo` `add_member` `remove_member` `leave_group` `set_disappearing` `accept_request` `block_person` `delete_chat` |
@@ -68,6 +68,18 @@ Agents work in the chats that the app shows. When you chose an [always-on Atrium
 An agent only sees the tools of the level you chose. When you change the level, it gets the new list at once if it supports that; otherwise start it again.
 
 Reading never marks a chat as read. `mark_read` tells nobody, unless the agent asks for it with `tell_sender`. Not every network can do everything: `get_chat` says what is possible in a chat.
+
+## Older messages, photos and files
+
+By itself a network only gives the newest messages of a chat. An agent can get the rest:
+
+- `load_history` goes further back in one chat: one step, until a date (`until`) or to the start (`all`). Over MCP one call stops after about 45 seconds and says whether there is more; in a terminal it goes on until it is done.
+- `set_history_import` starts or pauses the import of a whole network, the same one as on the Numbers page. It asks a little at a time and can take days. With **Ask me first** you approve the start, because WhatsApp then shows notifications on your phone (`ask_phone`) and other networks can limit an account that asks for a lot. `get_history_import` tells how far it is.
+- `list_files` lists the photos and videos, files or links of a chat or of all chats. `fetch_files` gets the ones that are not on this computer yet, page by page.
+
+What a network or phone no longer has cannot come back.
+
+Try: "Get all photos from the chat with Sanne since January 2024."
 
 ## Writing the way you do
 
