@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-message/charset"
@@ -371,7 +372,15 @@ func decodeStart(raw []byte, encoding, set string) string {
 			}
 		}
 	}
-	return string(raw)
+	for i := len(raw) - 1; i >= max(0, len(raw)-utf8.UTFMax); i-- {
+		if utf8.RuneStart(raw[i]) {
+			if !utf8.FullRune(raw[i:]) {
+				raw = raw[:i] // half a letter
+			}
+			break
+		}
+	}
+	return readable(string(raw))
 }
 
 // putTexts makes messages searchable, together with their copies in other folders.

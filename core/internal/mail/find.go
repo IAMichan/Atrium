@@ -117,9 +117,11 @@ func isMe(name string) bool {
 	return slices.Contains([]string{"me", "mij", "ik", "mich", "mir", "ich"}, strings.ToLower(name))
 }
 
+// letters gives the parts of a text that the index knows: a word of nothing but signs, such as a dash
+// or a euro, is not in there and would find nothing.
 func letters(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool {
-		return !(r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r > 127)
+		return !(r == '_' || unicode.In(r, unicode.L, unicode.N, unicode.M, unicode.Co))
 	})
 }
 

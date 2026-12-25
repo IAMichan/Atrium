@@ -41,6 +41,10 @@ type parsed struct {
 // parse reads a whole message. Mail is full of mistakes, so it takes what it can and never fails.
 func parse(raw []byte) parsed {
 	var out parsed
+	// Some servers leave the line above the headers that separates messages in a mailbox file.
+	if line, rest, ok := bytes.Cut(raw, []byte("\n")); ok && bytes.HasPrefix(bytes.TrimPrefix(line, []byte(">")), []byte("From ")) {
+		raw = rest
+	}
 	e, err := message.Read(bytes.NewReader(raw))
 	if e == nil || err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
 		out.text = clean(string(raw[:min(len(raw), maxText)]))
@@ -49,22 +53,34 @@ func parse(raw []byte) parsed {
 	h := gomail.Header{Header: e.Header}
 	out.refs, _ = h.MsgIDList("References")
 	left := maxParts
-	out.walk(e, nil, 0, &left)
+	out.walk(e, nil, 0, &left, false)
 	return out
 }
 
-func (p *parsed) walk(e *message.Entity, at []int, depth int, left *int) {
+// walk reads a part and what is in it. version says that it is one of several versions of the same.
+func (p *parsed) walk(e *message.Entity, at []int, depth int, left *int, version bool) {
 	*left--
 	if *left < 0 || depth > maxDepth {
 		return
 	}
+	kind, params := headerParams(e.Header.Get("Content-Type"))
+	_, _, wrong := e.Header.ContentType()
+	if wrong != nil && strings.HasPrefix(kind, "multipart/") {
+		// Again without the mistake, or its parts are not found.
+		h := e.Header
+		h.SetContentType(kind, map[string]string{"boundary": params["boundary"]})
+		if again, _ := message.New(h, e.Body); again != nil {
+			e = again
+		}
+	}
 	if mr := e.MultipartReader(); mr != nil {
+		version = version || kind == "multipart/alternative"
 		for i := 1; ; i++ {
 			child, err := mr.NextPart()
 			if child == nil || err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err) {
 				return
 			}
-			p.walk(child, append(at[:len(at):len(at)], i), depth+1, left)
+			p.walk(child, append(at[:len(at):len(at)], i), depth+1, left, version)
 			if *left < 0 {
 				return
 			}
@@ -73,12 +89,18 @@ func (p *parsed) walk(e *message.Entity, at []int, depth int, left *int) {
 	if len(at) == 0 {
 		at = []int{1}
 	}
-	kind, params, _ := e.Header.ContentType()
-	disposition, dparams, _ := e.Header.ContentDisposition()
-	name := decodeName(dparams["filename"], params["name"])
+	disposition, dparams := headerParams(e.Header.Get("Content-Disposition"))
+	name := fileName(dparams, params)
 	if p.isText(kind, disposition, name) {
 		b, _ := io.ReadAll(io.LimitReader(e.Body, maxText))
-		p.addText(kind, string(b))
+		text := string(b)
+		if wrong != nil {
+			text = decodeText(b, "", params["charset"])
+		}
+		if kind != "text/html" && strings.EqualFold(params["format"], "flowed") {
+			text = unflow(text, strings.EqualFold(params["delsp"], "yes"))
+		}
+		p.addText(kind, text, version)
 		return
 	}
 	a := attachment(at, kind, disposition, name, e.Header.Get("Content-Id"), 0)
@@ -95,16 +117,31 @@ func (p *parsed) isText(kind, disposition, name string) bool {
 	return (kind == "text/plain" || kind == "text/html" || kind == "") && disposition != "attachment" && name == ""
 }
 
-func (p *parsed) addText(kind, text string) {
-	text = strings.ToValidUTF8(text, "�")
+// addText adds a part with text. Parts that are no versions of the same belong together, so of a mail
+// in plain text with a note in HTML below it, both the text and the page have both.
+func (p *parsed) addText(kind, text string, version bool) {
+	text = strings.ToValidUTF8(readable(text), "�")
 	if kind == "text/html" {
+		if !version && p.text != "" && strings.TrimSpace(text) != "" {
+			if p.html == "" {
+				p.html = textPage(p.text)
+			}
+			p.text += "\n" + htmlText(text)
+		}
 		p.html += text
 		return
+	}
+	text = clean(text)
+	if !version && p.html != "" && text != "" {
+		if p.text == "" {
+			p.text = htmlText(p.html)
+		}
+		p.html += textPage(text)
 	}
 	if p.text != "" {
 		p.text += "\n"
 	}
-	p.text += clean(text)
+	p.text += text
 }
 
 func attachment(at []int, kind, disposition, name, cid string, size int64) Attachment {
@@ -131,6 +168,7 @@ func decodeName(names ...string) string {
 		if d, err := words.DecodeHeader(n); err == nil {
 			n = d
 		}
+		n = readable(n)
 		n = path.Base(strings.ReplaceAll(n, `\`, "/"))
 		n = strings.Map(func(r rune) rune {
 			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || strings.ContainsRune(`<>:"|?*`, r) {
@@ -272,7 +310,9 @@ func build(from Address, out Outgoing, inReplyTo string, refs []string, files []
 	}
 	if inReplyTo != "" {
 		h.SetMsgIDList("In-Reply-To", []string{inReplyTo})
-		h.SetMsgIDList("References", append(refs[:len(refs):len(refs)], inReplyTo))
+		// Those of a draft that is saved again have it at the end already.
+		refs = slices.DeleteFunc(slices.Clone(refs), func(id string) bool { return id == inReplyTo })
+		h.SetMsgIDList("References", append(refs, inReplyTo))
 	}
 	var buf bytes.Buffer
 	w, err := gomail.CreateWriter(&buf, h)
