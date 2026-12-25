@@ -253,6 +253,57 @@ describe('failure and retry', () => {
   })
 })
 
+describe('the file of a send in memory', () => {
+  const photo = new File(['x'], 'p.txt', { type: 'text/plain' })
+  let revoke: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:own')
+    revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    client.sendFile?.mockImplementation(
+      async (_c: string, _f: File, _t: string, o: { client_txn_id: string }) =>
+        served(o.client_txn_id, { kind: 'media' }),
+    )
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is let go once the core has it', async () => {
+    await actions.sendFile('c1', photo)
+    expect(revoke).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:own')
+  })
+
+  it('stays while the viewer shows it', async () => {
+    await actions.sendFile('c1', photo)
+    state.lightbox = { photo: { name: 'p', url: 'blob:own' } }
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).not.toHaveBeenCalled()
+    state.lightbox = null
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays for a failed send, until that is sent after all', async () => {
+    client.sendFile?.mockRejectedValueOnce(new Error('offline'))
+    await actions.sendFile('c1', photo)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(revoke).not.toHaveBeenCalled()
+    await actions.retrySend(list()[0] as Message)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('is let go after an undo', async () => {
+    setup(5)
+    void actions.sendFile('c1', photo)
+    expect(actions.undoSend()).toBe(true)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('hold and undo', () => {
   beforeEach(() => {
     vi.useFakeTimers()

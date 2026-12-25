@@ -4,6 +4,8 @@ import type { WebContents } from 'electron'
 export class Handover<T> {
   private waiting: T | null = null
   private listener: WebContents | null = null
+  /** A reload keeps the same contents, so these are listened to only once. */
+  private readonly watched = new WeakSet<WebContents>()
 
   constructor(private readonly channel: string) {}
 
@@ -14,8 +16,9 @@ export class Handover<T> {
 
   /** The page of the main window listens now; it says so again after a reload. */
   listens(contents: WebContents): void {
-    if (this.listener !== contents) {
-      this.listener = contents
+    this.listener = contents
+    if (!this.watched.has(contents)) {
+      this.watched.add(contents)
       const gone = (): void => {
         if (this.listener === contents) this.listener = null
       }

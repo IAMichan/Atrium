@@ -152,12 +152,14 @@ export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
   }
 
   const copy = async (): Promise<void> => {
+    let url = ''
     try {
-      const url = URL.createObjectURL((await bake(file, edits.now)).file)
+      url = URL.createObjectURL((await bake(file, edits.now)).file)
       await copyPicture({ url })
-      URL.revokeObjectURL(url)
     } catch {
       showToast('Could not copy', { tone: 'error' })
+    } finally {
+      if (url) URL.revokeObjectURL(url)
     }
   }
   const save = async (): Promise<void> => {
