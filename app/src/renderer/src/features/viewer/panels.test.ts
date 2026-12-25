@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Attachment, Message, SharedQuery } from '@/api/types'
 import type { MediaItem } from '@/store/types'
-import { lineState, onSearchKey, savable, savedText } from '../FilesPanel'
+import { itemsOf, lineState, onSearchKey, savable, savedText } from '../FilesPanel'
 import { Thumb, thumbKey } from '../Viewer'
 import { stillComing, wantedAhead } from './ahead'
 import { ImageStage } from './ImageStage'
@@ -230,5 +230,15 @@ describe('a file in the list', () => {
     expect(lineState(waiting('later-1', { kind: 'file' }))).toBe('Not downloaded yet')
     expect(lineState(waiting('', { state: 'gone' }))).toBe('This file is no longer available.')
     expect(lineState(waiting('later-1'), 'Could not download it')).toBe('Could not download it')
+  })
+})
+
+describe('the links of a chat', () => {
+  it('leaves out a preview that is no web page', () => {
+    const previews = ['ms-word:ofe|u|x', 'javascript:x', 'example.org', 'https://example.org/a']
+    const links = itemsOf([
+      { ...message('m'), previews: previews.map((url) => ({ url, title: 'A' })) },
+    ]).links
+    expect(links.map((l) => l.url)).toEqual(['https://example.org/a'])
   })
 })

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Attachment, GeoLocation, LinkPreview, Message } from '@/api/types'
 import { getClient } from '@/api/session'
 import { useStore } from '@/store'
+import { webUrl } from '@/lib/links'
 import { mapUrl } from '@/lib/location'
 import { formatFileSize } from '@/lib/time'
 import { useFetch, useFetchWhenSeen } from '../useFetch'
@@ -402,15 +403,6 @@ const hostOf = (url: string): string => {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
     return ''
-  }
-}
-
-const webUrl = (url: string): string | null => {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
-  } catch {
-    return null
   }
 }
 
