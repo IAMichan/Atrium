@@ -1,6 +1,7 @@
 package handsfree
 
 import (
+	"regexp"
 	"testing"
 	"time"
 )
@@ -127,6 +128,27 @@ func TestParseWhen(t *testing.T) {
 	for _, said := range []string{"", "jan", "de bakker", "3", "vandaag om 9 uur"} {
 		if got, ok := ParseWhen(said, now); ok {
 			t.Errorf("%q must not be a time, got %s", said, got)
+		}
+	}
+}
+
+// Phrases are made when they are first needed, so a mistake in one would only show in use.
+func TestPhrasesAreValid(t *testing.T) {
+	all := []*phrase{enough, correction, sameOne, itself, undoes, advised, wrapped, byNumber, theAdvice, everyOne, between}
+	for _, rules := range [][]rule{first, closed, ahead, behind} {
+		for _, r := range rules {
+			all = append(all, r.re)
+		}
+	}
+	for _, r := range open {
+		all = append(all, r.re)
+	}
+	for _, w := range fromWindow {
+		all = append(all, w.re)
+	}
+	for _, p := range all {
+		if _, err := regexp.Compile(p.text); err != nil {
+			t.Error(err)
 		}
 	}
 }

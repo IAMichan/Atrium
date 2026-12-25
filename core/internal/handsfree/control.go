@@ -99,11 +99,11 @@ var behind = []rule{
 // features/voiceCommands.ts. They match on folded text.
 var fromWindow = func() []struct {
 	id string
-	re *regexp.Regexp
+	re *phrase
 } {
 	var out []struct {
 		id string
-		re *regexp.Regexp
+		re *phrase
 	}
 	for _, line := range strings.Split(strings.TrimSpace(windowWords), "\n") {
 		id, words, _ := strings.Cut(strings.TrimSpace(line), "=")
@@ -113,7 +113,7 @@ var fromWindow = func() []struct {
 		}
 		out = append(out, struct {
 			id string
-			re *regexp.Regexp
+			re *phrase
 		}{id, re(pattern)})
 	}
 	return out
