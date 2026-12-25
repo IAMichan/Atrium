@@ -73,6 +73,8 @@ function setLoginItem(on: boolean): Promise<void> | void {
 export class DesktopSettingsStore {
   private settings: DesktopSettings = { ...DEFAULT_SETTINGS }
   private activeHotkey = ''
+  /** A proxy with a password that the keyring could not open this time. It stays for a next start. */
+  private lockedProxy = ''
   private readonly file = join(app.getPath('userData'), 'desktop-settings.json')
 
   constructor(private readonly hooks: DesktopHooks) {}
@@ -111,7 +113,11 @@ export class DesktopSettingsStore {
       )
     }
     let proxy = stored.proxy
-    if (proxyEnc) proxy = (await decryptText(proxyEnc)) ?? ''
+    if (proxyEnc) {
+      const opened = await decryptText(proxyEnc)
+      proxy = opened ?? ''
+      if (opened === null) this.lockedProxy = proxyEnc
+    }
     if (proxy && 'error' in parseProxy(proxy)) proxy = ''
     this.settings = { ...stored, proxy }
 
@@ -173,8 +179,10 @@ export class DesktopSettingsStore {
       autoUpdate: settings.autoUpdate,
       betaUpdates: settings.betaUpdates,
       hideFromCapture: settings.hideFromCapture,
-      proxyEnc: secret ? await encryptText(settings.proxy) : '',
+      // Another setting changes: that is no reason to lose the proxy that is locked now.
+      proxyEnc: secret ? await encryptText(settings.proxy) : settings.proxy ? '' : this.lockedProxy,
     })
+    if (settings.proxy) this.lockedProxy = ''
   }
 
   /** Applies the change, or changes nothing and throws a sentence a person can act on. */
