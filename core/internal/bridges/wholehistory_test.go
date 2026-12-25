@@ -65,6 +65,39 @@ func TestTheWholeHistoryComesIn(t *testing.T) {
 	}
 }
 
+// A run that is stopped is still busy with its last question for a moment. Turning it on again in that
+// time was forgotten, while the choice said that it was on.
+func TestAnImportThatIsTurnedOffAndOnGoesOn(t *testing.T) {
+	m, client, _, count := startPhone(t)
+	ctx := context.Background()
+	client.mu.Lock()
+	client.older = 5
+	client.mu.Unlock()
+	busy, on := make(chan struct{}, 1), make(chan struct{})
+	historyPause = func() time.Duration {
+		select {
+		case busy <- struct{}{}:
+		default:
+		}
+		<-on
+		return time.Millisecond
+	}
+	if err := m.SetHistoryImport(ctx, "", true, true); err != nil {
+		t.Fatal(err)
+	}
+	<-busy
+	for _, run := range []bool{false, true} {
+		if err := m.SetHistoryImport(ctx, "", run, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(on)
+	eventually(t, "the end", func() (bool, bool) {
+		st, _ := m.HistoryImport(ctx)
+		return true, st.State == model.HistoryDone && count() == 6
+	})
+}
+
 // diskNet is a network like WhatsApp: it gave this computer older messages, which are in the real
 // tables of its connector, and only the phone knows whether there is more.
 type diskNet struct {

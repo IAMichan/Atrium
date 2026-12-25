@@ -103,14 +103,18 @@ type fakeClient struct {
 	phone *historyPhone
 	// onCaps runs when somebody asks what a chat can do.
 	onCaps func()
+	// open is how often it was told to connect, less how often to disconnect; connects counts the first.
+	open, connects atomic.Int32
 }
 
 var _ bridgev2.IdentifierResolvingNetworkAPI = (*fakeClient)(nil)
 
 func (c *fakeClient) Connect(context.Context) {
+	c.open.Add(1)
+	c.connects.Add(1)
 	c.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
 }
-func (c *fakeClient) Disconnect()                  {}
+func (c *fakeClient) Disconnect()                  { c.open.Add(-1) }
 func (c *fakeClient) IsLoggedIn() bool             { return true }
 func (c *fakeClient) LogoutRemote(context.Context) {}
 func (c *fakeClient) IsThisUser(_ context.Context, id networkid.UserID) bool {

@@ -161,6 +161,8 @@ type Manager struct {
 	// ownCalls has the message IDs of WhatsApp calls that rang here, see keepCall.
 	ownCalls sync.Map
 	callers  sync.Map
+	// reconnects has a lock per account, so that one reconnect is done before the next, see Reconnect.
+	reconnects sync.Map
 }
 
 func NewManager(log zerolog.Logger, st *store.Store, md *media.Store, dataDir string) *Manager {
@@ -505,23 +507,38 @@ func (m *Manager) Reconnect(ctx context.Context, accountID string) error {
 	if err != nil {
 		return err
 	}
+	lock, _ := m.reconnects.LoadOrStore(accountID, &sync.Mutex{})
 	go func() {
+		turn := lock.(*sync.Mutex)
+		turn.Lock()
+		defer turn.Unlock()
+		if m.gone(nb) {
+			return
+		}
 		lctx := ul.Log.WithContext(m.ctx)
+		// Not ul.Disconnect: that works once per login. The next reconnect would connect a client that
+		// still is, and what holds or stops the network later would leave it connected.
+		ul.BridgeState.StopUnknownErrorReconnect()
+		ul.Client.Disconnect()
 		if nb.conn.Renew {
-			// Not ul.Disconnect: that works once per login, and would leave the client of an
-			// earlier reconnect running next to the new one.
-			ul.BridgeState.StopUnknownErrorReconnect()
-			ul.Client.Disconnect()
 			if err := nb.br.Network.LoadUserLogin(lctx, ul); err != nil {
 				ul.Log.Err(err).Msg("Could not renew the client for a reconnect")
 				return
 			}
-		} else {
-			ul.Disconnect()
 		}
 		ul.Client.Connect(lctx)
+		if m.gone(nb) { // held while it connected
+			ul.Client.Disconnect()
+		}
 	}()
 	return nil
+}
+
+// gone says whether a network was held since nb was looked up, see Hold.
+func (m *Manager) gone(nb *netBridge) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.nets[nb.network] != nb
 }
 
 // Logout signs out of the network and removes all local data of the account.
