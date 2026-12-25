@@ -79,6 +79,8 @@
   "Where your chats run, and where else you can open them.": "Où vos discussions fonctionnent, et où vous pouvez aussi les ouvrir.",
   "Send all Atrium traffic directly, without the proxy {0}.": "Faire passer tout le trafic d’Atrium en direct, sans le proxy {0}.",
   "Show {0} as {1}, only for you?": "Afficher {0} sous le nom {1}, seulement pour vous ?",
+  "{0} photos": "{0} photos",
+  "GIF": "GIF",
   "Show {0} with the name on the network again?": "Afficher de nouveau {0} avec le nom sur le réseau ?",
   "The update is not signed by the makers of Atrium.": "La mise à jour n’est pas signée par les créateurs d’Atrium.",
   "Sign in first": "Connectez-vous d’abord",
@@ -1918,6 +1920,7 @@
   "Waiting for you to finish in your browser": "En attente que vous terminiez dans votre navigateur",
   "Waiting for approval": "En attente d’approbation",
   "Waiting for you to scan it with your phone": "En attente que vous le scanniez avec votre téléphone",
+  "Your phone cannot scan its own screen. Open Atrium on a computer or another device and add the account there.": "Votre téléphone ne peut pas scanner son propre écran. Ouvrez Atrium sur un ordinateur ou un autre appareil et ajoutez-y le compte.",
   "Waiting for you to tap it on your phone": "En attente que vous le touchiez sur votre téléphone",
   "Waiting for you to type it on your phone": "En attente que vous le saisissiez sur votre téléphone",
   "Waiting for {0}…": "En attente de {0}…",
@@ -3153,6 +3156,7 @@
   "There is nothing on this computer that can be moved.": "Rien sur cet ordinateur ne peut être déplacé.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} y est déjà connecté. Supprimez-le d’abord là-bas si vous voulez déplacer celui-ci.",
   "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} n’y fonctionne pas et reste sur cet ordinateur. Vous voyez ces discussions en choisissant « Cet ordinateur » sous « Les discussions affichées par cette application ».",
+  "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal n’est pas déplacé et reste sur cet ordinateur. Vous pouvez aussi l’y connecter, si cet Atrium le propose.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Vos connexions, messages et fichiers sont envoyés chiffrés, mais conservés sur ce serveur, où la personne qui le gère peut les lire.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Un réseau peut vous déconnecter, car vous vous connectez soudain depuis un autre endroit. Reconnectez-le alors là-bas.",
   "The accounts are off while they move. That can take minutes, or longer with many chats.": "Les comptes sont désactivés pendant leur déplacement. Cela peut prendre quelques minutes, ou plus avec beaucoup de discussions.",
@@ -4291,7 +4295,5 @@
   "your face or fingerprint": "votre visage ou votre empreinte",
   "unlock your chats": "déverrouiller vos discussions",
   "Search shortcuts": "Rechercher un raccourci",
-  "No shortcut matches.": "Aucun raccourci trouvé.",
-  "{0} photos": "{0} photos",
-  "GIF": "GIF"
+  "No shortcut matches.": "Aucun raccourci trouvé."
 }

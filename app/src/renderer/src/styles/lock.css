@@ -126,10 +126,6 @@
   user-select: all;
 }
 
-#s-app-lock .srow-control {
-  flex-direction: row;
-}
-
 /* A box for each digit (features/lock/DigitField.tsx). The real field lies over them, unseen. */
 .digits {
   position: relative;

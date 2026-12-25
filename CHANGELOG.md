@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium in the browser shows what is new in every version and who made it, in Settings, About, as the app does. The card about a new version looks better, in the app and in the browser.
 - Answer a photo, video or file from the viewer: a **Reply** button next to **Forward**.
 - Notifications tell more, so you often do not have to open Atrium. Each chat has one, with its last unread messages, the profile photo, and the network and account it came in on. A sticker, photo, GIF or voice message is called what it is instead of “Sent an attachment”. The notification goes away when you read the chat. In the app and in the browser; an iPhone always shows the icon of Atrium instead of the photo.
+- Signal in Atrium in the cloud, so also in the browser and on your phone. Show the code on a computer or another screen and scan it with your phone. Not yet tested with a real account.
 - Lock Atrium with a passcode, on your computer and in the browser: Settings, Privacy. Your chats only show after a code of 4 or 6 digits, a passcode of your own, or Face ID, a fingerprint or Windows Hello in the browser and Touch ID in the app on a Mac. Not yet tested on a real iPhone or Mac. It locks after the time you choose, with your computer, and at once with Ctrl or Cmd+Alt+L. Calls and new messages go on behind the lock, and notifications then do not say who wrote. A recovery code brings you back in when you forget the passcode ([docs/privacy.md](docs/privacy.md#on-your-screen)).
 - Keep Atrium out of screenshots, recordings and the screen you share in a meeting, on Windows and macOS: Settings, Privacy. You still see it yourself.
 - Make the list of chats wider or narrower by dragging its edge. Double-click the edge for the normal width.
@@ -284,6 +285,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Where a conversation with one person goes on in another account, the line between the messages also says where it came from: “WhatsApp → Instagram”.
 - Profile photos no longer flicker when you go back to your chats, for example from the settings.
 - An answer to a photo, video or sticker shows it small in the quote, and above the message field while you write, instead of “Attachment”. Other files show their name or kind.
+- **Add an account** on a phone: the networks fill the width, two to a row, and nearly all fit on one screen. With a QR code it says that you need another screen to show it.
+- The settings use the width they have, on every screen. A switch, list or button stands beside its text when both fit, and goes below it when the text would become a narrow column. Accounts and mailboxes look the same, with the pencil in the corner.
+- On a narrow phone all buttons above a mail stay on the screen, and the name above a chat and in your calls has more room.
 - On a phone, mail that you snoozed or wait for shows who it is from again, signatures are as wide as the screen, and the search and the list of mailboxes on the Files page fit.
 - The tabs above your chats keep their whole names in a narrow list, in every language: they slide sideways instead of ending as “A…”.
 - In German, the field for a time suggests German words, which it already understood.

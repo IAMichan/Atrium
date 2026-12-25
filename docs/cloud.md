@@ -22,7 +22,8 @@ set it up.
   within a few minutes.
 - The networks see a new device that connects from a data centre. Some trust that less and may ask
   you to confirm it, or sign you out. The [risks per network](faq.md) are the same as in the app.
-- Signal and Snapchat are not available there. Mail stays on your computers. The browser can [show it
+- Snapchat is not available there. Signal is in the service of Infaris, but not in an image you
+  [build yourself](#running-it). Mail stays on your computers. The browser can [show it
   from there](web.md#mail) while one of them is on.
 
 If you do not want this, let your devices [show the chats of a computer that is
@@ -87,7 +88,7 @@ chats, messages and planned messages go along, so you connect nothing again.
   256 MB stay behind.
 - Your rules for chats and the words that always notify do not go along. Set them again there.
 - A network goes as a whole, and only when it is not connected there yet. Signal, Snapchat and mail
-  stay on the computer.
+  stay on the computer. You can connect Signal there as well: it counts as one more linked device.
 - There is no button to move them back. Turning the cloud off signs the networks out; connect them on
   the computer again after that.
 - Both sides need this version of Atrium or newer.
@@ -122,8 +123,10 @@ of the service. That is what makes the choice show up in the app and the browser
   law asks of you before you offer it to others.
 - A backup has everything in it that the server has, sealed, and keeps it after somebody turned it
   off. Backups from before the version that seals still have it as it was: remove those.
+- `deploy/cloud/Dockerfile` makes a service without Signal, which needs a library that is built apart
+  ([signal.md](signal.md)).
 - `deploy/cloud/Dockerfile.upload` is for a server that cannot compile the program itself: `.github/workflows/cloud.yml`
-  builds it, and brings every beta that changes the core to the service of Infaris, in daytime.
+  builds it, with Signal, and brings every beta that changes the core to the service of Infaris, in daytime.
 - After every restart the accounts wait for one of their devices. Restart it when people are awake.
 - At its first start this version seals the folders of an older one. That needs free space for a
   second copy of the largest database, and the account starts when it is done. When it is interrupted

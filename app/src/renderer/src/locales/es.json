@@ -79,6 +79,8 @@
   "Where your chats run, and where else you can open them.": "Dónde funcionan tus chats y dónde más puedes abrirlos.",
   "Send all Atrium traffic directly, without the proxy {0}.": "Enviar todo el tráfico de Atrium directamente, sin el proxy {0}.",
   "Show {0} as {1}, only for you?": "¿Mostrar {0} como {1}, solo para ti?",
+  "{0} photos": "{0} fotos",
+  "GIF": "GIF",
   "Show {0} with the name on the network again?": "¿Volver a mostrar {0} con el nombre de la red?",
   "The update is not signed by the makers of Atrium.": "La actualización no está firmada por los creadores de Atrium.",
   "Sign in first": "Primero inicia sesión",
@@ -1918,6 +1920,7 @@
   "Waiting for you to finish in your browser": "Esperando a que termines en tu navegador",
   "Waiting for approval": "Esperando aprobación",
   "Waiting for you to scan it with your phone": "Esperando a que lo escanees con tu teléfono",
+  "Your phone cannot scan its own screen. Open Atrium on a computer or another device and add the account there.": "Tu teléfono no puede escanear su propia pantalla. Abre Atrium en un ordenador u otro dispositivo y añade la cuenta allí.",
   "Waiting for you to tap it on your phone": "Esperando a que lo toques en tu teléfono",
   "Waiting for you to type it on your phone": "Esperando a que lo escribas en tu teléfono",
   "Waiting for {0}…": "Esperando a {0}…",
@@ -3153,6 +3156,7 @@
   "There is nothing on this computer that can be moved.": "No hay nada en este ordenador que se pueda trasladar.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} ya tiene conexión allí. Quítala allí primero si quieres trasladar esta.",
   "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} no funciona allí y se queda en este ordenador. Ves esos chats al elegir «Este ordenador» en «Qué chats muestra esta app».",
+  "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal no se traslada y se queda en este ordenador. También puedes conectarlo allí, si ese Atrium lo ofrece.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Tus sesiones, mensajes y archivos se envían cifrados, pero se guardan en ese servidor, donde quien lo gestiona puede leerlos.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Una red puede cerrar tu sesión, porque de repente te conectas desde otro sitio. En ese caso, vuelve a conectarla allí.",
   "The accounts are off while they move. That can take minutes, or longer with many chats.": "Las cuentas están sin conexión durante el traslado. Puede tardar minutos, o más si hay muchos chats.",
@@ -4291,7 +4295,5 @@
   "your face or fingerprint": "tu cara o tu huella",
   "unlock your chats": "desbloquear tus chats",
   "Search shortcuts": "Buscar atajos",
-  "No shortcut matches.": "Ningún atajo coincide.",
-  "{0} photos": "{0} fotos",
-  "GIF": "GIF"
+  "No shortcut matches.": "Ningún atajo coincide."
 }

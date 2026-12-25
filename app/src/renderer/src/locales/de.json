@@ -79,6 +79,8 @@
   "Account and sync": "Konto und Sync",
   "Cloud and browser": "Cloud und Browser",
   "Where your chats run, and where else you can open them.": "Wo deine Chats laufen und wo du sie sonst noch öffnen kannst.",
+  "{0} photos": "{0} Fotos",
+  "GIF": "GIF",
   "Send all Atrium traffic directly, without the proxy {0}.": "Den gesamten Atrium-Verkehr direkt senden, ohne den Proxy {0}.",
   "The update is not signed by the makers of Atrium.": "Das Update ist nicht von den Machern von Atrium signiert.",
   "Show {0} as {1}, only for you?": "{0} als {1} anzeigen, nur für dich?",
@@ -1920,6 +1922,7 @@
   "Waiting for you to finish in your browser": "Warten, bis du im Browser fertig bist",
   "Waiting for approval": "Warten auf Bestätigung",
   "Waiting for you to scan it with your phone": "Warten, bis du ihn mit deinem Handy scannst",
+  "Your phone cannot scan its own screen. Open Atrium on a computer or another device and add the account there.": "Dein Handy kann seinen eigenen Bildschirm nicht scannen. Öffne Atrium auf einem Computer oder einem anderen Gerät und füge das Konto dort hinzu.",
   "Waiting for you to tap it on your phone": "Warten, bis du auf deinem Handy darauf tippst",
   "Waiting for you to type it on your phone": "Warten, bis du ihn auf deinem Handy eingibst",
   "Waiting for {0}…": "Warten auf {0}…",
@@ -3153,6 +3156,7 @@
   "There is nothing on this computer that can be moved.": "Auf diesem Computer gibt es nichts, was umziehen kann.",
   "{0} is connected there already. Remove it there first if you want to move this one.": "{0} ist dort schon verbunden. Entferne es zuerst dort, wenn du dieses Konto umziehen möchtest.",
   "{0} does not work there and stays on this computer. You see those chats when you choose “This computer” under “Which chats this app shows”.": "{0} funktioniert dort nicht und bleibt auf diesem Computer. Du siehst diese Chats, wenn du unter „Welche Chats diese App zeigt“ die Option „Dieser Computer“ wählst.",
+  "Signal does not move along and stays on this computer. You can also connect it there, if that Atrium offers it.": "Signal zieht nicht mit um und bleibt auf diesem Computer. Du kannst es auch dort verbinden, wenn dieses Atrium es anbietet.",
   "Your sign-ins, messages and files are sent encrypted, but are kept on that server where whoever runs it can read them.": "Deine Anmeldungen, Nachrichten und Dateien werden verschlüsselt gesendet, liegen dann aber auf dem Server, wo sie lesen kann, wer ihn betreibt.",
   "A network can sign you out, because you suddenly connect from somewhere else. Then connect it again there.": "Ein Netzwerk kann dich abmelden, weil du dich plötzlich von einem anderen Ort aus verbindest. Verbinde es dann dort neu.",
   "The accounts are off while they move. That can take minutes, or longer with many chats.": "Während des Umzugs sind die Konten aus. Das kann Minuten dauern, bei vielen Chats auch länger.",
@@ -4291,7 +4295,5 @@
   "your face or fingerprint": "Gesicht oder Fingerabdruck",
   "unlock your chats": "deine Chats zu entsperren",
   "Search shortcuts": "Tastenkürzel suchen",
-  "No shortcut matches.": "Kein Tastenkürzel gefunden.",
-  "{0} photos": "{0} Fotos",
-  "GIF": "GIF"
+  "No shortcut matches.": "Kein Tastenkürzel gefunden."
 }
