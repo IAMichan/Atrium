@@ -36,6 +36,10 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/atrium-sync ./cmd/atrium-sync \
  && mkdir -p /out/data && chown 10001:10001 /out/data && chmod 700 /out/data
 
 FROM scratch
+LABEL org.opencontainers.image.title="Atrium sync server" \
+      org.opencontainers.image.description="Sync server of Atrium, with Atrium in the browser" \
+      org.opencontainers.image.source="https://github.com/IAMichan/Atrium" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 # Checking a sign-in fetches the keys of Infaris Auth over https.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/atrium-sync /atrium-sync
