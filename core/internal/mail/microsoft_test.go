@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapserver"
@@ -317,6 +318,30 @@ func TestMicrosoftAsksToSignInAgain(t *testing.T) {
 		t.Fatalf("again: %+v", in)
 	}
 	eventually(t, "the connection", func() bool { b, _ := s.Mailbox(t.Context(), box.ID); return b.State == StateConnected })
+}
+
+// A token can end before its time. The sign-in itself is still good then.
+func TestMicrosoftSendsWithATokenThatEndedEarly(t *testing.T) {
+	f := startMicrosoft(t)
+	s := open(t, t.TempDir())
+	withClient(t, s)
+	box := f.signIn(s, SignInAsk{Email: me}).Mailbox
+	if box == nil {
+		t.Fatal("no mailbox")
+	}
+	ended := func() { s.tokens.put(box.ID+" "+scopeSend, accessToken{"ended", time.Now().Add(time.Hour)}) }
+	out := Outgoing{MailboxID: box.ID, To: []Address{{Email: "bob@example.com"}}, Subject: "Hi", Text: "x"}
+	ended()
+	if err := s.Send(t.Context(), out); err != nil || len(f.sent) != 1 {
+		t.Fatalf("sent %d times: %v", len(f.sent), err)
+	}
+	ended()
+	f.mu.Lock()
+	f.refresh = "gone"
+	f.mu.Unlock()
+	if err := s.Send(t.Context(), out); !errors.Is(err, ErrPassword) {
+		t.Errorf("without a sign-in: %v", err)
+	}
 }
 
 func TestMicrosoftSaysWhatIsWrong(t *testing.T) {
