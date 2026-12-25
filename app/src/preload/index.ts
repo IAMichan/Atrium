@@ -31,6 +31,7 @@ const bridge: AtriumBridge = {
   setBadgeCount: (count: number) => ipcRenderer.send(IPC.setBadgeCount, count),
   atComputer: () => ipcRenderer.invoke(IPC.atComputer),
   onComputerLock: (listener) => subscribe<void>(IPC.computerLock, listener),
+  setLocked: (on) => ipcRenderer.send(IPC.setLocked, on),
   canTouchId: () => ipcRenderer.invoke(IPC.canTouchId),
   askTouchId: () => ipcRenderer.invoke(IPC.askTouchId),
   inFront: () => ipcRenderer.invoke(IPC.inFront),

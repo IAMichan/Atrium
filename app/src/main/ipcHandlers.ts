@@ -15,6 +15,7 @@ import {
 import { isLanguage } from '../shared/languages'
 import { IPC, type CoreConnection, type LoginWindowParams } from '../shared/ipc'
 import { aiChat, aiHear, aiTranscribe } from './ai'
+import { pageLocked } from './beside'
 import { makeBackup, restoreBackup } from './backup'
 import type { CoreSupervisor } from './core'
 import type { DesktopSettingsStore } from './desktop'
@@ -140,6 +141,13 @@ export function registerIpc(deps: IpcDeps): void {
   // Not every Linux desktop tells it.
   powerMonitor.on('lock-screen', () => windows.broadcast(IPC.computerLock, null))
   powerMonitor.on('suspend', () => windows.broadcast(IPC.computerLock, null))
+  listen(IPC.setLocked, (event, on: unknown) =>
+    pageLocked(
+      event.sender.id,
+      on === true,
+      windows.all().map((win) => win.webContents.id),
+    ),
+  )
   const canTouchId = (): boolean =>
     process.platform === 'darwin' && systemPreferences.canPromptTouchID()
   handle(IPC.canTouchId, canTouchId)

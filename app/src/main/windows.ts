@@ -97,6 +97,10 @@ export class Windows {
 
   constructor(private readonly options: WindowsOptions) {
     this.devOrigin = options.devUrl ? new URL(options.devUrl).origin : null
+    // Also documents, sign-ins and what a web mailbox opens, which have windows of their own.
+    app.on('browser-window-created', (_event, win) => {
+      if (this.hidden) win.setContentProtection(true)
+    })
   }
 
   async loadState(): Promise<void> {
@@ -131,7 +135,7 @@ export class Windows {
   /** Screenshots, recordings and shared screens leave Atrium out. Does nothing on Linux. */
   hideFromCapture(on: boolean): void {
     this.hidden = on
-    for (const win of this.all()) win.setContentProtection(on)
+    for (const win of BrowserWindow.getAllWindows()) win.setContentProtection(on)
   }
 
   /** Both title bars follow the theme on Windows and Linux. */
@@ -204,7 +208,6 @@ export class Windows {
         v8CacheOptions: 'bypassHeatCheck',
       },
     })
-    if (this.hidden) win.setContentProtection(true)
     if (process.platform === 'win32') settleSize(win, { width, height })
     if (saved?.maximized && kind === 'main') win.maximize()
     lockDownNavigation(win.webContents, [APP_ORIGIN, ...(this.devOrigin ? [this.devOrigin] : [])])

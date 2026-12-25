@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, nativeTheme, session } from 'electron'
 import type { CoreConnection } from '../shared/ipc'
 import { kindOf } from '../shared/office/page'
+import { hideWithTheLock } from './beside'
 import { renderDocument } from './office/render'
 import { checkFiles, saveInto } from './saveMedia'
 import { openExternalSafely } from './security'
@@ -72,6 +73,7 @@ export async function openFile(file: unknown, core: CoreConnection | null): Prom
     },
   })
   windows.add(win)
+  hideWithTheLock(win)
   const address = pathToFileURL(page).href
   win.on('page-title-updated', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(({ url }) => {

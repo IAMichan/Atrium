@@ -11,6 +11,7 @@ import {
   type WindowOpenHandlerResponse,
 } from 'electron'
 import type { MailWebBox } from '../shared/ipc'
+import { hideWithTheLock } from './beside'
 import { applyProxy } from './proxy'
 import { openExternalSafely } from './security'
 import { isHttps, mailPartition, partitionFolder, popupTarget } from './util/mailWebUrls'
@@ -213,6 +214,7 @@ export function guardUserPage(
     })
     page.on('did-create-window', (win) => {
       windows.add(win)
+      hideWithTheLock(win)
       win.on('closed', () => windows.delete(win))
       win.setMenu(null)
       // The page must not name the window: the host is what a person can trust.
