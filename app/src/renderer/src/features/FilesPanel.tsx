@@ -1,6 +1,6 @@
 import { CloudDownload, Download, Link2, Search } from 'lucide-react'
 import { displayName } from '@/lib/files'
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { VList } from 'virtua'
 import { getClient } from '@/api/session'
 import type { Attachment, Message } from '@/api/types'
@@ -9,6 +9,7 @@ import type { MediaItem } from '@/store/types'
 import { td } from '@/lib/i18n'
 import { linkify } from '@/lib/links'
 import type { Conversation } from '@/lib/merge'
+import { joinNames, networkInfo } from '@/lib/networks'
 import { formatFileSize } from '@/lib/time'
 import { PanelShell } from './SidePanel'
 import { Badge } from './thread-parts/FileCard'
@@ -49,6 +50,7 @@ type Row =
   | { type: 'link'; id: string; link: LinkItem }
   | { type: 'file'; id: string; item: MediaItem }
   | { type: 'more'; id: string }
+  | { type: 'earlier'; id: string }
 
 function monthRows<T>(
   entries: { at: number; entry: T }[],
@@ -147,16 +149,89 @@ function More({ next }: { next: () => void }) {
   )
 }
 
+/** How many times in a row the network is asked without anything for this list, before it takes a click. */
+const LOOKS = 5
+
+/**
+ * What is stored here is only the newest part of a chat. At the end of the list this gets older
+ * messages from the network, until there is something to show or the chat has no more.
+ */
+function useEarlier(
+  conversation: Conversation,
+  lists: Record<Tab, { takeIn: (coming: Promise<unknown>) => Promise<number> }>,
+  tab: Tab,
+  asked: string,
+) {
+  const ended = useStore((s) => conversation.chatIds.every((id) => s.historyEnd[id]))
+  const [busy, setBusy] = useState(false)
+  // Both belong to one list: another tab, search or chat starts again.
+  const list = JSON.stringify([conversation.key, tab, asked])
+  const [failed, setFailed] = useState('')
+  const [looks, setLooks] = useState({ list: '', left: 0 })
+  // A search does not ask the network by itself, for every word that is tried.
+  const most = asked ? 0 : LOOKS
+  const left = looks.list === list ? looks.left : most
+  const look = (tries = left): void => {
+    if (busy) return
+    setBusy(true)
+    setFailed('')
+    const coming = useStore.getState().fetchHistory(conversation.key)
+    Promise.all([lists.media, lists.links, lists.files].map((l) => l.takeIn(coming)))
+      .then(
+        ([media = 0, links = 0, files = 0]) => {
+          const got = { media, links, files }[tab] > 0
+          setLooks({ list, left: got ? most : Math.max(0, tries - 1) })
+        },
+        () => setFailed(list), // the phone is off, or the account is not connected
+      )
+      .finally(() => setBusy(false))
+  }
+  return { ended, busy, failed: failed === list, waits: left === 0, look }
+}
+
+/** The end of what is here: in view, it looks further back by itself. */
+function Earlier({
+  from,
+  history: { busy, failed, waits, look },
+}: {
+  from: string
+  history: ReturnType<typeof useEarlier>
+}) {
+  const latest = useRef(look)
+  useEffect(() => {
+    latest.current = look
+  })
+  useEffect(() => {
+    if (busy || failed || waits) return
+    // A moment, so that going through the tabs does not ask the network for each of them.
+    const timer = window.setTimeout(() => latest.current(), 350)
+    return () => window.clearTimeout(timer)
+  }, [busy, failed, waits])
+  return (
+    <div className="side-note" role="status">
+      {!busy && (failed || waits) ? (
+        <button type="button" className="btn small-btn" onClick={() => look(LOOKS)}>
+          {failed ? 'Could not get older messages. Try again' : 'Look further back'}
+        </button>
+      ) : (
+        <>
+          <span className="spinner" aria-hidden="true" /> {`Getting older messages from ${from}…`}
+        </>
+      )}
+    </div>
+  )
+}
+
 /**
  * One kind of what was shared in this chat, page by page. Every kind is asked for at once, so each
  * tab has its number.
  */
-function useChatShared(chats: string, kind: Tab, q: string) {
+function useChatShared(chats: string, kind: Tab, q: string, ended: boolean) {
   const shared = useShared(kind, q, '', chats)
   const items = useMemo(() => itemsOf(shared.found?.messages ?? []), [shared.found])
   const count = items[kind].length
   // With more to come the number is only what is loaded.
-  const label = count ? `${count}${shared.found?.cursor ? '+' : ''}` : ''
+  const label = count ? `${count}${shared.found?.cursor || !ended ? '+' : ''}` : ''
   return { ...shared, items, label }
 }
 
@@ -170,12 +245,16 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
     return () => clearTimeout(timer)
   }, [text])
   const chats = conversation.chatIds.join(',')
+  const complete = useStore((s) => conversation.chatIds.every((id) => s.historyEnd[id]))
   const shared = {
-    media: useChatShared(chats, 'media', asked),
-    links: useChatShared(chats, 'links', asked),
-    files: useChatShared(chats, 'files', asked),
+    media: useChatShared(chats, 'media', asked, complete),
+    links: useChatShared(chats, 'links', asked, complete),
+    files: useChatShared(chats, 'files', asked, complete),
   }
   const { found, error, next, retry, items } = shared[tab]
+  const history = useEarlier(conversation, shared, tab, asked)
+  const networks = useStore((s) => s.networks)
+  const from = joinNames(conversation.networks.map((id) => networkInfo(networks, id).name))
   const { media, files, links } = items
 
   const rows = useMemo<Row[]>(() => {
@@ -242,7 +321,13 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
     tab !== 'links' && ((tab === 'files' ? files : media).some(isHere) || !!found?.cursor)
   const noun = { media: 'photos or videos', links: 'links', files: 'files' }[tab]
   const more = !!found?.cursor && !error
-  const listed: Row[] = more ? [...rows, { type: 'more', id: 'more' }] : rows
+  // Everything that is here is in the list, and the network may have more.
+  const older = !!found && !more && !error && !history.ended
+  const listed: Row[] = more
+    ? [...rows, { type: 'more', id: 'more' }]
+    : older && rows.length > 0
+      ? [...rows, { type: 'earlier', id: 'earlier' }]
+      : rows
 
   return (
     <PanelShell
@@ -290,6 +375,11 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
             </>
           ) : !found ? (
             <span className="spinner" role="status" aria-label="Loading" />
+          ) : older ? (
+            <>
+              {history.waits && <h2>{asked ? 'Nothing found' : `No ${noun} yet`}</h2>}
+              <Earlier from={from} history={history} />
+            </>
           ) : asked ? (
             <h2>Nothing found</h2>
           ) : (
@@ -304,13 +394,15 @@ export function FilesPanel({ conversation }: { conversation: Conversation }) {
           {(row) =>
             row.type === 'more' ? (
               <More key={row.id} next={next} />
+            ) : row.type === 'earlier' ? (
+              <Earlier key={row.id} from={from} history={history} />
             ) : (
               <FileRow key={row.id} row={row} media={media} files={files} />
             )
           }
         </VList>
       )}
-      {rows.length > 0 && !more && (
+      {rows.length > 0 && !more && !older && (
         <p className="side-foot" role="status">
           {error ? (
             <>
@@ -333,7 +425,7 @@ function FileRow({
   media,
   files,
 }: {
-  row: Exclude<Row, { type: 'more' }>
+  row: Exclude<Row, { type: 'more' | 'earlier' }>
   media: MediaItem[]
   files: MediaItem[]
 }) {

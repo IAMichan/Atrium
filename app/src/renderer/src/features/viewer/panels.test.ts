@@ -9,7 +9,7 @@ import { stillComing, wantedAhead } from './ahead'
 import { ImageStage } from './ImageStage'
 import { applyMessage } from './live'
 import { shownPicture } from './preview'
-import { allShared, withChange, type Found } from './shared'
+import { allShared, earlier, withChange, withEarlier, type Found } from './shared'
 
 const asked: (SharedQuery & { cursor?: string })[] = []
 // The store reads the window it lives in, which there is none of here.
@@ -193,6 +193,29 @@ describe('the panel of a chat', () => {
     const all = await allShared({ kind: 'files', q: 'x', chatIds: ['c', 'd'] })
     expect(all.map((m) => m.id)).toEqual(['first', 'more'])
     expect(asked[0]).toMatchObject({ kind: 'files', q: 'x', chat_ids: 'c,d', limit: 200 })
+  })
+  it('goes on for each chat from its own oldest message', async () => {
+    asked.length = 0
+    const list = [message('new', photo()), { ...message('old', photo()), timestamp: 40 }]
+    const both = { ...found, messages: list, cursor: '' }
+    const question = { kind: 'media' as const, q: '', chatIds: ['c', 'd'] }
+    const more = await earlier(question, both)
+    // One without anything in the list starts at its newest.
+    expect(asked.map((q) => [q.chat_ids, q.cursor])).toEqual([
+      ['c', '41.0'],
+      ['d', ''],
+      ['d', 'more'],
+    ])
+    const ids = withEarlier(both, more).messages.map((m) => m.id)
+    expect(ids).toHaveLength(new Set(ids).size)
+    expect(ids.at(-1)).toBe('old')
+  })
+  it('leaves to later pages what they bring', async () => {
+    asked.length = 0
+    const question = { kind: 'media' as const, q: '', chatIds: ['c'] }
+    expect(await earlier(question, { ...found, cursor: '100.3' })).toEqual([])
+    expect(asked).toEqual([])
+    expect(withEarlier(found, found.messages)).toBe(found)
   })
   it('counts what "Save all" leaves out', () => {
     const all = [message('a', photo(), waiting('w')), message('b', photo())]

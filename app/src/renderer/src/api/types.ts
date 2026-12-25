@@ -668,6 +668,8 @@ export interface AgentAct {
   report?: boolean
   /** It goes out with the mark of an agent. */
   as_agent?: boolean
+  /** The import of older messages asks the user's phone too. */
+  ask_phone?: boolean
 }
 
 export interface StyleCount {

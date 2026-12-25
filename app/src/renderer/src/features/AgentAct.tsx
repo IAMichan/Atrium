@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AgentAct, AgentRequest } from '@/api/types'
-import { TRIGGER_WARNING, actCopy, nameList } from '@/lib/agentAct'
+import { TRIGGER_WARNING, actCopy, importWarning, nameList } from '@/lib/agentAct'
 import { networkInfo } from '@/lib/networks'
 import { formatFileSize, formatSpan } from '@/lib/time'
 import { useStore } from '@/store'
@@ -115,6 +115,9 @@ function ActDetails({ act }: { act: AgentAct }) {
       )}
       {act.mentions && <Part label="Mentions" text={nameList(act.mentions)} />}
       {act.kind === 'trigger' && <p className="dlg-note">{TRIGGER_WARNING}</p>}
+      {act.kind === 'import_history' && (
+        <p className="dlg-note">{importWarning(!!act.ask_phone)}</p>
+      )}
       {act.at ? <Part label="When" text={describeWhen(act.at, Date.now())} /> : null}
       {act.kind === 'create_group' && act.people && (
         <Part label="People" text={nameList(act.people)} />

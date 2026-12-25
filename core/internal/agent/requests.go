@@ -139,6 +139,8 @@ type Act struct {
 	Report  bool  `json:"report,omitempty"`
 	// AsAgent says that the message gets the mark of an agent.
 	AsAgent bool `json:"as_agent,omitempty"`
+	// AskPhone says that an import of older messages asks the phone of the person too.
+	AskPhone bool `json:"ask_phone,omitempty"`
 }
 
 // MoveAccount is one account to connect. Label says whose it is, for the person.

@@ -4336,5 +4336,10 @@
   "A code in a new direct message is ready to paste right away. It replaces what you had copied. In a browser this only works while you are looking at Atrium.": "Ein Code in einer neuen Direktnachricht lässt sich sofort einfügen. Er ersetzt, was du kopiert hattest. In einem Browser geht das nur, während du Atrium vor dir hast.",
   "{0} on the computer with your chats, of which {1} is no longer used by any message. Clean up in Atrium on that computer.": "{0} auf dem Computer mit deinen Chats, davon werden {1} von keiner Nachricht mehr verwendet. Aufräumen kannst du in Atrium auf diesem Computer.",
   "You change this in Atrium on the computer with your chats.": "Das änderst du in Atrium auf dem Computer mit deinen Chats.",
-  "You choose in Atrium on your computer whether they go to T3 Code.": "In Atrium auf deinem Computer wählst du, ob sie an T3 Code gehen."
+  "You choose in Atrium on your computer whether they go to T3 Code.": "In Atrium auf deinem Computer wählst du, ob sie an T3 Code gehen.",
+  "Look further back": "Weiter zurück suchen",
+  "Get all your older messages?": "Alle deine älteren Nachrichten holen?",
+  "WhatsApp shows “sync complete” on your phone for every 50 messages, so expect hundreds of notifications. You can pause it on the Numbers page.": "WhatsApp zeigt auf deinem Handy für je 50 Nachrichten „Synchronisierung abgeschlossen“ an, rechne also mit Hunderten Mitteilungen. Auf der Seite Zahlen kannst du es anhalten.",
+  "This can take days, and a network can limit or lock an account that asks for a lot. You can pause it on the Numbers page.": "Das kann Tage dauern, und ein Netzwerk kann ein Konto einschränken oder sperren, das viel abfragt. Auf der Seite Zahlen kannst du es anhalten.",
+  "Your networks may have older files than these.": "Deine Netzwerke haben vielleicht noch ältere Dateien."
 }

@@ -4,6 +4,12 @@ import type { AgentAct } from '@/api/types'
 export const TRIGGER_WARNING =
   'Anyone in this chat can start your agent this way. It works with the permissions of that thread in T3 Code. Whether it may answer in the chat by itself is in Settings, AI and speech.'
 
+/** What comes with an import of all older messages. */
+export const importWarning = (askPhone: boolean): string =>
+  askPhone
+    ? 'WhatsApp shows “sync complete” on your phone for every 50 messages, so expect hundreds of notifications. You can pause it on the Numbers page.'
+    : 'This can take days, and a network can limit or lock an account that asks for a lot. You can pause it on the Numbers page.'
+
 export interface ActCopy {
   title: string
   button: string
@@ -103,6 +109,8 @@ export function actCopy(act: AgentAct): ActCopy {
         : { title: `Turn off disappearing messages in ${chat}?`, button: 'Turn off' }
     case 'delete_chat':
       return { title: `Delete the chat ${chat}?`, button: 'Delete chat', danger: true }
+    case 'import_history':
+      return { title: 'Get all your older messages?', button: 'Get them' }
     case 'install_update':
       return { title: 'Install the update and restart Atrium?', button: 'Restart' }
     default:

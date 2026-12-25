@@ -142,10 +142,22 @@ export function AllFiles() {
               Try again
             </button>
           </div>
+        ) : !found || found.cursor ? (
+          <div className="all-files-end" ref={end}>
+            <span className="spinner" role="status" aria-label="Loading" />
+          </div>
         ) : (
-          (!found || found.cursor) && (
-            <div className="all-files-end" ref={end}>
-              <span className="spinner" role="status" aria-label="Loading" />
+          // Asking every chat for more from here would be too much at once; the import does it calmly.
+          used.length > 0 && (
+            <div className="all-files-end">
+              <span>Your networks may have older files than these.</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => useStore.getState().setView('stats')}
+              >
+                Get older messages
+              </button>
             </div>
           )
         )}

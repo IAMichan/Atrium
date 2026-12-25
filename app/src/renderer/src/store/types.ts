@@ -365,6 +365,8 @@ export interface Actions {
   sawLatest(): void
   /** Fetches messages from the network that are older than what is stored here. */
   loadHistory(key: string): Promise<void>
+  /** Gets one batch of older messages from the network, without showing them in the timeline yet. */
+  fetchHistory(key: string): Promise<void>
   markConversationRead(key: string): void
   /** The settings are in: tells what was read until then, the way they say. */
   settingsIn(): void
