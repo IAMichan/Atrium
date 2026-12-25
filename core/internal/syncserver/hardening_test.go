@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -277,5 +279,33 @@ func TestChangingThePasswordDoesNotMakeSessionsStale(t *testing.T) {
 	}
 	if code, b := r.do("POST", "/v1/push", other, proto.PushRequest{Items: []proto.PushItem{{ID: "a", Blob: []byte("b")}}}); code != 200 {
 		t.Errorf("a password change made another device stale: %d %s", code, b)
+	}
+}
+
+func TestADamagedServerKeyIsNotReplaced(t *testing.T) {
+	dir := t.TempDir()
+	first, err := secret(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := secret(dir); err != nil || !bytes.Equal(first, again) {
+		t.Fatalf("the key changed: %v", err)
+	}
+	path := filepath.Join(dir, "server.key")
+	if err := os.WriteFile(path, first[:7], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secret(dir); err == nil {
+		t.Error("started with a damaged key")
+	}
+	if b, _ := os.ReadFile(path); !bytes.Equal(b, first[:7]) {
+		t.Error("the damaged key was replaced")
+	}
+	unreadable := t.TempDir()
+	if err := os.Mkdir(filepath.Join(unreadable, "server.key"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secret(unreadable); err == nil {
+		t.Error("started without reading the key that is there")
 	}
 }
