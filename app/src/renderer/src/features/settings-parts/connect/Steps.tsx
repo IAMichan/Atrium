@@ -12,6 +12,7 @@ import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import type { LoginField, LoginStep } from '@/api/types'
 import { td } from '@/lib/i18n'
+import { isPhone, isTouch } from '@/lib/screen'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { hasSpaces } from '../../dialogs/SpacesDialog'
@@ -149,6 +150,12 @@ export function Display({
         <span className="waiting">
           <span className="status-dot syncing" /> Waiting for you to scan it with your phone
         </span>
+        {isPhone() && isTouch() && (
+          <p className="fine">
+            Your phone cannot scan its own screen. Open Atrium on a computer or another device and
+            add the account there.
+          </p>
+        )}
       </>
     )
   }
