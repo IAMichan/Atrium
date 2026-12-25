@@ -277,7 +277,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   const smileys = useStore((s) => s.prefs.smileys)
   /** Text in the field is selected, so there is something to format. */
   const [marked, setMarked] = useState(false)
-  const typingAllowed = useStore((s) => privacyOf(s.prefs, key).typing)
+  const typingAllowed = useStore((s) => s.settled && privacyOf(s.prefs, key).typing)
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const anyPicker = useRef<HTMLInputElement>(null)

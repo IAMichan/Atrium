@@ -398,11 +398,21 @@ func (s *Server) syncGetSettings(http.ResponseWriter, *http.Request) (any, error
 func (s *Server) syncPutSettings(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
 		Changes map[string]json.RawMessage `json:"changes"`
+		// From is a name the screen made up for itself, to know its own changes by.
+		From string `json:"from"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
-	return nil, syncErr(s.Sync.PutSettings(in.Changes))
+	if err := s.Sync.PutSettings(in.Changes); err != nil {
+		return nil, syncErr(err)
+	}
+	// The other screens on this Atrium, such as a browser next to the app. Not as sync.settings: an
+	// older page does not know its own changes, and loads everything again for each of those.
+	if s.Hub != nil && len(in.Changes) > 0 {
+		s.Hub.Publish("sync.settings.here", map[string]any{"changes": in.Changes, "from": in.From})
+	}
+	return nil, nil
 }
 
 func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error) {

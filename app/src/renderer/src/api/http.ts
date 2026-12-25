@@ -581,8 +581,8 @@ export function createHttpClient(
       post<void>(`/v1/sync/approvals/${enc(id)}/approve`, { code }),
     syncDeny: (id: string) => del(`/v1/sync/approvals/${enc(id)}`),
     syncSettings: () => get<Record<string, unknown>>('/v1/sync/settings'),
-    syncPutSettings: (changes: Record<string, unknown>) =>
-      put<void>('/v1/sync/settings', { changes }),
+    syncPutSettings: (changes: Record<string, unknown>, from: string) =>
+      put<void>('/v1/sync/settings', { changes, from }),
     syncChatKeys: () => get<Record<string, string>>('/v1/sync/chat-keys'),
     syncOptions: (options: {
       device_settings?: boolean

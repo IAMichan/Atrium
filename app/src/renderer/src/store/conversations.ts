@@ -31,6 +31,7 @@ type ConversationActions = Pick<
   | 'loadOlder'
   | 'loadHistory'
   | 'markConversationRead'
+  | 'settingsIn'
   | 'loadReceipts'
   | 'openReminder'
   | 'archive'
@@ -87,10 +88,19 @@ export function createConversationActions(
       for (const { chat } of unread) chats[chat.id] = { ...chat, unread_count: 0, mentions: 0 }
       return { chats }
     })
-    for (const { key, chat } of unread)
-      void getClient()
-        .markRead(chat.id, privacyOf(get().prefs, key).receipts)
-        .catch(() => undefined)
+    for (const { key, chat } of unread) {
+      if (get().settled) tellRead(chat.id, key)
+      else readEarly.set(chat.id, key)
+    }
+  }
+
+  /** Read before the settings were in, with the conversation of each chat. */
+  const readEarly = new Map<string, string>()
+
+  function tellRead(chatId: string, key: string): void {
+    void getClient()
+      .markRead(chatId, privacyOf(get().prefs, key).receipts)
+      .catch(() => undefined)
   }
 
   /** After a conversation leaves the current list, open the neighbouring one. */
@@ -333,6 +343,13 @@ export function createConversationActions(
     markConversationRead(key) {
       const conversation = conversationByKey(get(), key, Date.now())
       if (conversation) markRead([conversation])
+    },
+
+    settingsIn() {
+      set({ settled: true })
+      // A chat can have joined another conversation meanwhile.
+      for (const [id, key] of readEarly) tellRead(id, conversationKeyOfChat(get(), id) ?? key)
+      readEarly.clear()
     },
 
     async patchChats(chatIds, patch) {

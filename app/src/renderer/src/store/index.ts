@@ -24,6 +24,7 @@ export const useStore = create<AppState>()((set, get) => {
     loaded: false,
     copied: null,
     loadError: null,
+    settled: false,
     epoch: 0,
     health: null,
     sample: false,

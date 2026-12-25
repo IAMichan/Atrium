@@ -12,7 +12,7 @@ export function useViewing(): void {
   const active = useActiveConversation()
   const inbox = useStore((s) => s.view === 'inbox')
   const open = useStore((s) => {
-    if (!active) return false
+    if (!active || !s.settled) return false
     const { receipts, typing } = privacyOf(s.prefs, active.key)
     return receipts && typing
   })

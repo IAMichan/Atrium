@@ -495,6 +495,7 @@ The first frame is always `hello`:
 | `handsfree.job` | the work of an agent that was started by voice, on every change |
 | `agent.request` | an agent request, on every change |
 | `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
+| `sync.settings.here` | `{changes, from}`: another screen on this core changed settings with `PUT /v1/sync/settings`. `from` is the name that screen gave itself there, so it can leave out its own. |
 | `login.updated` | the `LoginStep` of a running login |
 
 Events can arrive twice, or in a different order than the messages were written (backfill brings old messages). A client should treat `message.upserted` as "set this message", and order by `timestamp`. The app does exactly that in `app/src/renderer/src/store/reducers.ts`.

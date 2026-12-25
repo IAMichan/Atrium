@@ -26,6 +26,10 @@ The page fetches the newest messages of the 20 chats at the top of your list whi
 open at once. They are only in the memory of the page, and nobody sees that you read them until you
 open the chat.
 
+Your settings, such as **Read privately**, are the same as in the app: a change on one is there on the
+other at once. Until the page has them, nobody hears that you read or type; a chat that you open in
+that moment is marked as read right after.
+
 When all accounts of the computer you opened last moved [to the cloud](cloud.md#moving-the-accounts-of-a-computer)
 or to an always-on Atrium, the page opens that one from then on. To see the old chats, choose the
 computer again with **Use another computer** under Settings, Cloud and browser.

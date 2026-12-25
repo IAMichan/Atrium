@@ -13,7 +13,7 @@ let client: { patchChat: ReturnType<typeof vi.fn>; patchChats: ReturnType<typeof
 
 beforeEach(() => {
   const chats = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`c${i}`, chat(`c${i}`)]))
-  state = { chats, showToast: vi.fn(), prefs: defaultPrefs } as unknown as AppState
+  state = { chats, showToast: vi.fn(), prefs: defaultPrefs, settled: true } as unknown as AppState
   client = {
     patchChat: vi.fn(async () => chat('c0')),
     patchChats: vi.fn(async (ids: string[]) => ({

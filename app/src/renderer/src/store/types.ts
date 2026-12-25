@@ -182,6 +182,8 @@ export interface UiState {
   /** The chats on the screen that a browser kept from last time, until the real ones are here. */
   copied: ReadonlySet<string> | null
   loadError: string | null
+  /** The settings of the core are in. Until then nobody is told that the user reads or types. */
+  settled: boolean
   /** Bumped whenever the client is replaced; media URLs depend on it. */
   epoch: number
   health: Health | null
@@ -364,6 +366,8 @@ export interface Actions {
   /** Fetches messages from the network that are older than what is stored here. */
   loadHistory(key: string): Promise<void>
   markConversationRead(key: string): void
+  /** The settings are in: tells what was read until then, the way they say. */
+  settingsIn(): void
   /** Loads who has read what in the group chats of a conversation. */
   loadReceipts(chatIds: string[]): void
   sendText(chatId: string, text: string, out?: Partial<Outgoing>): Promise<void>
