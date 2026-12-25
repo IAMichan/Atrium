@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Search in a chat on a phone keeps the chat on the screen: the field is on top, and below the messages are arrows to the older and newer match and a calendar to go to a date. In a large window the calendar is next to the search field.
 - Atrium in the browser shows what is new in every version and who made it, in Settings, About, as the app does. The card about a new version looks better, in the app and in the browser.
 - Answer a photo, video or file from the viewer: a **Reply** button next to **Forward**.
 - Notifications tell more, so you often do not have to open Atrium. Each chat has one, with its last unread messages, the profile photo, and the network and account it came in on. A sticker, photo, GIF or voice message is called what it is instead of “Sent an attachment”. The notification goes away when you read the chat. In the app and in the browser; an iPhone always shows the icon of Atrium instead of the photo.

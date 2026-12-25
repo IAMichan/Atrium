@@ -42,6 +42,7 @@ import { Composer } from './Composer'
 import { showPlace } from './sync/elsewhere'
 import { SelectionBar } from './thread-parts/SelectionBar'
 import { ContactPanel } from './ContactPanel'
+import { FindBar } from './FindPanel'
 import { accountLabel, viaName } from '@/lib/accounts'
 import { useMembers } from './members'
 import { AccountIcon } from './NetworkMenu'
@@ -83,16 +84,18 @@ export function Conversation() {
     picked?.key === conversation.key && conversation.chatIds.includes(picked.chatId)
       ? picked.chatId
       : null
+  // On a phone find is part of the chat itself (FindBar in Thread).
   const panel = side ? (
-    <SidePanelHost side={side} conversation={conversation} />
+    phone && side.type === 'find' ? null : (
+      <SidePanelHost side={side} conversation={conversation} />
+    )
   ) : (
     panelOpen && (
       <ContactPanel key={`panel:${conversation.key}`} conversation={conversation} lane={lane} />
     )
   )
-  // Find stays next to the messages (the inbox steps aside); everything else becomes a sheet. On a
-  // phone nothing fits next to them.
-  const sheet = narrow && panel && (phone || side?.type !== 'find')
+  // Find stays next to the messages (the inbox steps aside); everything else becomes a sheet.
+  const sheet = narrow && panel && side?.type !== 'find'
   const closeSheet = (): void => {
     if (side) useStore.getState().setSide(null)
     else useStore.setState({ panelOpen: false })
@@ -210,6 +213,7 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
   const phone = usePhone()
   const past = useStore((s) => (s.past?.key === conversation.key ? s.past : null))
   const jumps = useStore((s) => s.jumps)
+  const finding = useStore((s) => s.side?.type === 'find') && phone
   // An account that joins the conversation is not in the old messages.
   const stale = !!past && [...past.chatIds].sort().join(' ') !== shownChats
   useEffect(() => {
@@ -229,12 +233,16 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
     <main className="thread" aria-label={conversation.title}>
       {/* The list has the heading when it is beside the chat. */}
       {phone && <h1 className="sr-only">{conversation.title}</h1>}
-      <Header
-        conversation={conversation}
-        lane={lane}
-        onLane={onLane}
-        agents={onScreen.some((m) => m.agent)}
-      />
+      {finding ? (
+        <FindBar conversation={conversation} />
+      ) : (
+        <Header
+          conversation={conversation}
+          lane={lane}
+          onLane={onLane}
+          agents={onScreen.some((m) => m.agent)}
+        />
+      )}
       <Notices accountId={target?.account_id} />
       <div className="thread-body">
         <div className="thread-messages" ref={setStage}>
