@@ -197,6 +197,11 @@ func TestASleepingPhoneHoldsUpNothing(t *testing.T) {
 		name := fmt.Sprintf("line %d", i)
 		client.notice(fmt.Sprintf("%s%02d", waID, i), name)
 		msg := onlyMessage(t, m.store, name, func(m *model.Message) bool { return m.Text == name })
+		// The connector saves its row after the message is here; without it every try is used up at once.
+		eventually(t, "the row", func() (*waRow, bool) {
+			r, err := nb.waRow(ctx, msg.ID)
+			return r, err == nil
+		})
 		a := model.Attachment{Kind: "image", State: model.MediaQueued, RetryRef: askPrefix + msg.ID}
 		if _, err := m.store.FillNotice(ctx, msg.ID, "media", "", "", []model.Attachment{a}); err != nil {
 			t.Fatal(err)
