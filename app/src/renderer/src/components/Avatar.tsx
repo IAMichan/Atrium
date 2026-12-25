@@ -43,6 +43,12 @@ function keep(src: string, image: HTMLImageElement): void {
   if (oldest !== undefined) seen.delete(oldest)
 }
 
+/** Photos come in one by one. Softly, so that a list that just opened does not flicker. */
+function fadeIn(image: HTMLImageElement): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  image.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' })
+}
+
 /** The address of a profile photo, null while it cannot be loaded, and what to do when that fails. */
 export function usePhoto(
   url: string | undefined,
@@ -87,7 +93,10 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: P
             draggable={false}
             loading={seen.has(src) ? 'eager' : 'lazy'}
             decoding={seen.has(src) ? 'sync' : 'async'}
-            onLoad={(e) => keep(src, e.currentTarget)}
+            onLoad={(e) => {
+              if (!seen.has(src)) fadeIn(e.currentTarget)
+              keep(src, e.currentTarget)
+            }}
             onError={onError}
           />
         ) : (

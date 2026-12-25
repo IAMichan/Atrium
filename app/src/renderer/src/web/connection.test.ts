@@ -163,6 +163,18 @@ describe('the connection to the computer', () => {
     expect((await sent).status).toBe(200)
   })
 
+  it('says who it is at once, and makes the keys when the page is drawn', async () => {
+    const calm = new Promise<void>((resolve) => setTimeout(resolve, 50))
+    const send = vi.spyOn(Socket.prototype, 'send')
+    const line = openLine(session, 'desk', calm)
+    await vi.advanceTimersByTimeAsync(5)
+    expect(at(0).join).toContain('desk')
+    expect(send).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60)
+    expect((await line).ws).toBe(at(0))
+    send.mockRestore()
+  })
+
   it('replaces a connection that died while the page was away', async () => {
     const tunnel = await connected()
     await vi.advanceTimersByTimeAsync(20_000)

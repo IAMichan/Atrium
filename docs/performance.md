@@ -274,6 +274,32 @@ shorter one faster (2.7 to 2.1 s).
 - The list of last time is on by default with "Stay signed in", and an update no longer throws it away.
 - A phone that has no network yet keeps the list and tries again, instead of loading the page anew.
 
+## Round 9: no more flicker when Atrium opens in the browser
+
+Before, the page was in the colours of the phone until the app had started, then showed the logo, an
+empty shell and the list one after another. Now the first picture is the list, in the right theme.
+
+Measured as in round 8, but with the two versions by turns in the same browser, 9 visits each, and
+the list counted only once its rows can be seen. Medians. The computer was in use, and nothing was
+measured on a real phone.
+
+| From opening the page | Before | After |
+| --- | --- | --- |
+| First picture | 0.69 s, the logo | 0.47 s, the list |
+| Chat list | 0.72 s | 0.52 s |
+| Chats from the computer itself | 1.15 s | 1.29 s |
+
+The last line got slower: drawing the list now goes before reading the app and before making the keys
+of the connection. It happens behind a list that is already there.
+
+- A script of its own in the head sets the theme and colours of last time before anything is drawn.
+- The list as it was drawn last time is kept as text next to the copy, sealed in the same way. It is
+  put on the page before the app is read, and the app draws the same list in its place at once.
+- The connection opens at the same moment; only its keys wait for the first picture.
+- The letters load early, so the text does not change its shape, and the line about connecting only
+  comes after 2.5 s.
+- After an update of the page, and without **Stay signed in**, the logo stays until there are chats.
+
 ## Searching mail
 
 Measured with `MAIL_FIND=100000 go test -run TestSearchSpeed -v ./internal/mail`, 100,000 mails in

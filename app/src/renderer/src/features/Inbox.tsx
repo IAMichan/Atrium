@@ -63,6 +63,7 @@ import { useJumpHints } from '@/hooks/useJumpHints'
 import { usePhone } from '@/hooks/useNarrow'
 import { useFaceSize } from '@/hooks/useFaceSize'
 import { useNow } from '@/hooks/useNow'
+import { useLasting } from '@/hooks/useLasting'
 import { useOnline } from '@/hooks/useOnline'
 import { tcore, td } from '@/lib/i18n'
 import { healthLines } from '@/lib/health'
@@ -274,6 +275,11 @@ export function Inbox() {
     }
     return out
   }, [visible, mails, moreMail, tab, networkFilter, labelFilter, communityFilter, counts, phone])
+
+  const listed = loaded && items.length > 0
+  useLayoutEffect(() => {
+    if (listed && scroller.current) return showAtOnce(scroller.current)
+  }, [listed])
 
   useEffect(() => {
     if (mixed) void useStore.getState().loadInboxMail()
@@ -515,13 +521,15 @@ export function Inbox() {
             )}
           </div>
         )}
-        {loaded && items.length > 0 && (
+        {listed && (
           <Virtualizer
             ref={list}
             scrollRef={scroller}
             startMargin={filtersHeight}
             data={items}
             itemSize={phone ? 79 : 62}
+            // Without it the first picture is an empty list, until its height is known.
+            ssrCount={FIRST_ROWS}
             onScroll={mixed ? readAhead : undefined}
           >
             {(item) =>
@@ -565,6 +573,9 @@ export function Inbox() {
     </section>
   )
 }
+
+/** Fills a tall window. */
+const FIRST_ROWS = 20
 
 /** How far from the end the next mail is read. */
 const AHEAD = 900
@@ -769,6 +780,26 @@ function QuietRow({ id, count }: { id: 'requests' | 'low' | 'archived'; count: n
       </button>
     </div>
   )
+}
+
+/**
+ * The list hides a row until it knows its height, which takes a frame or more: long enough to see
+ * an empty list first. Until then the rows simply follow each other (`data-first` in shell.css),
+ * which gives them the places that they get afterwards.
+ */
+function showAtOnce(list: HTMLElement): () => void {
+  list.dataset.first = ''
+  let frame = 0
+  const look = (): void => {
+    const waits = list.querySelector(':scope > div > div[style*="visibility: hidden"]')
+    if (waits && list.scrollTop === 0) frame = requestAnimationFrame(look)
+    else delete list.dataset.first
+  }
+  frame = requestAnimationFrame(look)
+  return () => {
+    cancelAnimationFrame(frame)
+    delete list.dataset.first
+  }
 }
 
 function Skeleton() {
@@ -1207,6 +1238,9 @@ function Marks({ c, reminded }: { c: Conversation; reminded: boolean }) {
   )
 }
 
+/** Connecting mostly takes less. A line that comes and goes only moves the list. */
+const AWAY_MS = 2500
+
 function Health() {
   const elsewhere = useOtherComputer()
   const accounts = useStore((s) => s.accounts)
@@ -1216,6 +1250,7 @@ function Health() {
   const loaded = useStore((s) => s.loaded)
   const copied = useStore((s) => s.copied !== null)
   const online = useOnline()
+  const away = useLasting(!streamOpen, AWAY_MS)
   const now = useNow()
   if (!loaded) return null
   const lines = healthLines(Object.values(accounts), networks, now)
@@ -1228,7 +1263,7 @@ function Health() {
           <span className="status-dot warn" /> You are offline. Messages wait until you are back.
         </span>
       )}
-      {online && !streamOpen && (
+      {online && away && (
         <span>
           <span className="status-dot syncing" />{' '}
           {copied

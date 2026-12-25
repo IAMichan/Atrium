@@ -72,8 +72,8 @@ function needs(bundle: Rollup.OutputBundle, file: string, found = new Set<string
   return found
 }
 
-/** src/web/start.ts in one file. Taken out of the app it would wait for half of the app. */
-async function startScript() {
+/** A script of src/web in one file. Taken out of the app it would wait for half of the app. */
+async function ownScript(name: string, file: string) {
   const built = (await build({
     configFile: false,
     logLevel: 'warn',
@@ -82,12 +82,12 @@ async function startScript() {
       write: false,
       target: 'es2022',
       rollupOptions: {
-        input: resolve(__dirname, 'src/renderer/src/web/start.ts'),
+        input: resolve(__dirname, `src/renderer/src/web/${file}.ts`),
         output: { format: 'iife' },
       },
     },
   })) as Rollup.RollupOutput
-  return named('start', 'js', built.output[0].code)
+  return named(name, 'js', built.output[0].code)
 }
 
 /** Texts and emoji names that only one language needs. */
@@ -103,10 +103,10 @@ const languageOf = (file: Rollup.OutputAsset | Rollup.OutputChunk): string | und
  * language that needs it. Letters of other alphabets and the icons stay out: few ever need those.
  */
 function keptFiles(bundle: Rollup.OutputBundle) {
-  const files: Record<string, string[]> = { all: [start.fileName] }
+  const files: Record<string, string[]> = { all: [start.fileName, look.fileName] }
   for (const file of Object.values(bundle)) {
     if (!/\.(js|css|svg)$|-latin-wght-normal-[\w-]+\.woff2$/.test(file.fileName)) continue
-    if (file.fileName === start.fileName) continue
+    if (file.fileName === start.fileName || file.fileName === look.fileName) continue
     ;(files[languageOf(file) ?? 'all'] ??= []).push(file.fileName)
   }
   for (const list of Object.values(files)) list.sort()
@@ -118,6 +118,7 @@ const alias = {
   '@': resolve(__dirname, 'src/renderer/src'),
 }
 let start: ReturnType<typeof named>
+let look: ReturnType<typeof named>
 let kept: ReturnType<typeof named>
 
 const HEAD = [
@@ -157,10 +158,13 @@ export default defineConfig({
       name: 'atrium-web-install',
       apply: 'build',
       async buildStart() {
-        start = await startScript()
+        ;[start, look] = await Promise.all([
+          ownScript('start', 'start'),
+          ownScript('look', 'look-first'),
+        ])
       },
       generateBundle() {
-        for (const { fileName, source } of [start, manifest, touchIcon, ...icons])
+        for (const { fileName, source } of [start, look, manifest, touchIcon, ...icons])
           this.emitFile({ type: 'asset', fileName, source })
       },
       // After Vite, which would look for these files in the source.
@@ -174,12 +178,26 @@ export default defineConfig({
               tag: 'meta',
               attrs: {
                 name: 'atrium-build',
-                content: `${buildId([start.fileName, ...Object.keys(bundle ?? {})])} ${Date.now()}`,
+                content: `${buildId([start.fileName, look.fileName, ...Object.keys(bundle ?? {})])} ${Date.now()}`,
               },
             },
             { tag: 'meta', attrs: { name: 'atrium-files', content: `/${kept.fileName}` } },
+            // Light or dark, before anything is drawn.
+            { tag: 'script', attrs: { src: `/${look.fileName}` } },
+            // Known here already, or the texts change their letters after the first picture.
+            ...Object.keys(bundle ?? {})
+              .filter((file) => /\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(file))
+              .map((file) => ({
+                tag: 'link',
+                attrs: {
+                  rel: 'preload',
+                  as: 'font',
+                  type: 'font/woff2',
+                  crossorigin: true,
+                  href: `/${file}`,
+                },
+              })),
             // Next to the app instead of after it: what connects, and the page around the app.
-            { tag: 'script', attrs: { async: true, src: `/${start.fileName}` } },
             ...Object.values(bundle ?? {})
               .filter((c) => c.type === 'chunk' && c.name === 'WebApp')
               .flatMap((c) => [...needs(bundle ?? {}, c.fileName)])
@@ -191,7 +209,15 @@ export default defineConfig({
             { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `/${touchIcon.fileName}` } },
           ]
           // After the styles: with few connections the scripts would hold those up, and the logo too.
-          return tags.map((tag) => ({ ...tag, injectTo: 'head' }))
+          return [
+            ...tags.map((tag) => ({ ...tag, injectTo: 'head' as const })),
+            // The list of last time and the connection. After the page, which it draws in.
+            {
+              tag: 'script',
+              attrs: { src: `/${start.fileName}` },
+              injectTo: 'body' as const,
+            },
+          ]
         },
       },
     },

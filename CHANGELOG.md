@@ -204,6 +204,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Atrium in the browser opens with your chats in the first picture, in your own theme. No more white, black and white again, no empty list and no jumping lines. Photos come in softly, also in the app. This needs **Stay signed in** and **Show the chat list right away**; the first time after an update you still see the logo for a moment ([docs/web.md](docs/web.md)).
 - GIFs show much sooner. Each one appears as soon as it is there, where Atrium waited for all 24 before, and the previews are several times smaller. A search you just did shows at once.
 - The top of a chat is calmer and leaves room for the name, also on a phone. In a merged chat, the button beside the name lets you choose all messages or those of one account, with the same menu as above the inbox on a phone. A phone shows one button and the **…** menu, with search, video calls, details and agent messages on top of it. A small eye next to the network shows that you read privately; turn that off in the menu.
 - Search in the list of keyboard shortcuts, by what a shortcut does or by its keys.

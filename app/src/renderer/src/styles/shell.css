@@ -502,6 +502,12 @@
   }
 }
 
+/* The first picture of the chat list (showAtOnce in Inbox.tsx). */
+.inbox-list[data-first] > div > div {
+  position: static !important;
+  visibility: visible !important;
+}
+
 /* The logo while Atrium starts. Without animation it is simply the whole logo. */
 .logo-loading {
   overflow: visible;
