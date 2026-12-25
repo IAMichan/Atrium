@@ -48,6 +48,7 @@ import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { snoozePresets } from '@/lib/time'
+import { safeArea } from '@/lib/safeArea'
 import { useStore } from '@/store'
 import {
   acceptRequest,
@@ -386,9 +387,10 @@ function MenuAtMouse({ x, y, label, onClose, children }: ContextProps) {
     const el = ref.current
     if (!el) return
     const { width, height } = el.getBoundingClientRect()
+    const safe = safeArea()
     setAt({
-      left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
+      left: Math.max(safe.left + 8, Math.min(x, window.innerWidth - safe.right - width - 8)),
+      top: Math.max(safe.top + 8, Math.min(y, window.innerHeight - safe.bottom - height - 8)),
     })
   }, [x, y])
 
