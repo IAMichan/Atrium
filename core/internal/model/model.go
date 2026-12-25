@@ -165,6 +165,13 @@ const KindStatus = "status"
 // channel of WhatsApp or Telegram.
 const KindChannel = "channel"
 
+// Community is a number of groups that belong together, on a network that has those.
+type Community struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+}
+
 type Chat struct {
 	ID             string           `json:"id"`
 	AccountID      string           `json:"account_id"`
@@ -188,6 +195,8 @@ type Chat struct {
 	// Community is the name of the community a group is in, on a network that has those. Empty for
 	// the group that has the name of the community itself, such as its announcements.
 	Community string `json:"community,omitempty"`
+	// InCommunity is that community itself, also for its announcements.
+	InCommunity *Community `json:"in_community,omitempty"`
 	// CustomTitle is a name only the user sees; Title already includes it.
 	CustomTitle string `json:"custom_title,omitempty"`
 	// NetworkTitle is the name on the network, when CustomTitle stands in its place.

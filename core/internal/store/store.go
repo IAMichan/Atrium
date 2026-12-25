@@ -669,6 +669,10 @@ CREATE INDEX IF NOT EXISTS reactions_chat_ts ON reactions(chat_id, ts);
 	`
 ALTER TABLE chats ADD COLUMN community TEXT NOT NULL DEFAULT '';
 `,
+	// The hidden chat of that community, which has its photo.
+	`
+ALTER TABLE chats ADD COLUMN community_id TEXT NOT NULL DEFAULT '';
+`,
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {

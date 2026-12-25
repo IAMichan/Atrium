@@ -209,7 +209,8 @@ var chats = []chat{
 		{ago: 47*hr + 30*min, from: "wa-tom", call: &model.CallRecord{Video: true, Result: model.CallMissed}},
 		{ago: 47 * hr, text: "Can you also send the lineup for Sunday?", failed: true},
 	}},
-	{network: "whatsapp", kind: "group", title: "Club announcements", community: "Riverside Sports Club", readOnly: true, lines: []line{
+	// As on WhatsApp, the announcements have the name of the community.
+	{network: "whatsapp", kind: "group", title: "Riverside Sports Club", community: "Riverside Sports Club", readOnly: true, lines: []line{
 		{ago: 30 * hr, from: "wa-tom", text: "Season starts on 7 April. Fees are due before the first match."},
 		{ago: 29 * hr, from: "wa-lisa", text: "The new kit arrives next week.", react: "👍"},
 	}},
@@ -349,9 +350,19 @@ func New(ctx context.Context, st *store.Store, md *media.Store) (*Sim, error) {
 
 func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]string) error {
 	room := fmt.Sprintf("!demo.%d:demo", i)
+	communityID := ""
+	if c.community != "" {
+		space, err := s.store.ResolveChat(ctx, "!demo."+strings.ReplaceAll(c.community, " ", "-")+":demo", store.ChatMeta{
+			AccountID: c.accountID(), Network: c.network, Kind: "space", Title: c.community,
+		})
+		if err != nil {
+			return err
+		}
+		communityID = space.ID
+	}
 	meta := store.ChatMeta{
 		AccountID: c.accountID(), Network: c.network, Kind: c.kind, Title: c.title, OtherRemoteID: c.other,
-		Request: c.request, Disappearing: c.timer, ReadOnly: c.readOnly, Community: c.community,
+		Request: c.request, Disappearing: c.timer, ReadOnly: c.readOnly, Community: c.community, CommunityID: communityID,
 	}
 	if c.avatar {
 		pic, err := s.photo(ctx)

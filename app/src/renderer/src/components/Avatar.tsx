@@ -15,6 +15,8 @@ interface Props {
   networks?: NetworkID[]
   /** Makes a photo a button that shows it large. Not for use inside another button. */
   zoom?: boolean
+  /** For a community, which is no person or group: a square with soft corners. */
+  square?: boolean
 }
 
 /** Network logos grow with the avatar but stay small enough to leave the face free. */
@@ -67,7 +69,7 @@ export function usePhoto(
   return { src, onError }
 }
 
-export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
+export function Avatar({ name, seed, url, size = 40, networks, zoom, square }: Props) {
   const { src, onError } = usePhoto(url, size)
   const content = (
     <>
@@ -116,7 +118,7 @@ export function Avatar({ name, seed, url, size = 40, networks, zoom }: Props) {
       </button>
     )
   return (
-    <span className="avatar" style={box} aria-hidden="true">
+    <span className={square ? 'avatar square' : 'avatar'} style={box} aria-hidden="true">
       {content}
     </span>
   )

@@ -46,6 +46,7 @@ import {
   updatePrefs,
   type ThemeChoice,
 } from './actions'
+import { PhoneBarEditor } from './PhoneBarEditor'
 import { decodeLook, encodeLook } from './lookCode'
 
 const usePref = <K extends keyof Prefs>(key: K): Prefs[K] => useStore((s) => s.prefs[key])
@@ -653,6 +654,17 @@ export function AppearanceSettings() {
             ]}
             onChange={(v) => updatePrefs({ compact: v === 'compact' })}
           />
+        </Row>
+      </Group>
+
+      <Group title="On a phone">
+        <Row
+          id="phone-bar"
+          title="Bar at the bottom"
+          hint="Pick up to four pages. The others are under More."
+          stacked
+        >
+          <PhoneBarEditor />
         </Row>
       </Group>
 

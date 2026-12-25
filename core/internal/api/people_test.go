@@ -100,7 +100,7 @@ func TestReadOnlyChat(t *testing.T) {
 	if code := call(t, ts, "POST", "/v1/chats/"+ro.ID+"/messages", map[string]any{"text": "hi"}, nil); code != 400 {
 		t.Errorf("writing in a read-only chat: %d", code)
 	}
-	club := chatNamed(t, ts, "Club announcements")
+	club := chatNamed(t, ts, "Riverside Sports Club")
 	if !club.ReadOnly || !club.Capabilities.React {
 		t.Errorf("announcement group = readonly %v react %v", club.ReadOnly, club.Capabilities.React)
 	}

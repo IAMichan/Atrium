@@ -20,6 +20,7 @@ import {
   Sparkles,
   SquarePen,
   Sun,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -179,10 +180,11 @@ function MailButton(props: Pick<ButtonProps, 'pressed' | 'onTip'>) {
 /** What you need now and then, so the side bar is about your chats. */
 function MoreButton(props: {
   archived: boolean
+  communities: boolean
   onArchived: () => void
   onTip: (tip: Tip | null) => void
 }) {
-  const { archived, onArchived, onTip } = props
+  const { archived, communities: hasCommunities, onArchived, onTip } = props
   const view = useStore((s) => s.view)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const dark = useStore((s) => resolveTheme(s.prefs.theme) === 'dark')
@@ -193,6 +195,7 @@ function MoreButton(props: {
   const numbers = view === 'stats'
   const files = view === 'files'
   const calls = view === 'calls'
+  const communities = view === 'communities'
   const asking = view === 'ask'
   const adding = view === 'add-account' || view === 'move-accounts'
   return (
@@ -204,7 +207,7 @@ function MoreButton(props: {
       trigger={({ onClick, ...menu }) => (
         <RailButton
           label="More"
-          pressed={archived || files || calls || asking || numbers || adding}
+          pressed={archived || files || calls || communities || asking || numbers || adding}
           menu={menu}
           onClick={onClick}
           onTip={onTip}
@@ -243,6 +246,13 @@ function MoreButton(props: {
           <>
             {item('Archived', Archive, onArchived, archived)}
             {item('Calls', Phone, () => setView(calls ? 'inbox' : 'calls'), calls)}
+            {hasCommunities &&
+              item(
+                'Communities',
+                Users,
+                () => setView(communities ? 'inbox' : 'communities'),
+                communities,
+              )}
             {item('Files', Images, () => setView(files ? 'inbox' : 'files'), files)}
             {ai &&
               item(
@@ -289,10 +299,11 @@ export function Rail() {
 }
 
 function SideRail() {
-  const { networkList, labelList, unread, hasStatus, hasChannels } = useRail()
+  const { networkList, labelList, unread, hasStatus, hasChannels, hasCommunities } = useRail()
   const networkFilter = useStore((s) => s.networkFilter)
   const accountFilter = useStore((s) => s.accountFilter)
   const labelFilter = useStore((s) => s.labelFilter)
+  const communityFilter = useStore((s) => s.communityFilter)
   const view = useStore((s) => s.view)
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const photos = useStore((s) => s.prefs.accountPhotos)
@@ -322,7 +333,7 @@ function SideRail() {
 
   const inbox = view === 'inbox'
   // These two are lists of their own, whatever network was open before.
-  const place = inbox && !networkFilter && !labelFilter ? tab : null
+  const place = inbox && !networkFilter && !labelFilter && !communityFilter ? tab : null
   const apart = place === 'channels' || place === 'archived'
   const everything = place !== null && !apart
   const showPlace = (to: 'channels' | 'archived'): void => {
@@ -435,6 +446,7 @@ function SideRail() {
       <div className="rail-foot">
         <MoreButton
           archived={place === 'archived'}
+          communities={hasCommunities}
           onArchived={() => showPlace('archived')}
           onTip={setTip}
         />

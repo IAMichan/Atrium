@@ -73,13 +73,14 @@ beforeEach(() => {
     soloKey: null,
     view: 'inbox',
     activeKey: null,
+    communityFilter: null,
     lightbox: null,
     paletteOpen: false,
     dialog: null,
     selected: [],
     settingsPage: false,
     settingsSection: 'system',
-    setView: (view: string) => set({ view }),
+    setView: (view: string) => set(view === 'inbox' ? { view } : { view, communityFilter: null }),
     openConversation: (key: string) => set({ activeKey: key, view: 'inbox' }),
     closeMessageMail: () => set({ mail: { ...(store.state.mail as object), openId: null } }),
     closeComposer: () => set({ mail: { ...(store.state.mail as object), composing: null } }),
@@ -212,6 +213,35 @@ describe('followBackButton', () => {
     expect(store.state.view).toBe('files')
     await back()
     expect(store.state).toMatchObject({ view: 'inbox', activeKey: null })
+    expect(history.at).toBe(1)
+  })
+
+  it('goes from a group to its community, and then to the page that opened it', async () => {
+    set({ view: 'communities' })
+    await settle()
+    set({ view: 'inbox', communityFilter: 'c1' })
+    await settle()
+    set({ activeKey: 'a' })
+    await settle()
+    expect(history.at).toBe(4)
+    await back()
+    expect(store.state).toMatchObject({ view: 'inbox', activeKey: null, communityFilter: 'c1' })
+    await back()
+    expect(store.state.view).toBe('communities')
+    await back()
+    expect(store.state.view).toBe('inbox')
+    expect(history.at).toBe(1)
+  })
+
+  it('goes from a community to all chats, also after a chat outside it', async () => {
+    set({ communityFilter: 'c1' })
+    await settle()
+    set({ activeKey: 'b', communityFilter: null })
+    await settle()
+    await back()
+    expect(store.state).toMatchObject({ activeKey: null, communityFilter: 'c1' })
+    await back()
+    expect(store.state.communityFilter).toBeNull()
     expect(history.at).toBe(1)
   })
 

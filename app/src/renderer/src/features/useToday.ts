@@ -65,6 +65,7 @@ export function useToday(o: MailOverview | null): Today {
             networkFilter: null,
             accountFilter: null,
             labelFilter: null,
+            communityFilter: null,
             labels,
             drafts: {},
             prefs,

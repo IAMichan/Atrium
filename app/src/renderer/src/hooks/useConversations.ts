@@ -45,6 +45,7 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
   const networkFilter = useStore((s) => s.networkFilter)
   const accountFilter = useStore((s) => s.accountFilter)
   const labelFilter = useStore((s) => s.labelFilter)
+  const communityFilter = useStore((s) => s.communityFilter)
   const labels = useStore((s) => s.labels)
   const hiddenAccounts = useStore((s) => s.prefs.hiddenAccounts)
   const channelsInInbox = useStore((s) => s.prefs.channelsInInbox)
@@ -62,6 +63,7 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
             networkFilter,
             accountFilter,
             labelFilter,
+            communityFilter,
             labels,
             drafts,
             prefs: { hiddenAccounts, channelsInInbox },
@@ -78,6 +80,7 @@ export function useVisibleConversations(all: Conversation[], only?: InboxTab): C
     networkFilter,
     accountFilter,
     labelFilter,
+    communityFilter,
     labels,
     drafts,
     hiddenAccounts,

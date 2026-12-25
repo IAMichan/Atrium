@@ -7,6 +7,8 @@ export interface Place {
   view: AppState['view']
   /** The chat. */
   key?: string
+  /** The community whose groups the list shows. */
+  community?: string
   /** A page of the settings; without it their list. */
   section?: AppState['settingsSection']
   /** A page of mail, such as the files. */
@@ -19,7 +21,8 @@ export function placeOf(s: AppState): Place {
   const mail = s.mail.composing ? 'write' : s.mail.openId ? 'read' : undefined
   if (s.view === 'inbox') {
     if (s.activeKey) return { view: 'inbox', key: s.activeKey }
-    return mailBeside(s) ? { view: 'inbox', mail } : { view: 'inbox' }
+    if (mailBeside(s)) return { view: 'inbox', mail }
+    return s.communityFilter ? { view: 'inbox', community: s.communityFilter } : { view: 'inbox' }
   }
   if (s.view === 'settings')
     return { view: 'settings', section: s.settingsPage ? s.settingsSection : undefined }
@@ -30,6 +33,7 @@ export function placeOf(s: AppState): Place {
 const same = (a: Place, b: Place): boolean =>
   a.view === b.view &&
   a.key === b.key &&
+  a.community === b.community &&
   a.section === b.section &&
   a.page === b.page &&
   a.mail === b.mail
@@ -62,6 +66,7 @@ export function returnTo(place: Place): boolean {
     if (s.view !== 'inbox') s.setView('inbox')
     s.closeInboxMail()
     s.closeConversation()
+    useStore.setState({ communityFilter: place.community ?? null })
     return true
   }
   if (place.view === 'settings') {

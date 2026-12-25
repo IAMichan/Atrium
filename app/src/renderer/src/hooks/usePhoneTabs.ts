@@ -1,0 +1,54 @@
+import {
+  Archive,
+  CalendarCheck,
+  ChartNoAxesColumn,
+  CircleDashed,
+  Images,
+  Mail,
+  Megaphone,
+  MessageCircle,
+  Phone,
+  Settings,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+import { useMemo } from 'react'
+import { phoneTabs, type PhoneTab } from '@/lib/phoneTabs'
+import { useStore } from '@/store'
+import { useRail } from './useRail'
+
+export const PHONE_PAGES: Record<PhoneTab, { icon: LucideIcon; label: string }> = {
+  chats: { icon: MessageCircle, label: 'Chats' },
+  mail: { icon: Mail, label: 'Mail' },
+  communities: { icon: Users, label: 'Communities' },
+  status: { icon: CircleDashed, label: 'Status' },
+  today: { icon: CalendarCheck, label: 'Today' },
+  calls: { icon: Phone, label: 'Calls' },
+  channels: { icon: Megaphone, label: 'Channels' },
+  files: { icon: Images, label: 'Files' },
+  archived: { icon: Archive, label: 'Archived' },
+  stats: { icon: ChartNoAxesColumn, label: 'Numbers' },
+  settings: { icon: Settings, label: 'Settings' },
+}
+
+/** The pages in the bar of a phone, and those with nothing in them. */
+export function usePhoneTabs(): {
+  tabs: PhoneTab[]
+  empty: ReadonlySet<PhoneTab>
+  rail: ReturnType<typeof useRail>
+} {
+  const rail = useRail()
+  const { hasStatus, hasChannels, hasCommunities } = rail
+  const hasMail = useStore((s) => s.mail.boxes.length > 0)
+  const chosen = useStore((s) => s.prefs.phoneTabs)
+  const empty = useMemo(() => {
+    const out = new Set<PhoneTab>()
+    if (!hasMail) out.add('mail')
+    if (!hasStatus) out.add('status')
+    if (!hasChannels) out.add('channels')
+    if (!hasCommunities) out.add('communities')
+    return out
+  }, [hasMail, hasStatus, hasChannels, hasCommunities])
+  const tabs = useMemo(() => phoneTabs(chosen, empty), [chosen, empty])
+  return { tabs, empty, rail }
+}

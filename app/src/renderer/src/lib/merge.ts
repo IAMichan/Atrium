@@ -1,6 +1,7 @@
 import type {
   Chat,
   ChatKind,
+  Community,
   Contact,
   Label,
   MessagePreview,
@@ -16,8 +17,10 @@ export interface Conversation {
   key: string
   contactId?: string
   title: string
-  /** The community a group is in. */
+  /** The community a group is in, when its name does not say so already. */
   community?: string
+  /** That community itself, also for its announcements. */
+  inCommunity?: Community
   avatarUrl?: string
   kind: ChatKind
   /** Member chats, most recent activity first. */
@@ -64,6 +67,8 @@ export interface InboxFilter {
   /** One account of a network that has several. */
   account?: string | null
   label: string | null
+  /** The groups of one community, wherever they are: also the archived ones. */
+  community?: string | null
   /** Accounts that only show in their own inbox. */
   hidden?: readonly string[]
   /** Channels are in the inbox with everything else, instead of only in their own list. */
@@ -110,6 +115,7 @@ function build(
         ? (contact?.display_name ?? newest.title)
         : newest.title,
     community: newest.community,
+    inCommunity: newest.in_community,
     avatarUrl:
       (contact && newest.kind === 'dm' ? contact.avatar_url : undefined) ?? newest.avatar_url,
     kind: newest.kind,
@@ -230,11 +236,18 @@ export function isHidden(c: Conversation, hidden: readonly string[]): boolean {
   return hidden.length > 0 && c.accountIds.every((id) => hidden.includes(id))
 }
 
+/** The groups of a community: its announcements first, which have no other name than its own. */
+function groupsOf(conversations: Conversation[], community: string): Conversation[] {
+  const groups = conversations.filter((c) => c.inCommunity?.id === community && !c.request)
+  return groups.sort((a, b) => Number(!!a.community) - Number(!!b.community))
+}
+
 export function filterConversations(
   conversations: Conversation[],
   filter: InboxFilter,
 ): Conversation[] {
-  const { tab, network, account, label, drafts } = filter
+  const { tab, network, account, label, community, drafts } = filter
+  if (community) return groupsOf(conversations, community)
   // Opening one network or label shows everything in it.
   const hidden = network || label ? [] : (filter.hidden ?? [])
   return conversations.filter((c) => {

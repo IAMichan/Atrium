@@ -44,6 +44,7 @@ export function useRail(): {
   unread: Unread
   hasStatus: boolean
   hasChannels: boolean
+  hasCommunities: boolean
 } {
   const accounts = useStore((s) => s.accounts)
   const networks = useStore((s) => s.networks)
@@ -132,5 +133,7 @@ export function useRail(): {
     [chats, channelsInInbox],
   )
 
-  return { networkList, labelList, unread, hasStatus, hasChannels }
+  const hasCommunities = useMemo(() => Object.values(chats).some((c) => c.in_community), [chats])
+
+  return { networkList, labelList, unread, hasStatus, hasChannels, hasCommunities }
 }

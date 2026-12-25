@@ -199,8 +199,10 @@ export function createConversationActions(
       }
       const key = conversationKeyOfChat(get(), chatId)
       if (!key) return
-      const { networkFilter, accountFilter } = get()
+      const { networkFilter, accountFilter, communityFilter } = get()
       const chat = get().chats[chatId]
+      if (communityFilter && chat?.in_community?.id !== communityFilter)
+        set({ communityFilter: null })
       if (
         (networkFilter && chat?.network !== networkFilter) ||
         (accountFilter && chat?.account_id !== accountFilter)

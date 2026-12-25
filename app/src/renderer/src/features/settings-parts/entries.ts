@@ -115,6 +115,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     title: 'Previews of links',
     words: 'card url website picture',
   },
+  {
+    id: 'phone-bar',
+    section: 'appearance',
+    title: 'Bar at the bottom of a phone',
+    words: 'navigation tabs menu buttons customize order mobile',
+  },
   { id: 'corners', section: 'appearance', title: 'Corners', words: 'round square soft radius' },
   {
     id: 'font',

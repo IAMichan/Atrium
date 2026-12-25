@@ -176,6 +176,13 @@ export interface ReactionPreview {
 /** 'status' collects the updates of everyone on an account; it is not a conversation. */
 export type ChatKind = 'dm' | 'group' | 'channel' | 'status'
 
+/** Groups that belong together, on a network that has those. */
+export interface Community {
+  id: string
+  name: string
+  avatar_url?: string
+}
+
 export interface Chat {
   id: string
   account_id: string
@@ -198,6 +205,8 @@ export interface Chat {
   low_priority: boolean
   /** The community this group is in, when its name does not say so already. */
   community?: string
+  /** That community itself, also for its announcements. */
+  in_community?: Community
   /** A name only this user sees; `title` already includes it. */
   custom_title?: string
   mentions_only: boolean
