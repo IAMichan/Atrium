@@ -20,6 +20,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/backup"
 	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/events"
+	"github.com/IAMichan/atrium/core/internal/memlimit"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/sqlitedb" // also registers the plain driver, "sqlite"
 )
@@ -73,7 +74,7 @@ type Store struct {
 //     every 1,000, so a burst or backfill does not stall on it all the time;
 //     journal_size_limit gives the space back afterwards.
 //   - cache_size: pages stay in memory between queries (the default is 2 MB), until the
-//     connection has been quiet for a while (see dbidle).
+//     connection has been quiet for a while (see dbidle). Less with little memory (see memlimit).
 //   - mmap_size: readers map the file, which the OS shares between all of them.
 //   - temp_store=MEMORY: sorts and temp tables never touch the disk.
 //   - secure_delete: what is removed is overwritten, so a deleted message is not left in clear in
@@ -88,12 +89,16 @@ func dsn(v *atrest.Vault, name, path string, readOnly bool) (string, error) {
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "temp_store(MEMORY)")
 	q.Add("_pragma", "secure_delete(1)")
+	reader, writer := "cache_size(-16384)", "cache_size(-32768)"
+	if memlimit.Low() {
+		reader, writer = "cache_size(-4096)", "cache_size(-8192)"
+	}
 	if readOnly {
 		q.Add("_pragma", "query_only(1)")
-		q.Add("_pragma", "cache_size(-16384)")
+		q.Add("_pragma", reader)
 		q.Add("_pragma", "mmap_size(268435456)")
 	} else {
-		q.Add("_pragma", "cache_size(-32768)")
+		q.Add("_pragma", writer)
 		q.Add("_pragma", "wal_autocheckpoint(8000)")
 		q.Add("_pragma", "journal_size_limit(67108864)")
 	}

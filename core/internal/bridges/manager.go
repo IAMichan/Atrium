@@ -33,6 +33,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/calls"
 	"github.com/IAMichan/atrium/core/internal/dbidle"
 	"github.com/IAMichan/atrium/core/internal/media"
+	"github.com/IAMichan/atrium/core/internal/memlimit"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -196,6 +197,9 @@ func bridgeDSN(v *atrest.Vault, network, path string) (string, error) {
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "busy_timeout(10000)")
+	if memlimit.Low() { // there is a database for every network, with four connections each
+		q.Add("_pragma", "cache_size(-512)")
+	}
 	q.Set("_txlock", "immediate")
 	return v.DSN(VaultDB(network), path, q)
 }
