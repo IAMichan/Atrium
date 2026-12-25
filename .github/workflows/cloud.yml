@@ -37,7 +37,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' || vars.AUTO_CLOUD != 'false') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CLI: "@infaris/guard-cli@1.20.0"
       SITE: ${{ vars.INFARIS_HOSTING_SITE }}
@@ -72,22 +72,18 @@ jobs:
           cp deploy/cloud/Dockerfile.upload "$RUNNER_TEMP/upload/Dockerfile"
           cp scripts/cloud-live.mjs "$RUNNER_TEMP/"
           git checkout --quiet --detach "$SHA"
-      - if: steps.pick.outputs.go == 'true'
-        uses: ./.github/actions/go
-        with:
-          cache: linux-amd64
+      # The same core as in the Linux installer, so with Signal. Everything is linked in, which it
+      # needs in an image without a system. See docs/signal.md.
       - name: Build
         if: steps.pick.outputs.go == 'true'
-        working-directory: core
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-          VERSION: ${{ steps.pick.outputs.version }}
-          VERSION_PKG: github.com/IAMichan/atrium/core/internal/version
+        uses: ./.github/actions/app-core
+        with:
+          core: linux-amd64
+          version: ${{ steps.pick.outputs.version }}
+      - name: Pack
+        if: steps.pick.outputs.go == 'true'
         run: |
-          go build -trimpath -tags nodynamic -ldflags "-s -w -X $VERSION_PKG.Version=$VERSION" \
-            -o "$RUNNER_TEMP/upload/atriumd" ./cmd/atriumd
+          cp core/bin/atriumd "$RUNNER_TEMP/upload/atriumd"
           cd "$RUNNER_TEMP/upload"
           sha256sum atriumd > atriumd.sha256
           gzip -9 atriumd

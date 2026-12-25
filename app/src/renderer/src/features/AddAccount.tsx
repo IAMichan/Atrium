@@ -161,7 +161,7 @@ function Overview({
           <button key={n.id} onClick={() => onPick(n)}>
             <NetworkBadge id={n.id} size={40} brand />
             <span>{n.name}</span>
-            <small>{counts[n.id] ? `${counts[n.id]} connected` : ' '}</small>
+            <small>{counts[n.id] ? `${counts[n.id]} connected` : ''}</small>
           </button>
         ))}
       </div>

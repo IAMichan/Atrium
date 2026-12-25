@@ -124,7 +124,8 @@ func (nb *netBridge) stop() {
 func (m *Manager) bridgesDir() string { return filepath.Join(m.dataDir, "bridges") }
 
 // Movable lists the networks that work here and whose sign-in can be used on another computer.
-// Snapchat runs in a window of the app, and Signal is not in the programs for a server.
+// Snapchat runs in a window of the app. Signal can be linked there again as one more device, and not
+// every program for a server has it.
 func (m *Manager) Movable() []string {
 	out := []string{}
 	for _, c := range registry {
