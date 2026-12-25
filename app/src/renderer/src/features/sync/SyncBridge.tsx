@@ -8,6 +8,7 @@ import {
   applyChanges,
   desiredDoc,
   diffDoc,
+  mirrored,
   putKnown,
   reconcile,
   type Changes,
@@ -107,11 +108,7 @@ export function SyncBridge() {
         deviceSettings(),
         { stable: names.stable, local: names.local, typing: typingIn },
       )
-      for (const [k, v] of Object.entries(changes)) {
-        if (k in result.waiting) continue
-        if (v === null) delete mirror[k]
-        else mirror[k] = v
-      }
+      mirror = mirrored(mirror, changes, result)
       waiting = { ...waiting }
       for (const k of result.done) delete waiting[k]
       Object.assign(waiting, result.waiting)

@@ -921,7 +921,9 @@ func (d settingDomain) apply(_ context.Context, items []item) (map[string][]stri
 	for _, it := range items {
 		v := it.vals["v"]
 		if !settingAllowed(it.key, v) {
-			done[it.key] = it.changed // refused: a record cannot put an arbitrary key in the settings
+			// Refused: a record cannot put an arbitrary key in the settings. It is not marked as taken
+			// over, or the next scan misses it here and removes it everywhere: it can be a setting of a
+			// newer Atrium.
 			continue
 		}
 		if err := d.e.st.putSetting(it.key, v); err != nil {
