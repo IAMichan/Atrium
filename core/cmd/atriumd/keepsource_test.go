@@ -177,9 +177,8 @@ func TestCloudTakesOverSealedSignIns(t *testing.T) {
 	until(t, "it goes on with the key", func() bool { return cloudState(t, e).State == proto.CloudOn && isSealed(dir) })
 	setKey("") // no longer needed
 	r.restart(t, ts)
-	if err = e.CloudUnlock(ctx, false); err != nil {
-		t.Fatal(err)
-	}
+	// Right after a start the folder can still be held, and then the answer is to try again.
+	until(t, "it unlocks", func() bool { return e.CloudUnlock(ctx, false) == nil })
 	until(t, "it is on without it", func() bool { return cloudState(t, e).State == proto.CloudOn })
 }
 
