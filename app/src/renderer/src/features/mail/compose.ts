@@ -195,6 +195,7 @@ async function outgoing(d: MailDraft): Promise<OutgoingMail> {
     reply_to_id: d.replyTo,
     reply_all: d.replyAll,
     forward_id: d.forward,
+    draft_id: d.replaces,
     remind_days: d.remindDays,
     files: await Promise.all(
       d.files.map(async (f) => ({

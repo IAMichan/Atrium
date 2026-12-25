@@ -264,6 +264,14 @@ func (m *Message) listKey() string {
 	return strings.ToLower(m.From.Email)
 }
 
+// chain gives the messages before this one, for an answer to it (RFC 5322, 3.6.4).
+func (m *Message) chain() []string {
+	if len(m.references) == 0 && m.inReplyTo != "" {
+		return []string{m.inReplyTo}
+	}
+	return m.references
+}
+
 // root is the message a conversation started with, as far as this message knows.
 func (m *Message) root() string {
 	if len(m.references) > 0 {

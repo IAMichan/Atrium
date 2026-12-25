@@ -176,6 +176,9 @@ func checkTime(at int64) error {
 // settle makes a mail complete on this computer: what it answers and the files it forwards are
 // looked up now, because later they can be somewhere else.
 func (s *Service) settle(ctx context.Context, out *Outgoing) error {
+	if err := s.goOn(ctx, out); err != nil {
+		return err
+	}
 	if out.ReplyTo != "" {
 		m, err := s.db.message(ctx, out.ReplyTo)
 		if err != nil {
@@ -189,7 +192,7 @@ func (s *Service) settle(ctx context.Context, out *Outgoing) error {
 				return err
 			}
 		}
-		out.thread = &thread{m.messageID, m.references}
+		out.thread = &thread{m.messageID, m.chain()}
 	}
 	if out.Forward != "" {
 		files, err := s.forwarded(ctx, *out)

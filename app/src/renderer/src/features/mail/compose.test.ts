@@ -43,6 +43,7 @@ const api = {
   changePlanned: vi.fn(async (_id: string, _patch: PlannedPatch) => planned({ rev: 5 })),
   sendPlanned: vi.fn(async () => undefined),
   planned: vi.fn(async () => planned()),
+  move: vi.fn(async () => undefined),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
 const initial = get()
@@ -78,6 +79,12 @@ it('sends the formatting of a mail that comes from the outbox', async () => {
   expect(api.changePlanned.mock.calls[0]?.[1].mail?.html).toMatch(
     /^<div id="atrium-mail"[^>]+><b>Hi/,
   )
+})
+
+it('says which draft it goes on with, so that an answer stays an answer', async () => {
+  const id = get().startMail({ to: [{ email: 'noor@example.com' }], text: 'Hi', replaces: 'm7' })
+  await planMail(id ?? '', Date.now() + 7_200_000)
+  expect(api.plan.mock.calls[0]?.[0]).toMatchObject({ draft_id: 'm7', reply_to_id: undefined })
 })
 
 it('keeps the draft when the core refuses the time', async () => {

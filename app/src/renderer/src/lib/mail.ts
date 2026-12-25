@@ -250,10 +250,14 @@ export function replyPeople(
   const others = (list: MailAddress[] | undefined): MailAddress[] =>
     (list ?? []).filter((a) => a.email.toLowerCase() !== me)
   const mine = m.from.email.toLowerCase() === me
-  const first = mine ? (m.to ?? []) : m.reply_to?.length ? m.reply_to : [m.from]
+  const asked = mine ? (m.to ?? []) : m.reply_to?.length ? m.reply_to : [m.from]
+  // Your own address can be among them. Only when there is nobody else the answer is for yourself.
+  const first = others(asked).length > 0 ? others(asked) : asked
   if (!all) return { to: addPeople([], first), cc: [] }
   const to = addPeople(addPeople([], first), mine ? [] : others(m.to))
-  const cc = others(m.cc).filter((a) => !to.some((t) => t.email === a.email))
+  const cc = others(m.cc).filter(
+    (a) => !to.some((t) => t.email.toLowerCase() === a.email.toLowerCase()),
+  )
   return { to, cc: addPeople([], cc) }
 }
 

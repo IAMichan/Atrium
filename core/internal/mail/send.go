@@ -162,6 +162,23 @@ func (s *Service) forwarded(ctx context.Context, out Outgoing) ([]OutputFile, er
 	return files, nil
 }
 
+// goOn keeps a draft in the conversation that it was started in.
+func (s *Service) goOn(ctx context.Context, out *Outgoing) error {
+	id := out.DraftID
+	out.DraftID = ""
+	if id == "" || out.thread != nil || out.ReplyTo != "" {
+		return nil
+	}
+	m, err := s.db.message(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil // gone in the meantime; what was written still counts
+	}
+	if err == nil && m.inReplyTo != "" {
+		out.thread = &thread{m.inReplyTo, m.references}
+	}
+	return err
+}
+
 func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*composed, error) {
 	out, err := s.Validate(ctx, out, draft)
 	if err != nil {
@@ -173,6 +190,9 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 	}
 	if c.box.Kind == KindWeb {
 		return nil, ErrWeb
+	}
+	if err = s.goOn(ctx, &out); err != nil {
+		return nil, err
 	}
 	var inReplyTo string
 	var refs []string
@@ -187,7 +207,7 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 		if c.orig, err = s.Get(ctx, out.ReplyTo); err != nil {
 			return nil, err
 		}
-		inReplyTo, refs = c.orig.messageID, c.orig.references
+		inReplyTo, refs = c.orig.messageID, c.orig.chain()
 	}
 	if len(refs) > 30 {
 		refs = append(refs[:1:1], refs[len(refs)-29:]...)
