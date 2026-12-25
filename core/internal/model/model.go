@@ -145,6 +145,8 @@ type MessagePreview struct {
 	Timestamp  int64  `json:"timestamp"`
 	// Status is how far the user's own message got; empty for messages of others.
 	Status string `json:"status,omitempty"`
+	// Agent is set when an AI agent wrote the message as itself; Text is without the mark.
+	Agent bool `json:"agent,omitempty"`
 }
 
 // ReactionPreview is the newest reaction in a chat, when that came after the last message.

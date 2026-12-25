@@ -1,4 +1,17 @@
-import { Search } from 'lucide-react'
+import {
+  Clock,
+  Flag,
+  Hand,
+  Heart,
+  Lightbulb,
+  PawPrint,
+  Plane,
+  Search,
+  Smile,
+  Utensils,
+  Volleyball,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { favourites } from '@/lib/prefs'
 import { isTouch } from '@/lib/screen'
@@ -16,6 +29,18 @@ import {
 } from '@/lib/emoji'
 
 const COLUMNS = 8
+/** By the key of the group in emojibase. */
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  'smileys-emotion': Smile,
+  'people-body': Hand,
+  'animals-nature': PawPrint,
+  'food-drink': Utensils,
+  'travel-places': Plane,
+  activities: Volleyball,
+  objects: Lightbulb,
+  symbols: Heart,
+  flags: Flag,
+}
 const TONE_SWATCHES = ['#f5c518', '#f7d7b5', '#e2b98f', '#c48e63', '#8d5a36', '#4b3022']
 
 interface Cell {
@@ -248,21 +273,24 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
               aria-pressed={active === 'recent'}
               onClick={() => jump('recent')}
             >
-              🕘
+              <Clock size={16} aria-hidden="true" />
             </button>
           )}
-          {data.groups.map((g) => (
-            <button
-              type="button"
-              key={g.key}
-              aria-label={g.name}
-              title={g.name}
-              aria-pressed={active === g.key}
-              onClick={() => jump(g.key)}
-            >
-              {g.icon}
-            </button>
-          ))}
+          {data.groups.map((g) => {
+            const Icon = GROUP_ICONS[g.key] ?? Smile
+            return (
+              <button
+                type="button"
+                key={g.key}
+                aria-label={g.name}
+                title={g.name}
+                aria-pressed={active === g.key}
+                onClick={() => jump(g.key)}
+              >
+                <Icon size={16} aria-hidden="true" />
+              </button>
+            )
+          })}
         </div>
       )}
       <div className="emoji-scroll scroll" ref={scroller} onScroll={onScroll} onKeyDown={onGridKey}>

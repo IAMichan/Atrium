@@ -25,26 +25,12 @@ export interface EmojiEntry {
 export interface EmojiGroup {
   key: string
   name: string
-  /** An emoji that stands for the whole group. */
-  icon: string
   entries: EmojiEntry[]
 }
 
 export interface EmojiData {
   groups: EmojiGroup[]
   all: EmojiEntry[]
-}
-
-const GROUP_ICONS: Record<string, string> = {
-  'smileys-emotion': '😀',
-  'people-body': '👋',
-  'animals-nature': '🐻',
-  'food-drink': '🍔',
-  'travel-places': '✈️',
-  activities: '⚽',
-  objects: '💡',
-  symbols: '❤️',
-  flags: '🏁',
 }
 
 const TONES = ['1F3FB', '1F3FC', '1F3FD', '1F3FE', '1F3FF']
@@ -108,7 +94,6 @@ export function loadEmoji(): Promise<EmojiData> {
           /^./,
           (c) => c.toUpperCase(),
         ),
-        icon: GROUP_ICONS[g.key] ?? '🙂',
         entries: [],
         order: g.order,
       }))

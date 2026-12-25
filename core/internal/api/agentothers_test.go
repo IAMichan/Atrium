@@ -99,7 +99,7 @@ func TestAMessageKeepsTheMarkOfAnAgent(t *testing.T) {
 	}
 	var one model.Chat
 	call(t, ts, "GET", "/v1/chats/"+chat, nil, &one)
-	if one.LastMessage == nil || one.LastMessage.Text != "🤖 Is #12 live?" {
+	if one.LastMessage == nil || !one.LastMessage.Agent || one.LastMessage.Text != "Is #12 live?" {
 		t.Errorf("in the inbox: %+v", one.LastMessage)
 	}
 	if text, failed := c.tool("send_message", map[string]any{"chat_id": chat, "text": " ", "as_agent": true}); !failed {

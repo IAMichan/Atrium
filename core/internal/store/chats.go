@@ -103,34 +103,33 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 		c.Capabilities = networks.Caps(c.Network, c.Kind)
 	}
 	if lmTS.Valid {
-		text := previewText(lmText.String, lmAtt.String)
+		text, agent := previewText(lmText.String, lmAtt.String)
 		if lmDeleted.Int64 == 1 {
-			text = "Message deleted"
+			text, agent = "Message deleted", false
 		}
-		c.LastMessage = &model.MessagePreview{SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64}
+		c.LastMessage = &model.MessagePreview{SenderName: lmSender.String, IsMe: lmMe.Int64 == 1, Text: text, Timestamp: lmTS.Int64, Agent: agent}
 		if c.LastMessage.IsMe && lmDeleted.Int64 != 1 {
 			c.LastMessage.Status = lmStatus.String
 		}
 	}
 	if lrTS.Valid {
+		text, _ := previewText(rmText.String, rmAtt.String)
 		c.LastReaction = &model.ReactionPreview{
 			SenderName: lrSender.String, IsMe: lrMe.Int64 == 1, Key: lrKey.String,
-			Text: truncate(previewText(rmText.String, rmAtt.String), 200), Timestamp: lrTS.Int64,
+			Text: truncate(text, 200), Timestamp: lrTS.Int64,
 		}
 	}
 	return &c, nil
 }
 
-// previewText is what the list of chats shows of a message.
-func previewText(raw, attachments string) string {
+// previewText is what the list of chats shows of a message, and whether an AI agent wrote it as
+// itself.
+func previewText(raw, attachments string) (string, bool) {
 	text, agent := model.CutAgentMark(raw)
 	if text == "" && attachments != "" && attachments != "[]" {
 		text = attachmentLabel(attachments)
 	}
-	if agent {
-		text = "🤖 " + text
-	}
-	return text
+	return text, agent
 }
 
 func attachmentLabel(raw string) string {
