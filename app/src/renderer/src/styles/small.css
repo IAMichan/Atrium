@@ -1248,15 +1248,11 @@
   }
 
   .lightbox-nav.prev {
-    left: 8px;
+    left: calc(8px + var(--safe-left));
   }
 
   .lightbox-nav.next {
-    right: 8px;
-  }
-
-  .lightbox-thumbs {
-    padding-bottom: calc(14px + var(--safe-bottom));
+    right: calc(8px + var(--safe-right));
   }
 
   .status-frame {

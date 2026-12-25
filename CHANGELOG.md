@@ -284,6 +284,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Close photos, videos, status updates, calls and your year in numbers on a phone: the buttons on top are no longer behind the clock and the camera.
 - **Read privately** also holds with Atrium open in the app and in a browser at the same time: a change of a setting on one now reaches the other at once, not after loading the page again. And a chat that you open right after the start no longer tells that you read it before your settings are in.
 - Atrium no longer keeps a copy of every photo, video and file you send in memory until you close it.
 - On a phone on its side and in a low window everything can be reached again: the whole **More** menu, the chats in **Send to several chats**, and the text and buttons of a new mail. Dialogs use more of the height, and a long text leaves the messages in sight.

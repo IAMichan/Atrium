@@ -5,6 +5,8 @@
   z-index: 60;
   display: flex;
   flex-direction: column;
+  /* It lies over the whole screen of a phone: keep the buttons clear of the clock and the camera. */
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   outline: none;
   background: rgba(8, 9, 12, 0.92);
   color: #fff;
@@ -238,11 +240,11 @@
 }
 
 .lightbox-nav.prev {
-  left: 16px;
+  left: calc(16px + var(--safe-left));
 }
 
 .lightbox-nav.next {
-  right: 16px;
+  right: calc(16px + var(--safe-right));
 }
 
 .lightbox-caption {

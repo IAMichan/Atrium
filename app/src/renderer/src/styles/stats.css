@@ -425,7 +425,8 @@
   z-index: 60;
   display: grid;
   grid-template-rows: 1fr auto;
-  padding: 72px 8vw 40px;
+  padding: calc(72px + var(--safe-top)) calc(8vw + var(--safe-right))
+    calc(40px + var(--safe-bottom)) calc(8vw + var(--safe-left));
   background: var(--bg);
   color: var(--text);
   outline: none;
@@ -499,9 +500,9 @@
 
 .wr-steps {
   position: absolute;
-  top: 44px;
-  right: 8vw;
-  left: 8vw;
+  top: calc(44px + var(--safe-top));
+  right: calc(8vw + var(--safe-right));
+  left: calc(8vw + var(--safe-left));
   display: flex;
   gap: 4px;
 }
@@ -519,8 +520,8 @@
 
 .wr-close {
   position: absolute;
-  top: 56px;
-  right: calc(8vw - 8px);
+  top: calc(56px + var(--safe-top));
+  right: calc(8vw - 8px + var(--safe-right));
 }
 
 .wr-slide {
