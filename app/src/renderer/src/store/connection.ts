@@ -23,7 +23,14 @@ import { inUse } from '@/lib/appLock'
 import { notify as notifyComputer } from '@/lib/notify'
 import { codeToCopy, shouldNotify } from '@/lib/chats'
 import { networkInfo } from '@/lib/networks'
-import { notificationText, notificationTitle, reactionText, sentPhoto } from '@/lib/notification'
+import {
+  notificationText,
+  notificationTitle,
+  reactionText,
+  sentPhoto,
+  summary,
+  writerOf,
+} from '@/lib/notification'
 import { amendPile, pilePhoto, pileText, pileUp } from '@/lib/piles'
 import { announceMessage } from '@/lib/arrivals'
 import { isQuiet } from '@/lib/prefs'
@@ -297,7 +304,14 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
     const text = reaction
       ? reactionText(reaction, chat, preview)
       : notificationText(message, chat, preview)
-    const count = reaction ? 1 : pileUp(chat.id, message.id, text, sentPhoto(message))
+    const count = reaction
+      ? 1
+      : pileUp(chat.id, {
+          id: message.id,
+          text: summary(message, preview),
+          writer: writerOf(message, chat),
+          photo: sentPhoto(message),
+        })
     const body = !preview && count > 1 ? `${count} new messages` : text
     notifyComputer(
       {
@@ -550,7 +564,7 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
           )
         const chat = state.chats[message.chat_id]
         if (known && chat) {
-          const text = notificationText(message, chat, state.prefs.notificationPreview)
+          const text = summary(message, state.prefs.notificationPreview)
           amendPile(chat.id, message.id, message.deleted ? null : text)
         }
         const key = message.agent ? conversationKeyOfChat(state, message.chat_id) : null

@@ -26,7 +26,7 @@ function attachment(message: Message): string {
 }
 
 /** A message in one line, also when it has no text. core/internal/push says the same in a browser. */
-function summary(message: Message, preview: boolean): string {
+export function summary(message: Message, preview: boolean): string {
   if (message.call) return `📞 ${td(message.text)}`
   if (!preview) return 'New message'
   if (message.poll) return `📊 ${message.poll.question}`
@@ -54,13 +54,26 @@ export function notificationTitle(chat: Chat, via: string, count = 1, word = '')
   return [count > 1 ? `${name} (${count})` : name, via, word].filter(Boolean).join(' · ')
 }
 
+/** Who wrote a line in a notification. */
+export interface Writer {
+  id: string
+  name: string
+  /** It writes as the chat itself, so the title says it already. */
+  isChat: boolean
+}
+
+/** Who wrote a message, for a chat where the title does not tell. */
+export function writerOf(message: Message, chat: Chat): Writer | undefined {
+  const name = displayName(message.sender.name).trim()
+  if (chat.kind === 'dm' || !name) return undefined
+  return { id: message.sender.id, name, isChat: name === displayName(chat.title).trim() }
+}
+
 /** The body of a notification. In a group it starts with who wrote, since the title is the group. */
 export function notificationText(message: Message, chat: Chat, preview: boolean): string {
   const text = summary(message, preview)
-  const sender = displayName(message.sender.name).trim()
-  // In a direct chat, and in a channel that writes as itself, the title is the sender already.
-  if (chat.kind === 'dm' || !sender || sender === displayName(chat.title).trim()) return text
-  return `${sender}: ${text}`
+  const writer = writerOf(message, chat)
+  return writer && !writer.isChat ? `${writer.name}: ${text}` : text
 }
 
 /** The body of the notification about a reaction to your message. */
