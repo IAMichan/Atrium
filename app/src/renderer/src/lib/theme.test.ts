@@ -79,6 +79,12 @@ describe.each(palettes)('palette %s', (_name, palette) => {
     }
   })
 
+  it('reads warnings on every background', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(t(palette, 'warn'), t(palette, surface)), surface).toBeGreaterThanOrEqual(AA)
+    }
+  })
+
   it('draws borders that can be seen', () => {
     expect(contrast(t(palette, 'border-strong'), t(palette, 'bg'))).toBeGreaterThanOrEqual(1.3)
   })

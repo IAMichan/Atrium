@@ -437,6 +437,30 @@
   opacity: 0.5;
 }
 
+@media (forced-colors: active) {
+  .toggle input {
+    outline: 1px solid ButtonText;
+    background: ButtonFace;
+    forced-color-adjust: none;
+  }
+
+  .toggle input::after {
+    background: ButtonText;
+  }
+
+  .toggle input:checked {
+    background: Highlight;
+  }
+
+  .toggle input:checked::after {
+    background: HighlightText;
+  }
+
+  .toggle input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
 .themes {
   display: flex;
   gap: 10px;

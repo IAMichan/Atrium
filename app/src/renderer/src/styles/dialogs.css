@@ -586,7 +586,7 @@ li.chip button {
   overflow: hidden;
   border-radius: var(--r-md);
   background: var(--bg);
-  color: var(--accent);
+  color: var(--link);
 }
 
 .dlg-map svg:first-child {

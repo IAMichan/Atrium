@@ -27,7 +27,7 @@ const light = {
   danger: '#c62828',
   'danger-soft': '#fdf1f1',
   ok: '#1a9d52',
-  warn: '#b45309',
+  warn: '#a84b06',
 }
 
 const dark = {
@@ -153,7 +153,7 @@ export const PALETTES: Record<string, Palette> = {
       danger: '#c41d1f',
       'danger-soft': '#fdf1f0',
       ok: '#008154',
-      warn: '#b65200',
+      warn: '#a84b06',
     },
   },
   // Black or near-white with neutral greys and one blue, in the manner of T3 Code.
@@ -198,7 +198,7 @@ export const PALETTES: Record<string, Palette> = {
       danger: '#c10007',
       'danger-soft': '#fdf0f0',
       ok: '#007a55',
-      warn: '#bb4d00',
+      warn: '#a84b06',
     },
   },
 }

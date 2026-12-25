@@ -278,7 +278,7 @@
 }
 
 .auth-key p .done {
-  color: var(--ok);
+  color: color-mix(in srgb, var(--ok) 65%, var(--text));
 }
 
 .auth-wait {

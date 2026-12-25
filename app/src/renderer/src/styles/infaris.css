@@ -107,7 +107,7 @@
 }
 
 :root[data-variant='infaris'] .msg.me .bubble-time {
-  color: color-mix(in srgb, var(--on-accent) 88%, var(--accent));
+  color: var(--on-accent-soft);
 }
 
 /* The time under or beside a message would say the same twice. */
