@@ -376,19 +376,193 @@
   }
 }
 
-@media (max-width: 640px) {
-  .stage-bar {
-    padding-inline: 8px;
+/* HD: the photo goes out in its own size */
+.hd-mark {
+  padding: 1px 3px;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+}
+
+.file-stage .icon-btn[aria-pressed='true'] .hd-mark {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.stage-filters {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 4px 16px 12px;
+  overflow-x: auto;
+}
+
+.stage-filters button {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.stage-filters canvas {
+  width: 64px;
+  height: 64px;
+  margin-top: 4px;
+  border-radius: var(--r-md);
+}
+
+.stage-filters button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.stage-filters button[aria-pressed='true'] canvas {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
+
+/* On a phone the preview takes the whole screen, dark in every theme, as in the camera. */
+@media (max-width: 720px) {
+  .thread:has(.file-stage) {
+    --bg: #0a0a0a;
+    --field: #1f1f1f;
+    --border: #2e2e2e;
+    --border-strong: #454545;
+    --hover: #262626;
+    --text: #ffffff;
+    --soft: #ffffff;
+    --muted: #b3b3b3;
+
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: var(--app-height, 100dvh);
+    padding: calc(var(--titlebar) + var(--safe-top)) var(--safe-right) 0 var(--safe-left);
+    background: var(--bg);
+    color: var(--text);
+    color-scheme: dark;
   }
 
-  /* The tools for the photo get a line of their own. */
-  .stage-tools[role='toolbar'] {
-    order: 3;
-    justify-content: center;
-    width: 100%;
+  .thread:has(.file-stage) > :not(.thread-body, .sr-only),
+  .thread:has(.file-stage[data-tool]) .composer-wrap,
+  .file-stage:not([data-tool]) > .stage-options,
+  :root[data-keyboard] .stage-hint {
+    display: none;
+  }
+
+  .stage-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 60px;
+    padding: 8px 12px;
+  }
+
+  .stage-bar .stage-tools,
+  .stage-bar .stage-tools:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: clamp(2px, 2vw, 8px);
+  }
+
+  .file-stage .icon-btn {
+    flex-shrink: 1;
+    width: 44px;
+    min-width: 0;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--field);
+  }
+
+  .file-stage .stage-bar > .icon-btn {
+    flex-shrink: 0;
+  }
+
+  .file-stage .stage-bar .icon-btn[aria-pressed='true']:not(:has(.hd-mark)) {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .text-mark {
+    font-size: 17px;
+    font-weight: var(--fw-medium);
+  }
+
+  .stage-options {
+    gap: 4px;
+  }
+
+  .stage-color,
+  .stage-step {
+    width: 28px;
+    height: 28px;
   }
 
   .stage-view {
-    padding: 4px 12px 12px;
+    padding: 4px 0;
+    touch-action: none;
+  }
+
+  .stage-view > :is(img, video) {
+    border-radius: 0;
+  }
+
+  .stage-hint {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+  }
+
+  .stage-hint > .icon-btn {
+    position: absolute;
+    left: 12px;
+  }
+
+  .stage-hint > button:last-child {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: var(--fs-base);
+  }
+
+  .stage-hint svg {
+    transition: rotate var(--dur) var(--ease);
+  }
+
+  .stage-hint > [aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+
+  .strip-files {
+    padding: 0 0 6px;
+  }
+
+  .stage-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px 4px;
+  }
+
+  .stage-to {
+    padding: 7px 14px;
+    border-radius: var(--r-pill);
+    background: var(--field);
+    font-size: var(--fs-md);
   }
 }

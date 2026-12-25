@@ -1,4 +1,6 @@
 import {
+  Blend,
+  ChevronUp,
   Copy,
   Crop,
   Download,
@@ -9,12 +11,20 @@ import {
   RotateCw,
   Smile,
   Square,
+  Sticker,
   Type,
   Undo2,
   X,
 } from 'lucide-react'
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import {
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import { EmojiGrid } from '@/components/EmojiGrid'
+import { usePhone } from '@/hooks/useNarrow'
 import { downloadBlob } from '@/lib/files'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
@@ -25,6 +35,7 @@ import {
   canEdit,
   commit,
   emojiSize,
+  hasHd,
   redo,
   sizeAfter,
   undo,
@@ -33,6 +44,8 @@ import {
   type History,
   type Step,
 } from './edits'
+import { Filters } from './Filters'
+import { HdMark } from './HdMark'
 import { PhotoEditor, usePhoto, type Tool } from './PhotoEditor'
 import type { PendingFile } from './pendingFile'
 
@@ -55,22 +68,29 @@ const STEPS: { step: Step; name: string }[] = [
 let lastColor = '#e5382b'
 let lastStep: Step = 1
 
+/** How far a finger goes up or down before it is a swipe. */
+const SWIPE_PX = 40
+
 interface Props {
   item: PendingFile
   onEdits: (item: PendingFile, edits: History) => void
+  onHd: () => void
   onClose: () => void
   onSend: () => void
 }
 
 /** What you are about to send, large, where the messages were. A photo can be changed first. */
-export function Stage({ item, onEdits, onClose, onSend }: Props) {
+export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
   const { file, edits } = item
+  const phone = usePhone()
   const photo = usePhoto(canEdit(file) ? file : null)
   const [tool, setTool] = useState<Tool | null>(null)
   const [color, setColor] = useState(lastColor)
   const [step, setStep] = useState<Step>(lastStep)
   const [crop, setCrop] = useState<Box | null>(null)
   const [emoji, setEmoji] = useState(false)
+  const [filters, setFilters] = useState(false)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
   const [broken, setBroken] = useState(false)
   const root = useRef<HTMLElement>(null)
   const emojiButton = useRef<HTMLButtonElement>(null)
@@ -78,12 +98,33 @@ export function Stage({ item, onEdits, onClose, onSend }: Props) {
 
   const change = (now: Edit[]): void => onEdits(item, commit(edits, now))
   const go = (to: History): void => {
-    setTool(null)
+    // On a phone undo is one of the buttons of drawing, so you go on with that.
+    if (!phone || tool === 'crop') setTool(null)
     if (to !== edits) onEdits(item, to)
   }
   const pick = (next: Tool): void => {
+    setFilters(false)
     setTool(tool === next ? null : next)
     if (next === 'crop' && photo) setCrop({ x: 0, y: 0, ...sizeAfter(photo, edits.now) })
+  }
+  const rotate = (): void => {
+    const now: Edit[] = [...edits.now, { type: 'rotate' }]
+    change(now)
+    // On a phone it is one of the buttons of cropping, which goes on with the turned photo.
+    if (phone && photo) setCrop({ x: 0, y: 0, ...sizeAfter(photo, now) })
+    else setTool(null)
+  }
+  const toggleFilters = (): void => {
+    setTool(null)
+    setFilters((open) => !open)
+  }
+  const endSwipe = (event: ReactPointerEvent): void => {
+    const from = swipe.current
+    swipe.current = null
+    if (!from || !photo || tool) return
+    const up = from.y - event.clientY
+    if (Math.abs(up) < SWIPE_PX || Math.abs(up) < Math.abs(event.clientX - from.x)) return
+    setFilters(up > 0)
   }
   const finishCrop = (): void => {
     setTool(null)
@@ -135,6 +176,7 @@ export function Stage({ item, onEdits, onClose, onSend }: Props) {
     const mod = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     if (key === 'escape' && tool) setTool(null)
+    else if (key === 'escape' && filters) setFilters(false)
     else if (mod && key === 'z') go(event.shiftKey ? redo(edits) : undo(edits))
     else if (mod && key === 'y') go(redo(edits))
     else if (key === 'enter' && event.target === root.current) {
@@ -175,63 +217,119 @@ export function Stage({ item, onEdits, onClose, onSend }: Props) {
     </div>
   )
 
+  const past = edits.past.length > 0
+  const close = button('Do not send', <X size={phone ? 22 : 18} />, onClose)
+  const undoButton = button('Undo', <Undo2 size={18} />, () => go(undo(edits)), {
+    disabled: !past,
+  })
+  const redoButton = button('Redo', <Redo2 size={18} />, () => go(redo(edits)), {
+    disabled: edits.future.length === 0,
+  })
+  const hdButton =
+    photo &&
+    button('Send in HD', <HdMark />, onHd, {
+      pressed: item.hd,
+      // A small photo goes out as it is.
+      disabled: !hasHd(sizeAfter(photo, edits.now)),
+    })
+  const saveButton = button('Save', <Download size={phone ? 20 : 18} />, () => void save())
+  const emojiToggle = (
+    <button
+      ref={emojiButton}
+      type="button"
+      className="icon-btn"
+      aria-label="Emoji"
+      title="Emoji"
+      aria-expanded={emoji}
+      onClick={() => setEmoji((open) => !open)}
+    >
+      {phone ? <Sticker size={20} /> : <Smile size={18} />}
+    </button>
+  )
+  const marks = (
+    <>
+      {button('Draw', <Pencil size={18} />, () => pick('draw'), { pressed: tool === 'draw' })}
+      {button('Rectangle', <Square size={18} />, () => pick('box'), { pressed: tool === 'box' })}
+      {button('Make unreadable', <Grid3x3 size={18} />, () => pick('blur'), {
+        pressed: tool === 'blur',
+      })}
+    </>
+  )
+  /** The tools as on a phone: a few, and what belongs to one of them only after a tap on it. */
+  const phoneBar = tool ? (
+    <div className="stage-bar" role="toolbar" aria-label="Edit the photo">
+      {tool === 'crop' ? (
+        button('Rotate', <RotateCw size={18} />, rotate)
+      ) : (
+        <>
+          <button type="button" className="btn" onClick={() => setTool(null)}>
+            Done
+          </button>
+          {tool !== 'text' && <div className="stage-tools">{marks}</div>}
+        </>
+      )}
+      <div className="stage-tools">
+        {undoButton}
+        {redoButton}
+      </div>
+    </div>
+  ) : (
+    <div className="stage-bar">
+      {close}
+      <div className="stage-tools" role="toolbar" aria-label="Edit the photo">
+        {saveButton}
+        {photo && (
+          <>
+            {hdButton}
+            {button('Crop', <Crop size={20} />, () => pick('crop'))}
+            {emojiToggle}
+            {button('Text', <span className="text-mark">Aa</span>, () => pick('text'))}
+            {button('Draw', <Pencil size={20} />, () => pick('draw'))}
+          </>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <section
       ref={root}
       className="file-stage"
       aria-label="Preview before sending"
       tabIndex={-1}
+      data-tool={tool ?? undefined}
       onKeyDown={onKeyDown}
     >
-      <div className="stage-bar">
-        <div className="stage-tools">
-          {button('Do not send', <X size={18} />, onClose)}
-          {photo && (
-            <>
-              {button('Undo', <Undo2 size={18} />, () => go(undo(edits)), {
-                disabled: edits.past.length === 0,
-              })}
-              {button('Redo', <Redo2 size={18} />, () => go(redo(edits)), {
-                disabled: edits.future.length === 0,
-              })}
-            </>
-          )}
-        </div>
-        {photo && (
-          <div className="stage-tools" role="toolbar" aria-label="Edit the photo">
-            {button('Crop', <Crop size={18} />, () => pick('crop'), { pressed: tool === 'crop' })}
-            {button('Rotate', <RotateCw size={18} />, () => {
-              setTool(null)
-              change([...edits.now, { type: 'rotate' }])
-            })}
-            {button('Draw', <Pencil size={18} />, () => pick('draw'), {
-              pressed: tool === 'draw',
-            })}
-            {button('Text', <Type size={18} />, () => pick('text'), { pressed: tool === 'text' })}
-            {button('Rectangle', <Square size={18} />, () => pick('box'), {
-              pressed: tool === 'box',
-            })}
-            {button('Make unreadable', <Grid3x3 size={18} />, () => pick('blur'), {
-              pressed: tool === 'blur',
-            })}
-            <button
-              ref={emojiButton}
-              type="button"
-              className="icon-btn"
-              aria-label="Emoji"
-              title="Emoji"
-              aria-expanded={emoji}
-              onClick={() => setEmoji((open) => !open)}
-            >
-              <Smile size={18} />
-            </button>
+      {phone ? (
+        phoneBar
+      ) : (
+        <div className="stage-bar">
+          <div className="stage-tools">
+            {close}
+            {photo && (
+              <>
+                {undoButton}
+                {redoButton}
+              </>
+            )}
           </div>
-        )}
-        <div className="stage-tools end">
-          {isImage && button('Copy', <Copy size={18} />, () => void copy())}
-          {button('Save', <Download size={18} />, () => void save())}
+          {photo && (
+            <div className="stage-tools" role="toolbar" aria-label="Edit the photo">
+              {button('Crop', <Crop size={18} />, () => pick('crop'), { pressed: tool === 'crop' })}
+              {button('Rotate', <RotateCw size={18} />, rotate)}
+              {button('Filters', <Blend size={18} />, toggleFilters, { pressed: filters })}
+              {marks}
+              {button('Text', <Type size={18} />, () => pick('text'), { pressed: tool === 'text' })}
+              {emojiToggle}
+            </div>
+          )}
+          <div className="stage-tools end">
+            {isImage && button('Copy', <Copy size={18} />, () => void copy())}
+            {hdButton}
+            {saveButton}
+          </div>
         </div>
-      </div>
+      )}
       <div className="stage-options">
         {tool === 'crop' && (
           <>
@@ -277,7 +375,14 @@ export function Stage({ item, onEdits, onClose, onSend }: Props) {
           </>
         )}
       </div>
-      <div className="stage-view">
+      <div
+        className="stage-view"
+        onPointerDown={(e) => {
+          swipe.current = phone && e.isPrimary ? { x: e.clientX, y: e.clientY } : null
+        }}
+        onPointerUp={endSwipe}
+        onPointerCancel={() => (swipe.current = null)}
+      >
         {photo ? (
           <PhotoEditor
             photo={photo}
@@ -297,6 +402,16 @@ export function Stage({ item, onEdits, onClose, onSend }: Props) {
           card
         )}
       </div>
+      {photo && filters && !tool && <Filters photo={photo} edits={edits.now} onChange={change} />}
+      {phone && photo && !tool && (
+        <div className="stage-hint">
+          {past && undoButton}
+          <button type="button" aria-expanded={filters} onClick={toggleFilters}>
+            <ChevronUp size={18} aria-hidden="true" />
+            {filters ? 'Hide filters' : 'Swipe up for filters'}
+          </button>
+        </div>
+      )}
       {emoji && emojiButton.current && (
         <Floating
           anchor={{ el: emojiButton.current }}

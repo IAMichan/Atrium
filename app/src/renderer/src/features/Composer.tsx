@@ -9,6 +9,7 @@ import {
   Code,
   CalendarClock,
   Image as ImageIcon,
+  ImagePlus,
   Italic,
   Keyboard,
   MapPin,
@@ -497,7 +498,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       showToast(`${network.name} does not accept files here`, { tone: 'error' })
       return
     }
-    const items = added.map(pendingFile)
+    const hd = files.every((f) => f.hd)
+    const items = added.map((file) => ({ ...pendingFile(file), hd }))
     const [first] = items
     // What is written already is the caption of the first file; a later one starts empty.
     if (files.length > 0 && !editing) putText('')
@@ -509,7 +511,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
         if (size) setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, size } : f)))
       })
     }
-    input.current?.focus()
+    // The on-screen keyboard would cover the photo you came to look at.
+    if (!isTouch()) input.current?.focus()
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
 
@@ -548,6 +551,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
   const setEdits = (item: PendingFile, edits: History): void =>
     setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, edits } : f)))
+  /** One choice for all photos that go out together. */
+  const toggleHd = (): void =>
+    setFiles((current) => current.map((f) => ({ ...f, hd: !active?.hd })))
   const toggleOnce = (item: PendingFile): void =>
     setFiles((current) => current.map((f) => (f.id === item.id ? { ...f, once: !f.once } : f)))
   const moveFile = (item: PendingFile, delta: -1 | 1): void =>
@@ -588,7 +594,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
     clear()
     try {
       // All of them first, so they go out in their order.
-      const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now)))
+      const ready = await Promise.all(queue.map((f) => bake(f.file, f.edits.now, f.hd)))
       ready.forEach(({ file, size }, i) => {
         const item = queue[i] as PendingFile
         const caption = item.caption.trim()
@@ -837,6 +843,8 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
 
   const phone = usePhone()
   const touch = isTouch()
+  /** On a phone the preview takes the whole screen, with the receiver and Send below the caption. */
+  const staging = phone && !!active && !editing
   const canAdd = !editing && !active && !voiceMode
   /** On a phone what you can add, and GIFs and stickers, come in the place of the keyboard. */
   const thumbs = phone && touch
@@ -882,6 +890,29 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
           ? `Message ${who} via ${via}`
           : `Message ${who}`
 
+  const sendButton = (
+    <button
+      type="submit"
+      className="send"
+      aria-label={editing ? 'Save' : 'Send'}
+      disabled={!canSend}
+      // The field keeps the focus, so the on-screen keyboard stays for the next message.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {editing ? <Check size={18} /> : <SendHorizontal size={staging ? 20 : 18} />}
+    </button>
+  )
+  const strip = active && !editing && (
+    <Strip
+      files={files}
+      active={active}
+      onPick={showFile}
+      onRemove={removeFile}
+      onMove={moveFile}
+      onAdd={staging ? undefined : () => anyPicker.current?.click()}
+    />
+  )
+
   return (
     <div className="composer-wrap" ref={root}>
       {dragging && <div className="drop-hint">Drop to send via {via}</div>}
@@ -893,6 +924,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
             key={active.id}
             item={active}
             onEdits={setEdits}
+            onHd={toggleHd}
             onClose={closeFiles}
             onSend={submit}
           />,
@@ -979,6 +1011,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
           </div>
         )}
         {!voiceMode && help.replies}
+        {staging && files.length > 1 && strip}
         {voiceMode ? (
           <RecordingBar
             live={recorder.active ? { elapsed: recorder.elapsed, levels: recorder.levels } : null}
@@ -1023,6 +1056,17 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 </Popover>
               ))}
             <div className="composer-field">
+              {staging && (
+                <button
+                  type="button"
+                  className="tool-btn"
+                  aria-label="Add files"
+                  title="Add files"
+                  onClick={() => anyPicker.current?.click()}
+                >
+                  <ImagePlus size={20} />
+                </button>
+              )}
               <textarea
                 ref={input}
                 rows={1}
@@ -1146,7 +1190,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
               )}
             </div>
             {/* Makes room for the text as soon as there is any. */}
-            {caps.attachments && !editing && (
+            {caps.attachments && !editing && !staging && (
               <button
                 type="button"
                 className="tool-btn round photo-btn"
@@ -1168,28 +1212,19 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 <Mic size={18} />
               </button>
             ) : (
-              <button
-                type="submit"
-                className="send"
-                aria-label={editing ? 'Save' : 'Send'}
-                disabled={!canSend}
-                // The field keeps the focus, so the on-screen keyboard stays for the next message.
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                {editing ? <Check size={18} /> : <SendHorizontal size={18} />}
-              </button>
+              !staging && sendButton
             )}
           </div>
         )}
-        {active && !editing && (
-          <Strip
-            files={files}
-            active={active}
-            onPick={showFile}
-            onRemove={removeFile}
-            onMove={moveFile}
-            onAdd={() => anyPicker.current?.click()}
-          />
+        {staging ? (
+          <div className="stage-foot">
+            <span className="stage-to truncate" title={conversation.title}>
+              {conversation.title}
+            </span>
+            {sendButton}
+          </div>
+        ) : (
+          strip
         )}
         <input
           ref={anyPicker}

@@ -3,12 +3,16 @@ import {
   boxOf,
   commit,
   dragBox,
+  filterOf,
+  hasHd,
   labelAt,
   NO_EDITS,
   redo,
   savedAs,
   sizeAfter,
+  smaller,
   undo,
+  withFilter,
   type Edit,
 } from './edits'
 
@@ -77,6 +81,24 @@ describe('changes to a photo', () => {
     expect(labelAt([label(50, 50), label(55, 50)], { x: 52, y: 50 }, width)).toBe(1)
     expect(labelAt([label(50, 50)], { x: 90, y: 50 }, width)).toBeNull()
     expect(labelAt([label(50, 50), { type: 'rotate' }], { x: 50, y: 50 }, width)).toBeNull()
+  })
+
+  it('has one filter at most, below everything that is drawn', () => {
+    const cool = withFilter([label(1, 1)], 'cool')
+    expect(cool).toEqual([{ type: 'filter', name: 'cool' }, label(1, 1)])
+    const film = withFilter(cool, 'film')
+    expect(film).toHaveLength(2)
+    expect(filterOf(film)).toBe('film')
+    expect(withFilter(film, null)).toEqual([label(1, 1)])
+    expect(filterOf([label(1, 1)])).toBeNull()
+    expect(sizeAfter(size, film)).toEqual(size)
+  })
+
+  it('makes a large photo smaller without HD, in the same shape, and leaves a small one', () => {
+    expect(hasHd({ width: 3000, height: 4000 })).toBe(true)
+    expect(smaller({ width: 3000, height: 4000 })).toEqual({ width: 1200, height: 1600 })
+    expect(hasHd({ width: 1600, height: 900 })).toBe(false)
+    expect(smaller(size)).toEqual(size)
   })
 
   it('gives the changed file a name that fits its kind', () => {
