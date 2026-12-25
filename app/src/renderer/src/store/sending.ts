@@ -36,6 +36,10 @@ type Send = () => Promise<Message>
 /** Kept until a message is delivered to the core, so a failed one can be tried again. */
 const attempts = new Map<string, Send>()
 const holds = new Map<string, { timer: ReturnType<typeof setTimeout>; go: () => void }>()
+/** Per send the address of the file in this window, shown until the core has its own. */
+const previews = new Map<string, string>()
+/** Time for a picture or voice message on the screen to go over to the file of the core. */
+const PREVIEW_MS = 30_000
 /** Per chat the send that left last. The next one leaves after it, so they arrive in order. */
 const lanes = new Map<string, Promise<unknown>>()
 
@@ -77,11 +81,24 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     if (key && (get().past?.key === key || get().unreadHeld === key)) get().toLatest()
   }
 
+  /** Lets go of the file of a send, once nothing shows it any more. Until then it stays in memory. */
+  const dropPreview = (txn: string): void => {
+    const url = previews.get(txn)
+    if (!url) return
+    setTimeout(() => {
+      const { messages, past, lightbox } = get()
+      if (JSON.stringify([messages, past, lightbox]).includes(url)) return dropPreview(txn)
+      previews.delete(txn)
+      URL.revokeObjectURL(url)
+    }, PREVIEW_MS)
+  }
+
   async function attempt(chatId: string, txn: string, send: Send): Promise<void> {
     attempts.set(txn, send)
     try {
       accept(await inOrder(chatId, send))
       attempts.delete(txn)
+      dropPreview(txn)
     } catch (error) {
       set((s) => ({ messages: markFailed(s.messages, chatId, txn, errorText(error)) }))
     }
@@ -108,8 +125,10 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     out: Partial<Outgoing>,
     partial: Partial<Message>,
     send: (out: Outgoing) => Promise<Message>,
+    preview?: string,
   ): Promise<void> {
     const txn = newTxnId()
+    if (preview) previews.set(txn, preview)
     const list = get().messages[chat.id] ?? []
     const answers = (m: Message): boolean => m.id === out.reply_to
     const old = get().past?.messages.find(answers)
@@ -159,6 +178,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     async sendFile(chatId, file, caption = '', out = {}, options = {}) {
       const chat = get().chats[chatId]
       if (!chat) return
+      const preview = options.view_once ? '' : URL.createObjectURL(file)
       const attachment: Attachment = {
         id: newTxnId(),
         // A network without stickers gets a sticker as a picture.
@@ -172,17 +192,18 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         voice: options.voice,
         gif: options.gif,
         waveform: options.waveform,
-        url: options.view_once ? '' : URL.createObjectURL(file),
+        url: preview,
       }
       // Opens once, so here it is a card right away. The core writes the same.
       const partial: Partial<Message> = options.view_once
         ? { kind: 'view_once', text: 'View-once message' }
         : { kind: 'media', text: caption, attachments: [attachment] }
       // The size of a photo is read while it is on its way, so it shows at once.
-      await deliver(chat, out, partial, async (o) => {
+      const send = async (o: Outgoing): Promise<Message> => {
         const size = options.width ? null : await imageSize(file)
         return getClient().sendFile(chatId, file, caption, o, { ...options, ...size })
-      })
+      }
+      await deliver(chat, out, partial, send, preview)
     },
 
     async sendSticker(chatId, sticker) {
@@ -317,6 +338,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       if (!id || !held) return false
       clearTimeout(held.timer)
       holds.delete(id)
+      dropPreview(id)
       const message = Object.values(get().messages)
         .flat()
         .find((m) => m.client_txn_id === id)

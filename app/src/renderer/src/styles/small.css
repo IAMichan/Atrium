@@ -1293,6 +1293,7 @@
 
   .mail-files-bar .mail-search {
     flex: 1 1 100%;
+    min-width: 0;
     margin: 0;
   }
 
@@ -1309,6 +1310,7 @@
 
   .mail-line:has(.avatar, .mail-mark, .mail-thumb, .box-mark) > .mail-line-tools {
     flex: 0 1 auto;
+    flex-wrap: wrap;
     min-width: 0;
     margin: -8px 0 4px 46px;
   }
@@ -1321,6 +1323,11 @@
   .mail-line-tools > .btn {
     flex-shrink: 1;
     line-height: 1.2;
+  }
+
+  /* Why a mail did not go out is what you came for, so it is not cut off. */
+  .mail-line-sub:has(> .warn) {
+    white-space: normal;
   }
 
   /* "Tomorrow at 9:00" takes two lines before it takes the room of the name. */
@@ -1590,6 +1597,13 @@
     line-height: 22px;
   }
 
+  /* With an account to pick there is no room for words here; the camera is under the plus too. */
+  @media (max-width: 360px) {
+    .composer-row:has(.via) > .photo-btn {
+      display: none;
+    }
+  }
+
   .mini-btn {
     min-width: 38px;
     height: 36px;
@@ -1606,6 +1620,13 @@
 
   .menu-item {
     min-height: 44px;
+  }
+
+  .segmented button,
+  .sounds button,
+  .toggle-chips button,
+  button.chip {
+    min-height: 38px;
   }
 
   /* No keyboard, so no keys. */
@@ -1651,5 +1672,77 @@
   .reactions button {
     min-height: 32px;
     padding-inline: 10px;
+  }
+}
+
+/* ===== Low windows: a laptop, a phone on its side, or a small window ===== */
+@media (max-height: 760px) and (min-width: 721px) {
+  .scrim {
+    padding-top: calc(var(--titlebar) + 5vh);
+  }
+
+  .dialog {
+    max-height: 86vh;
+  }
+}
+
+@media (max-height: 500px) {
+  .dialog {
+    max-height: 100%;
+  }
+
+  .dlg-head {
+    padding-top: 12px;
+  }
+
+  .dlg-foot {
+    padding-block: 8px 10px;
+  }
+
+  /* A list of its own would show one row, or none. So everything above the buttons scrolls. */
+  .dlg-body.fill {
+    overflow-y: auto;
+  }
+
+  .dlg-body.fill > * {
+    flex-shrink: 0;
+  }
+
+  .dlg-body.fill > .dlg-scroll {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* The fields and tools of a new mail leave no room for its text, so all of it scrolls. */
+  .mail-composer {
+    overflow-y: auto;
+  }
+
+  .mail-composer > * {
+    flex-shrink: 0;
+  }
+
+  .mail-composer > .mail-rich-wrap {
+    flex: 1 0 auto;
+  }
+
+  .mail-composer > .mail-compose-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-block: 8px;
+    background: var(--bg);
+  }
+
+  /* The messages you answer stay in sight above a long text. */
+  .composer textarea {
+    max-height: 88px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 721px) {
+  .scrim {
+    padding: calc(var(--titlebar) + 12px) 24px 12px;
   }
 }

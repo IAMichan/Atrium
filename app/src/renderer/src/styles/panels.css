@@ -225,6 +225,7 @@
 .palette-input input {
   flex: 1;
   min-width: 0;
+  text-overflow: ellipsis;
   border: 0;
   outline: none;
   background: none;

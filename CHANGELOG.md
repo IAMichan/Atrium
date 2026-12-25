@@ -283,6 +283,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Atrium no longer keeps a copy of every photo, video and file you send in memory until you close it.
+- On a phone on its side and in a low window everything can be reached again: the whole **More** menu, the chats in **Send to several chats**, and the text and buttons of a new mail. Dialogs use more of the height, and a long text leaves the messages in sight.
+- On a narrow phone the buttons of newsletters and the search field of mail files no longer run off the screen, the message field has room for its text, and why a mail was not sent is shown in full. Choices in settings and dialogs are easier to tap.
 - Atrium in the cloud no longer runs out of memory when several accounts start or load photos at the same moment. The service divides the memory of its container over the accounts ([docs/cloud.md](docs/cloud.md#running-it)).
 - A setting that you change in a newer Atrium, such as the pages in the bar at the bottom of a phone, no longer goes back to the default after a while because another device of yours has an older version. That other device needs this version too.
 - A large photo or video of an import no longer says that it could not be downloaded when it came in just before you clicked it.

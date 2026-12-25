@@ -1513,11 +1513,17 @@
 
 .select-bar > span {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
 }
 
 .select-bar .icon-btn {
+  flex-shrink: 1;
+  min-width: 24px;
   margin: 0;
   color: var(--soft);
 }
