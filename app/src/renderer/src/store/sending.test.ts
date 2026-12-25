@@ -286,6 +286,24 @@ describe('the file of a send in memory', () => {
     expect(revoke).toHaveBeenCalledTimes(1)
   })
 
+  it('stays while an answer or old messages still show it', async () => {
+    const attachment = { id: 'f', kind: 'file' as const, mime: '', name: 'p', url: 'blob:own' }
+    const quote = { id: 'x', sender_name: 'You', text: '', attachment } as Message['reply_to']
+    await actions.sendFile('c1', photo)
+    state.messages = { ...state.messages, g1: [message('a', { reply_to: quote })] }
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).not.toHaveBeenCalled()
+    state.messages = { ...state.messages, g1: [] }
+    state.past = {
+      messages: [message('b', { attachments: [attachment] as Message['attachments'] })],
+    } as AppState['past']
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).not.toHaveBeenCalled()
+    state.past = null
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
   it('stays for a failed send, until that is sent after all', async () => {
     client.sendFile?.mockRejectedValueOnce(new Error('offline'))
     await actions.sendFile('c1', photo)
