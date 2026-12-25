@@ -15,6 +15,7 @@ import { applyProxy } from './proxy'
 import { openExternalSafely } from './security'
 import { isHttps, mailPartition, partitionFolder, popupTarget } from './util/mailWebUrls'
 import { sanitizeFileName } from './util/names'
+import { privateTemp } from './util/tempDir'
 import { browserUserAgent } from './util/userAgent'
 
 /** Putting text on the clipboard; reading it is another permission. */
@@ -27,6 +28,14 @@ const ready = new Map<string, Session>()
 /** Pages where Atrium just pressed Download. The next file of such a page is for Atrium. */
 const expected = new Map<WebContents, (item: DownloadItem) => void>()
 
+/** What a crash or a power cut left behind goes once, before the first file of this start. */
+let leftovers: Promise<void> | undefined
+async function removeLeftovers(root: string): Promise<void> {
+  for (const name of await readdir(root).catch(() => [])) {
+    await rm(join(root, name), { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 export interface Expected {
   file: Promise<{ type: string; data: Buffer }>
   /** Ends it, and takes away what was on the disk. */
@@ -35,7 +44,9 @@ export interface Expected {
 
 /** Takes the next file that a page downloads, of at most `max` bytes, instead of saving it. */
 export async function expectFile(contents: WebContents, max: number): Promise<Expected> {
-  const dir = await mkdtemp(join(app.getPath('temp'), 'atrium-file-'))
+  const root = await privateTemp(app.getPath('temp'), 'atrium-file')
+  await (leftovers ??= removeLeftovers(root))
+  const dir = await mkdtemp(join(root, 'file-'))
   const path = join(dir, 'file')
   let busy: DownloadItem | undefined
   let take: (item: DownloadItem) => void = () => undefined
