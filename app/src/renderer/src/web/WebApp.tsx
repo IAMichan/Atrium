@@ -74,10 +74,10 @@ export function WebApp() {
     <div className="app">
       <main className={arcade ? 'web-gate split' : 'web-gate'}>
         <div className="web-pane scroll">
-          <div className="web-brand">
+          <h1 className="web-brand">
             <Logo size={32} />
             Atrium
-          </div>
+          </h1>
           {session ? (
             <Computers
               session={session}
