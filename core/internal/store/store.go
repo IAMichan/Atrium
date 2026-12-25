@@ -63,6 +63,9 @@ type Store struct {
 	// after it, also when it takes the place of a line that stood in for it (FillNotice). It is set
 	// before the networks start and must not block.
 	OnIncoming func(m *model.Message, c *model.Chat)
+	// OnRead, when set, hears of a chat that changed and has nothing unread, so often of the same one.
+	// The same counts for it.
+	OnRead func(chatID string)
 }
 
 // dsn builds the connection string. Pragmas, and why:

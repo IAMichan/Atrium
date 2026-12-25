@@ -368,6 +368,9 @@ func (s *Store) emitChat(ctx context.Context, id string) (*model.Chat, error) {
 		// A burst of messages in one chat updates it over and over: send the latest state.
 		s.hub.PublishLatest("chat.updated", c.ID, c)
 	}
+	if c.UnreadCount == 0 && s.OnRead != nil {
+		s.OnRead(c.ID)
+	}
 	return c, nil
 }
 

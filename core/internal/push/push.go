@@ -60,6 +60,8 @@ type Device struct {
 	Mail bool `json:"mail,omitempty"`
 	// Lang is the language of Atrium in that browser, such as "nl". Empty is English.
 	Lang string `json:"lang,omitempty"`
+	// Reads says that the page of this browser knows what a note with Read is.
+	Reads bool `json:"reads,omitempty"`
 }
 
 // ErrDevice says that a browser gave something that is no address for notifications.
@@ -93,8 +95,8 @@ func (d Device) check() (*url.URL, error) {
 
 // note is what the service worker gets (app/src/renderer/web-public/sw.js).
 type note struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	Title string `json:"title,omitempty"`
+	Body  string `json:"body,omitempty"`
 	Chat  string `json:"chat,omitempty"`
 	// Mail is what to open instead of a chat: "mail:" with a message, or "mailbox:" with a mailbox.
 	Mail string `json:"mail,omitempty"`
@@ -104,6 +106,10 @@ type note struct {
 	Icon string `json:"icon,omitempty"`
 	// Photo says where the photo that somebody sent is, with its key (picture.go).
 	Photo string `json:"photo,omitempty"`
+	// Read takes the notification of the chat away; there is nothing to show then.
+	Read bool `json:"read,omitempty"`
+	// Loose is about something that does not count as unread, such as a call that rings.
+	Loose bool `json:"loose,omitempty"`
 }
 
 // plain is what goes to the browser. Text that takes too much room loses its end: a notification
@@ -155,6 +161,7 @@ type Service struct {
 	waiting map[string]*waiting // by chat
 	piles   map[string]*pile    // by chat
 	letters map[string]*letters // by mailbox
+	told    map[string]bool     // chats that may have a notification now
 	key     *signer
 	known   []string
 	knownAt time.Time
@@ -176,7 +183,7 @@ type pile struct {
 // Start makes the service ready; it stops with ctx.
 func (s *Service) Start(ctx context.Context) {
 	s.ctx, s.slots, s.waiting = ctx, make(chan struct{}, atOnce), map[string]*waiting{}
-	s.letters, s.piles = map[string]*letters{}, map[string]*pile{}
+	s.letters, s.piles, s.told = map[string]*letters{}, map[string]*pile{}, map[string]bool{}
 	if s.HTTP == nil {
 		s.HTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
@@ -394,8 +401,16 @@ func (s *Service) tell(chatID string) {
 	if err != nil || len(list) == 0 {
 		return
 	}
+	if w.unread {
+		s.mu.Lock()
+		s.told[chatID] = true // before looking: it can be read from here on
+		s.mu.Unlock()
+	}
 	chat, err := s.Store.GetChat(ctx, chatID)
 	if err != nil || w.unread && chat.UnreadCount == 0 {
+		s.mu.Lock()
+		delete(s.told, chatID)
+		s.mu.Unlock()
 		return // read on another screen already
 	}
 	if w.msg.Alert == nil && s.labelQuiet(ctx, chat) {
@@ -418,6 +433,7 @@ func (s *Service) tell(chatID string) {
 	sent := sync.OnceValue(func() string { return s.leave(ctx, news.list) }) // one for all browsers
 	s.toAll(ctx, list, chatID, func(d Device) *note {
 		n := news.note(d.Preview, wordsIn(d.Lang))
+		n.Loose = !w.unread
 		if d.Preview && d.showsPictures() {
 			n.Photo = sent()
 		}

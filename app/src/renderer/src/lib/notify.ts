@@ -38,6 +38,19 @@ export function notify(
   })
 }
 
+/**
+ * Takes away what this browser still shows of chats that were read while no page was open. Not all
+ * browsers can be told that at the time (core/internal/push/read.go).
+ */
+export async function clearRead(isRead: (chat: string) => boolean): Promise<void> {
+  const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
+  const registration = await workers?.getRegistration()
+  for (const note of (await registration?.getNotifications?.()) ?? []) {
+    const { chat, loose } = (note.data ?? {}) as { chat?: string; loose?: boolean }
+    if (chat && !loose && isRead(chat)) note.close()
+  }
+}
+
 /** Takes the notification of a chat away, on this computer or in this browser. */
 export function clearNotification(tag: string): void {
   latest.delete(tag)

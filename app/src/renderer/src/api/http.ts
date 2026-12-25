@@ -428,16 +428,21 @@ export function createHttpClient(
       get<{ messages: Message[]; next_cursor: string }>('/v1/shared', { ...query }),
     pushKey: () => get<{ key: string }>('/v1/push').then((r) => r.key),
     pushDevice: (endpoint: string) =>
-      post<{ on: boolean; preview: boolean; lang?: string; mail?: boolean; has_mail?: boolean }>(
-        '/v1/push/devices/find',
-        { endpoint },
-      ),
+      post<{
+        on: boolean
+        preview: boolean
+        lang?: string
+        reads?: boolean
+        mail?: boolean
+        has_mail?: boolean
+      }>('/v1/push/devices/find', { endpoint }),
     setPushDevice: (
       device: PushSubscriptionJSON & {
         session: string
         preview: boolean
         lang: string
         mail: boolean
+        reads: boolean
       },
     ) => put<void>('/v1/push/devices', device),
     removePushDevice: (endpoint: string) => post<void>('/v1/push/devices/remove', { endpoint }),

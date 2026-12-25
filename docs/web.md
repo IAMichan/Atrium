@@ -147,7 +147,9 @@ iPhone or iPad they only work from the home screen: Share, **Add to Home Screen*
   key and leaves it on the sync server; the key is only in the sealed push message. The server keeps it
   in memory for at most 12 hours, never on its disk, and cannot open it. View-once photos never go there,
   and without **Show message text** none do. An older sync server does not have this: then there is no photo.
-- When you read a chat, its notification goes away in a browser that has Atrium open.
+- When you read a chat, here, in the app or on your phone, its notification goes away within a few seconds, also
+  when Atrium is closed there. Safari and Firefox do not allow that while Atrium is closed: there it goes away when
+  you open Atrium. Notifications of mail stay until you take them away.
 - **Also for new mail** tells of mail in every mailbox that has its notifications on, also a web
   mailbox. The computer with your mail sends these, so it has to be on with Atrium open. When your chats are in
   the cloud or on an always-on Atrium, that one sends the notifications and there are none for mail.

@@ -271,7 +271,7 @@ func run(o options) error {
 			return ids, err
 		}}
 	pusher.Start(ctx)
-	st.OnIncoming = pusher.Incoming
+	st.OnIncoming, st.OnRead = pusher.Incoming, pusher.Read
 	if mails != nil {
 		pusher.Unread = mails.IsUnread
 		mails.OnNew(func(box mail.Mailbox, single bool, list []mail.Message) {

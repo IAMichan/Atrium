@@ -67,7 +67,7 @@ func (s *Server) pushRoutes(route func(string, handlerFunc)) {
 		if d == nil {
 			return map[string]any{"on": false, "preview": false, "lang": "", "mail": false, "has_mail": s.webMail()}, err
 		}
-		return map[string]any{"on": true, "preview": d.Preview, "lang": d.Lang, "mail": d.Mail, "has_mail": s.webMail()}, err
+		return map[string]any{"on": true, "preview": d.Preview, "lang": d.Lang, "reads": d.Reads, "mail": d.Mail, "has_mail": s.webMail()}, err
 	}))
 	route("POST /v1/push/devices/remove", s.aboutDevice(func(ctx context.Context, e string) (any, error) {
 		return nil, s.Push.Remove(ctx, e)
