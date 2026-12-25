@@ -172,7 +172,8 @@ function parseNodes(value: unknown, depth = 0): MailWebNode[] | null {
     for (const [key, text] of Object.entries(attributes)) {
       if (!ATTRIBUTE.test(key) || !isText(text, 5000)) return null
       if (key === 'href' && !LINK.test(text) && !text.startsWith('#')) return null
-      if (key === 'style' && /url\s*\(|expression|@import/i.test(text)) return null
+      // An escape can spell url( in a way that only a browser reads. The core takes them out.
+      if (key === 'style' && /url\s*\(|image-set|expression|@import|\\/i.test(text)) return null
     }
     const nodes = parseNodes(inside, depth + 1)
     if (!nodes) return null
