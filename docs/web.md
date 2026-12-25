@@ -102,12 +102,19 @@ PDF, Word, Excel and csv files open in the browser itself, without a service in 
 Allow pop-ups for Atrium when the browser asks. A phone or tablet does not have it. Each window has a
 connection of its own, and they close when you sign out.
 
+## Shortcuts
+
+The shortcuts are those of the app, with one other: a browser keeps <kbd>Ctrl</kbd> <kbd>N</kbd> for a
+window of its own, so in a tab **New chat** and **New mail** are <kbd>Ctrl</kbd> <kbd>Shift</kbd>
+<kbd>O</kbd> (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>O</kbd> on a Mac). Installed, Atrium has the keys of the app.
+What you choose yourself in Settings goes first.
+
 ## Mail links
 
 **Open mail links in Atrium** in Settings, Accounts lets a click on an email address on a web page open a
-new mail here. The browser asks whether Atrium may. It needs an IMAP mailbox and mail in the browser
-turned on. Chrome, Edge and Firefox on a computer can do it, Safari and phones cannot. The address stays
-in the browser: it is behind the `#`, which is not sent to the server.
+new mail here. The browser asks whether Atrium may. It needs a mailbox to write from and mail in
+the browser turned on. Chrome, Edge and Firefox on a computer can do it, Safari and phones cannot. The
+address stays in the browser: it is behind the `#`, which is not sent to the server.
 
 ## What a browser cannot do
 
