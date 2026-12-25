@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { HOTKEYS, keysOf, showCombo, type HotkeyDef } from '@/lib/hotkeys'
+import { hotkeysHere, keysOf, showCombo, type HotkeyDef } from '@/lib/hotkeys'
 import { favourites } from '@/lib/prefs'
 import { useT3 } from '@/lib/t3'
 import { useStore } from '@/store'
@@ -60,10 +60,12 @@ export function ShortcutsDialog() {
   const groups = GROUPS.map((title) => ({
     title,
     lines: wanted(title, [
-      ...HOTKEYS.filter((h) => h.group === title).map((h) => ({
-        label: h.label,
-        keys: showCombo(keysOf(h.id, prefs.hotkeys)),
-      })),
+      ...hotkeysHere
+        .filter((h) => h.group === title)
+        .map((h) => ({
+          label: h.label,
+          keys: showCombo(keysOf(h.id, prefs.hotkeys)),
+        })),
       ...(fixed[title] ?? []),
     ]).filter((line) => line.keys !== ''),
   })).filter((group) => group.lines.length > 0)

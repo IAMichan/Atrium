@@ -5,6 +5,7 @@ import { getClient } from '@/api/session'
 import { td } from '@/lib/i18n'
 import { CHECK_MINUTES } from '@/lib/mailPrefs'
 import { useHome } from '@/lib/home'
+import { askForMailLinks, canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
@@ -31,7 +32,11 @@ export function MailSettings() {
       <Group title="Mailboxes">
         {at === 'here' && boxes.map((b) => <MailboxRow key={b.id} box={b} />)}
         {at === 'here' && boxes.length > 0 && <AmongChats />}
+        {at === 'here' && boxes.some((b) => b.kind === 'imap') && canTakeMailLinks() && (
+          <WebMailLinks />
+        )}
         <Row
+          id="add-mailbox"
           title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
           hint={
             at === 'off'
@@ -207,6 +212,37 @@ function MailLinks() {
           Use Atrium
         </button>
       )}
+      {error && <Problem text={error} />}
+    </Row>
+  )
+}
+
+/** The same in a browser, which asks the person itself. */
+function WebMailLinks() {
+  const [asked, setAsked] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const ask = (): void => {
+    try {
+      askForMailLinks()
+      setAsked(true)
+      setError(null)
+    } catch {
+      setError('Your browser did not accept this.')
+    }
+  }
+  return (
+    <Row
+      id="mail-links"
+      title="Open mail links in Atrium"
+      hint={
+        asked
+          ? 'Your browser asks whether Atrium may do this. No question? Then you answered it before: look in the settings of your browser.'
+          : 'When you click an email address on a web page, a new mail opens here.'
+      }
+    >
+      <button type="button" className="btn" onClick={ask}>
+        Use Atrium
+      </button>
       {error && <Problem text={error} />}
     </Row>
   )

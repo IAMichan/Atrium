@@ -1,4 +1,5 @@
 import { logOut } from './account'
+import { closeChatWindows } from './ownWindow'
 import { pushOff } from './push'
 import { forgetShared } from './shared'
 import { forgetEverything, loadSession } from './session'
@@ -6,6 +7,7 @@ import { forgetEverything, loadSession } from './session'
 /** Signs this browser out and starts from an empty page. */
 export async function signOutOfBrowser(): Promise<void> {
   const session = loadSession()
+  closeChatWindows()
   await pushOff()
   await forgetShared()
   const ended = !session || (await logOut(session.token))

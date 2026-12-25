@@ -6,6 +6,7 @@ import { accountLabel } from '@/lib/accounts'
 import { TRIGGER_WARNING } from '@/lib/agentAct'
 import { td } from '@/lib/i18n'
 import { networkInfo } from '@/lib/networks'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { Buttons, Modal, closeDialog, useAction, useConversationByKey } from './kit'
 
@@ -35,6 +36,8 @@ export function AgentsDialog({ chatKey }: { chatKey: string }) {
   const { busy, error, setError, run } = useAction()
 
   useEffect(() => {
+    // What starts an agent belongs to the computer. The rest of this works in the browser too.
+    if (isWebVersion) return setFound({ triggers: [], threads: [], projects: [], access: null })
     let alive = true
     const client = getClient()
     void Promise.all([
@@ -128,17 +131,23 @@ export function AgentsDialog({ chatKey }: { chatKey: string }) {
         <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
         <span>Hide them in this chat, without notifications</span>
       </label>
-      <label className="dlg-check">
-        <input
-          type="checkbox"
-          checked={isOn}
-          disabled={!usable}
-          onChange={(e) => setOn(e.target.checked)}
-        />
-        <span>Send them to T3 Code</span>
-      </label>
+      {!isWebVersion && (
+        <label className="dlg-check">
+          <input
+            type="checkbox"
+            checked={isOn}
+            disabled={!usable}
+            onChange={(e) => setOn(e.target.checked)}
+          />
+          <span>Send them to T3 Code</span>
+        </label>
+      )}
       {found && !usable && (
-        <p className="dlg-meta">T3 Code is not on this computer, or has no projects yet.</p>
+        <p className="dlg-meta">
+          {isWebVersion
+            ? 'You choose in Atrium on your computer whether they go to T3 Code.'
+            : 'T3 Code is not on this computer, or has no projects yet.'}
+        </p>
       )}
       {found && isOn && (
         <>

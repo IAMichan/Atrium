@@ -105,6 +105,8 @@ export function showPicture(session: WebSession, host: string): void {
   if (!navigator.serviceWorker?.controller) return
   // Behind a passcode nothing shows, and an address or a reload can lead to another page.
   if (localStorage.getItem('atrium.lock') || location.hash || sessionStorage.getItem(REOPEN)) return
+  // A window with one chat (ownWindow.ts) has no list.
+  if (new URLSearchParams(location.search).has('chat')) return
   const html = readPicture(session, host)
   if (!html) return
   root.innerHTML = html

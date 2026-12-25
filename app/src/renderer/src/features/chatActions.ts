@@ -19,7 +19,10 @@ import type { Conversation } from '@/lib/merge'
 import { gist } from '@/lib/moments'
 import { networkInfo } from '@/lib/networks'
 import type { ChatAction } from '@/lib/quick'
+import { isPhone, isTouch } from '@/lib/screen'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { openChatWindow } from '@/web/ownWindow'
 import { useHasAi } from '@/lib/helper'
 import { isViewOnce } from './thread-parts/ViewOnce'
 
@@ -78,10 +81,13 @@ export async function replyPrivately(m: Message): Promise<void> {
 }
 
 export function openOwnWindow(c: Conversation): void {
-  window.atrium?.openChatWindow(c.key)
+  if (isWebVersion) openChatWindow(c.key)
+  else window.atrium?.openChatWindow(c.key)
 }
 
-export const hasOwnWindow = (): boolean => !!window.atrium?.openChatWindow
+/** A phone or tablet has no windows beside each other. */
+export const hasOwnWindow = (): boolean =>
+  isWebVersion ? !isTouch() && !isPhone() : !!window.atrium?.openChatWindow
 
 /** Opens the page for questions, about one conversation only. */
 export const askAbout = (c: Pick<Conversation, 'title' | 'chatIds'>): void =>

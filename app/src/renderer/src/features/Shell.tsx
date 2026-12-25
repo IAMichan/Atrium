@@ -42,7 +42,8 @@ export function TitleBar() {
   }, [title])
   return (
     <div className="titlebar">
-      {title && <span className="titlebar-title truncate">{title}</span>}
+      {/* A window of a browser has a title of its own above the page. */}
+      {title && !isWebVersion && <span className="titlebar-title truncate">{title}</span>}
     </div>
   )
 }

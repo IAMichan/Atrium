@@ -111,6 +111,12 @@ export const staysHere = (): boolean => {
   return id !== null && id === chosenComputer()
 }
 
+/** A window with one chat (ownWindow.ts), while the tab that opened it is still there. */
+const besideItsTab = (): boolean =>
+  new URLSearchParams(location.search).has('chat') &&
+  !!(window.opener as Window | null) &&
+  !(window.opener as Window).closed
+
 /**
  * The app keeps its settings and drafts in localStorage. For somebody who did not ask to stay
  * signed in, these move to the storage of the tab whenever the page goes away, so nothing is
@@ -133,7 +139,8 @@ export function keepStorageWithTheTab(): void {
     }
     restore()
     window.addEventListener('pagehide', () => {
-      if (localStorage.getItem(KEY)) return
+      // The settings are still in use by the tab beside it, which cleans up when it goes.
+      if (localStorage.getItem(KEY) || besideItsTab()) return
       if (sessionStorage.getItem(KEY))
         sessionStorage.setItem(STASH, JSON.stringify({ ...localStorage }))
       localStorage.clear()

@@ -1,4 +1,5 @@
-import { HOTKEYS } from '@/lib/hotkeys'
+import { hotkeysHere } from '@/lib/hotkeys'
+import { canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
 import type { SettingsSection } from '@/store/types'
 import type { SettingEntry } from './kit'
@@ -7,8 +8,29 @@ import type { SettingEntry } from './kit'
 export const isHere = (section: SettingsSection): boolean =>
   !isWebVersion || section !== 'handsfree'
 
-/** Every setting that the search in Settings and the command bar can find. */
-export const SETTING_ENTRIES: SettingEntry[] = [
+/** Settings of the program on the computer, or of what only that computer may change. */
+const ONLY_IN_APP = new Set([
+  'move-accounts',
+  'mail-awake',
+  'mail-check',
+  'mail-index',
+  'agents',
+  'agents-mail',
+  'web-access',
+  'web-mail',
+  'global-hotkey',
+  'speech-model',
+  'voice-text',
+  'tray',
+  'login',
+  'proxy',
+  'backup',
+  'restore',
+  'auto-update',
+  'beta-updates',
+])
+
+const ENTRIES: SettingEntry[] = [
   {
     id: 'add-account',
     section: 'accounts',
@@ -529,7 +551,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     title: 'Open source notices',
     words: 'licences libraries credits',
   },
-  ...HOTKEYS.map<SettingEntry>((h) => ({
+  ...hotkeysHere.map<SettingEntry>((h) => ({
     id: `hotkey-${h.id}`,
     section: 'shortcuts',
     title: h.label,
@@ -537,7 +559,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   })),
 ]
 
-/** Without the keys of the shortcuts: those have the names of the commands that the bar lists. */
-export const COMMAND_BAR_SETTINGS = SETTING_ENTRIES.filter(
-  (e) => isHere(e.section) && !e.id.startsWith('hotkey-'),
+/** Every setting that the search in Settings and the command bar can find. */
+export const SETTING_ENTRIES = ENTRIES.filter(
+  (e) =>
+    isHere(e.section) &&
+    (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),
 )
+
+/** Without the keys of the shortcuts: those have the names of the commands that the bar lists. */
+export const COMMAND_BAR_SETTINGS = SETTING_ENTRIES.filter((e) => !e.id.startsWith('hotkey-'))

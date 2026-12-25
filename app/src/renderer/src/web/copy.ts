@@ -124,6 +124,8 @@ function showsOf(s: AppState): (key: string) => Shows {
 
 /** Keeps the copy up to date while the page is open. */
 export function followCopy(session: WebSession, host: string): void {
+  // A window with one chat draws no list, and would throw away the picture of the tab beside it.
+  if (useStore.getState().soloKey) return
   let timer: ReturnType<typeof setTimeout> | undefined
   let dirty = true
   let drawn = ''
