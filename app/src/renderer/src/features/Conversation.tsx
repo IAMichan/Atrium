@@ -631,8 +631,7 @@ function LaneMenu({ conversation, lane, onLane }: Omit<HeaderProps, 'agents'>) {
             key={id}
             type="button"
             className="menu-item lane"
-            role="menuitemradio"
-            aria-checked={lane === id}
+            aria-pressed={lane === id}
             onClick={() => {
               close()
               onLane(id)

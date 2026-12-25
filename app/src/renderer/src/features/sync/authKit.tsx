@@ -170,7 +170,7 @@ export function PairWait({ onEnd }: { onEnd: (problem: string | null) => void })
     <div className="sync-form auth-wait" aria-live="polite">
       {state.state === 'compare' ? (
         <>
-          <div className="sync-code" aria-label="Comparison code">
+          <div className="sync-code" role="group" aria-label="Comparison code">
             {state.code}
           </div>
           <p className="sync-step">

@@ -71,7 +71,7 @@ import { cleanLinks } from '@/lib/cleanLinks'
 import { QuotePicture } from './thread-parts/QuotePicture'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
-import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
+import { SuggestList, suggestId, type Suggestion } from './thread-parts/SuggestList'
 import { useWriteHelp } from './thread-parts/WriteHelp'
 import {
   completeShortcode,
@@ -1075,6 +1075,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 aria-label="Message"
                 aria-autocomplete={showSuggest ? 'list' : undefined}
                 aria-controls={showSuggest ? 'composer-suggest' : undefined}
+                aria-activedescendant={showSuggest ? suggestId(picked) : undefined}
                 data-composer
                 onChange={(e) => change(e.target.value, e.target.selectionStart)}
                 spellCheck={spellcheck}

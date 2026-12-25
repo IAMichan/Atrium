@@ -524,6 +524,11 @@
   right: calc(8vw - 8px + var(--safe-right));
 }
 
+.wr-stage {
+  display: grid;
+  min-height: 0;
+}
+
 .wr-slide {
   display: flex;
   flex-direction: column;

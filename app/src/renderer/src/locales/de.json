@@ -4341,5 +4341,9 @@
   "Get all your older messages?": "Alle deine älteren Nachrichten holen?",
   "WhatsApp shows “sync complete” on your phone for every 50 messages, so expect hundreds of notifications. You can pause it on the Numbers page.": "WhatsApp zeigt auf deinem Handy für je 50 Nachrichten „Synchronisierung abgeschlossen“ an, rechne also mit Hunderten Mitteilungen. Auf der Seite Zahlen kannst du es anhalten.",
   "This can take days, and a network can limit or lock an account that asks for a lot. You can pause it on the Numbers page.": "Das kann Tage dauern, und ein Netzwerk kann ein Konto einschränken oder sperren, das viel abfragt. Auf der Seite Zahlen kannst du es anhalten.",
-  "Your networks may have older files than these.": "Deine Netzwerke haben vielleicht noch ältere Dateien."
+  "Your networks may have older files than these.": "Deine Netzwerke haben vielleicht noch ältere Dateien.",
+  "Pink": "Rosa",
+  "Purple": "Lila",
+  "Grey": "Grau",
+  "Indigo": "Indigo"
 }

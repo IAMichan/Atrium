@@ -1,8 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { trapTab } from '@/lib/focusTrap'
 import { isTouch } from '@/lib/screen'
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /**
  * A panel shown over the conversation in a narrow window: a scrim that closes it on click,
@@ -32,25 +30,6 @@ export function Sheet({
     }
   }, [])
 
-  const trap = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab' || !root.current) return
-    const items = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (el) => el.offsetParent !== null,
-    )
-    if (items.length === 0) return
-    const head = items[0]
-    const tail = items[items.length - 1]
-    if (!head || !tail) return
-    const active = document.activeElement
-    if (event.shiftKey && (active === head || active === root.current)) {
-      event.preventDefault()
-      tail.focus()
-    } else if (!event.shiftKey && active === tail) {
-      event.preventDefault()
-      head.focus()
-    }
-  }
-
   return (
     <>
       <div className="sheet-scrim" onClick={onClose} aria-hidden="true" />
@@ -60,7 +39,7 @@ export function Sheet({
         tabIndex={-1}
         role="dialog"
         aria-label={label}
-        onKeyDown={trap}
+        onKeyDown={(event) => trapTab(event, root.current)}
       >
         {children}
       </div>

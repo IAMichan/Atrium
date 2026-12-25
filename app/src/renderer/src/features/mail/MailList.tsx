@@ -596,7 +596,6 @@ function RowTools({ m }: { m: MailMessage }) {
       <button
         className={`mail-star${m.starred ? ' on' : ''}`}
         aria-label={m.starred ? 'Remove the star' : 'Add a star'}
-        aria-pressed={m.starred}
         tabIndex={-1}
         onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
       >
@@ -608,7 +607,7 @@ function RowTools({ m }: { m: MailMessage }) {
 
 function Skeleton() {
   return (
-    <div className="inbox-list skeleton" aria-label="Loading mail">
+    <div className="inbox-list skeleton" role="status" aria-label="Loading mail">
       {Array.from({ length: 7 }, (_, i) => (
         <div key={i} className="row">
           <span className="bone" style={{ width: 34, height: 34, borderRadius: '50%' }} />

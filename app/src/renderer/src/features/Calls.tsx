@@ -120,18 +120,19 @@ function Incoming({ call }: { call: Call }) {
 function Tool(props: {
   icon: LucideIcon
   label: string
-  pressed?: boolean
+  /** It stands out: what the label offers to turn on is off now. */
+  off?: boolean
   disabled?: boolean
   className?: string
   onClick: () => void
 }) {
-  const { icon: Icon, label, pressed, disabled, className = '', onClick } = props
+  const { icon: Icon, label, off, disabled, className = '', onClick } = props
   return (
     <button
       type="button"
       className={`call-tool ${className}`}
       aria-label={label}
-      aria-pressed={pressed}
+      data-off={off || undefined}
       title={label}
       disabled={disabled}
       onClick={onClick}
@@ -229,14 +230,14 @@ function CallPanel() {
           <Tool
             icon={mine?.muted ? MicOff : Mic}
             label={mine?.muted ? 'Turn on your microphone' : 'Turn off your microphone'}
-            pressed={mine?.muted ?? false}
+            off={mine?.muted ?? false}
             disabled={!mine}
             onClick={() => setMuted(!mine?.muted)}
           />
           <Tool
             icon={mine?.camera ? Video : VideoOff}
             label={mine?.camera ? 'Turn off your camera' : 'Turn on your camera'}
-            pressed={!mine?.camera}
+            off={!mine?.camera}
             // Whether the other side takes a picture is only known once they are there.
             disabled={!mine || mine.cameraBusy || (!live && !mine.camera)}
             onClick={() => void setCamera(!mine?.camera)}

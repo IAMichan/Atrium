@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { label } from '@/testing/fixtures'
-import { isLabelQuiet, labelsOf } from './labels'
+import { colorName, isLabelQuiet, LABEL_COLORS, labelsOf } from './labels'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -75,6 +75,18 @@ describe('isLabelQuiet', () => {
     const l = label('a', { hours: { days: weekdays, from: '09:00', to: '17:00' } })
     expect(isLabelQuiet(l, at(1, 10))).toBe(false)
     expect(isLabelQuiet(l, at(1, 18))).toBe(true)
+  })
+})
+
+describe('colorName', () => {
+  it('has a word of its own for every colour', () => {
+    const names = LABEL_COLORS.map(colorName)
+    expect(new Set(names).size).toBe(LABEL_COLORS.length)
+    for (const name of names) expect(name).not.toMatch(/^#|own colour/)
+  })
+
+  it('also says something about a colour from elsewhere', () => {
+    expect(colorName('#123456')).toBe('Your own colour')
   })
 })
 

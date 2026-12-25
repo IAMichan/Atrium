@@ -720,10 +720,14 @@ export function CommandPalette() {
           </div>
         ))}
         {rows.length === 0 && (
-          <p className="palette-none">
+          <p className="palette-none" role="presentation">
             {searching ? `Nothing found for “${t || query}”.` : 'Start typing to search.'}
           </p>
         )}
+      </div>
+      {/* The focus stays in the field, so a screen reader would not hear that the list is empty. */}
+      <div className="sr-only" role="status">
+        {rows.length === 0 && searching && `Nothing found for “${t || query}”.`}
       </div>
       <div className="palette-foot" aria-hidden="true">
         <span>

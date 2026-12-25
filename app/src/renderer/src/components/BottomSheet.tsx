@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usePullDown } from '@/hooks/usePullDown'
+import { trapTab } from '@/lib/focusTrap'
 import { useStore } from '@/store'
 
 interface Props {
@@ -53,7 +54,10 @@ export function BottomSheet({ label, onClose, className = '', onKeyDown, childre
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          trapTab(event, panel.current)
+          onKeyDown?.(event)
+        }}
       >
         <div className="bottom-sheet-grip" aria-hidden="true" {...grip} />
         <div className={`bottom-sheet-body scroll ${className}`}>{children}</div>

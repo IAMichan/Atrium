@@ -540,6 +540,11 @@ button.msg-sender:hover {
   opacity: 0.85;
 }
 
+/* White on the accent has no room to be paler. */
+.msg.me .msg-text blockquote {
+  opacity: 1;
+}
+
 .edited {
   margin-left: 8px;
   color: var(--muted);
@@ -1404,7 +1409,7 @@ button.msg-sender:hover {
   font-weight: 600;
 }
 
-.voice-speed[aria-pressed='true'] {
+.voice-speed[aria-expanded='true'] {
   background: color-mix(in srgb, currentColor 30%, transparent);
 }
 

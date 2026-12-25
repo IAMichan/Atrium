@@ -14,6 +14,9 @@ interface Props {
   onHover: (index: number) => void
 }
 
+/** The id of a suggestion, so the field can say which one is picked. */
+export const suggestId = (index: number): string => `composer-suggest-${index}`
+
 /** The small list above the composer for @names, :emoji and /snippets. The field keeps focus. */
 export function SuggestList({ items, index, title, onPick, onHover }: Props) {
   const active = useRef<HTMLLIElement>(null)
@@ -26,6 +29,7 @@ export function SuggestList({ items, index, title, onPick, onHover }: Props) {
       {items.map((item, i) => (
         <li
           key={item.key}
+          id={suggestId(i)}
           ref={i === index ? active : undefined}
           role="option"
           aria-selected={i === index}

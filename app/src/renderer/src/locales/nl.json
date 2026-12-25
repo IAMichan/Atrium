@@ -4341,5 +4341,9 @@
   "Get all your older messages?": "Al je oudere berichten ophalen?",
   "WhatsApp shows “sync complete” on your phone for every 50 messages, so expect hundreds of notifications. You can pause it on the Numbers page.": "WhatsApp toont op je telefoon bij elke 50 berichten ‘synchronisatie voltooid’, dus reken op honderden meldingen. Je kunt het pauzeren op de pagina Cijfers.",
   "This can take days, and a network can limit or lock an account that asks for a lot. You can pause it on the Numbers page.": "Dit kan dagen duren, en een netwerk kan een account dat veel opvraagt beperken of blokkeren. Je kunt het pauzeren op de pagina Cijfers.",
-  "Your networks may have older files than these.": "Je netwerken hebben misschien nog oudere bestanden."
+  "Your networks may have older files than these.": "Je netwerken hebben misschien nog oudere bestanden.",
+  "Pink": "Roze",
+  "Purple": "Paars",
+  "Grey": "Grijs",
+  "Indigo": "Indigo"
 }

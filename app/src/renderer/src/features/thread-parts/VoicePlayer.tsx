@@ -319,7 +319,7 @@ function useText(
       type="button"
       className="voice-speed"
       aria-label={visible ? 'Hide text' : has ? 'Show text' : 'Turn into text'}
-      aria-pressed={visible}
+      aria-expanded={has ? visible : undefined}
       title={visible ? 'Hide text' : has ? 'Show text' : 'Turn into text'}
       disabled={!!busy && !busy.queued}
       onClick={press}

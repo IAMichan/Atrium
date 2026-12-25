@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Label, LabelHours } from '@/api/types'
-import { LABEL_COLORS } from '@/lib/labels'
+import { colorName, LABEL_COLORS } from '@/lib/labels'
 import { newTxnId } from '@/lib/id'
 import { useStore } from '@/store'
 import { useConversationByKey, Empty, Modal, closeDialog, useAction } from './kit'
@@ -288,7 +288,8 @@ export function LabelDialog({ label }: { label?: Label }) {
               type="button"
               role="radio"
               aria-checked={color === c}
-              aria-label={c}
+              aria-label={colorName(c)}
+              title={colorName(c)}
               className="dlg-swatch"
               style={{ background: c }}
               onClick={() => setColor(c)}

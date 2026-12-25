@@ -2,7 +2,7 @@ import { ImagePlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Mailbox, MailboxPatch, MailPicture } from '@/api/mail'
 import { getClient } from '@/api/session'
-import { LABEL_COLORS } from '@/lib/labels'
+import { colorName, LABEL_COLORS } from '@/lib/labels'
 import { boxColor } from '@/lib/mail'
 import { readPicture } from '@/lib/signaturePicture'
 import { isWebVersion } from '@/lib/web'
@@ -134,7 +134,8 @@ function Form({ box }: { box: Mailbox }) {
               type="button"
               role="radio"
               aria-checked={c === color}
-              aria-label={c}
+              aria-label={colorName(c)}
+              title={colorName(c)}
               className="dlg-swatch"
               style={{ background: c }}
               onClick={() => setColor(c)}
