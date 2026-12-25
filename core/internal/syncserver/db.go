@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
+
 	_ "modernc.org/sqlite" // pure Go, so the binary needs no C library
 )
 
@@ -189,9 +191,5 @@ func secret(dir string) ([]byte, error) {
 	}
 	b = make([]byte, 32)
 	_, _ = rand.Read(b)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return nil, err
-	}
-	return b, os.Rename(tmp, path)
+	return b, atrest.Replace(path, b)
 }

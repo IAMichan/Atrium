@@ -369,7 +369,7 @@ func (v *Vault) WriteFile(path string, b []byte) error {
 	if v == nil {
 		return os.WriteFile(path, b, 0o600)
 	}
-	return replace(path, v.Seal(filepath.Base(path), b))
+	return Replace(path, v.Seal(filepath.Base(path), b))
 }
 
 // SealFile seals a small file that was kept as it is until now.
@@ -384,8 +384,13 @@ func (v *Vault) SealFile(path string) error {
 	return v.WriteFile(path, b)
 }
 
-func replace(path string, b []byte) error {
+// Replace writes a small file in one go: after a crash or a power cut there is the old one or the new
+// one, never a part of it. Without the Sync a power cut can leave a file of the right length with
+// nothing in it. Only this user can read the file.
+func Replace(path string, b []byte) error {
 	tmp := path + ".tmp"
+	// Removed first, so the mode below is the mode of a new file.
+	_ = os.Remove(tmp)
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- in the data folder
 	if err != nil {
 		return err

@@ -136,11 +136,7 @@ func saveCreds(dir string, c *Credentials) error {
 	} else if usesFileKey() {
 		b = []byte(keyedPrefix + base64.StdEncoding.EncodeToString(crypt.SealRecord(fileKey, "this-device", credName, b)))
 	}
-	tmp := credPath(dir) + ".tmp"
-	if err = os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, credPath(dir))
+	return atrest.Replace(credPath(dir), b)
 }
 
 // CredentialProtection says how this build keeps the sign-in on disk.
