@@ -96,6 +96,8 @@ func openDB(ctx context.Context, path string) (*db, error) {
 			q.Add("_pragma", "query_only(1)")
 		} else {
 			q.Add("_pragma", "journal_size_limit(16777216)")
+			// What is removed is overwritten, so mail that is gone is not left in the free pages.
+			q.Add("_pragma", "secure_delete(1)")
 		}
 		return "file:" + path + "?" + q.Encode()
 	}
@@ -137,6 +139,20 @@ func (d *db) tx(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// scrub takes the words of mail that is gone out of the search index, which holds on to them, and
+// out of the journal.
+func (d *db) scrub(ctx context.Context) error {
+	if _, err := d.w.ExecContext(ctx, `INSERT INTO messages_fts (messages_fts) VALUES ('optimize')`); err != nil {
+		return err
+	}
+	var busy, log, done int
+	err := d.w.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &log, &done)
+	if err == nil && busy != 0 { // SQLite does not call this an error
+		err = errors.New("the journal of the mail is in use")
+	}
+	return err
 }
 
 func asJSON(v any) string {

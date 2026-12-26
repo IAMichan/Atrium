@@ -673,7 +673,25 @@ func (s *Service) Drop(ctx context.Context, id string) error {
 	s.talks.forget(id)
 	s.left.forget(id)
 	s.hub.Publish("mail.removed", map[string]string{"id": id})
+	s.scrubSoon()
 	return nil
+}
+
+// scrubSoon works in the background: with a lot of mail it takes a while.
+func (s *Service) scrubSoon() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ctx == nil || s.ctx.Err() != nil {
+		return
+	}
+	ctx := s.ctx
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		if err := s.db.scrub(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn().Err(err).Msg("Words of removed mail can still be in the files of the mail for a while")
+		}
+	}()
 }
 
 // Reconnect tries again now.
