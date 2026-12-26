@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtriumClient } from '@/api/client'
 import { setClient } from '@/api/session'
+import type { Receipt } from '@/api/types'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat } from '@/testing/fixtures'
 import { createConversationActions } from './conversations'
@@ -84,6 +85,54 @@ describe('patchChats', () => {
     await actions.patchChats(['c0'], { muted_until: null })
     await actions.patchChats(['c0'], { archived: true })
     expect(mirrored()).toEqual([false, true, true, false])
+  })
+})
+
+describe('setLabels', () => {
+  it('takes back only the labels when it fails, not what came in meanwhile', async () => {
+    state = { ...state, contacts: {}, accounts: {}, labels: {} }
+    const setChatLabels = vi.fn(async () => {
+      const c0 = state.chats.c0
+      if (c0) state = { ...state, chats: { ...state.chats, c0: { ...c0, unread_count: 7 } } }
+      throw new Error('offline')
+    })
+    setClient({ ...client, setChatLabels } as unknown as AtriumClient)
+    const done = actions.setLabels('chat:c0', ['l1'])
+    expect(state.chats.c0?.labels).toEqual(['l1'])
+    await done
+    expect(state.chats.c0).toMatchObject({ labels: chat('c0').labels, unread_count: 7 })
+  })
+})
+
+describe('removeChat', () => {
+  it('closes the chat, also when the news that it is gone is faster than the answer', async () => {
+    state = { ...state, contacts: {}, accounts: {}, labels: {}, activeKey: 'chat:c0' }
+    let answer: () => void = () => undefined
+    const run = new Promise<void>((resolve) => (answer = resolve))
+    const done = actions.removeChat(run, 'c0', 'Deleted')
+    const { c0: _gone, ...rest } = state.chats
+    state = { ...state, chats: rest }
+    answer()
+    await done
+    expect(state.activeKey).toBeNull()
+  })
+})
+
+describe('loadReceipts', () => {
+  it('keeps what came in while the answer was on its way', async () => {
+    const read = (person_id: string, read_up_to: number): Receipt => ({
+      chat_id: 'c0',
+      person_id,
+      name: person_id,
+      read_up_to,
+    })
+    state = { ...state, receipts: { c0: { ann: read('ann', 9), bob: read('bob', 1) } } }
+    const receipts = vi.fn(async () => [read('ann', 5), read('bob', 4), read('cas', 2)])
+    setClient({ ...client, receipts } as unknown as AtriumClient)
+    actions.loadReceipts(['c0'])
+    await vi.waitFor(() => expect(state.receipts.c0?.cas?.read_up_to).toBe(2))
+    expect(state.receipts.c0?.ann?.read_up_to).toBe(9)
+    expect(state.receipts.c0?.bob?.read_up_to).toBe(4)
   })
 })
 

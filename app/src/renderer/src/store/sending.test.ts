@@ -6,6 +6,7 @@ import type * as files from '@/lib/files'
 import { imageSize } from '@/lib/files'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat, message } from '@/testing/fixtures'
+import { upsertMessages } from './reducers'
 import { sentLast } from './selectors'
 import { createSendingActions } from './sending'
 import type { Get, Set } from './slice'
@@ -120,6 +121,19 @@ describe('sendText', () => {
     expect(list()).toHaveLength(1)
     expect(list()[0]).toMatchObject({ id: 'srv-1', status: 'sent' })
     expect(client.sendMessage).toHaveBeenCalledWith('c1', expect.objectContaining({ text: 'hi' }))
+  })
+
+  it('does not offer to send it again when it went out and only the answer got lost', async () => {
+    client.sendMessage?.mockImplementationOnce(
+      async (_c: string, body: { client_txn_id: string }) => {
+        const real = served(body.client_txn_id, { text: 'hi', sender: mine })
+        state.messages = upsertMessages(state.messages, [real]) // the news from the core
+        throw new Error('Connection lost')
+      },
+    )
+    await actions.sendText('c1', 'hi')
+    expect(list()).toHaveLength(1)
+    expect(list()[0]).toMatchObject({ id: 'srv-1', status: 'sent' })
   })
 
   it('ignores empty text and unknown chats', async () => {

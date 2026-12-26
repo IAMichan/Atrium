@@ -205,12 +205,13 @@ export function createConversationActions(
         void getClient()
           .receipts(id)
           .then((list) =>
-            set((s) => ({
-              receipts: {
-                ...s.receipts,
-                [id]: Object.fromEntries(list.map((r) => [r.person_id, r])),
-              },
-            })),
+            set((s) => {
+              const now = { ...s.receipts[id] }
+              // Somebody can have read further while the answer was on its way.
+              for (const r of list)
+                if (!((now[r.person_id]?.read_up_to ?? 0) > r.read_up_to)) now[r.person_id] = r
+              return { receipts: { ...s.receipts, [id]: now } }
+            }),
           )
           .catch(() => undefined)
       }
@@ -286,7 +287,9 @@ export function createConversationActions(
           },
         }))
       } catch {
-        if (!known()) return
+        const now = known()
+        // What was read before stays, with the place from where the older messages go on.
+        if (!now || now.status === 'ready') return
         set((s) => ({
           timelines: {
             ...s.timelines,
@@ -572,9 +575,15 @@ export function createConversationActions(
       try {
         await Promise.all(c.chatIds.map((id) => getClient().setChatLabels(id, labels)))
       } catch {
-        set((s) => ({
-          chats: { ...s.chats, ...Object.fromEntries(c.chats.map((x) => [x.id, x])) },
-        }))
+        set((s) => {
+          const chats = { ...s.chats }
+          // Only the labels: a message can have come in meanwhile.
+          for (const { id, labels } of c.chats) {
+            const chat = chats[id]
+            if (chat) chats[id] = { ...chat, labels }
+          }
+          return { chats }
+        })
         get().showToast('Could not change the labels', { tone: 'error' })
       }
     },
@@ -594,9 +603,10 @@ export function createConversationActions(
     },
 
     async removeChat(run, chatId, done) {
+      // The news that it is gone can be faster than the answer, and then nobody knows its key.
+      const key = conversationKeyOfChat(get(), chatId)
       try {
         await run
-        const key = conversationKeyOfChat(get(), chatId)
         set((s) => ({
           chats: omit(s.chats, chatId),
           activeKey: s.activeKey === key ? null : s.activeKey,

@@ -231,6 +231,7 @@ export function removeMessage(
   return { ...messages, [chatId]: list.filter((m) => m.id !== id) }
 }
 
+/** Only while it waits here: news from the core can be faster than an answer that got lost. */
 export function markFailed(
   messages: Record<string, Message[]>,
   chatId: string,
@@ -241,7 +242,11 @@ export function markFailed(
   if (!list) return messages
   return {
     ...messages,
-    [chatId]: list.map((m) => (m.client_txn_id === txn ? { ...m, status: 'failed', error } : m)),
+    [chatId]: list.map((m) =>
+      m.client_txn_id === txn && m.id.startsWith('pending:')
+        ? { ...m, status: 'failed', error }
+        : m,
+    ),
   }
 }
 
