@@ -27,6 +27,8 @@ test('a change runs only the jobs that can notice it', () => {
   assert.equal(jobs('app/src/renderer/src/lib/chats.test.ts', 'app/README.md'), 'app')
   assert.equal(jobs('app/scripts/perf.mjs'), 'app')
   assert.equal(jobs('scripts/next-version.mjs'), 'workflows image')
+  assert.equal(jobs('app/package-lock.json'), 'workflows app smoke')
+  assert.equal(jobs('THIRD-PARTY-LICENSES.txt'), 'workflows')
   assert.equal(jobs('.github/workflows/beta.yml'), 'workflows')
 })
 test('the installers are tried when they or the updater change', () => {

@@ -15,6 +15,8 @@ const APP_READS =
   /^(\.editorconfig|core\/internal\/(handsfree\/control\.go|sync\/(settings_policy\.go|crypt\/testdata\/web\.json)))$/
 /** What the tests of the core read outside core/. */
 const CORE_READS = /^docs\/(hands-free|api|api-mail)\.md$/
+/** What licenses.test.mjs reads, besides the workflows and the config of the installers. */
+const LICENCES = /^(THIRD-PARTY-LICENSES\.txt|app\/package-lock\.json|core\/go\.mod)$/
 const GO_SETUP = /^\.github\/actions\//
 /**
  * What the sync server is built from, and the always-on image. The test compares this with the
@@ -54,6 +56,7 @@ export function jobsFor(files, packers = false) {
     workflows: some(
       (f) =>
         /^(\.github\/(workflows|actions)|scripts)\//.test(f) ||
+        LICENCES.test(f) ||
         (IMAGE.test(f) && f.endsWith('.go') && !TESTS.test(f)),
     ),
     core: some((f) => core(f) || CORE_READS.test(f) || GO_SETUP.test(f)),

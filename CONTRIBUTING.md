@@ -73,6 +73,7 @@ To work on the UI without the core, run `cd app && npm run dev:web` for the mock
 
 - Format with `gofmt`. CI runs `gofmt -l` and `go vet`.
 - Keep the core pure Go (`CGO_ENABLED=0`). Do not add cgo dependencies without a discussion. Signal is the one exception, behind the build tag `signal` ([docs/signal.md](docs/signal.md)).
+- A new dependency needs a licence that fits AGPL-3.0-only. Run `node scripts/licenses.mjs` after adding one: it puts the licence text in `THIRD-PARTY-LICENSES.txt`, which comes with every installer.
 - Pass `context.Context` first, wrap errors with `%w`, and never log message content, tokens or phone numbers.
 - Add tests next to the code. Use the race detector locally when you touch concurrency: `go test -race ./...`.
 
