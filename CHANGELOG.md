@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- AI agents can no longer send files from the folder of the Atrium app itself, such as the sign-ins of web mailboxes, or the saved sign-ins of GitHub CLI, Google Cloud, Claude Code and Codex.
+- Photos and files of disappearing messages, removed chats and removed accounts now also go from your computer, and removing a mailbox removes its words from the search index.
+- The log no longer has phone numbers, names or tokens that the networks put in it.
+- Documents in a window of their own are hidden while Atrium is locked, and stay out of screenshots when you turned that on.
+- Files that you send to T3 Code are marked as coming from the internet on Windows and macOS, as files that you save already were. Copies of attachments from web mailboxes no longer stay in the temporary files after a crash.
+- What you share to Atrium in the browser is also removed after an hour when you do not sign in, and signing out there also forgets the previews of your GIFs.
+- The sync server asks search engines to leave out everything it has, not only the page to sign in ([docs/web.md](docs/web.md#search-engines)).
 - Your sign-ins of the networks are now encrypted on Windows and Linux, with a key that your system keeps. Somebody with a copy of the data folder can no longer act as you on WhatsApp, Signal and the others. On Windows it starts the second time you open this version. Your messages, mail and files are not encrypted yet, and on macOS nothing changes. An older version of Atrium cannot open the encrypted sign-ins: the networks then do not start until you update again ([docs/privacy.md](docs/privacy.md#network-sign-ins)).
 - A stolen session of a browser can no longer take over your account: the sync server refuses to change the password or recovery key, approve or sign out devices or delete the account from a browser. A browser is signed out after 30 days without use and after 180 days in any case, and a new password ends open connections at once ([docs/web.md](docs/web.md#what-you-trust)).
 - AI agents that have to ask first now also ask before they give a chat or contact another name or merge contacts, and a question shows the name on the network when yours is different. The question to forward a message shows its photo, files, place and phone numbers.
@@ -208,6 +215,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
+- Atrium loads less before the first chat list, and languages other than English load a little faster. In the browser, the chat list of last time shows sooner.
+- In a browser tab, New chat and New mail are now Ctrl+Shift+O (⌘⇧O on a Mac), because the browser keeps Ctrl+N.
+- Removing a group photo asks first, and a removed snippet can be brought back with Undo.
+- The merge window shows the first 150 people. Type to find the others.
+- On Linux you also find Atrium in the menu when you type chat, mail or inbox.
+- The installers and the downloads of the core now have the licence texts of everything that Atrium includes, and the Windows version is 18 MB smaller once installed.
 - Atrium in the browser opens with your chats in the first picture, in your own theme. No more white, black and white again, no empty list and no jumping lines. Photos come in softly, also in the app. On the home screen the start screen has the colour of your theme too: on Android that comes by itself, on an iPhone or iPad you add Atrium again. The chats in the first picture need **Stay signed in** and **Show the chat list right away**; the first time after an update you still see the logo for a moment ([docs/web.md](docs/web.md)).
 - GIFs show much sooner. Each one appears as soon as it is there, where Atrium waited for all 24 before, and the previews are several times smaller. A search you just did shows at once.
 - The top of a chat is calmer and leaves room for the name, also on a phone. In a merged chat, the button beside the name lets you choose all messages or those of one account, with the same menu as above the inbox on a phone. A phone shows one button and the **…** menu, with search, video calls, details and agent messages on top of it. A small eye next to the network shows that you read privately; turn that off in the menu.
@@ -286,6 +300,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.
+- A message that was sent is no longer shown as failed when only the connection was lost right after, so it does not go out twice.
+- **Only if nobody replies** waits for the messages you missed after your computer was off or asleep, so it no longer sends or reminds when there was an answer already.
+- Late in the evening, **Later today** is no longer offered when that time has passed. A mail that you put off with it went out at once. **A month ago** in **Go to a date** goes to the last day of a shorter month.
+- When a network does not take an edit or a delete, Atrium says so and shows the old text again. The text of an edit that failed stays in the field.
+- The last words of a draft and its mentions are kept when Atrium closes or you look at another chat, and people who joined a group later can be mentioned too.
+- The microphone goes off when you leave a chat before you allow it, and in a browser that cannot record.
+- In Safari, the Enter that picks a word in Japanese or Chinese no longer sends the message.
+- Mail from old programs is readable: letters such as é, names of files, and text with a separate disclaimer.
+- An answer that you go on with from your drafts stays in its conversation, and reply all no longer writes to anybody twice or to yourself.
+- French, Spanish and more German mailboxes use their own folders for sent mail and trash, also when the server does not name them.
+- A mail with large files has time to go out on a slow connection, and a mail from a Microsoft mailbox no longer fails when a sign-in token ended early.
+- The page with mail that waits for an answer no longer breaks after a mail with only hidden receivers (Bcc). Searching mail with a dash or a euro between the words works, and adding a mailbox twice at the same moment gives one.
+- A shared contact with only an email address no longer breaks the chat, and a poll no longer loses a vote count when two changes come in together.
+- Exporting a chat no longer skips or repeats messages when the chat changes while the export runs.
+- Reconnecting an account works every time, also after your computer slept more than once. Turning the import of older messages off and on again no longer leaves it off.
+- A power cut can no longer empty the file with your mail passwords or sign-in, a proxy with a password is kept while your keyring is locked, and the sync server no longer replaces a server key that it cannot read.
+- Statistics, updates, Today, mail texts and sign-in codes say so when something fails, with a way to try again. When Atrium cannot start, it says why, such as a full disk.
+- Atrium works better with a keyboard and a screen reader: Tab stays inside dialogs, arrow keys work in tabs and choices, and suggestions, colours and an empty search are read aloud. A message at the bottom with **Undo** stays as long as you point at it.
+- Warnings, drafts and counters are easier to read in every theme. Buttons for deleting, answering and declining are readable in the light Zinc look, and the compact chat list works in the Zinc and Infaris looks.
+- On a phone, the text of a new mail and the people of a new chat stay in sight above the keyboard, and long names and buttons no longer fall off a dialog.
+- The browser no longer offers to add a mailbox where only the app can do that, lets you set up AI with your chats in the cloud, and says so when JavaScript is off.
+- Names of stickers, photo filters and pen colours, and many error messages, are now in your language. Wrong Dutch, German, French and Spanish texts are corrected.
+- Hands-free understands "at 12 am" and "tonight at 12", and "at 9 am" is no longer nine in the evening.
+- Atrium warns about a known name with another address at more mail providers, and answers by voice or by an AI agent no longer get a second Re: in front.
+- New messages show their notification again when another computer chose a sound that this version does not have.
+- An AI agent can add the sender name for a new mailbox, and hears it when a web mailbox has no next page.
 - The old photo of a WhatsApp group or community no longer comes back when it is removed while Atrium is just updating that chat.
 - A chat that you answered is gone from **Today** and from the unanswered chats at once, instead of staying there until your answer has left. It comes back when you take the answer back or when it could not be sent.
 - Icons no longer show as emoji: the arrow when you swipe a message to answer it, the groups in the emoji picker, and the sign for a message of an AI agent in the inbox.
