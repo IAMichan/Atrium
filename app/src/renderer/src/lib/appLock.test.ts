@@ -33,7 +33,17 @@ async function load(busy?: () => boolean) {
   return lock
 }
 
+/** The real hash with a thousandth of the rounds, which take most of a second on a busy computer. */
+const derive = crypto.subtle.deriveBits.bind(crypto.subtle)
+let asked: number[]
+
 beforeEach(() => {
+  asked = []
+  vi.spyOn(crypto.subtle, 'deriveBits').mockImplementation((how, key, length) => {
+    const params = how as Pbkdf2Params
+    asked.push(params.iterations)
+    return derive({ ...params, iterations: params.iterations / 1000 }, key, length)
+  })
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(new Date('2026-06-01T09:00:00Z'))
   local = store()
@@ -46,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const CODE = 'ABCD-EFGH-JKLM-NPQR'
@@ -63,6 +74,7 @@ describe('the passcode', () => {
     await lock.setPasscode('blue heron', CODE)
     const raw = local.getItem('atrium.lock') ?? ''
     expect(lock.parseKept(raw)).toMatchObject({ rounds: 600_000, tries: 0 })
+    expect(asked).toEqual([600_000, 600_000])
     expect(raw).not.toContain('heron')
     expect(raw).not.toContain('ABCD')
   })
