@@ -98,7 +98,7 @@ function Card({ card, accountId }: { card: ContactCard; accountId: string }) {
           )}
         </span>
       </div>
-      {card.phones.map((p) => (
+      {card.phones?.map((p) => (
         <PhoneRow key={p.number} accountId={accountId} phone={p} />
       ))}
       {card.emails?.map((email) => (

@@ -503,7 +503,7 @@ export function createHttpClient(
       put<Reminder>(`/v1/reminders/${enc(id)}`, body),
     removeReminder: (id: string) => del(`/v1/reminders/${enc(id)}`),
 
-    contacts: (q?: string) => get<Contact[]>('/v1/contacts', { q }),
+    contacts: (q?: string) => get<Contact[]>('/v1/contacts', { q, limit: 1000 }),
     renameContact: (id: string, name: string) =>
       patch<Contact>(`/v1/contacts/${enc(id)}`, { display_name: name }),
     mergeContacts: (contactIds: string[]) =>

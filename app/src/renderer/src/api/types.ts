@@ -448,7 +448,8 @@ export interface ContactPhone {
 export interface ContactCard {
   name: string
   org?: string
-  phones: ContactPhone[]
+  /** Not there on a card with only an email address. */
+  phones?: ContactPhone[]
   emails?: string[]
 }
 
