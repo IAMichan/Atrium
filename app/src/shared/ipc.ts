@@ -210,6 +210,8 @@ export interface MailWebJob {
   mailbox_id: string
   action:
     | 'list'
+    /** The start of the inbox, each part of it on its own: `{parts}`. */
+    | 'recent'
     | 'search'
     | 'folders'
     | 'read'

@@ -110,6 +110,8 @@ export function MailList() {
 
   const focusId = at >= 0 ? cursorId : openId && ids.includes(openId) ? openId : (ids[0] ?? null)
   const searching = view.search.trim() !== ''
+  const fetching = useMissingMail(list?.status === 'ready' && count === 0)
+  const busy = reading || fetching
 
   return (
     <section className="inbox mail-list" aria-label={path}>
@@ -146,7 +148,7 @@ export function MailList() {
         )}
       </div>
       {searching && <ServerSearch />}
-      {(!list || (count === 0 && (list.status === 'loading' || reading))) && <Skeleton />}
+      {(!list || (count === 0 && (list.status === 'loading' || busy))) && <Skeleton />}
       {list?.status === 'error' && (
         <div className="empty">
           <h2>Could not load your mail</h2>
@@ -155,7 +157,7 @@ export function MailList() {
           </button>
         </div>
       )}
-      {list?.status === 'ready' && count === 0 && !reading && <Empty searching={searching} />}
+      {list?.status === 'ready' && count === 0 && !busy && <Empty searching={searching} />}
       {count > 0 && (
         <VList
           ref={handle}
@@ -214,6 +216,42 @@ function useWaitingBoxes(): Mailbox[] {
       ),
     ),
   )
+}
+
+/** The pages mostly answer within seconds. After this the mailboxes themselves are the way on. */
+const FETCH_MS = 20_000
+
+/**
+ * A web mailbox can count new mail before any of it is in the list. When the list is empty, this gets
+ * that mail right away. True while it is on its way.
+ */
+function useMissingMail(empty: boolean): boolean {
+  const wanted = useStore(({ mail: { view, boxes, web, webSettings } }) => {
+    if (!empty || view.folder || view.search.trim() || view.filter === 'starred') return ''
+    // Who chose "Never" wants no pages that open by themselves.
+    if (webSettings.checkMinutes <= 0) return ''
+    return boxes
+      .filter((b) => b.kind === 'web' && b.unread > 0 && !locked(b, web[b.id]))
+      .filter((b) => !view.mailbox || view.mailbox === b.id)
+      .map((b) => `${b.id} ${b.unread}`)
+      .join('\n')
+  })
+  const [done, setDone] = useState('')
+  useEffect(() => {
+    if (!wanted) return
+    let here = true
+    const stop = (): void => {
+      if (here) setDone(wanted)
+    }
+    const timer = setTimeout(stop, FETCH_MS)
+    const ids = wanted.split('\n').map((line) => line.split(' ')[0] ?? '')
+    void useStore.getState().fetchWebMail(ids).finally(stop)
+    return () => {
+      here = false
+      clearTimeout(timer)
+    }
+  }, [wanted])
+  return wanted !== '' && done !== wanted
 }
 
 function Empty({ searching }: { searching: boolean }) {

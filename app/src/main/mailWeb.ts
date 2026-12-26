@@ -15,7 +15,7 @@ import type {
   SignInChoices,
 } from '../shared/ipc'
 import { openTree, toFolder } from './mailWebFolders'
-import { MailJob, type JobPage, type Part } from './mailWebJobs'
+import { MailJob, RECENT, type JobPage, type Part } from './mailWebJobs'
 import { MailPage, wait } from './mailWebPage'
 import { pickAccount, signIn, type SignInResult } from './mailWebSignIn'
 import { OnePassword } from './onePassword'
@@ -72,6 +72,8 @@ const LOOK_MS = { loading: 600, changed: 1000, visible: 4000, hidden: 8000 }
 const NEWS_MS = 5000
 /** The hidden page looks for new mail that a page does not list at most once in this time. */
 const NEWS_AGAIN_MS = 60_000
+/** After so many times without that mail, it waits for the next check. */
+const NEWS_TRIES = 3
 /** A page that does not draw but counts the same mail as before is read again after this long. */
 const SAME_COUNT_MS = 30 * 60_000
 /** Atrium starts a stuck sign-in again by itself at most once in this time. */
@@ -94,8 +96,7 @@ const FIRST_CHECK_MS = 5000
 /** Between two pages that open by themselves, so the computer stays quick. */
 const WAKE_GAP_MS = 1000
 const CHECK_PAGE_MS = 40_000
-/** How much of the inbox is read, and how long that may take on top of the check. */
-const RECENT = 30
+/** How long reading the inbox may take on top of the check. */
 const RECENT_MS = 25_000
 /** The core waits 60 s for a job. Later than that nobody hears the answer, so nothing may start. */
 const JOB_MS = 55_000
@@ -155,6 +156,11 @@ interface Awake {
   known: Unread | null
   /** Atrium is looking for mail that the page counts but does not list. */
   finding: boolean
+  /** It counts mail that no list here has yet, and how often Atrium looked for that. */
+  missed: boolean
+  tries: number
+  /** When Atrium last read its whole inbox, here or in the hidden page. */
+  wholeAt: number
   /** When the hidden page last had to do that. */
   foundAt: number
   /** How much mail the page said there was when the hidden page last read all of it, and when. */
@@ -549,11 +555,15 @@ export class MailWeb {
     const awake =
       job.action === 'search'
         ? this.searchAwake(box, job)
-        : job.whole
-          ? this.readAwake(box, job)
-          : job.action === 'pictures' || job.action === 'file'
-            ? this.getAwake(box, job, until)
-            : this.quick(box, job)
+        : job.action === 'recent'
+          ? this.inAwake(box, Date.now() + RECENT_MS, true, (work) =>
+              work.run(job).catch(() => null),
+            )
+          : job.whole
+            ? this.readAwake(box, job)
+            : job.action === 'pictures' || job.action === 'file'
+              ? this.getAwake(box, job, until)
+              : this.quick(box, job)
     return (await awake) ?? this.runHidden(box, job, until)
   }
 
@@ -575,6 +585,7 @@ export class MailWeb {
     }
     // Other mail came up in the list, which would show here only after a while.
     const awake = this.awake.get(id)
+    if (awake && action === 'recent') this.wasRead(awake)
     if (awake && done.length > 0 && away) {
       this.look(awake, LOOK_MS.visible)
     }
@@ -943,6 +954,9 @@ export class MailWeb {
       unreadIn: new Map(),
       known: null,
       finding: false,
+      missed: false,
+      tries: 0,
+      wholeAt: 0,
       foundAt: 0,
       readAs: '',
       readAt: 0,
@@ -1185,42 +1199,66 @@ export class MailWeb {
   private follow(page: Awake): void {
     if (page.finding || page.page.kind === 'gmail') return
     const now = this.unreadOf(page)
+    if (now && now.count <= now.rows.length) page.missed = false
     if (page.known && now && now.count > page.known.count) {
       void this.findNews(page, page.known).catch(() => undefined)
     } else if (now) page.known = now
   }
 
+  /** All of the inbox is known now, so what its page told before is old. */
+  private wasRead(page: Awake): void {
+    page.wholeAt = Date.now()
+    page.missed = false
+    page.told = ''
+  }
+
   private async findNews(page: Awake, known: Unread): Promise<void> {
     const { box } = page
+    const from = Date.now()
     const here = (): boolean => this.awake.get(box.id) === page
     const listed = (): boolean => {
       const now = this.unreadOf(page)
       return !!now && missingIn(known, now) <= 0
     }
+    // Somebody asked for it meanwhile, or it came in the list after all.
+    const found = (): boolean => page.wholeAt > from || listed()
     page.finding = true
+    page.missed = true
     let now: Unread | null = known
+    let gaveUp = false
     try {
-      const done = await page.page.poll(async () => !here() || listed(), Date.now() + NEWS_MS)
-      if (done || !here()) {
-        now = this.unreadOf(page)
-        return
+      // A page that does not draw never puts it in its list, so there is nothing to wait for.
+      if (await this.drawNow(page)) {
+        await page.page.poll(async () => !here() || found(), Date.now() + NEWS_MS)
+        this.drawn(page)
       }
+      now = this.unreadOf(page)
+      if (found() || !here()) return
       const free = (await this.isFree(page)) && (await this.drawNow(page))
       if (free) this.drawn(page)
       if (!free) {
         // Somebody who wants no pages that open by themselves does not get one for this either.
-        if (this.settings.checkMinutes <= 0) {
+        gaveUp = this.settings.checkMinutes <= 0
+        if (gaveUp) return
+        const again = page.foundAt + NEWS_AGAIN_MS
+        await page.page.poll(async () => !here() || found(), again, 1000)
+        if (found() || !here()) {
           now = this.unreadOf(page)
           return
         }
-        await wait(Math.max(0, page.foundAt + NEWS_AGAIN_MS - Date.now()))
         page.foundAt = Date.now()
       }
       // Mail that comes from now on may be too late for this look.
       now = this.unreadOf(page)
       if (here() && net.isOnline()) await this.checkInTurn(box.id)
     } finally {
-      page.known = now
+      page.missed = !found()
+      page.tries = page.missed ? page.tries + 1 : 0
+      // Otherwise it still counts as new, so the next look tries again.
+      if (!page.missed || gaveUp || page.tries >= NEWS_TRIES) {
+        page.known = now
+        page.tries = 0
+      }
       page.finding = false
     }
   }
@@ -1429,6 +1467,7 @@ export class MailWeb {
         .recent(RECENT)
         .catch(() => [])
       if (this.boxes.has(id)) for (const part of parts) this.options.recent({ id, ...part })
+      if (parts.length > 0) this.wasRead(page)
       if (page.used) await this.toFirstPart(page)
       if (parts.length === 0 && !left()) return this.jobsWaiting > 0 ? false : null
       return true
@@ -1458,6 +1497,8 @@ export class MailWeb {
    * or at one part of the inbox for hours, and then only the hidden page sees what came in or went.
    */
   private keepsUp(page: Awake): boolean {
+    // The list can be the same for hours because the page does not draw.
+    if (page.missed) return false
     const since = Date.now() - Math.max(this.settings.checkMinutes * 60_000, KEEPS_UP_MS)
     const seen = (tab: string): boolean => (page.inboxAt.get(tab) ?? 0) > since
     return seen('') || (seen('focused') && seen('other'))
@@ -1519,7 +1560,11 @@ export class MailWeb {
       }, until)
       if (found === 'interrupted') return false
       // Someone may have opened it meanwhile; then its own page knows better.
-      if (found && !this.awake.has(id)) this.set(id, found)
+      const tell = (state: Partial<MailWebState>): void => {
+        if (!this.awake.has(id)) this.set(id, state)
+      }
+      // The number waits for the mail that it counts, so that both are there at once.
+      if (found) tell(found.status === 'asleep' ? { status: found.status } : found)
       if (found?.status === 'asleep') {
         helper.at = 'inbox'
         let reading = true
@@ -1532,16 +1577,20 @@ export class MailWeb {
           jobComes(),
         ])
         reading = false
-        if (!parts) return false
+        if (!parts) {
+          tell(found)
+          return false
+        }
         if (!this.boxes.has(id)) return true
         for (const part of parts) this.options.recent({ id, ...part })
+        tell(found)
         // What its own page told before is old now.
         const page = this.awake.get(id)
         if (page && page === own && parts.length > 0) {
           page.readAs = counts
           page.readAt = Date.now()
         }
-        if (page && parts.length > 0) page.told = ''
+        if (page && parts.length > 0) this.wasRead(page)
       }
       return true
     } finally {

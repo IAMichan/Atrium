@@ -312,6 +312,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- New mail in a web mailbox, such as Outlook on the web, shows in **All inboxes** by itself. Atrium could say that there was new mail in a mailbox and leave it to you to open that one, also for a long time when its page was out of sight.
 - **Read privately** also counts when you answer or react. WhatsApp, Instagram, Messenger and Signal then still heard that you had read the chat. A change of it also reaches your computer or the cloud at once. With your chats in the cloud, the cloud needs this version too.
 - **Show who typed, but sent nothing** works better in the browser and the cloud: leaving one tab no longer ends it while you use Atrium on another screen, and the setting goes along when you move your accounts to the cloud. Settings, Privacy now says when nothing comes because you read privately.
 - The pages that you choose for the bar at the bottom of a phone stay, also when a computer of yours still has an older Atrium that does not know that setting. A choice that such a computer removed comes back. With your chats in the cloud, only the cloud needs this version.

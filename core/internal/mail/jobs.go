@@ -13,6 +13,7 @@ import (
 const (
 	JobList    = "list"    // the messages in the list of the page
 	JobSearch  = "search"  // the same, after a search
+	JobRecent  = "recent"  // the start of the inbox, each part of it on its own
 	JobFolders = "folders" // all folders, also those inside others
 	JobRead    = "read"    // the text of one message, or with Whole of its conversation
 	JobSend    = "send"    // fill in a mail and send it

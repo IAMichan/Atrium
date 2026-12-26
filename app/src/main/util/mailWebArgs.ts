@@ -18,6 +18,7 @@ const ACTIONS: readonly string[] = [
   'list',
   'search',
   'folders',
+  'recent',
   'read',
   'send',
   'draft',
@@ -242,7 +243,7 @@ export function parseJob(value: unknown): MailWebJob | null {
     job.near = near
   }
   if (value.quiet === true && (action === 'folders' || action === 'list')) job.quiet = true
-  if (action === 'folders') return job
+  if (action === 'folders' || action === 'recent') return job
   if (action === 'send' || action === 'draft') {
     if (value.signature) {
       if (!isText(value.signature, 5000)) return null
