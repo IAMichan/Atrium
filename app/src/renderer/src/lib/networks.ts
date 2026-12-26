@@ -7,6 +7,7 @@ export interface NetworkInfo {
   color: string
 }
 
+/** The same as in the core, which lib/core.test.ts checks. */
 const FALLBACKS: Record<string, NetworkInfo> = {
   whatsapp: { id: 'whatsapp', name: 'WhatsApp', letter: 'W', color: '#1FA855' },
   signal: { id: 'signal', name: 'Signal', letter: 'S', color: '#3A76F0' },
@@ -18,7 +19,7 @@ const FALLBACKS: Record<string, NetworkInfo> = {
   discord: { id: 'discord', name: 'Discord', letter: 'D', color: '#5865F2' },
   messenger: { id: 'messenger', name: 'Messenger', letter: 'M', color: '#0084FF' },
   gmessages: { id: 'gmessages', name: 'Google Messages', letter: 'G', color: '#1A73E8' },
-  twitter: { id: 'twitter', name: 'X', letter: 'X', color: '#000000' },
+  twitter: { id: 'twitter', name: 'X', letter: 'X', color: '#111111' },
   snapchat: { id: 'snapchat', name: 'Snapchat', letter: 'C', color: '#FFFC00' },
   bluesky: { id: 'bluesky', name: 'Bluesky', letter: 'B', color: '#1185FE' },
 }

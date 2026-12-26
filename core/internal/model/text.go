@@ -1,6 +1,9 @@
 package model
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // isBidiControl reports the characters that reorder or hide text: the marks,
 // embeddings, overrides and isolates. In a file name they make "photo\u202Egpj.exe"
@@ -25,6 +28,18 @@ func StripBidi(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// isReply is the same as in replySubject of the app (lib/mail.ts), which a test there checks.
+var isReply = regexp.MustCompile(`(?i)^\s*(re|antw|aw|sv)\s*(\[\d+\])?:`)
+
+// ReplySubject is the subject of an answer: with Re: in front, unless it says so already, also in
+// Dutch, German or Swedish.
+func ReplySubject(subject string) string {
+	if isReply.MatchString(subject) {
+		return subject
+	}
+	return strings.TrimSpace("Re: " + subject)
 }
 
 // CleanFileName makes a name from outside safe to store and show: no direction

@@ -13,6 +13,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/mail"
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 // What an agent may do with mail. Every route says which level it needs; the level is what the
@@ -625,10 +626,7 @@ func (s *Server) addressAnswer(ctx context.Context, out *mail.Outgoing, all bool
 		add(&out.Cc, slices.Concat(m.To, m.Cc))
 	}
 	if out.Subject == "" {
-		out.Subject = m.Subject
-		if !strings.HasPrefix(strings.ToLower(m.Subject), "re:") {
-			out.Subject = "Re: " + m.Subject
-		}
+		out.Subject = model.ReplySubject(m.Subject)
 	}
 	return nil
 }

@@ -234,6 +234,7 @@ export function parseMailto(url: string): MailtoFields | null {
 const withPrefix = (subject: string, prefix: string, seen: RegExp): string =>
   seen.test(subject) ? subject : `${prefix} ${subject}`.trim()
 
+/** The same as ReplySubject of the core, which lib/core.test.ts checks. */
 export const replySubject = (subject: string): string =>
   withPrefix(subject, 'Re:', /^\s*(re|antw|aw|sv)\s*(\[\d+\])?:/i)
 

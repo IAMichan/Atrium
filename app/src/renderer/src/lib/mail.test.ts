@@ -128,6 +128,8 @@ describe('answers', () => {
   it('adds Re and Fwd once', () => {
     expect(replySubject('Hello')).toBe('Re: Hello')
     expect(replySubject('Antw: Hello')).toBe('Antw: Hello')
+    expect(replySubject('AW: Hello')).toBe('AW: Hello')
+    expect(replySubject('Sv [2]: Hello')).toBe('Sv [2]: Hello')
     expect(forwardSubject('FW: Hello')).toBe('FW: Hello')
     expect(forwardSubject('Re: Hello')).toBe('Fwd: Re: Hello')
   })
