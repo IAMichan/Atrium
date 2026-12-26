@@ -11,7 +11,8 @@ const jobs = (...files) =>
     .join(' ')
 
 test('a change runs only the jobs that can notice it', () => {
-  assert.equal(jobs('README.md', 'docs/api.md', 'docs/images/logo.svg'), '')
+  assert.equal(jobs('README.md', 'docs/web.md', 'docs/images/logo.svg'), '')
+  assert.equal(jobs('docs/api.md'), 'core')
   assert.equal(jobs('core/internal/api/server.go'), 'core smoke')
   assert.equal(jobs('core/internal/api/server_test.go'), 'core')
   assert.equal(jobs('core/internal/syncserver/server.go'), 'workflows core smoke image')

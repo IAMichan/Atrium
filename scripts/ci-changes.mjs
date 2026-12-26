@@ -14,14 +14,14 @@ const TOOLS = /^app\/scripts\/(perf|screenshots|make-[\w-]+)\.(mjs|cjs)$/
 const APP_READS =
   /^(\.editorconfig|core\/internal\/(handsfree\/control\.go|sync\/(settings_policy\.go|crypt\/testdata\/web\.json)))$/
 /** What the tests of the core read outside core/. */
-const CORE_READS = /^docs\/hands-free\.md$/
+const CORE_READS = /^docs\/(hands-free|api|api-mail)\.md$/
 const GO_SETUP = /^\.github\/actions\//
 /**
  * What the sync server is built from, and the always-on image. The test compares this with the
  * imports of the server, so it also runs when that code changes.
  */
 const IMAGE =
-  /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
+  /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(atrest|infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
   /^(\.github\/(workflows\/build\.yml$|actions\/)|scripts\/sign-release\.mjs$|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|semver|macSwap|installType|installing))\.ts$))/
