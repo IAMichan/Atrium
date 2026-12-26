@@ -229,6 +229,11 @@ try {
 
   await step('mail opens, shows its page in a frame and can be archived', async () => {
     await page.click('.rail button', 'Mail')
+    await page.waitFor(`document.querySelector('.mail-list h1')?.innerText === 'All inboxes'`)
+    await page.waitFor(`document.querySelectorAll('.mail-row').length >= 5`)
+    await page.click('.mail-boxes .together .box-row', 'Sent')
+    await page.waitFor(`document.querySelector('.mail-list h1')?.innerText === 'Sent'`)
+    await page.click('.mail-boxes .box-row', 'Today')
     await page.waitFor(`document.querySelector('.mail-page h1')?.innerText === 'Today'`)
     await page.waitFor(`document.querySelectorAll('.mail-line').length >= 5`)
     await page.click('.mail-boxes .box-row', 'Work')
