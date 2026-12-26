@@ -148,6 +148,25 @@ func (s *Store) UpdatePoll(ctx context.Context, messageID string, fn func(p *mod
 	return s.emitMessage(ctx, messageID)
 }
 
+// SetPreviews puts the cards of its links under a message, unless it was deleted meanwhile.
+func (s *Store) SetPreviews(ctx context.Context, messageID string, previews []model.LinkPreview) error {
+	raw, err := json.Marshal(messageExtra{Previews: previews})
+	if err != nil {
+		return err
+	}
+	res, err := s.w.ExecContext(ctx, `
+		UPDATE messages SET extra = CASE WHEN extra = '' THEN ?1 ELSE json_patch(extra, ?1) END
+		WHERE id = ?2 AND deleted = 0`, string(raw), messageID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	_, err = s.emitMessage(ctx, messageID)
+	return err
+}
+
 // Edits returns earlier versions of a message, oldest first. Those of a deleted one are encrypted
 // with the rest of it.
 func (s *Store) Edits(ctx context.Context, messageID string) ([]model.Edit, error) {

@@ -127,7 +127,7 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Origin")
 	}
 	want, _ := strconv.Atoi(r.URL.Query().Get("w"))
-	if want > 0 && strings.HasPrefix(base, "video/") {
+	if want > 0 && hasPoster(base, meta.Name) {
 		s.servePoster(w, r, id, want)
 		return
 	}

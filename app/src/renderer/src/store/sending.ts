@@ -194,7 +194,11 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       const trimmed = text.trim()
       if (!chat || !trimmed) return
       await deliver(chat, out, { text: trimmed }, (o) =>
-        getClient().sendMessage(chatId, { ...o, text: trimmed }),
+        getClient().sendMessage(chatId, {
+          ...o,
+          text: trimmed,
+          link_card: get().prefs.linkPreviews,
+        }),
       )
     },
 
@@ -348,6 +352,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
         (() =>
           getClient().sendMessage(message.chat_id, {
             text: message.text,
+            link_card: get().prefs.linkPreviews,
             reply_to: message.reply_to?.id,
             thread_root: message.thread_root,
             client_txn_id: txn,

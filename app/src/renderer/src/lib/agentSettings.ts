@@ -283,7 +283,9 @@ const APP: Record<AppName, Setting<any>> = {
   smileys: onOff('Turn :) into an emoji while typing.'),
   cleanLinks: onOff('Take the tracking parts out of a link that is pasted in the message box.'),
   bigEmoji: onOff('Show a message of only emoji large.'),
-  linkPreviews: onOff('Show a preview of links in messages.'),
+  linkPreviews: onOff(
+    'Show a preview of links in messages. For a link that is sent, its page is opened to make one.',
+  ),
   playNextVoice: onOff('After a voice message, play the one right after it too.'),
   readOnArchive: onOff('Mark a chat as read when it is archived.'),
   aiModel: words('The model for summaries and translations.', 100),

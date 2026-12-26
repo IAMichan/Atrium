@@ -308,6 +308,9 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   place of the old one when all of its files are there.
 - Photos and videos go through a service worker (`app/src/renderer/web-public/sw.js`) that asks
   the page for them, so they use the same sealed connection.
+- The first page of a PDF in a chat is drawn by the browser itself, once: your computer keeps the
+  picture for the next time. The browser reads at most 8 MB of the file for it and the app 64 MB,
+  because here every part comes over the connection. A PDF that needs more shows only its name.
 
 - Photos and files have places of their own in the connection, and little of them is on its way at
   once, so a message you send does not wait behind them. Lists go packed (deflate).

@@ -869,6 +869,8 @@ export interface Outgoing {
 
 export interface SendMessageBody extends Outgoing {
   text?: string
+  /** Gives the first link in the text a card. The core fetches its page for that. */
+  link_card?: boolean
   /** A file the core already has, such as a sticker someone sent before. */
   media_id?: string
   sticker?: boolean

@@ -82,6 +82,14 @@ describe('a file card', () => {
     }
   })
 
+  it('shows the first page of a PDF and a photo that was sent as a file', () => {
+    expect(show(attachment(pdf))).toMatch(/data-kind="pdf"[^>]*><img src="\/v1\/media\/x\?w=300"/)
+    expect(show(attachment({ name: 'a.png', mime: 'image/png' }))).toContain('data-kind="image"')
+    expect(show(attachment({ name: 'a.mp4', mime: 'video/mp4' }))).toContain('data-kind="video"')
+    for (const a of [away(pdf), attachment({ name: 'a.zip' }), attachment({ name: 'a.docx' })])
+      expect(show(a)).not.toContain('file-preview')
+  })
+
   it('never takes the place of a photo, also while the phone is asked', () => {
     const html = show(away({ retry_ref: 'ask-1' }))
     expect(html).not.toContain('tile-coming')

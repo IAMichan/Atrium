@@ -490,6 +490,8 @@ type Outgoing struct {
 	ThreadRoot string
 	TxnID      string
 	Mentions   []Mention
+	// LinkCard asks for a card with the title and picture of the first link in the text.
+	LinkCard bool
 }
 
 type Reaction struct {

@@ -16,6 +16,7 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
+	"github.com/IAMichan/atrium/core/internal/linkcard"
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/richtext"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -100,7 +101,11 @@ func (m *Manager) SendText(ctx context.Context, chat *model.Chat, out model.Outg
 	if done || err != nil {
 		return msg, err
 	}
-	return msg, m.queue(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: content}})
+	var card <-chan *event.BeeperLinkPreview
+	if link := linkcard.In(plain); out.LinkCard && link != "" {
+		card = m.makeCard(msg.ID, link)
+	}
+	return msg, m.queueWithCard(chat, &event.Event{ID: evtID, Type: event.EventMessage, Content: event.Content{Parsed: content}}, card)
 }
 
 // mediaContent describes a stored file, still without its caption.
@@ -359,6 +364,9 @@ func rebuild(msg *model.Message) *event.Event {
 	}
 	if content.Body = msg.Text; content.Body == "" {
 		content.Body = msg.Attachments[0].Name
+	}
+	for _, p := range msg.Previews {
+		content.BeeperLinkPreviews = append(content.BeeperLinkPreviews, wireCard(p))
 	}
 	content.Mentions = &event.Mentions{}
 	if msg.HTML != "" {

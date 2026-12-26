@@ -153,6 +153,8 @@ function keptFiles(bundle: Rollup.OutputBundle) {
   for (const file of Object.values(bundle)) {
     if (!/\.(js|css|svg)$|-latin-wght-normal-[\w-]+\.woff2$/.test(file.fileName)) continue
     if (file.fileName === start.fileName || file.fileName === look.fileName) continue
+    // The PDF reader is 2 MB, and only for a chat with a PDF of which nobody saw the first page yet.
+    if (/\/pdf[\w.]*-[\w-]+\.js$/.test(file.fileName)) continue
     ;(files[languageOf(file) ?? 'all'] ??= []).push(file.fileName)
   }
   for (const list of Object.values(files)) list.sort()
