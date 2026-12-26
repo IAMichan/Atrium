@@ -60,6 +60,9 @@ func within(file, folder string) bool {
 // isSecret says whether a file belongs to Atrium itself or holds keys. file has no links in it.
 func isSecret(file, dir string) bool {
 	home, err := os.UserHomeDir()
+	if real, e := filepath.EvalSymlinks(home); e == nil {
+		home = real // it is compared with folders without links
+	}
 	if filepath.Base(dir) == "agent" {
 		dir = filepath.Dir(dir) // it is in the folder with everything of the core
 	}

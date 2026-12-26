@@ -39,6 +39,17 @@ func TestTheFolderOfTheAppIsNotSent(t *testing.T) {
 	opens(t, &client{dir: filepath.Join(home, "core", "agent")}, home, map[string]bool{"core/atrium.db": false, "plan.pdf": true})
 }
 
+// A home folder can be a link, such as to another disk.
+func TestAHomeFolderThatIsALink(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(t.TempDir(), home); err != nil {
+		t.Skip(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	opens(t, &client{dir: filepath.Join(home, "core", "agent")}, home, map[string]bool{"core/atrium.db": false, "plan.pdf": true, ".ssh/id_ed25519": false})
+}
+
 // opens makes files in home and checks which of them can be sent.
 func opens(t *testing.T, c *client, home string, files map[string]bool) {
 	t.Helper()
