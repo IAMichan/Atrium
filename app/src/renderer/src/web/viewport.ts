@@ -13,6 +13,14 @@ const isWriting = (): boolean =>
     'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="file"], [type="color"])',
   )
 
+/** Scrolls to the field, or in a long text to the place where you write. */
+function showField(): void {
+  const field = document.activeElement as HTMLElement | null
+  const caret = field?.isContentEditable ? window.getSelection()?.anchorNode : null
+  const at = caret && caret.nodeType !== Node.ELEMENT_NODE ? caret.parentElement : caret
+  ;((at as Element | null) ?? field)?.scrollIntoView({ block: 'nearest' })
+}
+
 /**
  * Keeps the message field above the on-screen keyboard. Safari lays the keyboard over the page
  * instead of making the page smaller; there the app takes the height that is still visible, and
@@ -28,6 +36,7 @@ export function followKeyboard(): () => void {
   if (!view) return () => undefined
   const { style, dataset } = document.documentElement
   const iPhone = onIPhone()
+  let shown = 0 // the height that the field was last scrolled into
   const tallest = new Map<number, number>() // by width: upright and on its side
   let again: ReturnType<typeof setTimeout> | undefined
 
@@ -56,6 +65,7 @@ export function followKeyboard(): () => void {
     style.removeProperty('--app-height')
     style.removeProperty('--safe-bottom')
     delete dataset.keyboard
+    shown = 0
   }
   const fit = (): void => {
     clearTimeout(again)
@@ -72,6 +82,9 @@ export function followKeyboard(): () => void {
       style.setProperty('--safe-bottom', '0px')
       style.setProperty('--keyboard-height', `${Math.round(full - view.height)}px`)
       dataset.keyboard = ''
+      // The field can be further down in a dialog or a mail than what is left of it.
+      if (shown !== view.height && isWriting()) showField()
+      shown = view.height
     }
     window.scrollTo(0, 0)
   }

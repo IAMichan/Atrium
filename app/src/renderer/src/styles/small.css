@@ -861,6 +861,13 @@
     padding-bottom: var(--safe-bottom);
   }
 
+  /* Large letters: the four buttons of a chat take two lines. */
+  @media (max-width: 350px) {
+    .panel-actions {
+      flex-wrap: wrap;
+    }
+  }
+
   .sheet .side-head {
     height: 56px;
     padding: 0 10px 0 16px;
@@ -1105,6 +1112,15 @@
     animation: come-up var(--dur-slow) var(--ease);
   }
 
+  /* Buttons with long words go below each other before they fall off. */
+  .dlg-foot {
+    flex-wrap: wrap;
+  }
+
+  .dlg-extra {
+    flex: 1 1 auto;
+  }
+
   /* Search is a page: the field stays at the top while the results change. */
   .scrim:has(.palette-input) {
     padding-top: 0;
@@ -1268,6 +1284,11 @@
     max-height: none;
     aspect-ratio: auto;
     border-radius: 0;
+  }
+
+  /* Clear of the arrows, which lie over the text here. */
+  .status-text {
+    padding-inline: 60px;
   }
 
   /* ---- Numbers and selecting ---- */
@@ -1634,8 +1655,10 @@
 
   /* No keyboard, so no keys. */
   .menu-item .keys,
+  .inbox-search > .kbd,
   .mail-search > .kbd,
   .settings-search .kbd,
+  .thread > .empty p:has(> .kbd),
   .palette-key,
   .palette-foot {
     display: none;
@@ -1645,10 +1668,25 @@
     min-height: 44px;
   }
 
+  /* Seven beside each other, each wide enough to hit. */
+  .float-menu .menu-react {
+    min-width: 292px;
+  }
+
+  .menu-react button {
+    height: 40px;
+  }
+
   .tabs button,
   .tab-more {
     min-height: 36px;
     padding-inline: 12px;
+  }
+
+  @media (min-width: 721px) {
+    .settings-tab {
+      min-height: 40px;
+    }
   }
 
   @media (min-width: 721px) and (max-width: 860px) {
@@ -1717,13 +1755,19 @@
     overflow: visible;
   }
 
-  /* The fields and tools of a new mail leave no room for its text, so all of it scrolls. */
-  .mail-composer {
-    overflow-y: auto;
+  /* The messages you answer stay in sight above a long text. */
+  .composer textarea {
+    max-height: 88px;
   }
+}
 
-  .mail-composer > * {
-    flex-shrink: 0;
+/*
+ * The fields and tools of a new mail leave little room for its text here, so all of it scrolls. On
+ * every phone: the keyboard of an iPhone lies over the page, which stays as high as it was.
+ */
+@media (max-height: 500px), (max-width: 720px) {
+  .mail-composer {
+    scroll-padding-bottom: 132px;
   }
 
   .mail-composer > .mail-rich-wrap {
@@ -1737,14 +1781,33 @@
     padding-block: 8px;
     background: var(--bg);
   }
-
-  /* The messages you answer stay in sight above a long text. */
-  .composer textarea {
-    max-height: 88px;
-  }
 }
 
 @media (max-height: 500px) and (min-width: 721px) {
+  /* A photo to send: its tools on one line, so that there is room for the photo. */
+  .stage-bar {
+    flex-wrap: nowrap;
+    justify-content: safe space-between;
+    padding: 4px 8px 0;
+    overflow-x: auto;
+  }
+
+  .stage-bar > .stage-tools {
+    flex: none;
+  }
+
+  .stage-bar .icon-btn {
+    min-width: 32px;
+  }
+
+  .stage-options:empty {
+    display: none;
+  }
+
+  .stage-view {
+    padding-block: 4px;
+  }
+
   .scrim {
     padding: calc(var(--titlebar) + var(--safe-top) + 12px) calc(24px + var(--safe-right))
       calc(12px + var(--safe-bottom)) calc(24px + var(--safe-left));

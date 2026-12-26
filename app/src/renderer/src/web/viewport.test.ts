@@ -35,10 +35,12 @@ describe('followKeyboard', () => {
   let stop: () => void
   let page: { innerWidth: number; innerHeight: number }
   let writing: boolean
+  const scrollIntoView = vi.fn()
   beforeEach(() => {
     writing = true
+    scrollIntoView.mockClear()
     vi.stubGlobal('navigator', { userAgent: 'Safari' })
-    vi.stubGlobal('document', pageWith({ matches: () => writing }))
+    vi.stubGlobal('document', pageWith({ matches: () => writing, scrollIntoView }))
     page = Object.assign(screenOf(800), { innerWidth: 400 })
     vi.stubGlobal('window', page)
     show(800)
@@ -54,6 +56,18 @@ describe('followKeyboard', () => {
     expect(values.get('--app-height')).toBe('450px')
     expect(values.get('--safe-bottom')).toBe('0px')
     expect(root.dataset.keyboard).toBe('')
+  })
+
+  it('brings the field in sight once for each height of the keyboard', () => {
+    show(450)
+    show(450)
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    show(400) // its row with suggestions
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    show(800)
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    show(450)
+    expect(scrollIntoView).toHaveBeenCalledTimes(3)
   })
 
   it('puts everything back when the keyboard closes', () => {
@@ -100,7 +114,7 @@ describe('followKeyboard', () => {
 })
 
 describe('followKeyboard on the home screen of an iPhone', () => {
-  const field = { matches: () => true }
+  const field = { matches: () => true, scrollIntoView: () => undefined }
   const meta = { content: 'viewport-fit=cover, interactive-widget=resizes-content' }
   let stop: () => void
   let win: ReturnType<typeof screenOf>

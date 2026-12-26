@@ -1132,6 +1132,15 @@ button.mail-file:hover:not(:disabled) {
   min-width: 0;
 }
 
+/* A window with too little room for the text of a new mail scrolls. */
+.mail-composer {
+  overflow-y: auto;
+}
+
+.mail-composer > * {
+  flex-shrink: 0;
+}
+
 .mail-composer > .mail-files {
   padding: 8px 24px;
 }
