@@ -312,7 +312,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- New mail in a web mailbox, such as Outlook on the web, shows in **All inboxes** by itself. Atrium could say that there was new mail in a mailbox and leave it to you to open that one, also for a long time when its page was out of sight.
+- On a phone you can scroll to the last networks when you add an account. They stayed behind the bar at the bottom.
 - **Read privately** also counts when you answer or react. WhatsApp, Instagram, Messenger and Signal then still heard that you had read the chat. A change of it also reaches your computer or the cloud at once. With your chats in the cloud, the cloud needs this version too.
 - **Show who typed, but sent nothing** works better in the browser and the cloud: leaving one tab no longer ends it while you use Atrium on another screen, and the setting goes along when you move your accounts to the cloud. Settings, Privacy now says when nothing comes because you read privately.
 - The pages that you choose for the bar at the bottom of a phone stay, also when a computer of yours still has an older Atrium that does not know that setting. A choice that such a computer removed comes back. With your chats in the cloud, only the cloud needs this version.
@@ -320,6 +320,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With a 12-hour clock, the time beside a message you point at stays on one line.
 - An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.
 - A message that was sent is no longer shown as failed when only the connection was lost right after, so it does not go out twice.
+- New mail in a web mailbox, such as Outlook on the web, shows in **All inboxes** by itself. Atrium could say that there was new mail in a mailbox and leave it to you to open that one, also for a long time when its page was out of sight.
 - **Only if nobody replies** waits for the messages you missed after your computer was off or asleep, so it no longer sends or reminds when there was an answer already.
 - Sending and reacting feels smoother, most of all in the browser, where everything first travels to your computer. A reaction and a changed message show at once and go back when they could not be sent. Messages that you send quickly after each other no longer change places for a moment, and a message no longer flashes lighter with "Sending…" unless it takes longer than a second. A reaction that you give just after your phone wakes up is tried again over the new connection.
 - Late in the evening, **Later today** is no longer offered when that time has passed. A mail that you put off with it went out at once. **A month ago** in **Go to a date** goes to the last day of a shorter month.
