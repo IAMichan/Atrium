@@ -312,6 +312,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Unlocking Atrium in the cloud right after it started again no longer says now and then that it is still being changed.
 - On a phone you can scroll to the last networks when you add an account. They stayed behind the bar at the bottom.
 - **Read privately** also counts when you answer or react. WhatsApp, Instagram, Messenger and Signal then still heard that you had read the chat. A change of it also reaches your computer or the cloud at once. With your chats in the cloud, the cloud needs this version too.
 - **Show who typed, but sent nothing** works better in the browser and the cloud: leaving one tab no longer ends it while you use Atrium on another screen, and the setting goes along when you move your accounts to the cloud. Settings, Privacy now says when nothing comes because you read privately.

@@ -471,14 +471,22 @@ func (c *cloudServer) sweepOnce(now time.Time) {
 		return
 	}
 	for _, id := range ids {
+		due := func() bool {
+			if c.marked(id, "erase") {
+				return true
+			}
+			st, err := os.Stat(c.path(id) + ".stopped")
+			return err == nil && now.Sub(st.ModTime()) > keepStopped
+		}
+		// Look first: holding an account that stays refuses the person who unlocks it right now.
+		if !due() {
+			continue
+		}
 		a := c.account(id)
 		if !a.mu.TryLock() {
 			continue // being turned on or off
 		}
-		again := c.marked(id, "erase")
-		if st, err := os.Stat(c.path(id) + ".stopped"); err == nil && !again && now.Sub(st.ModTime()) > keepStopped {
-			again = c.mark(id, "erase") == nil
-		}
+		again := due() && (c.marked(id, "erase") || c.mark(id, "erase") == nil)
 		a.mu.Unlock()
 		if again {
 			c.erase(id, a)
