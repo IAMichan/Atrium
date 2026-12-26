@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A phone gives a small tick when you swipe, hold a chat or message, send, react, vote, turn a switch, choose a tab or pick up a call, and two on Android when something did not work. An iPhone with iOS 26.5 or newer only does so when you tap. Turn it off under Settings, Actions and shortcuts, **Haptic feedback** ([docs/web.md](docs/web.md#on-a-phone)).
 - Work through the chats in **Today** without answering: a check mark says that you are done with a chat. It is then read and gone from **Waiting for your answer** and from the unanswered chats, on all your devices, until they write again. It is in the menu of a chat too. Where somebody mentioned you there is a button to mark the chat as read.
 - On a phone you can make the GIFs and stickers larger: pull up the bar on top of them, or tap it. Pull it down to make them smaller, and again to close them ([docs/web.md](docs/web.md#on-a-phone)).
 - Atrium in the browser has a front page: whoever is not signed in walks through the arches of the logo to an inbox to try out, and sees what Atrium does. **Sign in** stays at the top ([docs/web.md](docs/web.md#the-page-before-you-sign-in)).

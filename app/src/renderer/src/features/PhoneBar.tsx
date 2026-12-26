@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Popover } from '@/components/Popover'
+import { Tick } from '@/components/Tick'
 import { PHONE_PAGES, usePhoneTabs } from '@/hooks/usePhoneTabs'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
 import { useHands } from '@/lib/handsfree'
@@ -45,6 +46,7 @@ function Tab({ icon: Icon, label, on, unread = 0, onClick, ...rest }: TabProps) 
         )}
       </span>
       <span className="phone-tab-name truncate">{label}</span>
+      <Tick />
     </button>
   )
 }

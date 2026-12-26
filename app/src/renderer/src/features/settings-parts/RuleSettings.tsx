@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -141,6 +142,7 @@ function RuleRow({
           checked={r.enabled}
           onChange={(e) => onSwitch(e.target.checked)}
         />
+        <Tick />
       </label>
       <div className="srow-text">
         <b className="truncate">{r.name}</b>

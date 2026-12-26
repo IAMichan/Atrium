@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { ChatNumbers } from './stats/ChatNumbers'
 import { AccountTag } from '@/components/AccountTag'
 import {
@@ -258,7 +259,9 @@ function Preferences({ conversation: c }: { conversation: Conversation }) {
             aria-label="Read privately"
             className="switch"
             onClick={() => toggleIncognito(c.key)}
-          />
+          >
+            <Tick />
+          </button>
         </div>
         <label className="field-row">
           <Volume2 size={15} aria-hidden="true" />

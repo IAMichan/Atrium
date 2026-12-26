@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { useT3 } from '@/lib/t3'
 import {
   AppWindow,
@@ -98,6 +99,7 @@ function Item({ icon: Icon, label, hotkey, checked, danger, more, onClick }: Ite
       ) : (
         keys && <span className="hint keys">{keys}</span>
       )}
+      {checked !== undefined && <Tick />}
     </button>
   )
 }

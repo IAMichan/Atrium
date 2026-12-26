@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import {
   ArrowLeft,
   Clock9,
@@ -165,6 +166,7 @@ export function GifPanel(props: {
               <span className="gif-mark" aria-hidden="true">
                 GIF
               </span>
+              <Tick />
             </button>
             <button
               type="button"
@@ -174,6 +176,7 @@ export function GifPanel(props: {
               onClick={() => pickTab('sticker')}
             >
               <Sticker size={22} />
+              <Tick />
             </button>
           </div>
         </div>
@@ -198,6 +201,7 @@ export function GifPanel(props: {
               onClick={() => setGroup(g)}
             >
               <g.icon size={22} strokeWidth={1.8} />
+              <Tick />
             </button>
           ))}
         </div>
@@ -294,6 +298,7 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
             >
               <GifPicture gif={g} />
               {busy === g.id && <span className="spinner" />}
+              <Tick />
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -119,6 +120,7 @@ function RuleLine({
             )
           }}
         />
+        <Tick />
       </label>
       <button
         className="mail-line-main"

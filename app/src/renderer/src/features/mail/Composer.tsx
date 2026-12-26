@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { File as FileIcon, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react'
 import {
   Suspense,
@@ -570,6 +571,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
           >
             <Send size={15} aria-hidden="true" />{' '}
             {busy ? 'One moment…' : planned?.waiting ? 'Save' : 'Send'}
+            <Tick />
           </button>
           {!web && (
             <LaterMenu

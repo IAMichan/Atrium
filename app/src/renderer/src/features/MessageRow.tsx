@@ -1,3 +1,4 @@
+import { haptic } from '@/lib/haptics'
 import { t3Installed, useT3 } from '@/lib/t3'
 import { MessagesSquare, MoreHorizontal } from 'lucide-react'
 import { displayName } from '@/lib/files'
@@ -17,6 +18,7 @@ import {
 } from 'react'
 import type { Message, Reaction, Receipt } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
+import { Tick } from '@/components/Tick'
 import { translate } from '@/lib/ai'
 import { avatarColor } from '@/lib/colors'
 import { isBigEmoji } from '@/lib/emoji'
@@ -152,6 +154,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   const choosable = !m.deleted && settled && !isViewOnce(m)
   const choose = (): void => {
     if (!choosable) return
+    haptic()
     const ids = (album ?? [m]).map((x) => x.id)
     const now = useStore.getState().selection ?? []
     useStore
@@ -209,6 +212,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
     if (action === 'like') {
       const key = favourites(s.prefs.quickReactions)[emoji]
       if (key) {
+        haptic()
         setReacted()
         void s.toggleReaction(m, key)
       }
@@ -701,6 +705,7 @@ function Reactions({ message }: { message: Message }) {
           >
             {r.key}
             {r.count > 1 && <span>{r.count}</span>}
+            {toggles && <Tick />}
           </button>
         )
       })}

@@ -38,6 +38,7 @@ import { getClient } from '@/api/session'
 import type { Chat, Mention, Message } from '@/api/types'
 import { useNetwork } from '@/components/NetworkBadge'
 import { Popover } from '@/components/Popover'
+import { Tick } from '@/components/Tick'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { usePhone } from '@/hooks/useNarrow'
 import { loadEmoji, shortcodesFor, type EmojiData } from '@/lib/emoji'
@@ -915,6 +916,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       onMouseDown={(e) => e.preventDefault()}
     >
       {editing ? <Check size={18} /> : <SendHorizontal size={staging ? 20 : 18} />}
+      <Tick />
     </button>
   )
   const strip = active && !editing && (
@@ -1126,6 +1128,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                   onClick={() => toggleOnce(active)}
                 >
                   <OnceMark />
+                  <Tick />
                 </button>
               )}
               {thumbs ? (
@@ -1226,6 +1229,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 onClick={() => void startRecording()}
               >
                 <Mic size={18} />
+                <Tick />
               </button>
             ) : (
               !staging && sendButton

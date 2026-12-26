@@ -1,3 +1,5 @@
+import { haptic } from './haptics'
+
 const DELAY_MS = 550
 const SLOP = 10
 /** What has a menu of its own under the right mouse button. */
@@ -25,6 +27,7 @@ export function watchLongPress(root: Document = document): () => void {
     timer = setTimeout(() => {
       from = null
       held = true
+      haptic()
       target.dispatchEvent(
         new MouseEvent('contextmenu', {
           bubbles: true,

@@ -1,3 +1,5 @@
+import { haptic } from '@/lib/haptics'
+import { Tick } from '@/components/Tick'
 import { AccountAvatar } from '@/components/AccountAvatar'
 import { AccountTags } from '@/components/AccountTag'
 import { viaName } from '@/lib/accounts'
@@ -417,6 +419,7 @@ export function Inbox() {
             {t.id === 'unread' && unread > 0 && (
               <span className="tab-count">{unread > 99 ? '99+' : unread}</span>
             )}
+            <Tick />
           </button>
         ))}
       </div>
@@ -697,6 +700,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
               ) : (
                 !!hints[id] && <span className="hint">{hints[id]}</span>
               )}
+              <Tick />
             </button>
           ))}
           <div className="menu-sep" role="separator" />
@@ -735,6 +739,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
                     <Mail size={16} aria-hidden="true" />
                     <span className="truncate">Mail</span>
                     {mailInInbox && <Check size={14} className="menu-check" aria-hidden="true" />}
+                    <Tick />
                   </button>
                 )}
                 {inboxes.map(({ id, name }) => {
@@ -749,6 +754,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
                       <AccountAvatar accountId={id} size={22} />
                       <span className="truncate">{name}</span>
                       {shown && <Check size={14} className="menu-check" aria-hidden="true" />}
+                      <Tick />
                     </button>
                   )
                 })}
@@ -962,8 +968,10 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
     )
       return s.openCommunity(c.inCommunity.id)
     // Once some are selected a plain click goes on selecting, so a slip never loses the rest.
-    if (event.shiftKey || hasMod(event) || s.selected.length > 0) s.select(c.key, event.shiftKey)
-    else {
+    if (event.shiftKey || hasMod(event) || s.selected.length > 0) {
+      haptic()
+      s.select(c.key, event.shiftKey)
+    } else {
       s.openConversation(c.key)
       writeNext()
     }

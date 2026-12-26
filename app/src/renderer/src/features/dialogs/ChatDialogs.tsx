@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { Search, Users, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getClient } from '@/api/session'
@@ -1164,6 +1165,7 @@ export function BroadcastDialog() {
             </button>
             <button type="submit" className="btn primary" disabled={wait > 0}>
               {wait > 0 ? `Wait ${wait} s` : `Send to ${targets.length}`}
+              <Tick />
             </button>
           </>
         }
