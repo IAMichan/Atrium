@@ -71,6 +71,20 @@ describe('upsertMessage', () => {
     expect(list[0]).toMatchObject({ id: 'real', status: 'sent', client_txn_id: 't1' })
   })
 
+  it('messages that are leaving stay below, in order, whatever the clock of the core says', () => {
+    const leaving = (txn: string, timestamp: number): Message =>
+      message(`pending:${txn}`, { client_txn_id: txn, status: 'pending', timestamp })
+    let list = [leaving('t1', 100), leaving('t2', 110)]
+    const order = (): (string | undefined)[] => list.map((m) => m.client_txn_id ?? m.id)
+    // The first is in, with a time after that of the second.
+    list = upsertMessage(list, message('r1', { client_txn_id: 't1', timestamp: 150 }))
+    expect(order()).toEqual(['t1', 't2'])
+    list = upsertMessage(list, message('theirs', { timestamp: 160 }))
+    expect(order()).toEqual(['t1', 'theirs', 't2'])
+    list = upsertMessage(list, message('r2', { client_txn_id: 't2', timestamp: 170 }))
+    expect(order()).toEqual(['t1', 'theirs', 't2'])
+  })
+
   it('keeps the transaction id when the server copy has none', () => {
     const list = upsertMessage(
       [message('1', { client_txn_id: 't1' })],

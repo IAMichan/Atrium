@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readLabel } from './account'
-import { bodyStream } from './tunnel'
+import { bodyStream, repeatable } from './tunnel'
 
 const piece = (n: number): Uint8Array<ArrayBuffer> => new Uint8Array(n).fill(7)
 
@@ -46,6 +46,17 @@ describe('the body of an answer', () => {
     body.push(piece(3))
     body.fail(new Error('gone'))
     await expect(new Response(body.stream).text()).rejects.toThrow('gone')
+  })
+})
+
+describe('what is asked again after the connection broke', () => {
+  it('is what does no harm twice', () => {
+    expect(repeatable({ method: 'GET' })).toBe(true)
+    expect(repeatable({ method: 'POST', body: '{"client_txn_id":"t"}' })).toBe(true)
+    expect(repeatable({ method: 'POST', body: '{}' }, '/v1/messages/m1/reactions')).toBe(true)
+    expect(repeatable({ method: 'DELETE' }, '/v1/messages/m1/reactions/x')).toBe(true)
+    expect(repeatable({ method: 'DELETE' }, '/v1/messages/m1')).toBe(false)
+    expect(repeatable({ method: 'POST', body: '{}' }, '/v1/chats/reactions/read')).toBe(false)
   })
 })
 

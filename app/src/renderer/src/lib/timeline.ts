@@ -130,6 +130,8 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
   }
 
   for (const message of messages) {
+    // Stays the same when the core gives a message that was just sent its own number.
+    const rowId = message.client_txn_id ?? message.id
     if (options.hideDeleted && message.deleted) continue
     // Answers in a thread stay there; the first message shows how many there are.
     if (message.thread_root && message.thread_root !== message.id) continue
@@ -145,7 +147,7 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
     if (newNetwork) {
       items.push({
         type: 'network',
-        id: `net:${message.id}`,
+        id: `net:${rowId}`,
         network: message.network,
         accountId: message.account_id,
         from:
@@ -156,7 +158,7 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
         newDay,
       })
     } else if (newDay) {
-      items.push({ type: 'day', id: `day:${message.id}`, label: dayLabel })
+      items.push({ type: 'day', id: `day:${rowId}`, label: dayLabel })
     }
     lastNetwork = message.network
     lastAccount = message.account_id
@@ -202,7 +204,7 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
     lastMessageIndex = items.length
     items.push({
       type: 'message',
-      id: message.client_txn_id ?? message.id,
+      id: rowId,
       message,
       firstInGroup: !grouped,
       lastInGroup: true,

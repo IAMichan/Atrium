@@ -4,7 +4,7 @@ import { imageSize } from '@/lib/files'
 import { newTxnId } from '@/lib/id'
 import { mapUrl } from '@/lib/location'
 import { cardsText } from '@/lib/phone'
-import { markFailed, omit, removeMessage, showMessage } from './reducers'
+import { markFailed, omit, removeMessage, showMessage, withReaction } from './reducers'
 import { conversationKeyOfChat } from './selectors'
 import type { Get, Set } from './slice'
 import type { Actions } from './types'
@@ -42,6 +42,8 @@ const previews = new Map<string, string>()
 const PREVIEW_MS = 30_000
 /** Per chat the send that left last. The next one leaves after it, so they arrive in order. */
 const lanes = new Map<string, Promise<unknown>>()
+/** Per message how many of your reactions are on their way to the core. */
+const reacting = new Map<string, number>()
 
 /**
  * Runs send once the sends before it in the chat have reached the core, also when they failed.
@@ -84,6 +86,11 @@ function inUse({ messages, past, lightbox }: ReturnType<Get>, url: string): bool
 
 export function createSendingActions(set: Set, get: Get): SendingActions {
   const put = (message: Message): void => set((s) => showMessage(s, message))
+
+  /** The message as it is on the screen now; what a button was drawn with can be older. */
+  const shownNow = ({ id, chat_id }: Message): Message | undefined =>
+    get().messages[chat_id]?.find((m) => m.id === id) ??
+    get().past?.messages.find((m) => m.id === id)
 
   /** Puts the core's answer in the list, unless the news that it failed was faster. */
   const accept = (answer: Message): void => {
@@ -159,7 +166,8 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
       account_id: chat.account_id,
       network: chat.network,
       sender: { id: 'me', name: 'You', is_me: true },
-      timestamp: Date.now(),
+      // Never before what it stands under, also when the clock here is behind.
+      timestamp: Math.max(Date.now(), list.at(-1)?.timestamp ?? 0),
       kind: 'text',
       text: '',
       attachments: [],
@@ -384,9 +392,15 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     async editMessage(message, text) {
       set({ editing: null })
       const { activeKey } = get()
+      const before = shownNow(message)
+      if (before) put({ ...before, text, html: undefined, edited_at: Date.now() })
       try {
         put(await getClient().editMessage(message.id, text))
       } catch (error) {
+        const shown = shownNow(message)
+        // Only its own words go back, not what came in meanwhile.
+        if (before && shown?.text === text)
+          put({ ...shown, text: before.text, html: before.html, edited_at: before.edited_at })
         get().showToast(errorText(error), { tone: 'error' })
         // Back in the field, or the new text is gone. Not over something else that is written now.
         const now = get()
@@ -411,12 +425,28 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     },
 
     async toggleReaction(message, key) {
-      const mine = message.reactions.some((r) => r.key === key && r.me)
+      const { id } = message
+      const shown = shownNow(message)
+      const on = !(shown ?? message).reactions.some((r) => r.key === key && r.me)
+      if (shown) put(withReaction(shown, key, on))
+      reacting.set(id, (reacting.get(id) ?? 0) + 1)
+      /** Whether this was the last one on its way: an older answer does not know the newer ones. */
+      const settled = (): boolean => {
+        const left = (reacting.get(id) ?? 1) - 1
+        if (left > 0) reacting.set(id, left)
+        else reacting.delete(id)
+        return left <= 0
+      }
       try {
-        put(
-          await (mine ? getClient().unreact(message.id, key) : getClient().react(message.id, key)),
+        // One after the other, or taking it back could reach the core before the reaction itself.
+        const answer = await inOrder(`reactions:${id}`, () =>
+          on ? getClient().react(id, key) : getClient().unreact(id, key),
         )
+        if (settled()) put(answer)
       } catch {
+        settled()
+        const now = shownNow(message)
+        if (shown && now) put(withReaction(now, key, !on))
         get().showToast('Could not send the reaction', { tone: 'error' })
       }
     },

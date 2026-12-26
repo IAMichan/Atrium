@@ -307,6 +307,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.
 - A message that was sent is no longer shown as failed when only the connection was lost right after, so it does not go out twice.
 - **Only if nobody replies** waits for the messages you missed after your computer was off or asleep, so it no longer sends or reminds when there was an answer already.
+- Sending and reacting feels smoother, most of all in the browser, where everything first travels to your computer. A reaction and a changed message show at once and go back when they could not be sent. Messages that you send quickly after each other no longer change places for a moment, and a message no longer flashes lighter with "Sending…" unless it takes longer than a second. A reaction that you give just after your phone wakes up is tried again over the new connection.
 - Late in the evening, **Later today** is no longer offered when that time has passed. A mail that you put off with it went out at once. **A month ago** in **Go to a date** goes to the last day of a shorter month.
 - When a network does not take an edit or a delete, Atrium says so and shows the old text again. The text of an edit that failed stays in the field.
 - The last words of a draft and its mentions are kept when Atrium closes or you look at another chat, and people who joined a group later can be mentioned too.

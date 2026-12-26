@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { isComposing } from '@/lib/keys'
 import { useStore } from '@/store'
+import { byTime } from '@/store/reducers'
 import { MessageRow } from './MessageRow'
 import { PanelShell } from './SidePanel'
 
@@ -48,7 +49,7 @@ export function ThreadPanel({ root }: { root: Message }) {
       if (m.id === rootId || m.thread_root === rootId) byId.set(m.id, m)
     }
     if (!byId.has(rootId)) byId.set(rootId, root)
-    return [...byId.values()].sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id))
+    return [...byId.values()].sort(byTime)
   }, [fetched, live, root, rootId])
 
   const head = thread.find((m) => m.id === rootId) ?? root

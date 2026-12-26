@@ -130,7 +130,7 @@ export function MetaLine({
 }) {
   const time = formatClock(message.timestamp)
   if (message.status === 'pending') {
-    return message.client_txn_id ? <HeldOr message={message} /> : null
+    return message.client_txn_id ? <HeldOr message={message} time={showTime ? time : ''} /> : null
   }
   if (message.status === 'failed') return null
   const state = withState && message.sender.is_me ? message.status : null
@@ -154,7 +154,7 @@ export function MetaLine({
   )
 }
 
-function HeldOr({ message }: { message: Message }) {
+function HeldOr({ message, time }: { message: Message; time: string }) {
   const held = useStore((s) => s.held[message.client_txn_id ?? ''] !== undefined)
   // It goes out by itself once the network is back, so say what it waits for.
   const waiting = useStore((s) => {
@@ -164,7 +164,11 @@ function HeldOr({ message }: { message: Message }) {
   if (held) return <HeldLine message={message} />
   return (
     <span className="msg-meta">
-      <span className="state pending">{waiting ? 'Waiting for a connection…' : 'Sending…'}</span>
+      {time && <span className="meta-time">{time}</span>}
+      {/* Most messages leave within a second, so only a slow one says that it is on its way. */}
+      <span key={String(waiting)} className={`state pending ${waiting ? '' : 'slow'}`}>
+        {waiting ? 'Waiting for a connection…' : 'Sending…'}
+      </span>
     </span>
   )
 }

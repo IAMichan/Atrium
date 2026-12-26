@@ -11,6 +11,7 @@ import {
 } from '@/lib/merge'
 import { ALL_INBOXES, viewKey, webMailOf, type MailView } from '@/lib/mail'
 import { mailOfRow, mixRows } from '@/lib/mixed'
+import { byTime } from './reducers'
 import type { AppState } from './types'
 
 export function allConversations(state: AppState, now: number): Conversation[] {
@@ -162,7 +163,5 @@ export function conversationKeyOfChat(state: AppState, chatId: string): string |
 /** Messages of several chats merged into one oldest-first timeline. */
 export function mergeTimeline(lists: Array<Message[] | undefined>): Message[] {
   const merged = lists.flatMap((list) => list ?? [])
-  return merged.length > 1
-    ? merged.sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id))
-    : merged
+  return merged.length > 1 ? merged.sort(byTime) : merged
 }

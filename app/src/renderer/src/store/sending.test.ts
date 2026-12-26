@@ -679,11 +679,60 @@ describe('edit, delete, react, bookmark, typing', () => {
     await actions.toggleReaction(plain, '👍')
     expect(client.react).toHaveBeenCalledWith('m1', '👍')
     const reacted = message('m1', { reactions: [{ key: '👍', count: 1, me: true, senders: [] }] })
+    state.messages = { c1: [reacted] }
     await actions.toggleReaction(reacted, '👍')
     expect(client.unreact).toHaveBeenCalledWith('m1', '👍')
     const others = message('m1', { reactions: [{ key: '👍', count: 1, me: false, senders: [] }] })
+    state.messages = { c1: [others] }
     await actions.toggleReaction(others, '👍')
     expect(client.react).toHaveBeenCalledTimes(2)
+  })
+
+  const keys = (): string[] => (list()[0]?.reactions ?? []).map((r) => `${r.key}${r.count}`)
+
+  it('a reaction shows at once, and goes away again when it fails', async () => {
+    const theirs = { key: '👍', count: 1, me: false, senders: ['Sanne'] }
+    state.messages = { c1: [message('m1', { reactions: [theirs] })] }
+    client.react?.mockRejectedValue(new Error('x'))
+    const first = actions.toggleReaction(message('m1'), '👍')
+    const second = actions.toggleReaction(message('m1'), '❤️')
+    expect(keys()).toEqual(['👍2', '❤️1'])
+    await Promise.all([first, second])
+    expect(list()[0]?.reactions).toEqual([theirs])
+  })
+
+  it('taking a reaction back at once waits for the reaction, and its answer does not show', async () => {
+    const drawn = message('m1')
+    state.messages = { c1: [drawn] }
+    let answer: (m: Message) => void = () => undefined
+    client.react?.mockReturnValue(new Promise<Message>((r) => (answer = r)))
+    client.unreact?.mockResolvedValue(message('m1'))
+    const add = actions.toggleReaction(drawn, '👍')
+    const remove = actions.toggleReaction(drawn, '👍') // the button was drawn before the first
+    expect(keys()).toEqual([])
+    expect(client.unreact).not.toHaveBeenCalled()
+    answer(message('m1', { reactions: [{ key: '👍', count: 1, me: true, senders: ['You'] }] }))
+    await add
+    expect(keys()).toEqual([])
+    await remove
+    expect(client.unreact).toHaveBeenCalledWith('m1', '👍')
+  })
+
+  it('an edit shows at once, and the old words come back when it fails', async () => {
+    state.messages = { c1: [message('m1', { text: 'typo', html: '<b>typo</b>' })] }
+    client.editMessage?.mockRejectedValue(new Error('Too old to edit'))
+    const editing = actions.editMessage(message('m1'), 'fixed')
+    expect(list()[0]?.text).toBe('fixed')
+    await editing
+    expect(list()[0]).toMatchObject({ text: 'typo', html: '<b>typo</b>' })
+    expect(list()[0]?.edited_at).toBeUndefined()
+  })
+
+  it('a new message stands under the last one, also when the clock here is behind', () => {
+    const ahead = Date.now() + 60_000
+    state.messages = { c1: [message('m1', { timestamp: ahead })] }
+    void actions.sendText('c1', 'Hi')
+    expect(list().at(-1)).toMatchObject({ text: 'Hi', timestamp: ahead })
   })
 
   it('a failed reaction or bookmark shows a message', async () => {

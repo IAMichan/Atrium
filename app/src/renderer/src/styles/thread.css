@@ -414,8 +414,15 @@ button.msg-sender:hover {
   background: color-mix(in srgb, var(--on-accent) 22%, transparent);
 }
 
+/* Only a message that takes long to leave turns lighter, so sending does not flicker. */
 .msg.pending .msg-content {
-  opacity: 0.65;
+  animation: still-leaving 0.2s ease 1s forwards;
+}
+
+@keyframes still-leaving {
+  to {
+    opacity: 0.65;
+  }
 }
 
 .msg .bubble.big {
@@ -618,6 +625,10 @@ button.msg-sender:hover {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+.msg-meta .state.slow {
+  animation: late-shown 0.2s ease 1s both;
 }
 
 .msg-meta .state.read {
