@@ -1,15 +1,12 @@
 import { Play } from 'lucide-react'
-import { useMemo } from 'react'
-import type { Chat, ChatPatch } from '@/api/types'
-import { Avatar } from '@/components/Avatar'
 import { useNow } from '@/hooks/useNow'
-import { isMuted } from '@/lib/chats'
 import { clockMinutes, isQuiet, quietHoursEnd } from '@/lib/prefs'
-import { SOUNDS, playSound, type SoundId } from '@/lib/sound'
+import { SOUNDS, playSound } from '@/lib/sound'
 import { formatClock, formatUntil } from '@/lib/time'
 import { useStore } from '@/store'
 import { isWebVersion } from '@/lib/web'
 import { AlertWords } from './AlertWords'
+import { ChatNotices } from './ChatNotices'
 import { PushSettings } from './PushSettings'
 import { Group, Row, Switch } from './kit'
 
@@ -31,23 +28,10 @@ function quietPresets(now: number): { label: string; until: number }[] {
   ]
 }
 
-type Mode = 'all' | 'mentions' | 'muted' | 'low'
-
-const modeOf = (c: Chat, now: number): Mode =>
-  isMuted(c, now) ? 'muted' : c.low_priority ? 'low' : c.mentions_only ? 'mentions' : 'all'
-
-const PATCHES: Record<Mode, ChatPatch> = {
-  all: { muted_until: null, mentions_only: false, low_priority: false },
-  mentions: { muted_until: null, mentions_only: true, low_priority: false },
-  muted: { muted_until: -1, mentions_only: false, low_priority: false },
-  low: { muted_until: null, mentions_only: false, low_priority: true },
-}
-
 export function NotificationSettings() {
   const prefs = useStore((s) => s.prefs)
-  const chats = useStore((s) => s.chats)
   const now = useNow()
-  const { setPref, setChatPref, patchChats } = useStore.getState()
+  const { setPref } = useStore.getState()
   const quiet = isQuiet(prefs, now)
   /** Quiet by the clock only: there is nothing to turn back on. */
   const hoursEnd =
@@ -57,18 +41,6 @@ export function NotificationSettings() {
   const setHour = (key: 'quietFrom' | 'quietTo', value: string): void => {
     if (clockMinutes(value) >= 0) setPref(key, value)
   }
-  const exceptions = useMemo(
-    () =>
-      Object.values(chats)
-        .filter(
-          (c) =>
-            !c.archived &&
-            (modeOf(c, now) !== 'all' || prefs.chats[`chat:${c.id}`]?.sound !== undefined),
-        )
-        .sort((a, b) => a.title.localeCompare(b.title)),
-    [chats, prefs.chats, now],
-  )
-
   return (
     <>
       <Group>
@@ -206,65 +178,7 @@ export function NotificationSettings() {
           </Row>
         )}
       </Group>
-      <Group title="Chats with their own settings">
-        {exceptions.length === 0 ? (
-          <div className="srow stacked">
-            <div className="srow-text">
-              <span>
-                Every chat follows the settings above. Mute a chat from its menu to see it here.
-              </span>
-            </div>
-          </div>
-        ) : (
-          exceptions.map((c) => {
-            const key = `chat:${c.id}`
-            return (
-              <div className="srow account" key={c.id}>
-                <Avatar
-                  name={c.title}
-                  seed={c.id}
-                  url={c.avatar_url}
-                  size={28}
-                  networks={[c.network]}
-                />
-                <div className="srow-text">
-                  <b className="truncate">{c.title}</b>
-                </div>
-                <div className="srow-actions">
-                  <select
-                    className="input select"
-                    aria-label={`Notifications for ${c.title}`}
-                    value={modeOf(c, now)}
-                    onChange={(e) => void patchChats([c.id], PATCHES[e.target.value as Mode])}
-                  >
-                    <option value="all">All messages</option>
-                    <option value="mentions">Mentions only</option>
-                    <option value="muted">Muted</option>
-                    <option value="low">Low priority</option>
-                  </select>
-                  <select
-                    className="input select"
-                    aria-label={`Sound for ${c.title}`}
-                    value={prefs.chats[key]?.sound ?? ''}
-                    onChange={(e) =>
-                      setChatPref(key, {
-                        sound: (e.target.value || undefined) as SoundId | undefined,
-                      })
-                    }
-                  >
-                    <option value="">Usual sound</option>
-                    {SOUNDS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )
-          })
-        )}
-      </Group>
+      <ChatNotices />
     </>
   )
 }

@@ -4490,5 +4490,8 @@
   "Scroll to walk in": "Scrolle, um hineinzugehen",
   "One inbox for all of it.": "Ein Posteingang für alles.",
   "Every chat in one list. You answer here, and it arrives where they are.": "Jeder Chat in einer Liste. Du antwortest hier, und es kommt dort an, wo die anderen sind.",
-  "What is Atrium?": "Was ist Atrium?"
+  "What is Atrium?": "Was ist Atrium?",
+  "Only a sound of their own": "Nur ein eigener Ton",
+  "These chats do not follow the settings above. Choose one to change it.": "Für diese Chats gelten die Einstellungen oben nicht. Wähle einen aus, um ihn zu ändern.",
+  "Muted until {0}": "Stummgeschaltet bis {0}"
 }

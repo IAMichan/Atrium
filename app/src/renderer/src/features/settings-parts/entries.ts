@@ -295,6 +295,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'night sleep schedule every day do not disturb silence evening weekend',
   },
   {
+    id: 'chat-notices',
+    section: 'notifications',
+    title: 'Chats with their own settings',
+    words: 'muted mentions low priority sound exceptions per chat',
+  },
+  {
     id: 'enter-sends',
     section: 'writing',
     title: 'Send with Enter or Ctrl and Enter',
