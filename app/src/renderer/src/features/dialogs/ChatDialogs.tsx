@@ -9,6 +9,7 @@ import { useAllConversations } from '@/hooks/useConversations'
 import { photoProblem } from '../thread-parts/GroupPhoto'
 import { accountLabel } from '@/lib/accounts'
 import { newTxnId } from '@/lib/id'
+import { isComposing } from '@/lib/keys'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { conversationByKey } from '@/store/selectors'
@@ -510,7 +511,7 @@ function GroupForm({
               placeholder={`What should ${info.name} call it?`}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !isComposing(e.nativeEvent)) {
                   e.preventDefault()
                   create()
                 }
@@ -732,7 +733,7 @@ function RenameCard({
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !isComposing(e.nativeEvent)) {
               e.preventDefault()
               go()
             }
