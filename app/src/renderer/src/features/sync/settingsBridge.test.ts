@@ -129,6 +129,12 @@ describe('another screen on the same Atrium', () => {
     expect(useStore.getState().prefs.accent).toBe('#222222')
   })
 
+  it('hears at once that a chat is read privately', async () => {
+    useStore.getState().setChatPref('chat:c1', { incognito: true })
+    await wait()
+    expect(put.mock.calls[0]?.[0]).toEqual({ 'chatpref:k1': { incognito: true } })
+  })
+
   it('counts for an older chat as soon as that is on the screen', () => {
     change({ 'chatpref:k2': { incognito: true } })
     expect(privately('c2')).toBeUndefined()

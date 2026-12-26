@@ -87,6 +87,8 @@ func copyNetworks(ctx context.Context, tx *sql.Tx, networks []string, progress f
 		// That the groups of an account were added, so that a deleted one does not come back there
 		// (bridges.joinedGroups).
 		{table: "core_state", where: "name IN (SELECT 'chats:groups:' || id FROM src.accounts WHERE " + s.networks + ")", keep: true},
+		// Whether to remember who typed and sent nothing: without it that stops where the chats go.
+		{table: "core_state", where: "name IN ('" + typedOn + "', '" + typedOnline + "')", keep: true},
 	} {
 		cols, err := columns(ctx, tx, t.table, t.without)
 		if err != nil {

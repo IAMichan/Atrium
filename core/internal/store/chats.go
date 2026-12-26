@@ -165,6 +165,11 @@ func (s *Store) getChatW(ctx context.Context, id string) (*model.Chat, error) {
 	return c, err
 }
 
+// ContactChats lists the chats with one person, on every network and account.
+func (s *Store) ContactChats(ctx context.Context, contactID string) ([]*model.Chat, error) {
+	return s.queryChats(ctx, s.r, chatSelect+` WHERE c.hidden = 0 AND i.contact_id = ?`, contactID)
+}
+
 func (s *Store) chatsForContact(ctx context.Context, contactID string) ([]*model.Chat, error) {
 	return s.queryChats(ctx, s.w, chatSelect+` WHERE c.hidden = 0 AND i.contact_id = ?`, contactID)
 }

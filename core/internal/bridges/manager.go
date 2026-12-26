@@ -75,6 +75,9 @@ type Connector struct {
 	// StandIn is set when it is enough to be online to hear who is typing, in any chat. It makes the
 	// chat that the connector takes for an open one then, see online.go.
 	StandIn func() *bridgev2.Portal
+	// ReadsOnSend is set when the network wants to hear that the chat was read before something is
+	// sent, see readonsend.go.
+	ReadsOnSend bool
 }
 
 // Setup asks the user for values a connector needs once, such as API keys.
@@ -110,6 +113,8 @@ type Manager struct {
 	// SignIns seals only the databases, on a computer. Nil when there is no key now. The networks in
 	// locked are off, because theirs is sealed and there is no key. See sealed.go.
 	SignIns *atrest.Vault
+	// Private says whether the user reads a chat without telling the other side. Set it before Start.
+	Private func(context.Context, *model.Chat) bool
 	locked  map[string]bool
 
 	log     zerolog.Logger

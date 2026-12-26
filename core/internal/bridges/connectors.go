@@ -53,7 +53,7 @@ var WebHost = webhost.New()
 func init() {
 	Register(Connector{
 		Network: "whatsapp",
-		Later:   true, HistoryOnPhone: true, TypingNeedsViewer: true, StandIn: whatsAppStandIn,
+		Later:   true, HistoryOnPhone: true, TypingNeedsViewer: true, StandIn: whatsAppStandIn, ReadsOnSend: true,
 		Flows: []string{"qr", "phone"},
 		New: configured(func() bridgev2.NetworkConnector { return &whatsapp.WhatsAppConnector{} }, `
 os_name: Atrium
@@ -74,6 +74,7 @@ history_sync:
 		Network:         "instagram",
 		Flows:           []string{instagram.FlowIDCookies, instagram.FlowIDWebNative, instagram.FlowIDAndroidNative},
 		CanMarkViewOnce: true,
+		ReadsOnSend:     true,
 		HistoryPause:    time.Minute,
 		New: configured(func() bridgev2.NetworkConnector { return &instagram.IGConnector{} }, `
 disable_view_once: true
@@ -81,7 +82,7 @@ thread_backfill: {batch_count: 100, batch_delay: 3s, max_concurrent: 1}
 `),
 	})
 	Register(Connector{
-		Network: "messenger", TypingNeedsViewer: true, StandIn: messengerStandIn, HistoryPause: 30 * time.Second,
+		Network: "messenger", TypingNeedsViewer: true, StandIn: messengerStandIn, ReadsOnSend: true, HistoryPause: 30 * time.Second,
 		Flows: []string{messenger.FlowIDFacebookCookies, messenger.FlowIDMessengerCookies},
 		New:   configured(func() bridgev2.NetworkConnector { return &messenger.MetaConnector{} }, "marketplace_space: false\ndisable_view_once: true\n"),
 	})

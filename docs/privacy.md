@@ -111,7 +111,7 @@ Snapchat is different: its website keeps running in the background after you sig
 
 ## "Read privately" and typing
 
-Settings, Privacy lets you stop Atrium from telling a network that you read a message or are typing, for everything or per chat. "Read privately by default" does both for every chat, also new ones, and stays on when you let typing show; a chat with its own choice keeps it. Some networks only show these when both sides share them, and some cannot hide them: Atrium only changes what it sends.
+Settings, Privacy lets you stop Atrium from telling a network that you read a message or are typing, for everything or per chat. "Read privately by default" does both for every chat, also new ones, and stays on when you let typing show; a chat with its own choice keeps it. An answer or a reaction in such a chat does not tell it either, although people can guess it from an answer. Some networks only show these when both sides share them, and some cannot hide them: Atrium only changes what it sends.
 
 WhatsApp, Messenger and X only tell who is typing to somebody who has a chat open. While you look at such a chat and the window has focus, Atrium says so, and you can show as online there, as in their own apps. It stops when you look away. In a chat where you hide read receipts or typing Atrium does not do this, so you do not see there who is typing either.
 

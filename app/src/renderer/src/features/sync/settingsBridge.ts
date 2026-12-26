@@ -153,14 +153,14 @@ export function startSettingsBridge(): () => void {
     saveKnown(known)
   }
 
-  function schedule(): void {
+  function schedule(delay = PUSH_DELAY): void {
     if (!alive || !ready) return
     const now = Date.now()
     if (!firstDirty) firstDirty = now
     clearTimeout(pushTimer)
     pushTimer = setTimeout(
       () => void push(),
-      Math.min(PUSH_DELAY, Math.max(0, firstDirty + PUSH_MAX_WAIT - now)),
+      Math.min(delay, Math.max(0, firstDirty + PUSH_MAX_WAIT - now)),
     )
   }
 
@@ -239,7 +239,16 @@ export function startSettingsBridge(): () => void {
 
   // Local changes go out a moment after they settle.
   const unsubscribe = useStore.subscribe((state, before) => {
-    if (state.prefs !== before.prefs || state.drafts !== before.drafts) schedule()
+    if (state.prefs !== before.prefs || state.drafts !== before.drafts) {
+      // Reading privately counts at once: the core looks at it when an answer goes out, and a phone
+      // can put the page to sleep right after.
+      const { chats, hideReceipts, hideTyping } = state.prefs
+      const privacy =
+        chats !== before.prefs.chats ||
+        hideReceipts !== before.prefs.hideReceipts ||
+        hideTyping !== before.prefs.hideTyping
+      schedule(privacy ? 0 : PUSH_DELAY)
+    }
     // An older chat came in, or one was found: its choices count before it opens.
     if (
       state.chats !== before.chats &&

@@ -173,6 +173,9 @@ func (m *Manager) handOver(o *outItem) {
 			go m.watch(o)
 		}
 	}
+	if nb.conn.ReadsOnSend && saysRead(o.evt.Type) {
+		go m.readOnSend(nb, o.chat, o.evt.RoomID, o.evt.ID, time.UnixMilli(o.evt.Timestamp))
+	}
 	evt := *o.evt // the bridge may change it, and it may have to go again
 	if m.sendOnce(ctx, nb, o, &evt) {
 		return
