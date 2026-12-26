@@ -190,6 +190,9 @@ async function check(text: string): Promise<'pass' | 'code' | null> {
   return found
 }
 
+/** Whether this is the passcode, without opening or changing anything. */
+export const checkPasscode = async (text: string): Promise<boolean> => !!(await check(text))
+
 /** Starts asking for a passcode on this device. The code is one from newRecoveryCode. */
 export async function setPasscode(
   passcode: string,

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
 import { setClient } from '@/api/session'
+import { Arcade } from '@/components/Arcade'
 import { Logo } from '@/components/Logo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { AuthCard, Field, Problem, useSubmit } from '@/features/sync/authKit'
@@ -26,7 +27,6 @@ import {
 import { followAhead } from './ahead'
 import { followCopy, startFromCopy } from './copy'
 import { Home } from './home'
-import { Arcade } from './Arcade'
 import { leaveDoor, useDoor } from './door'
 import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
@@ -129,7 +129,9 @@ export function WebApp() {
             <Gate onSession={setSession} />
           )}
         </div>
-        {arcade && <Arcade />}
+        {arcade && (
+          <Arcade note="Encrypted all the way. The server in between cannot read along." />
+        )}
       </main>
     </div>
   )

@@ -159,18 +159,23 @@ try {
 
   await step('a passcode locks Atrium, and keys do not get past it', async () => {
     const settings = `document.querySelector('#s-app-lock')`
+    // Ready to type in: the step of the page that has this name.
+    const field = (name) =>
+      `document.activeElement?.matches('.lock input[aria-label="${name}"]:not([readonly])')`
     await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',
       { key: 'l', code: 'KeyL', ctrlKey: !/Mac/.test(navigator.platform), metaKey: /Mac/.test(navigator.platform), altKey: true, bubbles: true }))`)
     await page.waitFor(settings)
     await page.click('#s-app-lock button', 'Set a passcode')
-    await page.waitFor(`document.querySelectorAll('.passcode-fields input').length === 2`)
+    // The last digit goes on by itself.
+    await page.waitFor(field('Set a passcode'))
     await page.type('471147')
-    await page.evaluate(`document.querySelectorAll('.passcode-fields input')[1].focus()`)
+    await page.waitFor(field('Type it once more'))
     await page.type('471147')
-    await page.key('Enter')
-    await page.waitFor(`document.querySelector('.passcode-code code')`)
-    await page.click('[role="dialog"] button', 'I kept it')
-    await page.waitFor(`document.querySelector('#s-lock-after')`)
+    await page.waitFor(`document.querySelector('.passcode-code')`)
+    await page.click('.lock button', 'I kept it')
+    await page.waitFor(
+      `!document.querySelector('.lock') && document.querySelector('#s-lock-after')`,
+    )
     await page.evaluate(
       `[...document.querySelectorAll('button')].find((b) => b.innerText === 'Lock').click()`,
     )
@@ -187,10 +192,11 @@ try {
     await page.key('Enter')
     await page.waitFor(`!document.querySelector('.lock') && ${settings}`)
     await page.click('#s-app-lock button', 'Turn off')
-    await page.waitFor(`document.querySelector('.passcode-fields input')`)
+    await page.waitFor(field('Passcode you have now'))
     await page.type('471147')
-    await page.key('Enter')
-    await page.waitFor(`!document.querySelector('#s-lock-after')`)
+    await page.waitFor(
+      `!document.querySelector('.lock') && !document.querySelector('#s-lock-after')`,
+    )
     await page.key('Escape')
     await page.waitFor(`document.querySelector('.inbox-search')`)
   })

@@ -6,90 +6,193 @@
   visibility: hidden !important;
 }
 
+/* The page of the passcode: looks like signing in (gate.css), and lies over everything. */
 .lock {
   position: fixed;
   z-index: 1000;
-  inset: 0;
+  inset: 0 0 auto;
   display: flex;
   flex-direction: column;
+  height: var(--app-height, 100%);
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  overflow-y: auto;
-  background: var(--rail);
+  background: var(--bg);
 }
 
-.lock-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  max-width: 344px;
-  margin: auto;
-  padding: var(--space-8) var(--space-6);
-  text-align: center;
+/* Setting a passcode happens in the app, where a call or a message at the bottom stays on top. */
+.lock[data-setting] {
+  z-index: 44;
 }
 
-.lock-card h1 {
-  margin-top: var(--space-5);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-tight);
-}
-
-.lock-card > p {
-  margin-top: var(--space-1);
-  color: var(--muted);
-  text-wrap: balance;
+.lock .auth-card .sync-form {
+  gap: var(--space-4);
 }
 
 .lock-field {
   position: relative;
-  width: 100%;
-  margin-top: var(--space-6);
 }
 
-/* 16px, or an iPhone zooms in on it. */
-.lock-field .input {
+.web-gate .web-pane .lock-field .input {
   width: 100%;
-  height: 46px;
-  padding: 0 44px;
-  font-size: 16px;
-  text-align: center;
+  padding-right: 48px;
 }
 
 .lock-field .icon-btn {
   position: absolute;
   top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
+  right: 6px;
+  translate: 0 -50%;
 }
 
 .lock-field[data-wrong] {
   animation: lock-wrong 280ms var(--ease);
 }
 
-.lock-card > .btn {
-  width: 100%;
-  min-height: 46px;
-  margin-top: var(--space-3);
-  font-size: var(--fs-md);
+.lock-field[data-wrong] :is(.input, .auth-code span) {
+  border-color: var(--danger);
 }
 
-/* Room for one line, so that a mistake does not move the button under the pointer. */
+/* The digits stay unseen: a dot for each. */
+.lock-field .auth-code span.full::after {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+  content: '';
+  animation: lock-dot var(--dur) var(--ease);
+}
+
+.lock-field .auth-code input {
+  font-size: 16px; /* or an iPhone zooms in on it */
+  opacity: 0;
+}
+
+.lock-field .auth-code input:disabled ~ span {
+  opacity: 0.5;
+  animation: none;
+}
+
+/* Room for one line, so that a mistake does not move what is under the finger. */
 .lock-says {
+  min-height: 20px;
+}
+
+/* Instead of the keyboard of a phone or tablet, which would cover half of the page. */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.keypad button {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  height: clamp(46px, 7.4dvh, 64px);
+  border-radius: var(--r-lg);
+  background: var(--field);
+  font-size: calc(24px * var(--text-scale));
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background-color var(--dur) var(--ease),
+    scale var(--dur-fast) var(--ease);
 }
 
-.lock-link {
-  min-height: 32px;
+.keypad button:active:not(:disabled) {
+  background: var(--accent-soft);
+  scale: 0.96;
+  transition-duration: 0ms;
+}
+
+.keypad button:disabled {
+  opacity: 0.5;
+}
+
+.keypad .plain {
+  background: none;
+  color: var(--soft);
+}
+
+.keypad .bio {
+  background: var(--accent-soft);
   color: var(--link);
-  font-size: var(--fs-sm);
 }
 
-.lock-link:hover {
-  text-decoration: underline;
+.lock .segmented button {
+  flex: 1;
+  justify-content: center;
+  min-height: 38px;
+  text-align: center;
+}
+
+.passcode-code {
+  padding: var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  font-family: var(--font-mono);
+  font-size: calc(24px * var(--text-scale));
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-align: center;
+  user-select: all;
+}
+
+/* On a phone the arches are above it, with the name of Atrium in them. */
+@media (max-width: 720px) {
+  .lock .web-gate {
+    flex-direction: column;
+  }
+
+  .lock .web-pane {
+    flex: 0 1 auto;
+    padding: var(--space-6) var(--space-6) var(--space-4);
+  }
+
+  .lock .web-pane::after {
+    display: none;
+  }
+
+  .lock .web-brand {
+    flex: none;
+    padding-bottom: var(--space-6);
+  }
+
+  .lock .auth-card {
+    gap: var(--space-5);
+  }
+}
+
+@media (max-width: 720px) and (min-height: 740px) {
+  :root:not([data-keyboard]) .lock .web-arcade {
+    display: block;
+    flex: 1 1 0;
+    order: -1;
+    max-height: 340px;
+    margin: var(--space-3) var(--space-3) 0;
+  }
+
+  .lock .web-arcade-text {
+    display: none;
+  }
+
+  :root:not([data-keyboard]) .lock .web-brand {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--titlebar) + var(--safe-top) + var(--space-3) + var(--space-4));
+    left: calc(var(--safe-left) + var(--space-3) + var(--space-4));
+    width: auto;
+    padding: 0;
+    color: #ffffff;
+  }
+}
+
+@keyframes lock-dot {
+  from {
+    scale: 0.3;
+  }
 }
 
 @keyframes lock-wrong {
@@ -100,90 +203,4 @@
   75% {
     transform: translateX(6px);
   }
-}
-
-/* Settings, Privacy: the fields and the recovery code. */
-.passcode-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.passcode-code {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-radius: var(--r-md);
-  background: var(--field);
-}
-
-.passcode-code code {
-  font-family: var(--font-mono);
-  font-size: var(--fs-md);
-  letter-spacing: 0.04em;
-  user-select: all;
-}
-
-/* A box for each digit (features/lock/DigitField.tsx). The real field lies over them, unseen. */
-.digits {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.digits input {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  border: 0;
-  background: none;
-  color: transparent;
-  caret-color: transparent;
-  font-size: 16px; /* or an iPhone zooms in on it */
-  opacity: 0;
-}
-
-.digit {
-  display: flex;
-  flex: 0 1 44px;
-  align-items: center;
-  justify-content: center;
-  height: 50px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--field);
-}
-
-.digit[data-filled]::after {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--text);
-  content: '';
-}
-
-.digits input:focus ~ .digit[data-next] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.digits input[aria-invalid='true'] ~ .digit {
-  border-color: var(--danger);
-}
-
-.digits[data-disabled] {
-  opacity: 0.5;
-}
-
-.passcode-fields .digits {
-  justify-content: flex-start;
-}
-
-.passcode-fields .segmented button {
-  flex: 1;
 }

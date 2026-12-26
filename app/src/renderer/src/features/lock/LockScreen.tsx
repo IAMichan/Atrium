@@ -1,12 +1,14 @@
 import { hapticError } from '@/lib/haptics'
-import { CircleAlert, Eye, EyeOff, ScanFace } from 'lucide-react'
+import { CircleAlert, ScanFace } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Logo } from '@/components/Logo'
+import { AuthCard } from '@/features/sync/authKit'
 import { unlock, unlockWithBiometrics, useLock, WaitError } from '@/lib/appLock'
 import { biometricsName } from '@/lib/biometrics'
+import { isTouch } from '@/lib/screen'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
-import { DigitField } from './DigitField'
+import { LockPage } from './LockPage'
+import { SecretField } from './SecretField'
 
 const secondsTo = (until: number): number => Math.max(0, Math.ceil((until - Date.now()) / 1000))
 
@@ -34,7 +36,6 @@ function Locked() {
   const { until, digits, bio, starting } = useLock()
   const [wait, firstWait] = useWait(until)
   const [text, setText] = useState('')
-  const [shown, setShown] = useState(false)
   const [forgot, setForgot] = useState(false)
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState(false)
@@ -88,127 +89,98 @@ function Locked() {
     setBusy(false)
   }
 
+  const start = (withCode: boolean): void => {
+    setForgot(withCode)
+    setText('')
+    setWrong(false)
+  }
+
   return (
-    <div className="lock" role="dialog" aria-modal="true" aria-label="Atrium is locked">
-      <div className="titlebar" />
-      <form
-        className="lock-card"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit(text)
-        }}
-      >
-        <Logo size={56} />
-        <h1>Atrium is locked</h1>
-        <p>
-          {forgot
+    <LockPage label="Atrium is locked">
+      <AuthCard
+        title={forgot ? 'Forgot your passcode?' : 'Atrium is locked'}
+        sub={
+          forgot
             ? 'Type the recovery code you got when you set the passcode. Atrium then opens and forgets the passcode.'
-            : 'Your chats go on behind it.'}
-        </p>
-        <div className="lock-field" data-wrong={wrong || undefined}>
-          {boxes ? (
-            <DigitField
-              ref={field}
-              digits={digits}
-              value={text}
-              label="Passcode"
-              invalid={wrong}
-              disabled={waiting}
-              onChange={(next) => {
-                if (busy) return
-                setText(next)
-                setWrong(false)
-              }}
-              onFull={(full) => void submit(full)}
-            />
-          ) : (
-            <input
-              ref={field}
-              className="input"
-              type={shown || forgot ? 'text' : 'password'}
-              value={text}
-              disabled={busy || waiting}
-              placeholder={forgot ? 'Recovery code' : 'Passcode'}
-              aria-label={forgot ? 'Recovery code' : 'Passcode'}
-              aria-invalid={wrong}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setText(e.target.value)
-                setWrong(false)
-              }}
-            />
-          )}
-          {!forgot && !boxes && (
-            <button
-              type="button"
-              className="icon-btn small"
-              aria-label={shown ? 'Hide the passcode' : 'Show the passcode'}
-              onClick={() => {
-                setShown(!shown)
-                field.current?.focus()
-              }}
-            >
-              {shown ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          )}
-        </div>
-        {!boxes && (
-          <button className="btn primary" type="submit" disabled={busy || waiting || !text}>
-            {busy ? 'Unlocking…' : 'Unlock'}
-          </button>
-        )}
-        {bio && !forgot && (
-          <button type="button" className="btn" onClick={() => void look()}>
-            <ScanFace size={18} aria-hidden="true" />
-            {`Unlock with ${biometricsName()}`}
-          </button>
-        )}
-        <div className="lock-says">
-          {waiting && (
-            <p className="sproblem">
-              <CircleAlert size={14} aria-hidden="true" />
-              {`Too many wrong tries. Try again in ${wait} s.`}
-            </p>
-          )}
-          <div role="alert">
-            {waiting ? (
-              // Once: a screen reader would otherwise say every second that goes by.
-              <span className="sr-only">
-                {`Too many wrong tries. Try again in ${firstWait} s.`}
-              </span>
-            ) : (
-              wrong && (
-                <p className="sproblem">
-                  <CircleAlert size={14} aria-hidden="true" />
-                  {forgot ? 'That is not the recovery code.' : 'That is not the passcode.'}
-                </p>
-              )
-            )}
-          </div>
-        </div>
-        <button
-          type="button"
-          className="lock-link"
-          onClick={() => {
-            setForgot(!forgot)
-            setText('')
-            setWrong(false)
+            : 'Your chats go on behind it.'
+        }
+        onBack={forgot ? () => start(false) : undefined}
+      >
+        <form
+          className="sync-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit(text)
           }}
         >
-          {forgot ? 'Use the passcode' : 'Forgot your passcode?'}
-        </button>
-        {forgot && isWebVersion && (
-          <button
-            type="button"
-            className="lock-link"
-            onClick={() => void import('@/web/runtime').then((m) => m.signOutOfBrowser())}
+          <SecretField
+            ref={field}
+            digits={boxes ? digits : 0}
+            value={text}
+            label={forgot ? 'Recovery code' : 'Passcode'}
+            readable={forgot}
+            wrong={wrong}
+            busy={busy}
+            disabled={waiting}
+            onChange={(next) => {
+              setText(next)
+              setWrong(false)
+            }}
+            onFull={(full) => void submit(full)}
+            onBiometrics={bio && !forgot ? () => void look() : undefined}
           >
-            No code either? Sign out of this browser
-          </button>
-        )}
-      </form>
-    </div>
+            {waiting && (
+              <p className="sproblem">
+                <CircleAlert size={14} aria-hidden="true" />
+                {`Too many wrong tries. Try again in ${wait} s.`}
+              </p>
+            )}
+            <div role="alert">
+              {waiting ? (
+                // Once: a screen reader would otherwise say every second that goes by.
+                <span className="sr-only">
+                  {`Too many wrong tries. Try again in ${firstWait} s.`}
+                </span>
+              ) : (
+                wrong && (
+                  <p className="sproblem">
+                    <CircleAlert size={14} aria-hidden="true" />
+                    {forgot ? 'That is not the recovery code.' : 'That is not the passcode.'}
+                  </p>
+                )
+              )}
+            </div>
+          </SecretField>
+          {!boxes && (
+            <button className="btn primary" type="submit" disabled={busy || waiting || !text}>
+              {busy ? 'Unlocking…' : 'Unlock'}
+            </button>
+          )}
+          {bio && !forgot && !(boxes && isTouch()) && (
+            <button type="button" className="btn" onClick={() => void look()}>
+              <ScanFace size={18} aria-hidden="true" />
+              {`Unlock with ${biometricsName()}`}
+            </button>
+          )}
+          {(!forgot || isWebVersion) && (
+            <div className="auth-links">
+              {forgot ? (
+                <button
+                  type="button"
+                  onClick={() => void import('@/web/runtime').then((m) => m.signOutOfBrowser())}
+                >
+                  No code either? Sign out of this browser
+                </button>
+              ) : (
+                <button type="button" onClick={() => start(true)}>
+                  Forgot your passcode?
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+      </AuthCard>
+    </LockPage>
   )
 }

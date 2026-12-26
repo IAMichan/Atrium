@@ -225,6 +225,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
 - Atrium loads less before the first chat list, and languages other than English load a little faster. In the browser, the chat list of last time shows sooner.
 - In a browser tab, New chat and New mail are now Ctrl+Shift+O (⌘⇧O on a Mac), because the browser keeps Ctrl+N.
+- The page that asks for your passcode looks like signing in, with the arches of the logo. On a phone it has its own number keys with Face ID or your fingerprint beside them, so the keyboard no longer covers it. Setting or changing a passcode has the same page and goes one step at a time.
 - Removing a group photo asks first, and a removed snippet can be brought back with Undo.
 - The merge window shows the first 150 people. Type to find the others.
 - On Linux you also find Atrium in the menu when you type chat, mail or inbox.
