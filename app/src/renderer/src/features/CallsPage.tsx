@@ -5,8 +5,9 @@ import type { Message } from '@/api/types'
 import { useCalls } from '@/calls'
 import { canCallBack, isMissed, recordDetail, recordTitle } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
+import { useNow } from '@/hooks/useNow'
 import { displayName } from '@/lib/files'
-import { formatClock, formatDayLabel } from '@/lib/time'
+import { formatClock, formatDayLabel, startOfDay } from '@/lib/time'
 import { useStore } from '@/store'
 import { CallIcon } from './thread-parts/CallCard'
 import { useEnd, usePages } from './usePages'
@@ -110,7 +111,9 @@ export function CallsPage() {
 const Days = memo(function Days({ calls }: { calls: Message[] }) {
   // The times follow the 12 or 24-hour setting.
   useStore((s) => s.prefs.clock)
-  const days = useMemo(() => byDay(calls, Date.now()), [calls])
+  // "Today" is not today any more after midnight.
+  const today = startOfDay(useNow())
+  const days = useMemo(() => byDay(calls, today), [calls, today])
   return days.map((day) => (
     <section key={day.label}>
       <h2 className="section-label">{day.label}</h2>

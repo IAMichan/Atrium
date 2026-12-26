@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   defaultPrefs,
+  flushDrafts,
   isQuiet,
   quietHoursEnd,
   loadDrafts,
@@ -155,6 +156,18 @@ describe('loadDrafts and saveDrafts', () => {
     expect(data['atrium.drafts']).toBeUndefined()
     vi.advanceTimersByTime(300)
     expect(JSON.parse(data['atrium.drafts'] as string)).toEqual({ a: { text: '12', at: 2 } })
+  })
+
+  it('writes the last words at once when the window closes', () => {
+    vi.useFakeTimers()
+    saveDrafts({ a: { text: '123', at: 3 } })
+    flushDrafts()
+    expect(JSON.parse(data['atrium.drafts'] as string)).toEqual({ a: { text: '123', at: 3 } })
+    // Later another window can have written there: nothing old goes over it.
+    data['atrium.drafts'] = '{}'
+    flushDrafts()
+    vi.advanceTimersByTime(300)
+    expect(data['atrium.drafts']).toBe('{}')
   })
 })
 

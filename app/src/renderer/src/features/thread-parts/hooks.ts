@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { getClient } from '@/api/session'
 import type { CloudKeys, Person } from '@/api/types'
 import type { SecretName } from '@shared/ipc'
 import { useCloudKeys } from '@/lib/cloudKeys'
 import { hasSecret as askSecret } from '@/lib/helper'
 import { useHome } from '@/lib/home'
 import { isWebVersion } from '@/lib/web'
+import { askMembers } from '../members'
 
 const SECRET_TTL_MS = 4000
 const secrets = new Map<
@@ -44,21 +44,13 @@ export function useSecretAnswer(name: SecretName, enabled = true): boolean | nul
   return enabled ? set : false
 }
 
-const memberCache = new Map<string, Promise<Person[]>>()
-
-/** Members of a group chat, for mentions. Loaded once per chat. */
+/** Members of a group chat, for mentions. */
 export function useMembers(chatId: string, enabled: boolean): Person[] {
   const [members, setMembers] = useState<{ chatId: string; people: Person[] } | null>(null)
   useEffect(() => {
     if (!enabled) return
     let alive = true
-    let request = memberCache.get(chatId)
-    if (!request) {
-      request = getClient().members(chatId)
-      memberCache.set(chatId, request)
-      request.catch(() => memberCache.delete(chatId))
-    }
-    request.then(
+    askMembers(chatId).then(
       (people) => alive && setMembers({ chatId, people }),
       () => undefined,
     )

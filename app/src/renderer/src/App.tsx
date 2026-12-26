@@ -10,7 +10,7 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
 import { inUse } from '@/lib/appLock'
 import { unreadBadgeTotal } from '@/lib/chats'
-import { watchPrefs, type TextSize } from '@/lib/prefs'
+import { flushDrafts, watchPrefs, type TextSize } from '@/lib/prefs'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { useCalls } from '@/calls'
@@ -153,7 +153,10 @@ function SystemHooks(): null {
 
   // A held message goes out when the app closes, not into the void.
   useEffect(() => {
-    const flush = (): void => useStore.getState().flushHeld()
+    const flush = (): void => {
+      useStore.getState().flushHeld()
+      flushDrafts()
+    }
     window.addEventListener('beforeunload', flush)
     return () => window.removeEventListener('beforeunload', flush)
   }, [])

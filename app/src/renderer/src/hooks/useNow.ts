@@ -28,6 +28,8 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   if (listeners.size === 1) {
     document.addEventListener('visibilitychange', onVisibility)
+    // It stood still while nothing showed a time. React looks again after this.
+    now = Date.now()
     run()
   }
   return () => {
