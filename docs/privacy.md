@@ -107,7 +107,7 @@ A [passcode](#on-your-screen) keeps people off the screen of Atrium, but it is o
 
 Some networks sign you in on their own website. Atrium opens that page in a separate window with a throw away session, waits for the sign-in to finish, takes only the values the connector asked for (for example two cookies) and closes the window, which drops the session. Passwords you type in Atrium go to the network and are not stored.
 
-Snapchat is different: its website keeps running in the background after you signed in, so that session stays on your computer until you remove the account. The page loads what Snapchat puts on it, as it would in your browser.
+Snapchat is different: its website keeps running in the background after you signed in, so that session stays on your computer until you remove the account. The page loads what Snapchat puts on it, as it would in your browser. The Bitmoji of the people you chat with are fetched from `sdk.bitmoji.com`, also a service of Snap.
 
 ## "Read privately" and typing
 
@@ -136,7 +136,7 @@ These settings are about who can look along, and about the links you paste.
 
 ## Removing your data
 
-- **One account:** remove it in Settings, Accounts. This logs it out and deletes the local data of that account, its chats and messages.
+- **One account:** remove it in Settings, Accounts. This logs it out and deletes the local data of that account: its chats, messages and files. The names, numbers and photos of the people stay, so that who you merged or gave a name is right when you add the account again.
 - **Everything:** quit Atrium and delete its data folder.
 - **On the networks:** what you sent or received stays there. Atrium cannot delete it for the other side.
 
