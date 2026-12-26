@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 )
 
@@ -32,7 +33,7 @@ func (s *Store) SyncChats(ctx context.Context) ([]SyncChat, error) {
 		}
 		labels[c] = append(labels[c], l)
 	}
-	if err = lr.Close(); err != nil {
+	if err = errors.Join(lr.Err(), lr.Close()); err != nil { // half of the labels would look like labels taken off
 		return nil, err
 	}
 	rows, err := s.r.QueryContext(ctx, `

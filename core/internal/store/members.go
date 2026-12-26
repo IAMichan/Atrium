@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -36,7 +37,7 @@ func (s *Store) People(ctx context.Context, network string, remoteIDs []string) 
 			p.AvatarURL, p.IsMe = model.MediaURL(avatar), self == 1
 			out[index[p.ID]] = p
 		}
-		if err = rows.Close(); err != nil {
+		if err = errors.Join(rows.Err(), rows.Close()); err != nil {
 			return nil, err
 		}
 	}
