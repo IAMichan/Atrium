@@ -586,6 +586,7 @@ button.msg-sender:hover {
   color: var(--muted);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
 }
