@@ -64,6 +64,11 @@ mailboxes, in Settings, Cloud and browser. Whoever gets into a browser that is s
 read your mail as well, with the links that reset passwords of other services. A browser cannot turn
 the switch on, and turning **Open this computer elsewhere** off turns it off too.
 
+A browser can ask for it: **Ask on your computer** on the Mail page. Atrium on that computer then shows
+a question, with a notification when you are not in it. Only after **Allow** there does mail open in the
+browser. The question stays for 10 minutes. After **Deny** no browser can ask again for 10 minutes. The
+switch keeps working as well, and a computer with an older Atrium only has the switch.
+
 - You read, answer, send, plan, snooze, search and tidy your mail like in the app, and let your AI service prepare answers when you ask. It stays on the
   computer; the browser gets what you open.
 - A mail opens in a frame that runs none of its own scripts and has no access to the rest of the page.
@@ -293,6 +298,8 @@ browser  <== sealed ==>  sync server  <== sealed ==>  atriumd on your computer
   switch for mail on.
 - `POST /v1/web/window/{call}` lets the window of the app do something for the browser. What it can
   ask is a short list in the same file.
+- `POST /v1/web/mail/ask` only puts the question for mail on the screen of the computer. The answer goes
+  through `PUT /v1/sync/options`, which no browser may use.
 - The HTML of a mail or document goes into `/frame`, a page of the sync server in a sandbox with a
   policy of its own (`core/internal/syncserver/webframe.go`). The browser fills it; the server does
   not see what is in it.

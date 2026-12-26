@@ -1,3 +1,4 @@
+import type { MailAsk } from '@/lib/home'
 import type { AiChatParams, CoreConnection, Gif } from '@shared/ipc'
 import { td } from '@/lib/i18n'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
@@ -192,6 +193,8 @@ export function createHttpClient(
     /** Only for the browser version: lets the window of the desktop app do something. */
     webWindow: <T>(call: string, data: Record<string, unknown> = {}) =>
       post<T>(`/v1/web/window/${enc(call)}`, data),
+    /** Only for the browser version: asks on the computer whether mail may be here. */
+    webAskMail: () => post<{ mail_ask: MailAsk }>('/v1/web/mail/ask'),
     /** The keys that an always-on Atrium keeps for all devices, and what it does with them. */
     keys: () => get<CloudKeys>('/v1/keys'),
     setKey: (name: string, change: { value?: string; url?: string }) =>
@@ -598,6 +601,8 @@ export function createHttpClient(
       mail_signed_in?: string
       web_access?: boolean
       web_mail?: boolean
+      /** A no to a browser that asked for mail. */
+      web_mail_deny?: boolean
     }) => put<void>('/v1/sync/options', options),
 
     /**

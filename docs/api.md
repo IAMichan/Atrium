@@ -407,7 +407,8 @@ Only for [Atrium in the browser](web.md).
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /v1/web` | | `{window, has_mail, mail}`: whether this Atrium has an app window that can help, has mail, and lets browsers use it. |
+| `GET /v1/web` | | `{window, has_mail, mail, mail_ask?}`: whether this Atrium has an app window that can help, has mail, and lets browsers use it. `mail_ask` is how it goes with asking for that: `none`, `waiting` or `denied`. |
+| `POST /v1/web/mail/ask` | | `{mail_ask}`. Asks the person on this computer whether browsers may use its mail. It changes nothing by itself: the answer is `web_mail` or `web_mail_deny` in `PUT /v1/sync/options`, which a browser cannot use. `404` without mail and on an always-on Atrium. |
 | `POST /v1/web/window/{call}` | what the call needs | What the window answered. `call` is `can`, `ai`, `transcribe`, `gifs`, `gif-preview` or `gif`. `404` on an always-on Atrium, which has no window. |
 
 ### Keys on an always-on Atrium
@@ -481,7 +482,7 @@ The optional account of [sync.md](sync.md). The core talks to the sync server, a
 | `DELETE /v1/sync/approvals/{id}` | | `204`. Refuses it. |
 | `GET /v1/sync/settings` | | The settings of the app, by name. |
 | `PUT /v1/sync/settings` | `{changes, from?}` | `204`. `changes` has the settings that change, and `null` removes one. |
-| `PUT /v1/sync/options` | `{device_settings?, connect_skipped?, mail_passwords?, mail_signed_in?, web_access?, web_mail?}` | The `SyncStatus`. Choices of this computer. `web_mail` needs `web_access`. |
+| `PUT /v1/sync/options` | `{device_settings?, connect_skipped?, mail_passwords?, mail_signed_in?, web_access?, web_mail?, web_mail_deny?}` | The `SyncStatus`. Choices of this computer. `web_mail` needs `web_access`. `web_mail_deny` is a no to a browser that asked for mail (`web_mail_ask` in the status, the time until when it waits). |
 | `GET /v1/sync/chat-keys` | | `{<chat id>: <key>}`: the names of chats that are the same on every computer. |
 | `GET /v1/sync/cloud` | | `{available, state: "off" \| "on" \| "locked" \| "stopped" \| "deleting", device_id?, paused?, full?}`: Atrium in the [cloud](cloud.md). |
 | `PUT /v1/sync/cloud` | `{on}` or `{locked}` | The same. Off removes the chats there. |

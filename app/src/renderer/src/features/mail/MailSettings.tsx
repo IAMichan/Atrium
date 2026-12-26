@@ -10,6 +10,7 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { errorMessage } from '../dialogs/kit'
 import { Group, Problem, Row, Segmented, Switch } from '../settings-parts/kit'
+import { AskForMail } from './AskForMail'
 import { BoxMark, boxProblem, boxStatus } from './BoxMark'
 import { confirmRemoveMailbox } from './EditMailbox'
 import { signInAtBox } from './signIn'
@@ -26,6 +27,7 @@ export function MailSettings() {
   const web = boxes.some((b) => b.kind === 'web')
   const { openDialog, setMailWeb } = useStore.getState()
   const at = useHome((s) => s.mail)
+  const ask = useHome((s) => s.ask)
   // Adding and removing mailboxes, and how their pages work, belong to the computer.
   if (isWebVersion)
     return (
@@ -40,10 +42,14 @@ export function MailSettings() {
           title={at === 'off' ? 'Mail in the browser is off' : 'Mailboxes are on your computer'}
           hint={
             at === 'off'
-              ? 'Turn it on in Atrium on your computer: Settings, Cloud and browser.'
+              ? ask === 'waiting'
+                ? 'Atrium on your computer now asks whether mail may be in the browser.'
+                : 'Turn it on in Atrium on your computer: Settings, Cloud and browser.'
               : 'You add and remove them in Atrium on your computer.'
           }
-        />
+        >
+          {at === 'off' && ask === 'none' && <AskForMail />}
+        </Row>
       </Group>
     )
   return (

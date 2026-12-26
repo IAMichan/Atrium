@@ -60,6 +60,7 @@ func (e *Engine) SetWebAccess(on bool) error {
 	if err := e.st.setMeta(metaWebAccess, v); err != nil {
 		return err
 	}
+	e.webAsk.Store(nil)
 	e.webState.Store(nil)
 	e.publishStatus()
 	return nil
@@ -77,8 +78,88 @@ func (e *Engine) SetWebMail(on bool) error {
 	if err := e.st.setMeta(metaWebMail, v); err != nil {
 		return err
 	}
+	e.webAsk.Store(nil)
 	e.publishStatus()
 	return nil
+}
+
+// States of WebMailAsk.
+const (
+	AskNone    = "none"
+	AskWaiting = "waiting"
+	AskDenied  = "denied"
+)
+
+const (
+	// askOpen is how long the question of a browser stays on this computer.
+	askOpen = 10 * time.Minute
+	// askQuiet is how long no browser can ask again after a no, so nobody can go on until the person gives in.
+	askQuiet = 10 * time.Minute
+)
+
+// webAsk is a browser that asks for mail. Only the app on this computer can say yes. It is not kept: after
+// a restart the browser asks again.
+type webAsk struct {
+	user   string // of the account that it asked in
+	denied bool
+	until  time.Time
+}
+
+func (e *Engine) webUser() string {
+	if l := e.login.Load(); l != nil {
+		return l.UserID
+	}
+	return ""
+}
+
+// openAsk is nil when nothing is asked, or it was too long ago, or in another account.
+func (e *Engine) openAsk() *webAsk {
+	a := e.webAsk.Load()
+	if a == nil || a.user != e.webUser() || !e.Now().Before(a.until) {
+		return nil
+	}
+	return a
+}
+
+// WebMailAsk says how it goes with the question of a browser for mail, see AskNone and further.
+func (e *Engine) WebMailAsk() string {
+	switch a := e.openAsk(); {
+	case a == nil:
+		return AskNone
+	case a.denied:
+		return AskDenied
+	}
+	return AskWaiting
+}
+
+// AskWebMail lets the app on this computer ask the person whether browsers may use the mailboxes. It
+// changes nothing itself, and asks nothing while a question is open or was just refused.
+func (e *Engine) AskWebMail() string {
+	if !e.WebAccess() || e.WebMail() {
+		return AskNone
+	}
+	old := e.webAsk.Load()
+	if state := e.WebMailAsk(); state != AskNone {
+		return state
+	}
+	a := &webAsk{user: e.webUser(), until: e.Now().Add(askOpen)}
+	if e.webAsk.CompareAndSwap(old, a) {
+		e.publishStatus()
+		time.AfterFunc(askOpen, func() {
+			if e.webAsk.CompareAndSwap(a, nil) {
+				e.publishStatus() // the question goes from the screen
+			}
+		})
+	}
+	return e.WebMailAsk()
+}
+
+// DenyWebMail is a no to that question.
+func (e *Engine) DenyWebMail() {
+	if a := e.openAsk(); a != nil && !a.denied &&
+		e.webAsk.CompareAndSwap(a, &webAsk{user: a.user, denied: true, until: e.Now().Add(askQuiet)}) {
+		e.publishStatus()
+	}
 }
 
 // SetWebState is how the browser access reports how it goes.

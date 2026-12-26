@@ -7,6 +7,7 @@ import { inAtrium } from '@/lib/mail'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import type { MailPageId } from '@/store/mail'
+import { AskForMail } from './AskForMail'
 import { Composer } from './Composer'
 import { Mailboxes } from './Mailboxes'
 import { MailList } from './MailList'
@@ -96,6 +97,7 @@ function Nothing() {
 
 /** In a browser: why there is no mail yet. */
 function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
+  const ask = useHome((s) => s.ask)
   if (at === 'looking')
     return (
       <main className="mail">
@@ -110,11 +112,19 @@ function Elsewhere({ at }: { at: Exclude<MailState, 'here'> }) {
         <Mail size={36} strokeWidth={1.5} aria-hidden="true" />
         {at === 'off' ? (
           <>
-            <h2>Mail in the browser is off</h2>
-            <p>
-              Turn it on in Atrium on your computer: Settings, Cloud and browser, “Mail in the
-              browser too”. This page then shows it by itself.
+            <h2>
+              {ask === 'waiting' ? 'Allow it on your computer' : 'Mail in the browser is off'}
+            </h2>
+            <p role="status">
+              {ask === 'waiting'
+                ? 'Atrium on your computer now asks whether mail may be in the browser. After your yes this page shows it by itself.'
+                : ask === 'none'
+                  ? 'Your computer has to allow it. Ask it from here, and choose “Allow” in Atrium on your computer.'
+                  : ask === 'denied'
+                    ? 'Your computer said no. You can ask again in 10 minutes, or turn it on there: Settings, Cloud and browser, “Mail in the browser too”.'
+                    : 'Turn it on in Atrium on your computer: Settings, Cloud and browser, “Mail in the browser too”. This page then shows it by itself.'}
             </p>
+            <AskForMail />
           </>
         ) : at === 'old' ? (
           <>
