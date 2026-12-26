@@ -183,7 +183,7 @@ func (r *rec) wire() *merge.Record {
 	return w
 }
 
-// mergeIn takes in a record from the server.
+// mergeIn takes in a record from the server, with the rules of merge.Merge.
 func (r *rec) mergeIn(o *merge.Record) {
 	for n, f := range o.Fields {
 		if cur, ok := r.Fields[n]; !ok || f.H.After(cur.H) {
