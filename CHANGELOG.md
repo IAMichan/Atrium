@@ -305,6 +305,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The pages that you choose for the bar at the bottom of a phone stay, also when a computer of yours still has an older Atrium that does not know that setting. A choice that such a computer removed comes back. With your chats in the cloud, only the cloud needs this version.
 - In a browser, a dialog that cannot be loaded closes with a message, and signing out no longer leaves the last words of a draft behind.
 - With a 12-hour clock, the time beside a message you point at stays on one line.
 - An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.

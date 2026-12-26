@@ -381,8 +381,12 @@ func (e *Engine) scan(ctx context.Context) error {
 				} else if r.Present {
 					s := e.stamp()
 					r.Del, r.Present = &s, false
+					meant := r.Type == "set" && laterSetting(r.Key)
 					for n, f := range r.Fields {
 						f.A = nil
+						if meant {
+							f.V, f.H = nil, s // tells it from a removal by an older Atrium
+						}
 						r.Fields[n] = f
 					}
 					touched = append(touched, r)
@@ -578,7 +582,7 @@ func (e *Engine) apply(ctx context.Context) error {
 			if r.Type != d.typ() {
 				continue
 			}
-			live, alive := r.wire().Live()
+			live, alive := r.live()
 			if !alive {
 				if r.Present {
 					gone = append(gone, r)
@@ -881,7 +885,7 @@ func (e *Engine) Status(ctx context.Context) Status {
 func (e *Engine) refreshDerived(ctx context.Context) {
 	pending, waiting := len(e.dirty()), 0
 	for _, r := range e.recs {
-		live, alive := r.wire().Live()
+		live, alive := r.live()
 		if !alive {
 			continue
 		}
