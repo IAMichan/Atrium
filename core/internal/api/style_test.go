@@ -33,6 +33,12 @@ func TestAnAgentReadsAndDescribesTheStyle(t *testing.T) {
 	if !checked.Known || len(checked.Remarks) == 0 {
 		t.Error("nothing stands out in a message of 400 words")
 	}
+	// An agent reads from these two whether there was enough to compare with, so "no" has to be there.
+	var raw map[string]any
+	c.must("check_writing", map[string]any{"chat_id": chat, "messages": []string{strings.Repeat("very long ", 200)}}, &raw)
+	if raw["fits"] != false || raw["known"] != true {
+		t.Errorf("fits %v, known %v", raw["fits"], raw["known"])
+	}
 	if text, failed := c.tool("check_writing", map[string]any{"messages": []string{" "}}); !failed {
 		t.Errorf("an empty draft: %s", text)
 	}

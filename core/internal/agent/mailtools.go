@@ -235,7 +235,7 @@ var mailTools = []tool{
 			"unread_only":   typed("boolean", "Only unread mail."),
 			"starred_only":  typed("boolean", "Only mail with a star."),
 			"limit":         typed("integer", "At most 100, default 25."),
-			"before":        typed("integer", "For the next page: the date of the last message."),
+			"before":        typed("integer", "For the next page: the date of the last message. A web mailbox has no next page: ask for more with limit."),
 			"before_id":     typed("string", "For the next page: the id of the last message."),
 		}), hints(true, false),
 		func(ctx context.Context, c *client, in mailInput) (any, error) {
@@ -345,7 +345,7 @@ var mailTools = []tool{
 				"provider":   choice("microsoft: Microsoft 365 or outlook.com with the mail in Atrium itself; the user signs in with the browser. outlook: Microsoft 365 of work or school, on the web, needs no app registration. outlook-live: outlook.com or hotmail. gmail: Gmail with an app password. gmail-web: Gmail on the web. imap: any other server; leave imap and smtp out first, Atrium finds the servers of many providers by the address.", "microsoft", "outlook", "outlook-live", "gmail", "gmail-web", "imap"),
 				"email":      typed("string", "The address of the mailbox."),
 				"name":       typed("string", "A short name that only the user sees, such as Work."),
-				"sender":     typed("string", "The name that others see as the sender, when the user told it. Not for a web mailbox."),
+				"sender":     typed("string", "The name that others see as the sender, when the user told it. Not for a web mailbox or a shared one."),
 				"session_of": typed("string", "Only for a shared mailbox of microsoft or outlook: the id of the mailbox whose sign-in it uses."),
 				"username":   typed("string", "Only for imap, when it is not the address."),
 				"imap":       serverSchema("incoming"),

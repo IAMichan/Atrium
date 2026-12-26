@@ -13,6 +13,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/agent"
 	"github.com/IAMichan/atrium/core/internal/mail"
+	"github.com/IAMichan/atrium/core/internal/model"
 )
 
 // What an agent may do with mail. Every route says which level it needs; the level is what the
@@ -134,9 +135,10 @@ func inWeb(q mail.Query) mail.Job {
 
 func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, q := r.Context(), mailQuery(r)
-	if q.Limit <= 0 || q.Limit > 100 {
+	if q.Limit <= 0 {
 		q.Limit = 25
 	}
+	q.Limit = min(q.Limit, 100)
 	if q.Role != "" && !slices.Contains([]string{mail.RoleInbox, mail.RoleSent, mail.RoleDrafts, mail.RoleArchive, mail.RoleJunk, mail.RoleTrash}, q.Role) {
 		return nil, badRequest("The folder is inbox, sent, drafts, archive, junk or trash")
 	}
@@ -159,6 +161,12 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 				return out, err
 			}
 		}
+		switch {
+		case q.Before > 0:
+			return nil, badRequest("The page of a web mailbox gives its newest mail and has no next page. Ask for more at once with limit, at most 100, or search")
+		case q.Starred && m.Provider == mail.ProviderGmailWeb:
+			return nil, badRequest("Atrium does not see stars in Gmail on the web")
+		}
 		j := inWeb(q)
 		j.MailboxID = m.ID
 		if q.FolderID != "" {
@@ -172,7 +180,7 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 		if err = json.Unmarshal(raw, &out); err != nil {
 			return nil, err
 		}
-		return withWebIDs(out, m.ID, q.Unread), nil
+		return withWebIDs(out, m.ID, q), nil
 	}
 	if q.MailboxID != "" {
 		if _, err = s.Mail.Mailbox(ctx, q.MailboxID); err != nil {
@@ -312,7 +320,7 @@ func addFound(page *mail.Page, found []mail.Message, q mail.Query) {
 }
 
 // withWebIDs turns the keys of the page into ids that say which mailbox they are from.
-func withWebIDs(out map[string]any, mailboxID string, unreadOnly bool) map[string]any {
+func withWebIDs(out map[string]any, mailboxID string, q mail.Query) map[string]any {
 	list, _ := out["messages"].([]any)
 	kept := []any{}
 	for _, raw := range list {
@@ -320,7 +328,10 @@ func withWebIDs(out map[string]any, mailboxID string, unreadOnly bool) map[strin
 		if !ok {
 			continue
 		}
-		if unread, _ := m["unread"].(bool); unreadOnly && !unread {
+		if unread, _ := m["unread"].(bool); q.Unread && !unread {
+			continue
+		}
+		if starred, _ := m["starred"].(bool); q.Starred && !starred {
 			continue
 		}
 		key, _ := m["key"].(string)
@@ -615,10 +626,7 @@ func (s *Server) addressAnswer(ctx context.Context, out *mail.Outgoing, all bool
 		add(&out.Cc, slices.Concat(m.To, m.Cc))
 	}
 	if out.Subject == "" {
-		out.Subject = m.Subject
-		if !strings.HasPrefix(strings.ToLower(m.Subject), "re:") {
-			out.Subject = "Re: " + m.Subject
-		}
+		out.Subject = model.ReplySubject(m.Subject)
 	}
 	return nil
 }
@@ -753,7 +761,11 @@ func (s *Server) agentMailAsk(w http.ResponseWriter, r *http.Request) (any, erro
 					return nil, badRequest("A shared mailbox has the same provider as the mailbox whose sign-in it uses: " + owner.Provider)
 				}
 			}
-			ask.Mailboxes = append(ask.Mailboxes, mail.New{Provider: n.Provider, Name: n.Name, Email: n.Email, Username: n.Username, IMAP: n.IMAP, SMTP: n.SMTP, SessionOf: n.SessionOf})
+			add := mail.New{Provider: n.Provider, Name: n.Name, Email: n.Email, Username: n.Username, IMAP: n.IMAP, SMTP: n.SMTP, SessionOf: n.SessionOf}
+			if mail.NeedsForm(n) {
+				add.Sender = n.Sender // everybody who gets mail sees that name, and only the form shows it first
+			}
+			ask.Mailboxes = append(ask.Mailboxes, add)
 		}
 	case agent.ActionMailRemove:
 		box, err := s.Mail.Mailbox(r.Context(), in.MailboxID)

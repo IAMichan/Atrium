@@ -245,6 +245,26 @@ func TestAnAgentAsksBeforeItChangesAName(t *testing.T) {
 	}
 }
 
+// "none" and "forever" mean something for a time only.
+func TestAChatCanHaveTheNameForever(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	allow(t, ts, "full")
+	c := startMCP(t, dir)
+	id := aChat(c)
+	for _, name := range []string{"forever", "none"} {
+		c.must("update_chats", map[string]any{"chat_ids": []string{id}, "custom_title": name, "muted_until": name}, nil)
+		var chat struct {
+			Title      string
+			MutedUntil *int64 `json:"muted_until"`
+		}
+		call(t, ts, "GET", "/v1/chats/"+id, nil, &chat)
+		if muted := chat.MutedUntil != nil; chat.Title != name || muted != (name == "forever") {
+			t.Errorf("%s: %+v", name, chat)
+		}
+	}
+}
+
 func TestAnAgentAsksBeforeItChangesContacts(t *testing.T) {
 	t.Parallel()
 	ts, dir := serveAgent(t)

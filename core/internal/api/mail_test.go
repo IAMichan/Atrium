@@ -266,10 +266,10 @@ func TestWhatAnAgentMayDoWithMail(t *testing.T) {
 		t.Errorf("adding: %+v", done)
 	}
 	// The person signs in for a mailbox of Microsoft, so the app gets the form.
-	if text, failed := c.mail("add_mailboxes", map[string]any{"mailboxes": []map[string]string{{"provider": "microsoft", "email": "me@org.example"}}}, &ask); failed {
+	if text, failed := c.mail("add_mailboxes", map[string]any{"mailboxes": []map[string]string{{"provider": "microsoft", "email": "me@org.example", "sender": "Me"}}}, &ask); failed {
 		t.Fatalf("asking for a mailbox of Microsoft: %q", text)
 	}
-	if call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "accepted"}, &done); done.Status != "accepted" {
+	if call(t, ts, "POST", "/v1/agent-requests/"+ask.ID, map[string]string{"status": "accepted"}, &done); done.Status != "accepted" || done.Mailboxes[0].Sender != "Me" {
 		t.Errorf("a mailbox of Microsoft: %+v", done)
 	}
 	if text, failed := c.mail("add_mailboxes", map[string]any{"mailboxes": []map[string]string{{"provider": "imap", "email": "me@icloud.com"}}}, &ask); failed || ask.Mailboxes[0].IMAP == nil || ask.Mailboxes[0].IMAP.Host != "imap.mail.me.com" {
@@ -320,6 +320,13 @@ func TestAWebMailboxThroughTheApp(t *testing.T) {
 		t.Fatalf("list: %q", text)
 	}
 	<-jobs
+	if text, failed := c.mail("list_mail", map[string]any{"mailbox_id": box.ID, "starred_only": true}, nil); failed || strings.Contains(text, "k:1") {
+		t.Errorf("mail without a star: %q", text)
+	}
+	<-jobs
+	if text, failed := c.mail("list_mail", map[string]any{"mailbox_id": box.ID, "before": 1000}, nil); !failed || !strings.Contains(text, "no next page") {
+		t.Errorf("a next page: %q", text)
+	}
 	if text, failed := c.mail("read_mail", map[string]any{"id": page.Messages[0].ID}, nil); failed {
 		t.Errorf("read: %q", text)
 	}
