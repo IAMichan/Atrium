@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./web', () => ({ isWebVersion: true }))
 
 /** The shortcuts in a tab, or in a window of its own once Atrium is installed. */
-async function open(installed: boolean): Promise<typeof import('./hotkeys')> {
+async function open(installed: boolean) {
   vi.resetModules()
   vi.stubGlobal('matchMedia', () => ({ matches: installed }))
   return import('./hotkeys')
