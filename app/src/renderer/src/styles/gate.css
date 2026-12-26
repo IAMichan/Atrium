@@ -49,6 +49,15 @@
   line-height: 32px;
 }
 
+.web-brand button {
+  display: flex;
+  gap: 10px;
+  border-radius: var(--r-md);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
 .web-pane > .sproblem {
   width: 100%;
   max-width: var(--column);

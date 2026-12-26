@@ -77,6 +77,15 @@ export function forgetEverything(notice?: string): void {
   if (notice) sessionStorage.setItem(NOTICE, notice)
 }
 
+/** Whether the page has to say why somebody was signed out. */
+export const hasNotice = (): boolean => {
+  try {
+    return sessionStorage.getItem(NOTICE) !== null
+  } catch {
+    return false
+  }
+}
+
 export function takeNotice(): string | null {
   const notice = sessionStorage.getItem(NOTICE)
   sessionStorage.removeItem(NOTICE)

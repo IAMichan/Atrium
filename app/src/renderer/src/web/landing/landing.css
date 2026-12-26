@@ -1,0 +1,1386 @@
+/*
+ * What Atrium is, before somebody signs in. The colours of the page are those of the theme; the
+ * walk through the arches has its own, for day and night (scene.ts). The width of 860px is there too.
+ */
+.landing {
+  --display: 'Instrument Sans Variable', 'Inter Variable', system-ui, sans-serif;
+  --hall: #04211f;
+  --cream: #fff3df;
+  --edge: max(clamp(24px, 3.4vw, 44px), calc((100% - 1160px) / 2));
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.55;
+  outline: none;
+  overscroll-behavior: none;
+}
+
+.landing :is(h1, h2) {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.042em;
+  word-spacing: 0.05em;
+  text-wrap: balance;
+}
+
+.landing h2 {
+  font-size: clamp(38px, 5vw, 68px);
+  line-height: 1.02;
+}
+
+.landing p {
+  text-wrap: pretty;
+}
+
+.land-wide {
+  padding-inline: var(--edge);
+}
+
+.land-copy > p {
+  max-width: 44ch;
+  margin-top: 24px;
+  color: var(--soft);
+  font-size: 19px;
+}
+
+/* ===== Buttons ===== */
+.land-btn,
+.land-enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 38%, transparent);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease),
+    scale 0.12s var(--ease);
+}
+
+.land-btn:hover,
+.land-enter:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.land-btn:active,
+.land-enter:active {
+  scale: 0.97;
+}
+
+.land-btn.solid {
+  background: var(--cream);
+  box-shadow: none;
+  color: #06302d;
+}
+
+.land-btn.solid:hover {
+  background: #ffffff;
+}
+
+.land-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.landing :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* ===== Header ===== */
+.land-head {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+  margin-bottom: -72px;
+  padding: 0 clamp(20px, 3vw, 44px);
+  color: #ffffff;
+  transition:
+    color 0.4s var(--ease),
+    background-color 0.3s var(--ease);
+}
+
+.land-head[data-place='court'] {
+  color: #06302d;
+}
+
+:root[data-theme='dark'] .land-head[data-place='court'] {
+  color: #ffffff;
+}
+
+.land-head[data-place='page'] {
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  color: var(--text);
+  backdrop-filter: blur(16px);
+}
+
+.land-brand,
+.land-head nav {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.land-brand {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.land-head nav {
+  gap: 24px;
+}
+
+.land-head nav a {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.land-head nav a:hover,
+.land-foot a:hover {
+  text-decoration: underline;
+}
+
+.land-enter {
+  min-height: 42px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+/* ===== The walk ===== */
+.land-walk {
+  height: 460vh;
+  background: var(--hall);
+}
+
+.land-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.land-view,
+.land-view canvas,
+.land-air {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The courtyard goes over into the page. */
+.land-view::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(transparent, var(--bg) 92%);
+  content: '';
+  opacity: 0;
+  transition: opacity 0.7s var(--ease);
+}
+
+.land-walk[data-arrived] .land-view::after {
+  opacity: 1;
+}
+
+.land-air {
+  pointer-events: none;
+}
+
+.land-air > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.land-air .net-badge {
+  box-shadow: 0 10px 28px rgb(2 20 20 / 0.38);
+}
+
+.land-air em {
+  padding: 10px 15px;
+  border-radius: 18px 18px 18px 5px;
+  background: #fffaf0;
+  box-shadow: 0 10px 28px rgb(2 20 20 / 0.32);
+  color: #0b2f2c;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.land-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 0 24px clamp(24px, 6.2vw, 112px);
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.land-words > * {
+  max-width: min(47vw, 700px);
+  pointer-events: auto;
+}
+
+.land-words h1 {
+  font-size: clamp(52px, min(7.3vw, 13vh), 124px);
+  line-height: 0.95;
+}
+
+.land-words h1 span {
+  display: block;
+}
+
+.land-words h1 span:first-child {
+  color: #ffd9ab;
+}
+
+:root[data-theme='dark'] .land-words h1 span:first-child {
+  color: #8fe6d3;
+}
+
+.land-words p {
+  max-width: min(38vw, 32em);
+  margin: 28px 0 34px;
+  color: rgb(255 255 255 / 0.86);
+  font-size: clamp(17px, 1.4vw, 21px);
+  line-height: 1.5;
+}
+
+.land-words small {
+  margin-top: 20px;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 14px;
+}
+
+.land-words > * {
+  animation: land-rise 0.9s var(--ease) backwards;
+}
+
+.land-words > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.land-words > :nth-child(n + 3) {
+  animation-delay: 0.22s;
+}
+
+@keyframes land-rise {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+
+.land-hint {
+  position: absolute;
+  bottom: 26px;
+  left: clamp(24px, 6.2vw, 112px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 14px;
+  transition: opacity 0.3s var(--ease);
+}
+
+.land-hint svg {
+  animation: land-nod 2.4s ease-in-out infinite;
+}
+
+@keyframes land-nod {
+  50% {
+    translate: 0 5px;
+  }
+}
+
+.land-walk[data-walking] .land-hint {
+  opacity: 0;
+}
+
+/* ===== In the courtyard ===== */
+.land-arrival {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 24px 28px;
+  color: #06302d;
+  text-align: center;
+  visibility: hidden;
+  transition: visibility 0s 0.4s;
+}
+
+:root[data-theme='dark'] .land-arrival {
+  color: #ffffff;
+}
+
+.land-arrival > * {
+  opacity: 0;
+  translate: 0 46px;
+  transition:
+    opacity 0.35s var(--ease),
+    translate 0.5s var(--ease);
+}
+
+.land-arrival > p {
+  margin: 14px 0 30px;
+  font-size: 19px;
+}
+
+.land-walk[data-arrived] .land-arrival {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.land-walk[data-arrived] .land-arrival > * {
+  opacity: 1;
+  translate: 0;
+  transition-duration: 0.7s, 1s;
+}
+
+.land-walk[data-arrived] .land-arrival > p {
+  transition-delay: 0.08s;
+}
+
+.land-walk[data-arrived] .land-arrival > .land-inbox {
+  transition-delay: 0.16s;
+}
+
+.land-inbox {
+  display: grid;
+  grid-template-columns: 62px minmax(260px, 340px) 1fr;
+  width: min(1060px, 100%);
+  height: min(540px, 60vh);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px rgb(4 40 38 / 0.1),
+    0 40px 90px -20px rgb(4 40 38 / 0.5);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.land-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 0;
+  background: var(--rail);
+}
+
+.land-rail img {
+  margin-bottom: 6px;
+}
+
+.land-list {
+  overflow: hidden;
+  padding: 14px 10px;
+  border-inline: 1px solid var(--border);
+}
+
+.land-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  margin: 0 4px 10px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--r-lg);
+  background: var(--field);
+  color: var(--muted);
+}
+
+.land-search kbd {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.land-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 -18px;
+  transition:
+    opacity 0.45s var(--ease) calc(0.45s + var(--i) * 0.09s),
+    translate 0.6s var(--ease) calc(0.45s + var(--i) * 0.09s),
+    background-color 0.12s;
+}
+
+.land-walk[data-arrived] .land-row {
+  opacity: 1;
+  translate: 0;
+}
+
+.land-row:hover {
+  background: var(--hover);
+}
+
+.land-row[aria-pressed='true'] {
+  background: var(--field);
+}
+
+.landing .land-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.land-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.land-row-text > *,
+.land-thread header > span:last-child > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.land-row b,
+.land-thread header b {
+  font-weight: 600;
+}
+
+.landing .land-inbox small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.land-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.land-row-side i {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+.land-portrait {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.land-face,
+.land-portrait > span:first-child:not(.net-badge) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.land-portrait > span:first-child {
+  background: #b4482f;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.land-portrait .net-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.land-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.land-thread header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.land-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  overflow: hidden;
+  padding: 20px;
+}
+
+.land-lines p {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--bubble);
+  font-size: 15px;
+  animation: land-say 0.45s var(--ease) calc(var(--i) * 0.07s) backwards;
+}
+
+.land-lines p.mine {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@keyframes land-say {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+.land-composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  margin: 0 20px 18px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 23px;
+  color: var(--muted);
+}
+
+.land-composer span {
+  flex: 1;
+}
+
+/* ===== Two chats become one ===== */
+.land-merge {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  align-items: center;
+  gap: clamp(40px, 5vw, 72px);
+  padding-block: 170px 130px;
+}
+
+.land-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 34px;
+  border-radius: var(--r-pill);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.land-switch i {
+  width: 58px;
+  height: 34px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  transition: background-color 0.3s var(--ease);
+}
+
+.land-switch i::before {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  content: '';
+  transition: translate 0.35s var(--ease);
+}
+
+.land-switch[aria-checked='true'] i {
+  background: var(--accent);
+}
+
+.land-switch[aria-checked='true'] i::before {
+  translate: 24px 0;
+}
+
+.land-pair {
+  --move: 0.8s cubic-bezier(0.5, 0, 0.1, 1);
+  position: relative;
+  container-type: inline-size;
+  height: 560px;
+}
+
+.land-sheet {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 48cqw;
+  height: 470px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font-size: 15px;
+  line-height: 40px;
+  white-space: nowrap;
+  transition:
+    translate var(--move),
+    width var(--move),
+    height var(--move),
+    top var(--move);
+}
+
+.land-sheet.instagram {
+  translate: 52cqw 0;
+}
+
+.land-pair[data-merged='true'] .land-sheet {
+  top: 0;
+  width: 70cqw;
+  height: 560px;
+  translate: 15cqw 0;
+}
+
+.land-sheet b {
+  transition:
+    translate var(--move),
+    opacity 0.3s;
+}
+
+.land-pair[data-merged='true'] .land-sheet.whatsapp b {
+  translate: 16px 0;
+}
+
+.land-pair[data-merged='true'] .land-sheet.instagram b {
+  opacity: 0;
+}
+
+.land-line.whatsapp.mine {
+  border-radius: 18px 18px 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  translate: calc(44.5cqw - 100%) var(--y);
+}
+
+.land-pair[data-merged='true'] .land-line.mine {
+  translate: calc(81cqw - 100%) var(--y);
+}
+
+/* Both badges stay, next to each other on the one that is on top. */
+.land-pair[data-merged='true'] .land-sheet.whatsapp .net-badge {
+  translate: 14px 0;
+}
+
+.land-sheet .net-badge {
+  transition: translate var(--move);
+}
+
+.land-pair[data-merged='true'] .land-sheet.instagram {
+  background: none;
+  box-shadow: none;
+}
+
+.land-pair[data-merged='true'] .land-sheet.instagram .net-badge {
+  translate: -4px 0;
+}
+
+.land-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 41cqw;
+  padding: 10px 15px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--bubble);
+  font-size: 15px;
+  line-height: 1.4;
+  transition: translate var(--move) calc(var(--i) * 0.045s);
+}
+
+.land-line .net-badge {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  opacity: 0;
+  box-shadow: 0 0 0 2px var(--bg);
+  transition: opacity 0.4s var(--ease) 0.4s;
+}
+
+.land-pair[data-merged='true'] .land-line .net-badge {
+  opacity: 1;
+}
+
+.land-line > svg {
+  display: block;
+  width: calc(100% + 18px);
+  height: 104px;
+  margin: -1px -9px 9px;
+  border-radius: 12px;
+}
+
+.land-line.whatsapp {
+  translate: 3.5cqw var(--y);
+}
+
+.land-line.instagram {
+  translate: 55.5cqw var(--y);
+}
+
+.land-pair[data-merged='true'] .land-line {
+  max-width: 56cqw;
+  translate: 19cqw var(--y);
+}
+
+.land-line.n0 {
+  --y: 104px;
+}
+.land-line.n1 {
+  --y: 104px;
+}
+.land-line.n2 {
+  --y: 176px;
+}
+.land-line.n3 {
+  --y: 276px;
+}
+.land-line.n4 {
+  --y: 248px;
+}
+
+.land-pair[data-merged='true'] .n0 {
+  --y: 82px;
+}
+.land-pair[data-merged='true'] .n1 {
+  --y: 152px;
+}
+.land-pair[data-merged='true'] .n2 {
+  --y: 324px;
+}
+.land-pair[data-merged='true'] .n3 {
+  --y: 394px;
+}
+.land-pair[data-merged='true'] .n4 {
+  --y: 464px;
+}
+
+/* ===== The networks, each in an arch ===== */
+.land-doors {
+  padding-block: 90px 150px;
+}
+
+.land-doors ul {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 52px 20px;
+  margin-top: 64px;
+}
+
+.land-doors li {
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.land-niche {
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  height: 190px;
+  margin-bottom: 14px;
+  padding-bottom: 20px;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--accent) 52%, var(--bg)),
+    color-mix(in oklab, var(--accent) 30%, var(--bg))
+  );
+  box-shadow: inset 0 -3px color-mix(in oklab, var(--accent) 60%, var(--bg));
+}
+
+/* The back of the niche, seen a little from the side. */
+.land-niche::after {
+  position: absolute;
+  inset: 13px 4px 13px 15px;
+  border-radius: inherit;
+  background: linear-gradient(
+    color-mix(in oklab, var(--accent) 24%, var(--bg)),
+    color-mix(in oklab, var(--accent) 7%, var(--bg)) 80%
+  );
+  content: '';
+  transition: opacity 0.4s var(--ease);
+}
+
+.land-doors li:hover .land-niche::after {
+  opacity: 0.25;
+}
+
+/* The light goes on in the colour of the network. */
+.land-niche::before {
+  position: absolute;
+  inset: 0;
+  background: var(--tile);
+  content: '';
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+}
+
+.land-doors li:hover .land-niche::before {
+  opacity: 0.85;
+}
+
+.land-niche > span {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 12px 22px -8px rgb(2 30 28 / 0.55);
+  transition: translate 0.5s var(--ease);
+}
+
+.land-doors li:hover .land-niche > span {
+  translate: 0 -36px;
+}
+
+.land-doors[data-reveal] .land-niche > span {
+  translate: 0 -170px;
+}
+
+.land-doors[data-seen] .land-niche > span {
+  translate: 0;
+  transition: translate 0.8s cubic-bezier(0.3, 1.25, 0.5, 1) calc(var(--i) * 0.05s);
+}
+
+.land-doors[data-seen] li:hover .land-niche > span {
+  translate: 0 -36px;
+  transition: translate 0.4s var(--ease);
+}
+
+.land-at {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--display);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ===== The house ===== */
+.land-house {
+  padding-block: 130px;
+  background: var(--hall);
+  color: #ffffff;
+}
+
+.land-house > div {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  align-items: center;
+  gap: clamp(40px, 5vw, 72px);
+}
+
+.land-house .land-copy > p {
+  color: rgb(255 255 255 / 0.84);
+}
+
+.land-house dl {
+  margin: 44px 0 0;
+}
+
+.land-house dl > div {
+  max-width: 460px;
+  padding: 18px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+
+.landing dt {
+  font-weight: 600;
+}
+
+.landing dd {
+  margin: 3px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.land-house dd {
+  color: rgb(255 255 255 / 0.74);
+}
+
+.land-plan {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+}
+
+.land-plan svg {
+  display: block;
+  overflow: visible;
+  width: 100%;
+}
+
+.land-plan > svg > path,
+.land-plan rect,
+.land-plan .way {
+  fill: none;
+  stroke-linecap: square;
+}
+
+.land-plan .walls {
+  stroke: var(--cream);
+  stroke-width: 7;
+}
+
+.land-plan .rooms {
+  stroke: rgb(255 243 223 / 0.38);
+  stroke-width: 2.5;
+}
+
+.land-plan .court {
+  fill: #0a4a45;
+  stroke: rgb(255 243 223 / 0.6);
+  stroke-width: 2;
+}
+
+.land-plan .pool {
+  fill: #0d6a62;
+}
+
+.land-plan .way {
+  stroke: #5fd3c0;
+  stroke-dasharray: 1 9;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+.land-plan .walker {
+  fill: #ffd9ab;
+}
+
+.land-plan > span {
+  position: absolute;
+  display: flex;
+  translate: -50% -50%;
+}
+
+.land-plan > .land-tag {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: var(--r-pill);
+  background: var(--hall);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.land-plan > .land-tag.browser {
+  background: var(--cream);
+  color: #06302d;
+}
+
+/* ===== The rest ===== */
+.land-more {
+  padding-block: 150px;
+}
+
+.land-more dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 52px 56px;
+  margin: 64px 0 0;
+}
+
+.land-more dt {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.land-more dd {
+  margin-top: 8px;
+}
+
+.land-last {
+  padding: 0 24px 90px;
+  text-align: center;
+}
+
+/* The courtyard once more, through one large arch. */
+.land-gate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  width: min(980px, 100%);
+  height: min(860px, 96vh);
+  margin: 0 auto;
+  padding: min(200px, 22vh) 24px 0;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
+  color: #06302d;
+}
+
+:root[data-theme='dark'] .land-gate {
+  color: #ffffff;
+}
+
+.land-gate canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The thickness of the wall, with the light on one side. */
+.land-gate::after {
+  position: absolute;
+  inset: 0;
+  padding: 26px 26px 0;
+  border-radius: inherit;
+  background: linear-gradient(100deg, #ffe2b8, #7fd3bd 22%, #0b5f57 62%, #15786d);
+  content: '';
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.land-gate .land-btn.solid,
+.land-gate .land-btn.solid:hover {
+  background: #06302d;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .land-gate .land-btn.solid {
+  background: var(--cream);
+  color: #06302d;
+}
+
+.land-gate > * {
+  position: relative;
+}
+
+.land-gate .land-actions {
+  justify-content: center;
+}
+
+.land-risk {
+  max-width: 58ch;
+  margin: 44px auto 0;
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.land-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-block: 26px calc(26px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.land-foot nav {
+  display: flex;
+  gap: 24px;
+}
+
+.land-foot a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ===== Smaller screens ===== */
+@media (max-width: 940px) {
+  .land-merge,
+  .land-house > div {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+
+  .land-pair {
+    width: 100%;
+    max-width: 620px;
+    margin-inline: auto;
+  }
+
+  .land-more dl {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .land-walk {
+    height: 400vh;
+  }
+
+  .land-words {
+    justify-content: flex-start;
+    padding: 92px 24px 0;
+  }
+
+  .land-words > *,
+  .land-words p {
+    max-width: 34em;
+  }
+
+  .land-words h1 {
+    font-size: clamp(42px, min(13.4vw, 7.6vh), 84px);
+  }
+
+  .land-words p {
+    margin: 16px 0 20px;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+
+  .land-words small,
+  .land-hint,
+  .land-rail,
+  .land-search,
+  .land-composer,
+  .land-row:nth-of-type(n + 4) {
+    display: none;
+  }
+
+  .land-btn {
+    min-height: 48px;
+    padding: 0 20px;
+  }
+
+  .land-inbox {
+    display: block;
+    width: min(440px, 100%);
+    height: auto;
+  }
+
+  .land-list {
+    padding: 8px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .land-thread header {
+    display: none;
+  }
+
+  /* The longest chat fits, so that another one does not move the page. */
+  .land-lines {
+    height: min(256px, 32vh);
+    padding: 16px;
+  }
+
+  .land-lines p {
+    max-width: 86%;
+    font-size: 14px;
+  }
+
+  .land-arrival > p {
+    margin: 12px 0 24px;
+    font-size: 17px;
+  }
+
+  .land-merge {
+    padding-block: 90px 80px;
+  }
+
+  .land-doors {
+    padding-block: 50px 90px;
+  }
+
+  .land-doors ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 32px 14px;
+    margin-top: 40px;
+  }
+
+  .land-doors li {
+    width: calc((100% - 28px) / 3);
+    max-width: 150px;
+  }
+
+  .land-niche {
+    height: 150px;
+  }
+
+  .land-house,
+  .land-more {
+    padding-block: 90px;
+  }
+
+  .land-more dl {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    margin-top: 40px;
+  }
+
+  .land-copy > p {
+    font-size: 18px;
+  }
+
+  .land-gate {
+    height: 78vh;
+    padding: 15vh 16px 0;
+    gap: 24px;
+  }
+
+  .land-gate::after {
+    padding: 14px 14px 0;
+  }
+
+  .land-gate h2 {
+    max-width: 6em;
+  }
+}
+
+@media (max-width: 480px) {
+  .land-sheet {
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .land-pair:not([data-merged='true']) .land-sheet {
+    gap: 9px;
+  }
+
+  .land-line {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+
+  .land-pair[data-merged='true'] .land-sheet {
+    width: 84cqw;
+    translate: 8cqw 0;
+  }
+
+  .land-pair[data-merged='true'] .land-line {
+    translate: 12cqw var(--y);
+  }
+
+  .land-pair[data-merged='true'] .land-line.mine {
+    translate: calc(88cqw - 100%) var(--y);
+  }
+
+  .land-head nav > a {
+    display: none;
+  }
+}
+
+/* Without movement: the door, and below it the inbox. */
+@media (prefers-reduced-motion: reduce) {
+  .land-walk {
+    height: auto;
+  }
+
+  .land-stage {
+    position: relative;
+    height: auto;
+  }
+
+  .land-view,
+  .land-words,
+  .land-air {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .land-words {
+    inset: 0 0 auto;
+  }
+
+  .land-hint,
+  .land-view::after,
+  .land-plan .walker {
+    display: none;
+  }
+
+  .land-arrival {
+    position: relative;
+    inset: auto;
+    margin-top: 100vh;
+    margin-top: 100dvh;
+    padding-block: 110px 60px;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .landing *,
+  .landing *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .land-doors[data-reveal] .land-niche > span {
+    translate: 0;
+  }
+}
