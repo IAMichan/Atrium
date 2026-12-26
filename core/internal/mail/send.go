@@ -314,7 +314,7 @@ func (s *Service) followSent(ctx context.Context, c *composed) {
 		return
 	}
 	f := FollowUp{MailboxID: c.box.ID, Subject: c.mail.Subject, SentAt: time.Now().UnixMilli(), messageID: c.messageID}
-	for _, a := range slices.Concat(c.mail.To, c.mail.Cc) {
+	for _, a := range slices.Concat(c.mail.To, c.mail.Cc, c.mail.Bcc) {
 		f.People = append(f.People, strings.ToLower(a.Email))
 	}
 	if _, err := s.follow(ctx, f, c.mail.RemindDays); err != nil {
