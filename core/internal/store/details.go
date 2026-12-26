@@ -119,8 +119,14 @@ func (s *Store) OwnVote(ctx context.Context, messageID string) []string {
 
 // UpdatePoll changes the stored poll: totals from the network, or closing it.
 func (s *Store) UpdatePoll(ctx context.Context, messageID string, fn func(p *model.Poll)) (*model.Message, error) {
+	// One step, so that a result and the end of a poll that come together both stay.
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var raw string
-	err := s.w.QueryRowContext(ctx, `SELECT extra FROM messages WHERE id = ?`, messageID).Scan(&raw)
+	err = tx.QueryRowContext(ctx, `SELECT extra FROM messages WHERE id = ?`, messageID).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -133,7 +139,10 @@ func (s *Store) UpdatePoll(ctx context.Context, messageID string, fn func(p *mod
 	}
 	fn(x.Poll)
 	out, _ := json.Marshal(x)
-	if _, err = s.w.ExecContext(ctx, `UPDATE messages SET extra = ? WHERE id = ?`, string(out), messageID); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE messages SET extra = ? WHERE id = ?`, string(out), messageID); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	return s.emitMessage(ctx, messageID)
