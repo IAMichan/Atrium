@@ -434,13 +434,19 @@ async function cloudAddress(): Promise<string> {
 }
 
 /** Shows that this browser has the data key, without sending it. */
-async function cloudProof(s: WebSession): Promise<{ challenge: string; sig: string }> {
+export async function prove(
+  s: WebSession,
+  action: string,
+  bind?: Uint8Array,
+): Promise<{ challenge: string; sig: string }> {
   const ch = await call<{ id: string; challenge: string }>('POST', '/v1/challenge', {
     token: s.token,
   })
-  const sig = toBase64(proofSign(s.dataKey, fromBase64(ch.challenge), 'cloud-session'))
+  const sig = toBase64(proofSign(s.dataKey, fromBase64(ch.challenge), action, bind))
   return { challenge: ch.id, sig }
 }
+
+const cloudProof = (s: WebSession): ReturnType<typeof prove> => prove(s, 'cloud-session')
 
 /**
  * On gives the service a session of its own and the data key. Off removes the chats there; it gets

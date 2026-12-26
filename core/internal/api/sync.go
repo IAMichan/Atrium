@@ -40,6 +40,8 @@ func (s *Server) syncRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/sync/devices", s.syncDevices)
 	route("DELETE /v1/sync/devices/{id}", s.syncRevokeDevice)
 	route("POST /v1/sync/devices/{id}/revoke", s.syncRevokeDeviceKey)
+	route("GET /v1/sync/passkeys", s.syncPasskeys)
+	route("DELETE /v1/sync/passkeys/{id}", s.syncRemovePasskey)
 	route("POST /v1/sync/rekey", s.syncRekey)
 	route("POST /v1/sync/pair", s.syncPairStart)
 	route("GET /v1/sync/pair", s.syncPairStatus)
@@ -307,6 +309,15 @@ func (s *Server) syncDeleteAccount(_ http.ResponseWriter, r *http.Request) (any,
 func (s *Server) syncDevices(_ http.ResponseWriter, r *http.Request) (any, error) {
 	list, err := s.Sync.Devices(r.Context())
 	return list, syncErr(err)
+}
+
+func (s *Server) syncPasskeys(_ http.ResponseWriter, r *http.Request) (any, error) {
+	list, err := s.Sync.Passkeys(r.Context())
+	return list, syncErr(err)
+}
+
+func (s *Server) syncRemovePasskey(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return nil, syncErr(s.Sync.RemovePasskey(r.Context(), r.PathValue("id")))
 }
 
 func (s *Server) syncRevokeDevice(_ http.ResponseWriter, r *http.Request) (any, error) {

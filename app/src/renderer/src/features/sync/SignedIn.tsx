@@ -4,7 +4,7 @@ import { getClient } from '@/api/session'
 import type { SyncDevice, SyncNetwork, SyncStatus, SyncWarning } from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
-import { dateLocale, td } from '@/lib/i18n'
+import { td } from '@/lib/i18n'
 import { networkInfo } from '@/lib/networks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
@@ -16,22 +16,13 @@ import {
   RevokeDialog,
   SignOutDialog,
 } from './AccountDialogs'
+import { ago } from './ago'
 import { useApprovals } from './approvals'
 import { EmailFlow } from './EmailFlow'
 import { syncError } from './forms'
+import { Passkeys } from './Passkeys'
 import { MailPasswords, MailSignInRow } from './MailSync'
 import { refreshSyncStatus } from './syncState'
-
-const MINUTE = 60_000
-
-/** "just now", "5 minutes ago", "2 hours ago", or the date. */
-function ago(ts: number, now: number): string {
-  const d = now - ts
-  if (d < MINUTE) return 'just now'
-  if (d < 60 * MINUTE) return `${Math.floor(d / MINUTE)} min ago`
-  if (d < 24 * 60 * MINUTE) return `${Math.floor(d / (60 * MINUTE))} h ago`
-  return new Date(ts).toLocaleDateString(dateLocale)
-}
 
 function statusLine(s: SyncStatus, now: number): { text: string; hint: string; tone?: 'warn' } {
   const again = s.method === 'infaris' ? 'Sign in again' : 'Enter your password once'
@@ -198,6 +189,10 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
 
       {!status.follow && <Networks status={status} />}
       <Devices passwordless={passwordless} onRecoveryKey={onRecoveryKey} />
+      <Passkeys
+        load={() => getClient().syncPasskeys()}
+        remove={(id) => getClient().syncRemovePasskey(id)}
+      />
 
       <Group title="Security">
         {!passwordless && (

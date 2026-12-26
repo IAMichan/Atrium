@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
 	"strings"
@@ -613,6 +614,36 @@ func (e *Engine) Devices(ctx context.Context) ([]DeviceInfo, error) {
 		out = append(out, di)
 	}
 	return out, nil
+}
+
+// Passkeys are those that open the account in a browser.
+func (e *Engine) Passkeys(ctx context.Context) ([]proto.Passkey, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, err := e.signedInOnly(); err != nil {
+		return nil, err
+	}
+	list := []proto.Passkey{}
+	err := e.srv.do(ctx, "GET", "/v1/passkeys", nil, &list)
+	var ae *APIError
+	if errors.As(err, &ae) && ae.Status == http.StatusNotFound {
+		return list, nil // a server from before there were passkeys
+	}
+	return list, err
+}
+
+// RemovePasskey makes one useless. Browsers that signed in with it stay signed in.
+func (e *Engine) RemovePasskey(ctx context.Context, id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, err := e.signedInOnly(); err != nil {
+		return err
+	}
+	p, err := e.proof(ctx, "passkey-remove", proto.RevokeBind(id))
+	if err != nil {
+		return err
+	}
+	return e.srv.do(ctx, "DELETE", "/v1/passkeys/"+url.PathEscape(id), proto.ProofRequest{Proof: p}, nil)
 }
 
 // RevokeDevice signs one device out. A device that was signed in has seen the

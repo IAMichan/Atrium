@@ -1051,6 +1051,16 @@ export interface SyncDevice {
   current: boolean
 }
 
+/** One that opens the account in a browser. */
+export interface SyncPasskey {
+  id: string
+  /** The kind of browser that made it. */
+  label: string
+  created: number
+  /** 0 when it never was. */
+  used: number
+}
+
 export interface SyncApproval {
   id: string
   label: string

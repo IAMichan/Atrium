@@ -67,6 +67,7 @@ import type {
   SyncDevice,
   SyncMethod,
   SyncPairStatus,
+  SyncPasskey,
   SyncMove,
   SyncMoveChoice,
   SyncSource,
@@ -590,6 +591,8 @@ export function createHttpClient(
     syncStartMove: (to: string, networks: string[]) =>
       post<SyncMove>('/v1/sync/move', { to, networks }),
     syncStopMove: () => del('/v1/sync/move'),
+    syncPasskeys: () => get<SyncPasskey[]>('/v1/sync/passkeys'),
+    syncRemovePasskey: (id: string) => del(`/v1/sync/passkeys/${enc(id)}`),
     syncDevices: () => get<SyncDevice[]>('/v1/sync/devices'),
     syncRevokeDevice: (id: string) => del(`/v1/sync/devices/${enc(id)}`),
     /** Signs a computer out and replaces the key (needs the password). */

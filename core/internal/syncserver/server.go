@@ -462,6 +462,9 @@ func (s *Server) Handler() http.Handler {
 		route("GET /v1/relay/client", 60, s.relayClient)
 		current("POST /v1/pictures", s.putPicture)
 		route("GET /v1/pictures/{id}", 120, s.getPicture)
+		route("POST /v1/passkey/challenge", 20, s.passkeyChallenge)
+		route("POST /v1/passkey/login", 10, s.passkeyLogin)
+		current("POST /v1/passkeys", s.addPasskey)
 	}
 	route("GET /v1/auth", 60, s.authInfo)
 	route("POST /v1/identity", 20, s.whoIs)
@@ -483,6 +486,8 @@ func (s *Server) Handler() http.Handler {
 	}
 	authed("GET /v1/account", s.account)
 	authed("POST /v1/logout", s.logout)
+	authed("GET /v1/passkeys", s.passkeys)
+	current("DELETE /v1/passkeys/{id}", s.removePasskey)
 	authed("GET /v1/devices", s.devices)
 	current("DELETE /v1/devices/{id}", s.revokeDevice)
 	current("POST /v1/password", s.setPassword)
@@ -912,7 +917,11 @@ func (s *Server) revokeDevice(u *user, w http.ResponseWriter, r *http.Request) (
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, notFound()
 	}
-	return nil, nil
+	if id := r.PathValue("id"); id != u.SessionID {
+		// It must not come back in by itself. Signing yourself out keeps the passkey, to sign in with.
+		_, err = s.db.ExecContext(r.Context(), `DELETE FROM passkeys WHERE session_id = ? AND user_id = ?`, id, u.ID)
+	}
+	return nil, err
 }
 
 func (s *Server) setPassword(u *user, w http.ResponseWriter, r *http.Request) (any, error) {
@@ -938,6 +947,9 @@ func (s *Server) setPassword(u *user, w http.ResponseWriter, r *http.Request) (a
 	}
 	if in.RevokeOthers {
 		if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = ? AND id <> ?`, u.ID, u.SessionID); err != nil {
+			return nil, err
+		}
+		if _, err = tx.Exec(`DELETE FROM passkeys WHERE user_id = ?`, u.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -1046,8 +1058,10 @@ func (s *Server) recoverReset(w http.ResponseWriter, r *http.Request) (any, erro
 		in.NewSalt, string(kdf), s.hash(in.NewAuthKey), in.NewWrapped, s.hash(in.NewRecAuth), in.NewRecBlob, id); err != nil {
 		return nil, err
 	}
-	if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
-		return nil, err
+	for _, q := range []string{`DELETE FROM sessions WHERE user_id = ?`, `DELETE FROM passkeys WHERE user_id = ?`} {
+		if _, err = tx.Exec(q, id); err != nil {
+			return nil, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, err

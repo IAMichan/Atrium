@@ -193,6 +193,15 @@ an account with a password" on the first step leads to that form.
 - **Recovery key**: 14 groups of 4 characters (no 0, 1, I or O) with a checksum
   group, so a typo is caught on the spot. Making a new one is a re-key (above),
   and asks for the password: the old key stops working on everything new.
+- **Passkeys** (only for [Atrium in the browser](web.md#signing-in)): the device gives the page a secret
+  of the passkey (WebAuthn PRF), after it checked the person. A key derived from it seals the data key,
+  and another one signs a challenge of the server. The server keeps the sealed data key and the
+  public key, and never gets the secret, so it can open nothing with them. It does not check the signature of
+  WebAuthn itself: the signature with the secret takes its place. A challenge works once and
+  for 2 minutes. A passkey always gives the session of a browser, never that of a computer. A browser can only add one
+  within 15 minutes of signing in and with a proof of the data key. A re-key, a recovery and a new
+  password that signs out the others remove all passkeys. Whoever can use your passkeys, such as
+  through your iCloud Keychain, can open your account in a browser.
 - **Approve on another device**: a new device can be approved from one that is
   signed in instead of typing a long key. The new device shows a 6-digit code and
   the person types it on the approving device; it is never shown there, and three
@@ -490,7 +499,7 @@ later edit.
 What the holder gets: account names, sizes, times, a salted Argon2id derivation of
 a login key (hashed again with the server's own secret, so without `server.key`
 nothing can even be checked), the data key wrapped with the password and wrapped
-with the recovery key, and the sealed records. To read anything they must guess the
+with the recovery key and each passkey, and the sealed records. To read anything they must guess the
 password (the recovery key has 13 random groups, 256 bits, and is not guessable). After the
 account owner replaces the key, what was copied earlier stays readable by whoever
 could open it: only data written after the re-key is protected from a copy of the

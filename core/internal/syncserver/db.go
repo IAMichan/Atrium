@@ -65,7 +65,14 @@ CREATE TABLE IF NOT EXISTS pairs (
 	pk_old BLOB, pk_new BLOB, nonce BLOB, sealed BLOB,
 	state TEXT NOT NULL, token TEXT NOT NULL DEFAULT '', device_id TEXT NOT NULL DEFAULT '',
 	created INTEGER NOT NULL, addr TEXT NOT NULL DEFAULT ''
-);`
+);
+CREATE TABLE IF NOT EXISTS passkeys (
+	id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	label TEXT NOT NULL, public_key BLOB NOT NULL, sealed BLOB NOT NULL,
+	key_epoch INTEGER NOT NULL, session_id TEXT NOT NULL,
+	created INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);`
 
 var errFull = errors.New("storage full")
 

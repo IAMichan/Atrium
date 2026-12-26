@@ -43,7 +43,8 @@ export async function enrollBiometrics(): Promise<string | null> {
       publicKey: {
         challenge: random(32),
         rp: { name: 'Atrium' },
-        user: { id: random(16), name: 'Atrium', displayName: 'Atrium' },
+        // Not the name of the one that signs in (web/passkey.ts): a phone shows both in one list.
+        user: { id: random(16), name: 'Atrium lock', displayName: 'Atrium lock' },
         pubKeyCredParams: [
           { type: 'public-key', alg: -7 },
           { type: 'public-key', alg: -257 },

@@ -29,6 +29,8 @@ interface Props {
   browser?: boolean
   /** The choice to stay signed in, for the browser version. */
   stay?: ReactNode
+  /** Another way in, above the form. */
+  instead?: ReactNode
   onRecoveryKey?: (key: string, intro: string) => void
   /** Leads to the form for accounts that still have a password. */
   onPassword?: () => void
@@ -46,6 +48,7 @@ export function EmailFlow({
   address,
   browser,
   stay,
+  instead,
   onRecoveryKey,
   onPassword,
 }: Props) {
@@ -140,6 +143,7 @@ export function EmailFlow({
                 : 'Your settings and labels, on all your computers. No password needed.'
           }
         >
+          {instead}
           <form className="sync-form" onSubmit={submit(send)} noValidate>
             <Field
               label="Email address"
