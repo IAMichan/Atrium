@@ -348,7 +348,6 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         stream = null
         set({
           coreStatus: 'restarting',
-          coreAttempt: status.attempt,
           coreMessage: status.reason,
           streamOpen: false,
         })

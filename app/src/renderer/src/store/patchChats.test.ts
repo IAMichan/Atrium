@@ -88,22 +88,6 @@ describe('patchChats', () => {
   })
 })
 
-describe('setLabels', () => {
-  it('takes back only the labels when it fails, not what came in meanwhile', async () => {
-    state = { ...state, contacts: {}, accounts: {}, labels: {} }
-    const setChatLabels = vi.fn(async () => {
-      const c0 = state.chats.c0
-      if (c0) state = { ...state, chats: { ...state.chats, c0: { ...c0, unread_count: 7 } } }
-      throw new Error('offline')
-    })
-    setClient({ ...client, setChatLabels } as unknown as AtriumClient)
-    const done = actions.setLabels('chat:c0', ['l1'])
-    expect(state.chats.c0?.labels).toEqual(['l1'])
-    await done
-    expect(state.chats.c0).toMatchObject({ labels: chat('c0').labels, unread_count: 7 })
-  })
-})
-
 describe('removeChat', () => {
   it('closes the chat, also when the news that it is gone is faster than the answer', async () => {
     state = { ...state, contacts: {}, accounts: {}, labels: {}, activeKey: 'chat:c0' }

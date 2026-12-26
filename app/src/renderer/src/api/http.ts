@@ -389,7 +389,6 @@ export function createHttpClient(
     sendContacts: (chatId: string, contacts: ContactCard[], txnId: string) =>
       post<Message>(chat(chatId, '/contacts'), { contacts, client_txn_id: txnId }),
     vote: (id: string, answers: string[]) => post<Message>(message(id, '/vote'), { answers }),
-    refreshPoll: (id: string) => post<Message>(message(id, '/refresh')),
     /** Sends your own message again that failed. */
     retry: (id: string) => post<Message>(message(id, '/retry')),
     retryMedia: (id: string, ref: string) => post<Message>(message(id, '/retry-media'), { ref }),
@@ -556,7 +555,6 @@ export function createHttpClient(
     /** Replaces the data key and the recovery key; the password proves it is you. */
     syncNewRecoveryKey: (password: string) =>
       post<{ recovery_key: string }>('/v1/sync/recovery-key', { password }),
-    syncRekey: (password: string) => post<{ recovery_key: string }>('/v1/sync/rekey', { password }),
     syncAcceptWarning: () => post<SyncStatus>('/v1/sync/warning/accept'),
     syncConfirmRecoveryKey: () => post<void>('/v1/sync/recovery-key/confirm'),
     syncDeleteAccount: () => del('/v1/sync/account'),

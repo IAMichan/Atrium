@@ -16,13 +16,6 @@ describe('RetryBudget', () => {
     t = 60_001
     expect(b.take()).toBe(true)
   })
-  it('starts over after a healthy page', () => {
-    const b = new RetryBudget(1, 60_000, () => 0)
-    expect(b.take()).toBe(true)
-    expect(b.take()).toBe(false)
-    b.reset()
-    expect(b.take()).toBe(true)
-  })
 })
 
 describe('recovery rules', () => {

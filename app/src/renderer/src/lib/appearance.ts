@@ -10,7 +10,6 @@ import {
   type Variant,
 } from './palette'
 import {
-  defaultPrefs,
   type BubbleWidth,
   type ChatBackground,
   type ClockFormat,
@@ -213,6 +212,3 @@ export function applyAppearance(prefs: Prefs): Look {
   }
   return look
 }
-
-/** Applies the stored settings (or the defaults when there are none). */
-export const applyDefaults = (): Look => applyAppearance({ ...defaultPrefs })
