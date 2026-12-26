@@ -189,7 +189,8 @@ async function measure(build, base) {
       const tab = await openTab(chromePort)
       await tab.send('Emulation.setCPUThrottlingRate', { rate: cpu })
       await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH })
-      await tab.send('Page.navigate', { url })
+      // The first time somebody has to sign in, which is behind the page about Atrium.
+      await tab.send('Page.navigate', { url: ready ? `${url}#sign-in` : url })
       if (ready) await ready(tab)
       await tab.waitFor('window.shownAt')
       return tab

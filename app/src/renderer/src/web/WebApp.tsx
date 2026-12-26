@@ -1,5 +1,5 @@
 import { ChevronRight, Laptop, Server } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
 import { setClient } from '@/api/session'
@@ -27,6 +27,7 @@ import { followAhead } from './ahead'
 import { followCopy, startFromCopy } from './copy'
 import { Home } from './home'
 import { Arcade } from './Arcade'
+import { leaveDoor, useDoor } from './door'
 import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
 import { followBackButton } from './backButton'
@@ -48,7 +49,20 @@ import { Tunnel } from './tunnel'
 import { followTheme, isInstalled } from './installed'
 import { followKeyboard } from './viewport'
 
-/** Atrium in the browser: sign in, reach one of your computers, and then the app itself. */
+/** Only for who is not signed in, so nobody else waits for it. Without it there is still a way in. */
+const Landing = lazy<ComponentType<{ onSignIn: () => void }>>(() =>
+  import('./landing/Landing').then(
+    ({ Landing }) => ({ default: Landing }),
+    () => ({
+      default: function Skip({ onSignIn }: { onSignIn: () => void }) {
+        useEffect(onSignIn, [onSignIn])
+        return null
+      },
+    }),
+  ),
+)
+
+/** Atrium in the browser: what it is, sign in, reach one of your computers, and then the app itself. */
 export function WebApp() {
   const [session, setSession] = useState(loadSession)
   // With a list from last time the app is there at once, and connects behind it.
@@ -58,6 +72,7 @@ export function WebApp() {
   // A window with one chat leaves what is about all chats to the tab that opened it.
   const [solo] = useState(() => useStore.getState().soloKey !== null)
   const main = ready && !solo
+  const { signingIn, go } = useDoor()
   /** The computer that the person chose from the list just now. */
   const picked = useRef<string | null>(null)
   useEffect(followKeyboard, [])
@@ -69,14 +84,40 @@ export function WebApp() {
   useEffect(() => (main ? followShared() : undefined), [main])
   useEffect(() => (main ? followAhead() : undefined), [main])
   useEffect(() => (main ? followMoved(picked.current) : undefined), [main])
+  useEffect(() => {
+    if (session) leaveDoor()
+  }, [session])
   if (ready) return <App />
+  if (!session && !signingIn && !solo)
+    return (
+      <Suspense
+        fallback={
+          <div className="page-start">
+            <div className="stage" role="status" aria-label="Loading">
+              <LogoLoading />
+            </div>
+          </div>
+        }
+      >
+        <Landing onSignIn={() => go(true)} />
+      </Suspense>
+    )
   return (
     <div className="app">
       <main className={arcade ? 'web-gate split' : 'web-gate'}>
         <div className="web-pane scroll">
           <h1 className="web-brand">
-            <Logo size={32} />
-            Atrium
+            {session ? (
+              <>
+                <Logo size={32} />
+                Atrium
+              </>
+            ) : (
+              <button type="button" title="What is Atrium?" onClick={() => go(false)}>
+                <Logo size={32} />
+                Atrium
+              </button>
+            )}
           </h1>
           {session ? (
             <Computers
