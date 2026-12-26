@@ -248,11 +248,23 @@ describe('loading ahead', () => {
   })
 })
 
-describe('the pages of mail', () => {
-  it('starts on Today, and a mailbox or a mail of it goes somewhere else', () => {
-    expect(initial.mail.page).toBe('today')
+describe('one folder of all mailboxes', () => {
+  it('lists it, and goes back to all inboxes', async () => {
+    get().openMail({ mailbox: null, folder: null, role: 'trash' })
+    await vi.waitFor(() =>
+      expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'trash' })),
+    )
+    expect(api.refresh).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'trash' }))
+    const trash = get().mail.showing
     get().openMail({ mailbox: null, folder: null })
-    expect(get().mail.page).toBeNull()
+    expect(get().mail.view.role).toBeUndefined()
+    expect(get().mail.showing).not.toBe(trash)
+  })
+})
+
+describe('the pages of mail', () => {
+  it('starts on all inboxes, and a mail or a page goes somewhere else', () => {
+    expect(initial.mail).toMatchObject({ page: null, view: { mailbox: null, folder: null } })
     get().openMailLink('mail:page:outbox')
     expect(get().mail.page).toBe('outbox')
     get().openMailLink('mail:m3')
@@ -366,6 +378,33 @@ describe('web mailboxes', () => {
       ['w1', 58],
       ['w1', 12],
     ])
+  })
+
+  it('does not call it news when something is snoozed that the page still counts', () => {
+    const work = { kind: 'web', state: 'web', name: 'Work' } as const
+    event('mail.mailbox', box('w1', { ...work, unread: 2, page_unread: 2 }))
+    event('mail.mailbox', box('w1', { ...work, unread: 1, page_unread: 2 }))
+    state(2)
+    vi.runAllTimers()
+    expect(notify).not.toHaveBeenCalled()
+    expect(api.setUnread).not.toHaveBeenCalled()
+    state(3)
+    vi.runAllTimers()
+    expect(notify).toHaveBeenCalledOnce()
+    expect(api.setUnread).toHaveBeenLastCalledWith('w1', 3)
+    expect(get().mail.boxes.find((b) => b.id === 'w1')).toMatchObject({ unread: 2, page_unread: 3 })
+  })
+
+  it('snoozes the conversation, and gets a code without opening the page', async () => {
+    vi.useRealTimers()
+    event('mail.mailbox', box('w1', { kind: 'web', state: 'web', provider: 'outlook' }))
+    await showList(web('a', { subject: 'Your sign-in code', date: Date.now() }))
+    await vi.waitFor(() => expect(get().mail.codes['web:w1:a']).toBe('482913'))
+    expect(api.insight).toHaveBeenCalledWith('web:w1:a', true)
+    expect(api.get).not.toHaveBeenCalled()
+    const at = Date.now() + 86_400_000
+    await get().snoozeMail(['web:w1:a~0123456789abcdef'], at)
+    expect(api.snooze).toHaveBeenLastCalledWith(['web:w1:a'], at)
   })
 
   const web = (key: string, patch: Partial<MailMessage> = {}): MailMessage =>

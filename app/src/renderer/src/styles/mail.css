@@ -2577,7 +2577,7 @@ button.mail-file:hover:not(:disabled) {
 
   .mail-boxes h1,
   .mail-boxes .box-row > :is(.truncate, .box-name, .mail-count, .box-chevron, .box-hint),
-  .mail-boxes .box-folders,
+  .mail-boxes .box-folders:not(.together),
   .box-unfinished .section-label {
     position: absolute;
     width: 1px;

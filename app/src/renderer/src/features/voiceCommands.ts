@@ -1,5 +1,6 @@
 import { getClient } from '@/api/session'
 import type { VoiceAnswer } from '@/api/types'
+import { ALL_INBOXES } from '@/lib/mail'
 import { useHands, type VoiceWindow } from '@/lib/handsfree'
 import { td } from '@/lib/i18n'
 import { useStore, type AppState } from '@/store'
@@ -66,7 +67,7 @@ function pace(by: 1 | -1): void {
 
 /** What the command bar has no words for, or only as a switch. */
 const own = (s: AppState): Command[] => [
-  { id: 'go-mail', label: 'Mail', run: () => s.openMail() },
+  { id: 'go-mail', label: 'Mail', run: () => s.openMail(ALL_INBOXES) },
   { id: 'dark', label: 'Dark mode', run: () => s.setTheme('dark') },
   { id: 'light', label: 'Light mode', run: () => s.setTheme('light') },
   { id: 'theme-system', label: 'Theme: follow the system', run: () => s.setTheme('system') },

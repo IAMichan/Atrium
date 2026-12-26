@@ -1,5 +1,4 @@
-import { inAtrium, webMailOf } from '@/lib/mail'
-import { isWebVersion } from '@/lib/web'
+import { inAtrium, pageDoesMore, webMailOf, writesHere } from '@/lib/mail'
 import { Archive, Clock, Mail, MailOpen, Star } from 'lucide-react'
 import type { MailMessage } from '@/api/mail'
 import { mailKeyOf, type MailKey } from '@/lib/mailKeys'
@@ -42,7 +41,7 @@ export function toggleStar(ids: readonly string[]): void {
 /** What a finger that swipes a mail aside brings up. */
 export function mailSwipe(m: MailMessage): SwipeSides {
   const ids = [m.id]
-  const { moveMail } = useStore.getState()
+  const { mail, moveMail } = useStore.getState()
   const right: SwipeAction[] = [
     {
       id: 'unread',
@@ -60,10 +59,9 @@ export function mailSwipe(m: MailMessage): SwipeSides {
       leaves: true,
     },
   ]
-  if (!m.web) {
+  if (!m.web || pageDoesMore(mail.boxes.find((b) => b.id === m.mailbox_id)))
     right.push({ id: 'star', label: 'Star', icon: Star, run: () => toggleStar(ids) })
-    left.push({ id: 'snooze', label: 'Snooze', icon: Clock, run: () => askSnooze(ids) })
-  }
+  left.push({ id: 'snooze', label: 'Snooze', icon: Clock, run: () => askSnooze(ids) })
   return { left, right }
 }
 
@@ -192,10 +190,12 @@ export function onInboxMailKey(combo: string): boolean {
   if (s.selected.length > 0 || !inboxMail(s)) return false
   const action = mailKeyOf(combo, s.prefs.hotkeys)
   if (!action || !IN_INBOX.has(action)) return false
-  // An answer is written beside the list, so the mail comes there first. In a web mailbox it is
+  // An answer is written beside the list, so the mail comes there first. In Gmail on the web it is
   // written in the page.
   const id = inboxMail(s)
-  const here = id && webMailOf(id) && !isWebVersion ? /^about$/ : /^(reply|replyAll|forward|about)$/
+  const web = id ? webMailOf(id) : null
+  const box = web && s.mail.boxes.find((b) => b.id === web.mailbox)
+  const here = web && !writesHere(box ?? undefined) ? /^about$/ : /^(reply|replyAll|forward|about)$/
   if (id && here.test(action) && s.mail.openId !== id) s.openInboxMail(id)
   mailActions[action](useStore.getState())
   return true

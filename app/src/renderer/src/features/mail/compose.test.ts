@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import type { AtriumClient } from '@/api/http'
-import type { Mailbox, OutgoingMail, PlannedMail, PlannedPatch } from '@/api/mail'
+import type { Mailbox, MailBody, OutgoingMail, PlannedMail, PlannedPatch } from '@/api/mail'
 import { setClient } from '@/api/session'
 
 vi.stubGlobal('location', { search: '' })
@@ -47,6 +47,7 @@ const api = {
   planned: vi.fn(async () => planned()),
   move: vi.fn(async () => undefined),
   send: vi.fn(async (_mail: OutgoingMail) => undefined),
+  get: vi.fn(async (id: string): Promise<MailBody> => Promise.reject(new Error(id))),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
 const initial = get()
@@ -116,14 +117,44 @@ it('changes a planned mail for the version that was on screen, with the files th
   expect(get().toast?.text).toBe('Sent')
 })
 
-it('answers mail of a web mailbox in its page', async () => {
+it('answers mail of Gmail on the web in its page', async () => {
   const mailWebOpen = vi.fn()
   vi.stubGlobal('atrium', { mailWebOpen })
-  const web = { ...box, id: 'w1', kind: 'web', provider: 'outlook' } as Mailbox
+  const web = { ...box, id: 'w1', kind: 'web', provider: 'gmail-web' } as Mailbox
   useStore.setState((s) => ({ mail: { ...s.mail, boxes: [box, web] } }))
   await answerMail('web:w1:a', 'forward')
   expect(mailWebOpen).toHaveBeenCalledWith('w1', 'a', undefined, undefined, 'forward')
   expect(get().mail.drafts).toEqual([])
+  vi.stubGlobal('atrium', undefined)
+})
+
+it('writes and answers from Outlook on the web in Atrium itself', async () => {
+  const mailWebOpen = vi.fn()
+  vi.stubGlobal('atrium', { mailWebOpen })
+  const web = { ...box, id: 'w1', kind: 'web', provider: 'outlook' } as Mailbox
+  useStore.setState((s) => ({ mail: { ...s.mail, boxes: [box, web] } }))
+  api.get.mockResolvedValueOnce({
+    id: 'web:w1:a',
+    mailbox_id: 'w1',
+    subject: 'Offer',
+    from: { name: 'Noor', email: 'noor@example.com' },
+    to: [{ email: 'me@example.com' }],
+    date: 1,
+    web: true,
+  } as MailBody)
+  await answerMail('web:w1:a~0123456789abcdef', 'reply')
+  expect(mailWebOpen).not.toHaveBeenCalled()
+  expect(get().mail.drafts).toMatchObject([
+    {
+      mailboxId: 'w1',
+      to: [{ email: 'noor@example.com' }],
+      subject: 'Re: Offer',
+      replyTo: 'web:w1:a',
+      text: '',
+    },
+  ])
+  get().startMail({ mailboxId: 'w1', subject: 'New' })
+  expect(get().mail.drafts.at(-1)).toMatchObject({ mailboxId: 'w1', subject: 'New' })
   vi.stubGlobal('atrium', undefined)
 })
 

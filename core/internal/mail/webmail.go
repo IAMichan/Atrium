@@ -198,8 +198,9 @@ func (s *Service) PutWeb(ctx context.Context, mailboxID string, p WebPage) error
 			changed = true
 		}
 		// What nobody saw for days may be gone there, and this is not the archive.
-		_, err = tx.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ? AND (checked < ? OR key NOT IN (SELECT key FROM web_messages WHERE mailbox_id = ? ORDER BY checked DESC, date DESC LIMIT ?))`,
-			mailboxID, now.Add(-webKeep).UnixMilli(), mailboxID, maxWebKept)
+		_, err = tx.ExecContext(ctx, `DELETE FROM web_messages WHERE mailbox_id = ? AND (checked < ? OR key NOT IN (SELECT key FROM web_messages WHERE mailbox_id = ? ORDER BY checked DESC, date DESC LIMIT ?))
+			AND key NOT IN (SELECT key FROM snoozes WHERE mailbox_id = ? AND state != ?)`, // that still has to come back
+			mailboxID, now.Add(-webKeep).UnixMilli(), mailboxID, maxWebKept, mailboxID, snoozeSeen)
 		return err
 	})
 	if err != nil {
@@ -248,7 +249,7 @@ func (s *Service) ForgetWeb(ctx context.Context, mailboxID string) error {
 	if err := s.webMailbox(ctx, mailboxID); err != nil {
 		return err
 	}
-	for _, table := range []string{"web_messages", "web_lines", "web_folders"} {
+	for _, table := range []string{"web_messages", "web_lines", "web_folders", "snoozes"} {
 		if _, err := s.db.w.ExecContext(ctx, `DELETE FROM `+table+` WHERE mailbox_id = ?`, mailboxID); err != nil {
 			return err
 		}
@@ -319,7 +320,7 @@ func (s *Service) WebSeen(ctx context.Context) (map[string]int64, error) {
 var likeEscape = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 // webList gives the part of a list that comes from web mailboxes, one more than the limit when there
-// is more. They have an inbox only.
+// is more. Without a folder or role that is their inbox.
 func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 	if q.FolderID != "" {
 		if q.MailboxID == "" {
@@ -328,7 +329,7 @@ func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 		return d.archiveList(ctx, q)
 	}
 	if q.Role != "" && q.Role != RoleInbox {
-		return nil, nil
+		return d.roleList(ctx, q)
 	}
 	where, args := []string{`1 = 1`}, []any{}
 	add := func(cond string, a ...any) { where, args = append(where, cond), append(args, a...) }
@@ -338,7 +339,9 @@ func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 	if q.Text == "" || q.Role != "" {
 		add(`tab != ?`, tabFound)
 	}
-	if q.Text != "" {
+	if q.Text == "" {
+		add(`snoozed = 0`) // a search does find it
+	} else {
 		if cond, values, known := ParseSearch(q.Text).webWhere(); known {
 			add(`(found = ? OR `+cond+`)`, append([]any{foundBy(q.Text)}, values...)...)
 		} else {
@@ -346,17 +349,17 @@ func (d *db) webList(ctx context.Context, q Query) ([]Message, error) {
 		}
 	}
 	if q.Unread {
-		add(`unread = 1`)
+		add(`(unread = 1 OR woken = 1)`)
 	}
 	if q.Starred {
 		add(`starred = 1`)
 	}
 	if q.Before > 0 {
-		add(`(date, '`+WebPrefix+`' || mailbox_id || ':' || key) < (COALESCE((SELECT sort FROM messages WHERE id = ?), ?), ?)`, q.BeforeID, q.Before, q.BeforeID)
+		add(`(sort, '`+WebPrefix+`' || mailbox_id || ':' || key) < (COALESCE((SELECT sort FROM messages WHERE id = ?), ?), ?)`, q.BeforeID, q.Before, q.BeforeID)
 	}
 	args = append(args, q.Limit+1)
-	list, err := d.webRows(ctx, `SELECT mailbox_id, key, from_name, from_email, subject, snippet, date, unread, files, starred, CASE tab WHEN '`+tabFound+`' THEN `+deepestOf("web_messages")+` END FROM web_messages WHERE `+strings.Join(where, " AND ")+`
-		ORDER BY date DESC, mailbox_id DESC, key DESC LIMIT ?`, args...)
+	list, err := d.webRows(ctx, `SELECT `+webCols+`, CASE tab WHEN '`+tabFound+`' THEN `+deepestOf("web_messages")+` END, snoozed, woken, sort FROM `+webNow+` web_messages WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY sort DESC, mailbox_id DESC, key DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

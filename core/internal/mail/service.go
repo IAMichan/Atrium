@@ -331,7 +331,7 @@ func (s *Service) IsUnread(ctx context.Context, id string) bool {
 	var unread bool
 	query, args := `SELECT unread FROM messages WHERE id = ?`, []any{id}
 	if box, key, web := SplitWebID(id); web {
-		query, args = `SELECT unread FROM web_messages WHERE mailbox_id = ? AND key = ?`, []any{box, key}
+		query, args = `SELECT unread OR woken FROM `+webNow+` WHERE mailbox_id = ? AND key = ?`, []any{box, key}
 	}
 	return s.db.r.QueryRowContext(ctx, query, args...).Scan(&unread) == nil && unread
 }
@@ -752,9 +752,18 @@ func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
 	if q.Text != "" {
 		q.found = s.found.get(q.Text)
 	}
+	var err error
+	if q.FolderID == "" && (q.Role == "" || q.Role == RoleInbox) {
+		if q.Before, err = s.db.webSort(ctx, q.BeforeID, q.Before); err != nil {
+			return nil, err
+		}
+	}
 	page, err := s.db.list(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	if q.NoWeb {
+		return page, nil
 	}
 	web, err := s.db.webList(ctx, q)
 	if err != nil {

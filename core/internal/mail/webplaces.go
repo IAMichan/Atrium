@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // Listing the folders of a web mailbox in Atrium itself, for where its page cannot be shown: Atrium in
@@ -67,7 +69,8 @@ func (d *db) olderInbox(ctx context.Context, q Query) ([]Message, error) {
 		return nil, err
 	}
 	var oldest int64
-	if err = d.r.QueryRowContext(ctx, `SELECT COALESCE(MIN(date), 0) FROM web_messages WHERE mailbox_id = ? AND tab != ?`, q.MailboxID, tabFound).Scan(&oldest); err != nil || oldest == 0 {
+	// What is snoozed or came back can be from long before the start of the inbox.
+	if err = d.r.QueryRowContext(ctx, `SELECT COALESCE(MIN(CASE WHEN snoozed = 0 AND sort = date THEN date END), MIN(date), 0) FROM `+webNow+` WHERE mailbox_id = ? AND tab != ?`, q.MailboxID, tabFound).Scan(&oldest); err != nil || oldest == 0 {
 		return nil, err
 	}
 	if q.Before == 0 || q.Before > oldest {
@@ -75,6 +78,13 @@ func (d *db) olderInbox(ctx context.Context, q Query) ([]Message, error) {
 	}
 	q.FolderID = path
 	list, err := d.archiveList(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	apart, err := d.webWith(ctx, `mailbox_id = ? AND (snoozed > 0 OR sort != date)`, q.MailboxID)
+	list = slices.DeleteFunc(list, func(m Message) bool {
+		return slices.ContainsFunc(apart, func(o Message) bool { return o.ID == m.ID })
+	})
 	for i := range list {
 		list[i].Folder = "" // it is in the inbox, as the others of this list
 	}
@@ -92,7 +102,7 @@ func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) erro
 	if box.Kind != KindWeb || s.ctx == nil {
 		return nil
 	}
-	if folder == "" && box.Unread > 0 {
+	if folder == "" && box.PageUnread > 0 {
 		if listed, err := s.db.webUnreadListed(ctx, mailboxID); err != nil {
 			return err
 		} else if !listed {
@@ -115,14 +125,7 @@ func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) erro
 	if time.Since(time.UnixMilli(at)) < webFresh {
 		return nil
 	}
-	// The same folder is read once at a time.
-	done := s.talks.reading.DoChan("folder "+mailboxID+" "+folder, func() (any, error) {
-		err := s.readTop(s.ctx, mailboxID, folder)
-		if err != nil {
-			s.log.Debug().Err(err).Str("mailbox", mailboxID).Msg("A folder of a web mailbox was not read again")
-		}
-		return nil, err
-	})
+	done := s.readAgain(mailboxID, folder)
 	if at > 0 {
 		return nil
 	}
@@ -133,6 +136,17 @@ func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) erro
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// readAgain reads the top of a folder, the same one once at a time.
+func (s *Service) readAgain(mailboxID, folder string) <-chan singleflight.Result {
+	return s.talks.reading.DoChan("folder "+mailboxID+" "+folder, func() (any, error) {
+		err := s.readTop(s.ctx, mailboxID, folder)
+		if err != nil {
+			s.log.Debug().Err(err).Str("mailbox", mailboxID).Msg("A folder of a web mailbox was not read again")
+		}
+		return nil, err
+	})
 }
 
 // webUnreadListed says whether any unread mail in the inbox of a web mailbox is known here.

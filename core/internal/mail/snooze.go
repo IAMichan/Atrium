@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"slices"
@@ -9,7 +10,7 @@ import (
 )
 
 // Snoozing is only known here: on the server the mail stays in the inbox. It is remembered by the
-// Message-ID, so it survives when all mail is fetched again.
+// Message-ID, so it survives when all mail is fetched again. For web mailboxes see websnooze.go.
 const (
 	snoozeWaiting = "waiting" // out of the inbox until its time
 	snoozeBack    = "back"    // on top again, and shown as unread
@@ -57,11 +58,15 @@ func (z snooze) applyTo(ctx context.Context, tx *sql.Tx, id string) error {
 
 // inInbox gives the messages, and refuses when one of them is somewhere else.
 func (s *Service) inInbox(ctx context.Context, ids []string) ([]Message, error) {
-	groups, err := s.group(ctx, ids)
+	web, own := ofWeb(ids)
+	out, err := s.webInInbox(ctx, web)
+	if err != nil || len(own) == 0 && len(web) > 0 {
+		return out, err
+	}
+	groups, err := s.group(ctx, own)
 	if err != nil {
 		return nil, err
 	}
-	var out []Message
 	for folderID, list := range groups {
 		f, err := s.db.folder(ctx, folderID)
 		if err != nil {
@@ -88,8 +93,11 @@ func (s *Service) Snooze(ctx context.Context, ids []string, until int64) error {
 	z := snooze{until, snoozeWaiting}
 	if err = s.db.tx(ctx, func(tx *sql.Tx) error {
 		for _, m := range list {
-			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO snoozes (mailbox_id, key, until, state) VALUES (?, ?, ?, ?)`, m.MailboxID, m.key(), z.until, z.state); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO snoozes (mailbox_id, key, until, state, date) VALUES (?, ?, ?, ?, ?)`, m.MailboxID, m.snoozeKey(), z.until, z.state, m.Date); err != nil {
 				return err
+			}
+			if m.Web {
+				continue
 			}
 			if err := z.applyTo(ctx, tx, m.ID); err != nil {
 				return err
@@ -119,8 +127,11 @@ func (s *Service) Unsnooze(ctx context.Context, ids []string) error {
 
 func forgetSnoozes(ctx context.Context, tx *sql.Tx, list []Message) error {
 	for _, m := range list {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM snoozes WHERE mailbox_id = ? AND key = ?`, m.MailboxID, m.key()); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM snoozes WHERE mailbox_id = ? AND key = ?`, m.MailboxID, m.snoozeKey()); err != nil {
 			return err
+		}
+		if m.Web {
+			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE messages SET snoozed = 0, woken = 0, sort = date WHERE id = ?`, m.ID); err != nil {
 			return err
@@ -148,9 +159,15 @@ func (s *Service) Snoozed(ctx context.Context) ([]Message, error) {
 		return nil, err
 	}
 	list, err := scanMessages(rows)
+	if err != nil {
+		return nil, err
+	}
 	for i := range list {
 		list[i].Attachments = nil
 	}
+	web, err := s.db.webWith(ctx, `snoozed > 0 ORDER BY snoozed, mailbox_id, key LIMIT 500`)
+	list = append(list, web...)
+	slices.SortStableFunc(list, func(a, b Message) int { return cmp.Compare(a.SnoozedUntil, b.SnoozedUntil) })
 	return list, err
 }
 
@@ -212,8 +229,18 @@ func (s *Service) wake(ctx context.Context, now time.Time) (next int64, err erro
 		if err != nil {
 			return 0, err
 		}
+		for _, d := range list {
+			web, err := s.db.webWith(ctx, `mailbox_id = ? AND key = ? AND woken = 1`, d.box, d.key)
+			if err != nil {
+				return 0, err
+			}
+			back[d.box] = append(back[d.box], web...)
+		}
 	}
 	for box, messages := range back {
+		if len(messages) == 0 {
+			continue
+		}
 		s.changedList(messages)
 		if m, err := s.db.mailbox(ctx, box); err == nil {
 			s.hub.Publish("mail.new", map[string]any{"mailbox_id": box, "notify": m.Notify, "returned": true, "messages": messages[max(0, len(messages)-20):]})
@@ -231,9 +258,13 @@ func (s *Service) wake(ctx context.Context, now time.Time) (next int64, err erro
 func (s *Service) changedList(list []Message) {
 	var folders, boxes []string
 	for _, m := range list {
-		if !slices.Contains(folders, m.FolderID) {
-			folders = append(folders, m.FolderID)
-			s.publishChanged(m.MailboxID, m.FolderID)
+		folder := m.FolderID
+		if m.Web {
+			folder = WebPrefix + m.MailboxID
+		}
+		if !slices.Contains(folders, folder) {
+			folders = append(folders, folder)
+			s.publishChanged(m.MailboxID, folder)
 		}
 		if !slices.Contains(boxes, m.MailboxID) {
 			boxes = append(boxes, m.MailboxID)

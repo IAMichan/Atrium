@@ -109,6 +109,36 @@ func TestTrashOfAWebMailbox(t *testing.T) {
 			t.Errorf("%s in the trash: %v %v", key, got, err)
 		}
 	}
+	// The trash of all mailboxes in one list, which says where each mail is.
+	all := s.mustList(t, Query{Role: RoleTrash})
+	if len(all) != 2 || all[0].Folder != "Deleted Items" || all[1].Folder != "Deleted Items" {
+		t.Errorf("all trash: %+v", all)
+	}
+	if got := subjectsOf(s.mustList(t, Query{Role: RoleTrash, Text: "old"})); got != "old" {
+		t.Errorf("a search in all trash: %s", got)
+	}
+	if first := s.mustList(t, Query{Role: RoleTrash, Limit: 1}); len(first) != 1 {
+		t.Errorf("one: %+v", first)
+	} else if rest := s.mustList(t, Query{Role: RoleTrash, Before: first[0].Date, BeforeID: first[0].ID}); len(rest) != 1 || rest[0].ID == first[0].ID {
+		t.Errorf("the next page: %+v", rest)
+	}
+	// It is fresh, until something was thrown away.
+	app.lines["Deleted Items"] = append(app.lines["Deleted Items"], row("here"))
+	refresh := func() int {
+		t.Helper()
+		if err := s.RefreshWebRole(t.Context(), RoleTrash); err != nil {
+			t.Fatal(err)
+		}
+		return len(s.mustList(t, Query{Role: RoleTrash}))
+	}
+	if n := refresh(); n != 2 {
+		t.Errorf("read again too soon: %d", n)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if err := s.WebDone(t.Context(), box, "here", Job{Action: JobTrash}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "what was thrown away", func() bool { return refresh() == 3 })
 	list, err := s.WebFolders(t.Context(), box, false)
 	if err != nil || len(list) != 3 {
 		t.Fatalf("folders: %+v %v", list, err)

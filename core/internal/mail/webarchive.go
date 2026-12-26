@@ -383,7 +383,15 @@ func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 	if q.MailboxID != "" {
 		add(`l.mailbox_id = ?`, q.MailboxID)
 	}
-	if q.FolderID != "" {
+	folder := deepestOf("f")
+	if len(q.places) > 0 {
+		var places [][2]string
+		for _, p := range q.places {
+			places = append(places, [2]string{p.box, p.path})
+		}
+		add(`(l.mailbox_id, l.path) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))`, asJSON(places))
+		folder = `f.path` // where it is listed, and where it goes back to
+	} else if q.FolderID != "" {
 		add(`l.path = ?`, q.FolderID)
 	} else {
 		add(notAway("l"))
@@ -407,7 +415,7 @@ func (d *db) archiveList(ctx context.Context, q Query) ([]Message, error) {
 		add(`(l.date, '`+WebPrefix+`' || l.mailbox_id || ':' || l.key) < (COALESCE((SELECT sort FROM messages WHERE id = ?), ?), ?)`, q.BeforeID, q.Before, q.BeforeID)
 	}
 	// With MAX the other columns are those of the newest line of the conversation.
-	return d.webRows(ctx, `SELECT f.*, `+deepestOf("f")+` FROM (SELECT l.mailbox_id, l.key, l.from_name, l.from_email, l.subject, l.snippet, MAX(l.date) AS date, l.unread, l.files, l.starred
+	return d.webRows(ctx, `SELECT `+webCols+`, `+folder+`, 0, 0, f.date FROM (SELECT l.mailbox_id, l.key, l.from_name, l.from_email, l.subject, l.snippet, MAX(l.date) AS date, l.unread, l.files, l.starred, l.path
 		FROM web_lines l WHERE `+strings.Join(where, " AND ")+` GROUP BY l.mailbox_id, l.key ORDER BY 7 DESC, l.mailbox_id DESC, l.key DESC LIMIT ?) f
 		ORDER BY f.date DESC, f.mailbox_id DESC, f.key DESC`, append(args, q.Limit+1)...)
 }
@@ -423,10 +431,15 @@ func (d *db) webRows(ctx context.Context, query string, args ...any) ([]Message,
 		m := Message{Web: true}
 		var key string
 		var folder sql.NullString
-		if err = rows.Scan(&m.MailboxID, &key, &m.From.Name, &m.From.Email, &m.Subject, &m.Snippet, &m.Date, &m.Unread, &m.HasFiles, &m.Starred, &folder); err != nil {
+		var unread, woken bool
+		if err = rows.Scan(&m.MailboxID, &key, &m.From.Name, &m.From.Email, &m.Subject, &m.Snippet, &m.Date, &unread, &m.HasFiles, &m.Starred, &folder, &m.SnoozedUntil, &woken, &m.sort); err != nil {
 			return nil, err
 		}
-		m.ID, m.sort, m.Folder = WebID(m.MailboxID, key), m.Date, folder.String
+		m.ID, m.Folder = WebID(m.MailboxID, key), folder.String
+		m.Unread, m.seen = unread || woken, !unread
+		if m.sort != m.Date {
+			m.ReturnedAt = m.sort
+		}
 		out = append(out, m)
 	}
 	return out, rows.Err()

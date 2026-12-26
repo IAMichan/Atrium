@@ -32,6 +32,7 @@ import {
   viewKey,
   viewQuery,
   webMailOf,
+  writesHere,
   type MailFilter,
   type MailPlace,
   type MailView,
@@ -220,7 +221,7 @@ export function initialMail(): MailState {
     bodies: {},
     problems: {},
     view,
-    page: 'today',
+    page: null,
     version: 0,
     overview: null,
     held: [],
@@ -415,7 +416,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
   /** Looks for a sign-in code in the newest mail, so that it can be copied from the list. */
   function findCodes(list: readonly MailMessage[]): void {
     const fresh = list.filter(
-      (m) => !m.web && Date.now() - m.date < CODE_MS && !(m.id in mail().codes) && mayHaveCode(m),
+      (m) => Date.now() - m.date < CODE_MS && !(m.id in mail().codes) && mayHaveCode(m),
     )
     for (const m of fresh.slice(0, 3)) void codeIn(m.id)
   }
@@ -425,7 +426,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     if (known !== undefined) return known
     patch((m) => ({ codes: { ...m.codes, [id]: '' } }))
     const code = await getClient()
-      .mail.insight(id)
+      .mail.insight(id, true)
       .then(
         (i) => i.code?.text ?? '',
         () => '',
@@ -495,10 +496,11 @@ export function createMailActions(set: SetState, get: Get): MailActions {
 
   /** Asks the servers for news. What they have comes back as events. */
   function refresh(place: MailPlace): void {
-    if (isWeb(place) || !(place.mailbox || mail().boxes.some((b) => b.kind === 'imap'))) return
+    const own = mail().boxes.some((b) => b.kind === 'imap')
+    if (isWeb(place) || !(place.mailbox || place.role || own)) return
     const key = viewKey({ ...place, filter: 'all', search: '' })
     // The trash of a web mailbox is only read now, which takes seconds. Until then it is not empty.
-    const slow = boxOf(place)?.kind === 'web' && !!place.folder
+    const slow = !!place.role || (boxOf(place)?.kind === 'web' && !!place.folder)
     if (slow) patch({ reading: key })
     getClient()
       .mail.refresh(queryOf({ ...place, filter: 'all', search: '' }))
@@ -634,7 +636,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
               preview ? first.subject || first.snippet || 'No subject' : 'New mail',
               `mail:${first.id}`,
             )
-      if (preview && !first.web && mayHaveCode(first)) void codeIn(first.id).then(tell)
+      if (preview && mayHaveCode(first)) void codeIn(first.id).then(tell)
       else tell('')
       return
     }
@@ -926,7 +928,13 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       get().setView('mail')
       void get().loadMailOverview()
       const { view, page } = mail()
-      if (place && (place.mailbox !== view.mailbox || place.folder !== view.folder || view.search))
+      if (
+        place &&
+        (place.mailbox !== view.mailbox ||
+          place.folder !== view.folder ||
+          place.role !== view.role ||
+          view.search)
+      )
         show({ ...place, filter: 'all', search: '' })
       else {
         // The list that was behind a page starts without the mail that the page had open.
@@ -1308,7 +1316,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
     },
 
     async snoozeMail(all, until) {
-      const ids = new Set(all)
+      const ids = new Set(listed(all))
       if (ids.size === 0) return
       const client = getClient().mail
       if (until > 0) takeOut(ids)
@@ -1371,10 +1379,12 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       patch((m) => ({ web: { ...m.web, [state.id]: state } }))
       const box = mail().boxes.find((b) => b.id === state.id)
       if (!box || state.unread === null) return
-      const known = counted.has(box.id) || box.unread > 0
+      // The page also counts what is snoozed here, so its numbers are compared with each other.
+      const said = box.page_unread ?? box.unread
+      const known = counted.has(box.id) || said > 0
       counted.add(box.id)
-      if (state.unread === box.unread) return
-      const { unread } = state
+      if (state.unread === said) return
+      const unread = Math.max(0, box.unread + state.unread - said)
       // The first number after signing in is all that was there, not news.
       if (unread > box.unread && known && box.notify) {
         const before = box.unread
@@ -1389,16 +1399,16 @@ export function createMailActions(set: SetState, get: Get): MailActions {
           }, COUNT_MS),
         )
       }
-      putBox({ ...box, unread })
+      putBox({ ...box, unread, page_unread: state.unread })
       getClient()
-        .mail.setUnread(box.id, unread)
+        .mail.setUnread(box.id, state.unread)
         .catch(() => undefined)
     },
 
     startMail(fields) {
       if (get().soloKey) return null
       const { boxes, view, drafts, composing } = mail()
-      const senders = boxes.filter(inAtrium)
+      const senders = boxes.filter(writesHere)
       const from =
         senders.find((b) => b.id === fields.mailboxId) ??
         senders.find((b) => b.id === view.mailbox) ??
@@ -1407,7 +1417,7 @@ export function createMailActions(set: SetState, get: Get): MailActions {
         senders[0]
       if (!from) {
         const own =
-          'In a web mailbox you write in its own page. Add a Gmail or IMAP mailbox to write here.'
+          'For Gmail on the web you write in its own page. Add a Gmail or IMAP mailbox to write here.'
         if (isWebVersion) {
           // A mailbox is added on the computer. When mail is not here, its page says why.
           if (!mailHere()) get().openMail()

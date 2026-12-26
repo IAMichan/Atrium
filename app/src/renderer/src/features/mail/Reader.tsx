@@ -277,9 +277,13 @@ function Toolbar({
   page: string | null
   onAbout: () => void
 }) {
-  const role = useStore(
-    (s) => s.mail.folders[m.mailbox_id]?.find((f) => f.id === m.folder_id)?.role,
-  )
+  const role = useStore((s) => {
+    const own = s.mail.folders[m.mailbox_id]?.find((f) => f.id === m.folder_id)?.role
+    // The list says where web mail is: what was thrown away has a way back.
+    const { role: listed } = s.mail.view
+    const away = listed === 'archive' || listed === 'junk' || listed === 'trash'
+    return own ?? (m.web && m.folder && away && !s.mail.page ? listed : undefined)
+  })
   const { moveMail, closeMessageMail, loadMailFolders, snoozeMail, openDialog, openInPage } =
     useStore.getState()
   const web = page !== null
@@ -344,7 +348,7 @@ function Toolbar({
           onClick={() => toggleStar(ids)}
         />
       )}
-      {role === 'inbox' && (
+      {(role === 'inbox' || (web && (!m.folder || !!m.snoozed_until))) && (
         <Tool
           icon={m.snoozed_until ? Undo2 : Clock}
           label={m.snoozed_until ? 'Back to the inbox now' : 'Snooze'}

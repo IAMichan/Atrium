@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { hasMod, isComposing } from '@/lib/keys'
-import { addPeople, formatAddress, inAtrium, mailPeople, parseAddresses } from '@/lib/mail'
+import { addPeople, formatAddress, mailPeople, parseAddresses, writesHere } from '@/lib/mail'
 import { firstGap } from '@/lib/mailAnswers'
 import { draftText, draftWords, isUntouched, type MailDraft } from '@/lib/mailDrafts'
 import { QUOTE_ID, SIGN_ID, draftHtml, elementText, escapeHtml, readHtml } from '@/lib/mailRich'
@@ -77,7 +77,7 @@ export function Composer({ id }: { id: string }) {
 
 function Form({ draft: d }: { draft: MailDraft }) {
   const all = useStore((s) => s.mail.boxes)
-  const boxes = useMemo(() => all.filter(inAtrium), [all])
+  const boxes = useMemo(() => all.filter(writesHere), [all])
   const known = useKnownPeople()
   const { patchDraft, dropDraft, closeComposer, openDialog } = useStore.getState()
   const [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' })
@@ -92,7 +92,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
   const [slash, setSlash] = useState<{ from: number; query: string } | null>(null)
   const [pick, setPick] = useState(0)
   const { planned } = d
-  // The computer writes this one in the page of the mailbox. For an answer that page decides who gets it
+  // Atrium writes this one in the page of the mailbox. For an answer that page decides who gets it
   // and what it is about, and it takes the files of a mail that is forwarded.
   const web = boxes.find((b) => b.id === d.mailboxId)?.kind === 'web'
   const fixed = web && !!d.replyTo

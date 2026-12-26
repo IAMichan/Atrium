@@ -43,7 +43,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 - `state` is `connecting`, `connected`, `needs_password`, `offline` or `web`; `error` says why.
 - `role` of a folder is `inbox`, `sent`, `drafts`, `archive`, `junk` or `trash`.
 - `name` of a folder inside another one is its whole path, with ` / ` in between.
-- `unread` of the inbox leaves out snoozed mail and counts mail that came back.
+- `unread` of the inbox leaves out snoozed mail and counts mail that came back. `page_unread` is what the page of a web mailbox counts, which knows nothing of snoozing; it is 0 for other mailboxes.
 
 ## Messages
 
@@ -66,7 +66,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/drafts` | `Outgoing`, `reply_all?` | The same |
 | `POST /v1/mail/jobs/{id}` | `{data}` or `{error}`, at most 44 MB | The answer of the app to a `mail.job`, see [web mail](#reading-web-mail) |
 
-- Without `folder` and `role` the list is the inbox. With `q` it looks everywhere except in junk and trash.
+- Without `folder` and `role` the list is the inbox. With `role` and no `mailbox` it is that folder of all mailboxes together, also those of Outlook on the web, and `refresh` reads all of them again. With `q` it looks everywhere except in junk and trash.
 - `q` can have the filters `from:`, `to:`, `subject:`, `after:`, `before:` (days, as `2026-01-31`) and `has:file`, and words in double quotes that belong together. The Dutch and German names work too. What is no filter is text.
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
 - `bcc` is only there in your own mail and drafts, when the server knows it.
@@ -159,6 +159,8 @@ A `send_at` a few seconds ahead is an "undo send".
 
 A snoozed mail is not in the inbox; a search does find it. At its time it is on top and unread, and there is a `mail.new` with `returned: true`. Only Atrium knows about this: on the server the mail stays where it is, and read. It is remembered by Message-ID, so it survives a new sync. Moving the mail to another folder ends it.
 
+In a web mailbox this works for the newest mail in the inbox, which the core knows from its list. The whole conversation is snoozed, by its key, and a newer mail in it ends the snooze. When mail that came back is marked as read and the page has it as read already, there is no `mail.job`.
+
 ## Waiting for an answer
 
 | Route | Body | Answer |
@@ -225,7 +227,7 @@ When a SOCKS proxy is set, the proxy looks up the name of the server. A name tha
 
 ## One message
 
-`GET /v1/mail/messages/{id}/insight` says what stands out. It is worked out on this computer and asks nobody.
+`GET /v1/mail/messages/{id}/insight` says what stands out. It is worked out on this computer and asks nobody. For a web mailbox that opens the mail in its page; with `peek=1` it does not, and then there is only a `code`, from the subject and the first words.
 
 ```json
 {

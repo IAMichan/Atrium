@@ -31,6 +31,7 @@ import { Popover } from '@/components/Popover'
 import { usePhone } from '@/hooks/useNarrow'
 import { useRail, type RailNetwork } from '@/hooks/useRail'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
+import { ALL_INBOXES } from '@/lib/mail'
 import { lockNow, useLock } from '@/lib/appLock'
 import { useHands } from '@/lib/handsfree'
 import { keysOf, showCombo } from '@/lib/hotkeys'
@@ -170,7 +171,7 @@ function MailButton(props: Pick<ButtonProps, 'pressed' | 'onTip'>) {
       tip={`Mail  ${showCombo(keysOf('mail', hotkeys))}`}
       unread={unread}
       warn={warn}
-      onClick={() => useStore.getState().openMail()}
+      onClick={() => useStore.getState().openMail(ALL_INBOXES)}
     >
       <Mail size={18} />
     </RailButton>

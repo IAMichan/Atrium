@@ -5,13 +5,13 @@ import {
   addPeople,
   forwardSubject,
   forwardText,
-  inAtrium,
   listedMail,
   parseMailto,
   quoteMail,
   replyPeople,
   replySubject,
   webMailOf,
+  writesHere,
 } from '@/lib/mail'
 import type { MailDraft } from '@/lib/mailDrafts'
 import { quoteHtml, wrapMail } from '@/lib/mailRich'
@@ -36,11 +36,11 @@ export type AnswerKind = 'reply' | 'replyAll' | 'forward'
 
 export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
   const s = useStore.getState()
-  // The page of a web mailbox sends with its own signature and drafts, so the answer is written there.
+  // The page of Gmail does not let Atrium write in it, so there the answer is written in the page.
   const web = webMailOf(id)
   if (web) {
     const box = s.mail.boxes.find((b) => b.id === web.mailbox)
-    return inAtrium(box) ? answerWeb(listedMail(id), kind) : s.openInPage(id, kind)
+    return writesHere(box) ? answerWeb(listedMail(id), kind) : s.openInPage(id, kind)
   }
   // One answer per mail: go on with the one that was started.
   const started = s.mail.drafts.find(
@@ -79,7 +79,7 @@ export async function answerMail(id: string, kind: AnswerKind): Promise<void> {
 }
 
 /**
- * In a browser: an answer that the computer writes in the page of the mailbox. That page puts the old
+ * An answer that goes out through the page of the mailbox. That page puts the old
  * mail and the signature under it, and answers the newest mail of the conversation.
  */
 async function answerWeb(id: string, kind: AnswerKind): Promise<void> {

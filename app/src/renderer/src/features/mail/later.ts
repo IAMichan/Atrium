@@ -1,22 +1,18 @@
 import { useStore } from '@/store'
-import { IN_PAGE } from '@/store/mail'
-import { webMailOf } from '@/lib/mail'
 import { formatWake } from '@/lib/time'
 
 const DAY = 86_400_000
 
 /** Asks until when, and takes the mails out of the inbox. */
 export function askSnooze(ids: readonly string[]): void {
-  const { openDialog, snoozeMail, showToast } = useStore.getState()
-  const own = ids.filter((id) => !webMailOf(id))
-  if (own.length < ids.length) showToast(IN_PAGE, { tone: 'error' })
-  if (own.length === 0) return
+  const { openDialog, snoozeMail } = useStore.getState()
+  if (ids.length === 0) return
   openDialog({
     type: 'mail-when',
-    title: own.length === 1 ? 'When do you want this mail back?' : 'When do you want these back?',
-    sub: 'It leaves the inbox and comes back on top, as unread. Only Atrium knows this: in other mail programs it stays where it is.',
+    title: ids.length === 1 ? 'When do you want this mail back?' : 'When do you want these back?',
+    sub: 'It leaves the inbox and comes back on top, as unread. Only Atrium knows this: in other mail programs and in the page of a web mailbox it stays where it is.',
     action: 'Snooze',
-    run: (at) => void snoozeMail(own, at),
+    run: (at) => void snoozeMail(ids, at),
   })
 }
 

@@ -118,6 +118,8 @@ type Mailbox struct {
 	State  string `json:"state"`
 	Error  string `json:"error,omitempty"`
 	Unread int    `json:"unread"`
+	// PageUnread is what the page of a web mailbox counts, with what is snoozed here. 0 for the others.
+	PageUnread int `json:"page_unread"`
 	// SecretIn says where the password is: "keychain" or "file".
 	SecretIn string `json:"secret_in,omitempty"`
 }
@@ -271,8 +273,11 @@ type Query struct {
 	Before    int64  // date of the last message of the page before
 	BeforeID  string // and its id; its place in the list counts then
 	Limit     int
+	// NoWeb leaves out web mailboxes, for who asks their pages.
+	NoWeb bool
 
-	found []string // what servers found for Text
+	found  []string   // what servers found for Text
+	places []webPlace // the folders of web mailboxes that are listed together
 }
 
 // Page is a list of messages, newest first.

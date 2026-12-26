@@ -28,7 +28,14 @@ import type { Mailbox, MailMessage } from '@/api/mail'
 import type { MailWebState } from '@shared/ipc'
 import { useNow } from '@/hooks/useNow'
 import { hasMod, isComposing, isTypingTarget } from '@/lib/keys'
-import { pageDoesMore, personName, viewKey, webMailOf, type MailFilter } from '@/lib/mail'
+import {
+  folderName,
+  pageDoesMore,
+  personName,
+  viewKey,
+  webMailOf,
+  type MailFilter,
+} from '@/lib/mail'
 import { folderLabel } from '@/lib/mailFolders'
 import { showMailKey } from '@/lib/mailKeys'
 import { formatRelative } from '@/lib/time'
@@ -66,7 +73,7 @@ export function MailList() {
   const compact = useStore((s) => s.prefs.compact)
   const title = useStore((s) => {
     const box = s.mail.boxes.find((b) => b.id === view.mailbox)
-    if (!box) return 'All inboxes'
+    if (!box) return view.role ? folderName({ name: '', role: view.role }) : 'All inboxes'
     const folder = s.mail.folders[box.id]?.find((f) => f.id === view.folder)
     return folder && folder.role !== 'inbox' ? folderLabel(folder) : box.name
   })
@@ -212,7 +219,7 @@ function useWaitingBoxes(): Mailbox[] {
       s.mail.boxes.filter(
         (b) =>
           (!s.mail.view.mailbox || s.mail.view.mailbox === b.id) &&
-          (locked(b, s.mail.web[b.id]) || (b.kind === 'web' && b.unread > 0)),
+          (locked(b, s.mail.web[b.id]) || (b.kind === 'web' && b.unread > 0 && !s.mail.view.role)),
       ),
     ),
   )
@@ -227,7 +234,8 @@ const FETCH_MS = 20_000
  */
 function useMissingMail(empty: boolean): boolean {
   const wanted = useStore(({ mail: { view, boxes, web, webSettings } }) => {
-    if (!empty || view.folder || view.search.trim() || view.filter === 'starred') return ''
+    if (!empty || view.folder || view.role || view.search.trim() || view.filter === 'starred')
+      return ''
     // Who chose "Never" wants no pages that open by themselves.
     if (webSettings.checkMinutes <= 0) return ''
     return boxes
@@ -538,6 +546,8 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
     ]),
   )
   const compact = useStore((s) => s.prefs.compact)
+  // In a list of one folder every row would say the same.
+  const inRole = useStore((s) => !!s.mail.view.role)
   const now = useNow()
   const fingers = useSwipeActions(() =>
     m && useStore.getState().mail.selected.length === 0 ? mailSwipe(m) : null,
@@ -603,7 +613,7 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
           </span>
           <span className="row-line">
             <span className="mail-subject truncate">{subject}</span>
-            {m.folder && (
+            {m.folder && !inRole && (
               <span className="mail-found-in truncate" title={m.folder}>
                 <bdi>{m.folder.split(' > ').at(-1)}</bdi>
               </span>
@@ -620,29 +630,28 @@ const Row = memo(function Row({ id, tabbable, mixed }: RowProps) {
 
 function RowTools({ m }: { m: MailMessage }) {
   const stars = useStore((s) => pageDoesMore(s.mail.boxes.find((b) => b.id === m.mailbox_id)))
-  if (!stars) return null
   return (
     <>
-      {!m.web && (
+      <button
+        className="mail-later"
+        aria-label="Snooze"
+        title="Snooze (H)"
+        tabIndex={-1}
+        onClick={() => askSnooze([m.id])}
+      >
+        <Clock size={15} aria-hidden="true" />
+      </button>
+      {stars && (
         <button
-          className="mail-later"
-          aria-label="Snooze"
-          title="Snooze (H)"
+          className={`mail-star${m.starred ? ' on' : ''}`}
+          aria-label={m.starred ? 'Remove the star' : 'Add a star'}
           tabIndex={-1}
-          onClick={() => askSnooze([m.id])}
+          onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
         >
-          <Clock size={15} aria-hidden="true" />
+          <Star size={15} aria-hidden="true" />
+          <Tick />
         </button>
       )}
-      <button
-        className={`mail-star${m.starred ? ' on' : ''}`}
-        aria-label={m.starred ? 'Remove the star' : 'Add a star'}
-        tabIndex={-1}
-        onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
-      >
-        <Star size={15} aria-hidden="true" />
-        <Tick />
-      </button>
     </>
   )
 }

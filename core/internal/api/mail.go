@@ -133,7 +133,13 @@ func (s *Server) mailRoutes(mux *http.ServeMux, route func(string, handlerFunc))
 		if s.isWebBox(r.Context(), q.MailboxID) {
 			return nil, s.Mail.RefreshWeb(r.Context(), q.MailboxID, q.FolderID)
 		}
-		return nil, s.Mail.Refresh(r.Context(), q)
+		if q.MailboxID != "" || q.FolderID != "" {
+			return nil, s.Mail.Refresh(r.Context(), q)
+		}
+		// The same folder in every mailbox.
+		web := make(chan error, 1)
+		go func() { web <- s.Mail.RefreshWebRole(r.Context(), q.Role) }()
+		return nil, errors.Join(s.Mail.Refresh(r.Context(), q), <-web)
 	})
 	route("POST /v1/mail/older", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		q := mailQuery(r)

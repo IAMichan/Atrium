@@ -304,6 +304,9 @@ func (s *Server) mailReading(prefix string, route func(string, handlerFunc)) {
 		return s.Mail.Newsletters(r.Context(), r.URL.Query().Get("mailbox"))
 	})
 	route("GET "+prefix+"/messages/{id}/insight", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if r.URL.Query().Get("peek") == "1" {
+			return s.Mail.Glance(r.Context(), r.PathValue("id"))
+		}
 		return s.Mail.Insight(r.Context(), r.PathValue("id"))
 	})
 	route("GET "+prefix+"/messages/{id}/conversation", s.mailConversation)

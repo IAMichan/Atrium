@@ -34,6 +34,8 @@ export interface Mailbox {
   state: 'connecting' | 'connected' | 'needs_password' | 'offline' | 'web'
   error?: string
   unread: number
+  /** What the page of a web mailbox counts, with what is snoozed in Atrium. */
+  page_unread?: number
   secret_in?: 'keychain' | 'file'
 }
 
@@ -620,7 +622,9 @@ export function mailClient(http: Http) {
     leaving: (id: string) => get<MailLeaving>(message(id, '/unsubscribe')),
     leave: (id: string) => post<MailLeaving>(message(id, '/unsubscribe')),
 
-    insight: (id: string) => get<MailInsight>(message(id, '/insight')),
+    /** With peek the page of a web mailbox stays closed: then there is only the code in the first words. */
+    insight: (id: string, peek = false) =>
+      get<MailInsight>(message(id, peek ? '/insight?peek=1' : '/insight')),
     invite: (id: string) => get<MailInvite>(message(id, '/invite')),
     /** Sends an answer to the organiser. The same answer goes out once, unless `again`. */
     answerInvite: (id: string, answer: MailAnswer, lang: string, again: boolean) =>

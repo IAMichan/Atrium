@@ -18,7 +18,12 @@ export type MailFilter = 'all' | 'unread' | 'starred'
 export interface MailPlace {
   mailbox: string | null
   folder: string | null
+  /** Without a mailbox: this folder of all of them together. */
+  role?: MailRole
 }
+
+/** The folders that are also there for all mailboxes together. */
+export const TOGETHER = ['drafts', 'sent', 'archive', 'junk', 'trash'] as const satisfies MailRole[]
 
 export const ALL_INBOXES: MailPlace = { mailbox: null, folder: null }
 
@@ -40,9 +45,13 @@ export function webMailOf(id: string): { mailbox: string; key: string } | null {
 export const pageDoesMore = (box: Pick<Mailbox, 'provider'> | undefined): boolean =>
   !!box && box.provider !== 'gmail-web'
 
+/** Whether Atrium itself writes from this mailbox. For Outlook on the web it sends through the page. */
+export const writesHere = (box: Pick<Mailbox, 'kind' | 'provider'> | undefined): boolean =>
+  box?.kind === 'imap' || pageDoesMore(box)
+
 /**
- * Whether Atrium itself shows the mail and folders of a mailbox and writes from it. The app shows a web
- * mailbox in its own page. A browser cannot, so there the computer does the work in that page.
+ * Whether Atrium itself shows the mail and folders of a mailbox. The app shows a web mailbox in its own
+ * page. A browser cannot, so there the computer does the work in that page.
  */
 export const inAtrium = (box: Pick<Mailbox, 'kind' | 'provider'> | undefined): boolean =>
   box?.kind === 'imap' || (isWebVersion && pageDoesMore(box))
@@ -62,13 +71,14 @@ export const pageLabel = (box: Pick<Mailbox, 'provider'> | undefined): string =>
       : 'Open in its page'
 
 export const viewKey = (v: MailView): string =>
-  [v.mailbox ?? '', v.folder ?? '', v.filter, v.search.trim()].join('\n')
+  [v.mailbox ?? '', v.folder ?? v.role ?? '', v.filter, v.search.trim()].join('\n')
 
 /** The question to the core that belongs to a list. */
 export function viewQuery(v: MailView): MailQuery {
   return {
     mailbox: v.folder ? undefined : (v.mailbox ?? undefined),
     folder: v.folder ?? undefined,
+    role: v.role,
     q: v.search.trim() || undefined,
     unread: v.filter === 'unread' ? 1 : undefined,
     starred: v.filter === 'starred' ? 1 : undefined,
