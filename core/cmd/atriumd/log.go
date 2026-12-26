@@ -5,15 +5,14 @@ import (
 	"io"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/rs/zerolog"
 )
 
 // newLog makes the log of the program. The libraries of the networks write to it too, and some of
 // what they say has phone numbers, names or the address of a request with its token in it.
-func newLog(out io.Writer, level zerolog.Level) zerolog.Logger {
-	return zerolog.New(zerolog.ConsoleWriter{Out: out, TimeFormat: time.TimeOnly, NoColor: true, FormatPrepare: cleanLog}).
+func newLog(out io.Writer, level zerolog.Level, times string) zerolog.Logger {
+	return zerolog.New(zerolog.ConsoleWriter{Out: out, TimeFormat: times, NoColor: true, FormatPrepare: cleanLog}).
 		Level(level).With().Timestamp().Logger()
 }
 

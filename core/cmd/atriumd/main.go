@@ -147,7 +147,7 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
-	log := newLog(os.Stderr, level)
+	log := newLog(os.Stderr, level, time.TimeOnly)
 
 	if o.dataDir == "" {
 		base, err := os.UserConfigDir()

@@ -5,13 +5,14 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 )
 
 func TestTheLogHasNothingPrivate(t *testing.T) {
 	var out bytes.Buffer
-	log := newLog(&out, zerolog.InfoLevel)
+	log := newLog(&out, zerolog.InfoLevel, time.TimeOnly)
 	log.Warn().Str("network", "whatsapp").Stringer("chat_jid", jid("31612345678:4@s.whatsapp.net")).
 		Str("phone", "+31 6 87654321").Str("chat_name", "Persimmon").Str("username", "clementine").
 		Int64("user_id", 5550001234).Int("messages", 42).

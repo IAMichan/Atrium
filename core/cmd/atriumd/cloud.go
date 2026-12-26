@@ -85,7 +85,7 @@ func runCloud(ctx context.Context, o options, _ console) error {
 	if err != nil {
 		return err
 	}
-	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.DateTime, NoColor: true}).Level(level).With().Timestamp().Logger()
+	log := newLog(os.Stderr, level, time.DateTime)
 	server, err := sync.NormalizeServer(os.Getenv("ATRIUM_CLOUD_SYNC"))
 	if err != nil {
 		return fmt.Errorf("ATRIUM_CLOUD_SYNC must be the address of the sync server: %w", err)
