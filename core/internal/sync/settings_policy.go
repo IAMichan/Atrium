@@ -37,7 +37,7 @@ var prefKinds = map[string]int{
 	"quickReactions": kindStringList, "hoverEmoji": kindNumber, "hoverButtons": kindStringList,
 	"doubleClick": kindString, "doubleClickText": kindString, "middleClick": kindString,
 	"reactionClick": kindString, "swipeReply": kindBool, "rowActions": kindStringList,
-	"rowMiddleClick": kindString, "rowDoubleClick": kindString, "rowSwipeLeft": kindString, "rowSwipeRight": kindString, "haptics": kindBool,
+	"rowMiddleClick": kindString, "rowDoubleClick": kindString, "rowSwipeLeft": kindString, "rowSwipeRight": kindString,
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
 	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 	"notifyReactions": kindBool, "copyCodes": kindBool, "playNextVoice": kindBool, "readOnArchive": kindBool,
@@ -48,7 +48,7 @@ var prefKinds = map[string]int{
 // here. Versions up to 0.3.0-beta.131 remove a setting that they do not know from the whole
 // account, so for these a removal only counts when it says that it was meant (see removalCounts).
 var laterPrefKinds = map[string]int{
-	"phoneTabs": kindStringList,
+	"phoneTabs": kindStringList, "haptics": kindBool,
 }
 
 // laterSetting says whether an older Atrium can remove this key without anybody asking for it.
