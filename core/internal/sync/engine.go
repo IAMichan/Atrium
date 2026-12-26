@@ -101,6 +101,7 @@ type Engine struct {
 
 	login    atomic.Pointer[WebLogin] // for the browser access, which runs next to the rounds
 	webState atomic.Pointer[webState]
+	webAsk   atomic.Pointer[webAsk]
 	follow   atomic.Pointer[Follow]
 	fmu      gosync.Mutex // changes of follow
 	// keyShown is when a new recovery key went to the app, in Unix milliseconds; 0 once it was saved.
@@ -792,6 +793,8 @@ type Status struct {
 	WebState   string `json:"web_state,omitempty"`
 	WebClients int    `json:"web_clients,omitempty"`
 	WebMail    bool   `json:"web_mail"` // and the mailboxes too
+	// WebMailAsk is until when a browser waits for a yes to mail there, in Unix milliseconds; 0 when none does.
+	WebMailAsk int64 `json:"web_mail_ask,omitempty"`
 	// Follow is the other Atrium that the app here shows; nil for the chats of this computer.
 	Follow  *Follow  `json:"follow,omitempty"`
 	Warning *Warning `json:"warning,omitempty"`
@@ -873,6 +876,9 @@ func (e *Engine) Status(ctx context.Context) Status {
 	s.MailSignIn = e.mailSignIns(ctx)
 	if s.WebAccess = e.WebAccess(); s.WebAccess {
 		s.WebState, s.WebMail = WebConnecting, e.WebMail()
+		if a := e.openAsk(); a != nil && !a.denied {
+			s.WebMailAsk = a.until.UnixMilli()
+		}
 		if w := e.webState.Load(); w != nil {
 			s.WebState, s.WebClients = w.state, w.clients
 		}

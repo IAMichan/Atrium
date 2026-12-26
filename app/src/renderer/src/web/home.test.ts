@@ -4,7 +4,8 @@ vi.mock('@/store', () => ({ useStore: { getState: () => ({}) } }))
 vi.mock('./account', () => ({ computers: vi.fn() }))
 vi.mock('./runtime', () => ({ sessionEnded: vi.fn() }))
 vi.mock('./tunnel', () => ({ Tunnel: class {} }))
-const { best, isForHome } = await import('./home')
+const { best, isForHome, Home } = await import('./home')
+const { useHome } = await import('@/lib/home')
 
 describe('where mail comes from', () => {
   it('only takes mail and the window to the computer', () => {
@@ -23,5 +24,46 @@ describe('where mail comes from', () => {
     expect(best([at('a', 'away'), at('b', 'off'), at('c', 'here'), at('d', 'here')])?.id).toBe('c')
     expect(best([at('a', 'away'), at('b', 'old'), at('c', 'off')])?.id).toBe('c')
     expect(best([])).toBeNull()
+  })
+})
+
+describe('asking the computer for mail', () => {
+  const flush = () => vi.advanceTimersByTimeAsync(0)
+  it('looks often while it waits, and keeps an older computer apart', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined })
+    let info: Record<string, unknown> = { window: true, mail: false }
+    const looks = vi.fn()
+    const tunnel = {
+      host: 'desk',
+      fetch: async (path: string) => {
+        if (path === '/v1/health') return new Response('{"always_on":false}')
+        looks()
+        return new Response(JSON.stringify(info))
+      },
+    }
+    const home = new Home({} as never, tunnel as never)
+    await home.look()
+    expect(useHome.getState()).toMatchObject({ mail: 'off', ask: null })
+
+    info = { ...info, mail_ask: 'none' }
+    await home.look()
+    expect(useHome.getState().ask).toBe('none')
+
+    info = { ...info, mail_ask: 'waiting' }
+    useHome.setState({ ask: 'waiting' }) // what the button does
+    await flush()
+    looks.mockClear()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(looks).toHaveBeenCalledTimes(1)
+
+    info = { ...info, mail_ask: 'denied' }
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(useHome.getState()).toMatchObject({ mail: 'off', ask: 'denied' })
+    looks.mockClear()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(looks).not.toHaveBeenCalled()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 })

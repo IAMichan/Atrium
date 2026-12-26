@@ -2,7 +2,7 @@ import type { Transport } from '@/api/http'
 import { openReconnectingStream } from '@/api/stream'
 import type { StreamHandle } from '@/api/client'
 import type { Health } from '@/api/types'
-import { useHome, type MailState } from '@/lib/home'
+import { useHome, type MailAsk, type MailState } from '@/lib/home'
 import { useStore } from '@/store'
 import { computers } from './account'
 import { sessionEnded } from './runtime'
@@ -19,15 +19,20 @@ interface Info {
   /** It has a window that can do things for this page. */
   window: boolean
   mail: boolean
+  /** Not there in an older Atrium. */
+  mail_ask?: MailAsk
 }
 
 interface Candidate {
   tunnel: Tunnel
   mail: MailState
   window: boolean
+  ask?: MailAsk
 }
 
 const LOOK_MS = 20_000
+/** While the computer asks the person whether mail may be here. */
+const ASKED_MS = 3000
 /** While all is well, only to notice that mail was switched off. */
 const CHECK_MS = 60_000
 const ANSWER_MS = 25_000
@@ -57,6 +62,9 @@ export class Home {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void this.look()
     })
+    useHome.subscribe((now, before) => {
+      if (now.ask === 'waiting' && before.ask !== 'waiting') void this.look()
+    })
   }
 
   tunnelFor = (path: string): Tunnel => (isForHome(path) && this.at) || this.main
@@ -77,9 +85,10 @@ export class Home {
       console.error('Could not look for the computer with your mail', error)
     } finally {
       this.busy = false
+      const { mail, ask } = useHome.getState()
       this.timer = setTimeout(
         () => void this.look(),
-        useHome.getState().mail === 'here' ? CHECK_MS : LOOK_MS,
+        mail === 'here' ? CHECK_MS : ask === 'waiting' ? ASKED_MS : LOOK_MS,
       )
     }
   }
@@ -93,7 +102,7 @@ export class Home {
     if (!this.alwaysOn) return this.ask(this.main)
     // The one in use stays as long as it is good, so nothing jumps to another computer.
     const now = this.at && (await this.ask(this.at))
-    if (now?.mail === 'here') return now
+    if (now?.mail === 'here' || now?.ask === 'waiting') return now
     const list = (await computers(this.session)).filter(
       (c) => !c.alwaysOn && c.id !== this.main.host && c.id !== this.at?.host,
     )
@@ -119,7 +128,12 @@ export class Home {
       if (res.status === 403 || res.status === 404) return { tunnel, mail: 'old', window: false }
       if (!res.ok) throw new Error(`status ${res.status}`)
       const info = (await res.json()) as Info
-      return { tunnel, mail: info.mail ? 'here' : 'off', window: info.window }
+      return {
+        tunnel,
+        mail: info.mail ? 'here' : 'off',
+        window: info.window,
+        ask: info.mail_ask,
+      }
     } catch {
       return { tunnel, mail: 'away', window: false }
     }
@@ -146,7 +160,11 @@ export class Home {
       tunnel.close()
       this.known.delete(id)
     }
-    useHome.setState({ mail, window: next && found?.window ? next.host : null })
+    useHome.setState({
+      mail,
+      ask: (next && found?.ask) ?? null,
+      window: next && found?.window ? next.host : null,
+    })
     if (mail === 'here' && (moved || before.mail !== 'here')) void useStore.getState().loadMail()
   }
 
