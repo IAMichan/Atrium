@@ -1,3 +1,4 @@
+import { ALL_INBOXES } from '@/lib/mail'
 import { viaName } from '@/lib/accounts'
 import { t3Installed } from '@/lib/t3'
 import { appearanceCommands } from './customize/commands'
@@ -173,7 +174,7 @@ export const hotkeyActions: Record<HotkeyId, (s: AppState) => void> = {
   },
   back: (s) => goOnWriting(() => s.goBack()),
   forward: (s) => goOnWriting(() => s.goForward()),
-  mail: (s) => (s.view === 'mail' ? s.setView('inbox') : s.openMail()),
+  mail: (s) => (s.view === 'mail' ? s.setView('inbox') : s.openMail(ALL_INBOXES)),
   newChat: (s) => s.openDialog({ type: 'new-chat' }),
   reply: focusComposer,
   replyUp: (s) => stepReply(s, -1),

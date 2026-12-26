@@ -15,7 +15,7 @@ import {
 import { memo, type KeyboardEvent, type MouseEvent } from 'react'
 import { useFaceSize } from '@/hooks/useFaceSize'
 import { useNow } from '@/hooks/useNow'
-import { inAtrium, pageDoesMore, pageLabel, personName, placeOf } from '@/lib/mail'
+import { pageDoesMore, pageLabel, personName, placeOf, writesHere } from '@/lib/mail'
 import { showMailKey, type MailKey } from '@/lib/mailKeys'
 import { mailRowKey } from '@/lib/mixed'
 import { formatRelative } from '@/lib/time'
@@ -131,9 +131,7 @@ export const InboxMailRow = memo(function InboxMailRow({ id, tabbable, onMenu }:
           action="unread"
           onClick={() => toggleUnread([id])}
         />
-        {!m.web && (
-          <Tool icon={Clock} label="Snooze" action="snooze" onClick={() => askSnooze([id])} />
-        )}
+        <Tool icon={Clock} label="Snooze" action="snooze" onClick={() => askSnooze([id])} />
         <Tool
           icon={Archive}
           label="Archive"
@@ -204,9 +202,9 @@ export function InboxMailMenu({ id, close }: { id: string; close: () => void }) 
   const here = useStore((s) => readsHere(s, id))
   if (!m) return null
   const { moveMail, openInboxMail, openInPage } = useStore.getState()
-  // The answer is written beside the list, with the mail behind it, or in the page of a web mailbox.
+  // The answer is written beside the list, with the mail behind it, or in the page of Gmail.
   const answer = (kind: 'reply' | 'forward'): void => {
-    if (!m.web || inAtrium(box)) openInboxMail(id)
+    if (!m.web || writesHere(box)) openInboxMail(id)
     void answerMail(id, kind)
   }
   const item = (action: MailKey, icon: LucideIcon, label: string, run: () => void) => (
@@ -250,7 +248,7 @@ export function InboxMailMenu({ id, close }: { id: string; close: () => void }) 
       )}
       {(!m.web || pageDoesMore(box)) &&
         item('star', Star, m.starred ? 'Remove the star' : 'Add a star', () => toggleStar([id]))}
-      {!m.web && item('snooze', Clock, 'Snooze', () => askSnooze([id]))}
+      {item('snooze', Clock, 'Snooze', () => askSnooze([id]))}
       {item('archive', Archive, 'Archive', () => void moveMail([id], { role: 'archive' }))}
       {item('trash', Trash2, 'Move to the trash', () => void moveMail([id], { role: 'trash' }))}
     </>

@@ -200,9 +200,7 @@ function MailSections({ o, news: { pages } }: { o: MailOverview; news: News }) {
           <ul className="mail-lines">
             {o.unread.messages.map((m) => (
               <MailLine key={m.id} m={m}>
-                {!m.web && (
-                  <LineTool icon={Clock} label="Snooze" onClick={() => askSnooze([m.id])} />
-                )}
+                <LineTool icon={Clock} label="Snooze" onClick={() => askSnooze([m.id])} />
                 <LineTool
                   icon={Archive}
                   label="Archive"

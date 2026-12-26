@@ -12,6 +12,7 @@ import { Popover } from '@/components/Popover'
 import { Tick } from '@/components/Tick'
 import { PHONE_PAGES, usePhoneTabs } from '@/hooks/usePhoneTabs'
 import { useStatusGroups } from '@/hooks/useStatusGroups'
+import { ALL_INBOXES } from '@/lib/mail'
 import { useHands } from '@/lib/handsfree'
 import { PHONE_TABS, type PhoneTab } from '@/lib/phoneTabs'
 import { resolveTheme } from '@/lib/theme'
@@ -72,7 +73,7 @@ function open(page: PhoneTab): void {
   const s = useStore.getState()
   if (page === 'chats') show('all')
   else if (page === 'channels' || page === 'archived') show(page)
-  else if (page === 'mail') s.openMail()
+  else if (page === 'mail') s.openMail(ALL_INBOXES)
   else if (page === 'settings') s.openSettings()
   else s.setView(page)
 }

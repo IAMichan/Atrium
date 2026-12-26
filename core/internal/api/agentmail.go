@@ -201,6 +201,8 @@ func (s *Server) agentListMail(_ http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
+	// The pages are asked below, and know better than the archive what is in a folder now.
+	q.NoWeb = q.Text == "" && q.Role != "" && q.Role != mail.RoleInbox && len(web) > 0
 	page, err := s.Mail.List(ctx, q)
 	if err != nil {
 		return nil, err

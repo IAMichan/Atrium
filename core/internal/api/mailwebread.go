@@ -18,6 +18,12 @@ import (
 // mailboxes work at the same time. What works in one stays done when another does not work. change is
 // the job, without the messages.
 func (s *Server) changeWeb(ctx context.Context, ids []string, change mail.Job) error {
+	if change.Action == mail.JobSeen || change.Action == mail.JobUnread {
+		var err error
+		if ids, err = s.Mail.LookedAtWeb(ctx, ids, change.Action == mail.JobUnread); err != nil {
+			return err
+		}
+	}
 	if len(ids) > maxWebChanges {
 		return badRequest("Choose at most 25 messages of web mailboxes at a time")
 	}

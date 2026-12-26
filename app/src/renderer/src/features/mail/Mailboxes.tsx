@@ -28,7 +28,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { getClient } from '@/api/session'
 import type { Mailbox, MailRole } from '@/api/mail'
 import { td } from '@/lib/i18n'
-import { ALL_INBOXES, inAtrium } from '@/lib/mail'
+import { ALL_INBOXES, folderName, inAtrium, TOGETHER } from '@/lib/mail'
 import { isReadyAnswer } from '@/lib/mailAnswers'
 import { inboxHasFolders } from '@/lib/mailFolders'
 import type { MailPageId } from '@/store/mail'
@@ -64,6 +64,7 @@ export function Mailboxes() {
         : ([s.mail.view.mailbox, s.mail.view.folder, null] as const),
     ),
   )
+  const role = useStore((s) => (s.mail.page ? undefined : s.mail.view.role))
   const hotkeys = useStore((s) => s.prefs.hotkeys)
   const { openMail, openDialog, startMail, patchMailbox, showToast } = useStore.getState()
   const [drag, setDrag] = useState<{ id: string; at: number } | null>(null)
@@ -118,16 +119,23 @@ export function Mailboxes() {
         {boxes.length > 0 && (
           <button
             className="box-row"
-            aria-current={(!place[0] && !place[2]) || undefined}
+            aria-current={(!place[0] && !place[2] && !role) || undefined}
+            aria-expanded={!place[0] && !place[2]}
             onClick={() => openMail(ALL_INBOXES)}
           >
             <span className="box-icon">
               <Mails size={16} aria-hidden="true" />
             </span>
             <span className="truncate">All inboxes</span>
+            <ChevronRight
+              className={`box-chevron${!place[0] && !place[2] ? ' open' : ''}`}
+              size={13}
+              aria-hidden="true"
+            />
             <Count n={total} />
           </button>
         )}
+        {boxes.length > 0 && !place[0] && !place[2] && <Together current={role} />}
         <ReadyRow />
         <PinnedFolders />
         <div onDrop={drop} onDragEnd={() => setDrag(null)}>
@@ -182,6 +190,31 @@ export function Mailboxes() {
         </ContextMenu>
       )}
     </nav>
+  )
+}
+
+/** The same folder of all mailboxes in one list. */
+function Together({ current }: { current?: MailRole }) {
+  return (
+    <ul className="box-folders together">
+      {TOGETHER.map((role) => {
+        const Icon = ROLE_ICONS[role]
+        const label = folderName({ name: '', role })
+        return (
+          <li key={role} className="box-fold" style={{ '--depth': 0 } as CSSProperties}>
+            <button
+              className="box-row folder"
+              title={label}
+              aria-current={current === role || undefined}
+              onClick={() => useStore.getState().openMail({ ...ALL_INBOXES, role })}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

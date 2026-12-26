@@ -167,13 +167,16 @@ type webLine struct {
 	unread  bool
 	starred bool
 	folder  string
+	// snoozed is until when it is out of the inbox, returned when it came back.
+	snoozed, returned int64
 }
 
 func (d *db) webLine(ctx context.Context, mailboxID, key string) (*webLine, error) {
 	var l webLine
 	var tab string
 	var folder sql.NullString
-	err := d.r.QueryRowContext(ctx, `SELECT date, unread, starred, tab, `+deepestOf("web_messages")+` FROM web_messages WHERE mailbox_id = ? AND key = ?`, mailboxID, key).Scan(&l.date, &l.unread, &l.starred, &tab, &folder)
+	err := d.r.QueryRowContext(ctx, `SELECT date, unread OR woken, starred, tab, `+deepestOf("web_messages")+`, snoozed, CASE sort WHEN date THEN 0 ELSE sort END FROM `+webNow+` web_messages WHERE mailbox_id = ? AND key = ?`, mailboxID, key).
+		Scan(&l.date, &l.unread, &l.starred, &tab, &folder, &l.snoozed, &l.returned)
 	if errors.Is(err, sql.ErrNoRows) {
 		tab = tabFound
 		err = d.r.QueryRowContext(ctx, `SELECT l.date, l.unread, l.starred, `+deepestOf("l")+` FROM web_lines l WHERE l.mailbox_id = ? AND l.key = ? ORDER BY l.date DESC LIMIT 1`, mailboxID, key).Scan(&l.date, &l.unread, &l.starred, &folder)
@@ -248,7 +251,7 @@ func (s *Service) webRead(ctx context.Context, id string, near *Near) (*webTalk,
 	for i := range t.parts {
 		t.parts[i].Folder = line.folder
 	}
-	t.parts[t.main].Starred = line.starred
+	t.parts[t.main].Starred, t.parts[t.main].SnoozedUntil, t.parts[t.main].ReturnedAt = line.starred, line.snoozed, line.returned
 	if line.date > 0 {
 		t.parts[t.main].Unread = line.unread // the list is looked at more often
 	}

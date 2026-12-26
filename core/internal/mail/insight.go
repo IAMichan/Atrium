@@ -64,6 +64,25 @@ type Warning struct {
 	Text  string `json:"text"`
 }
 
+// Glance is Insight without opening a page: for a web mailbox it only looks for a code in the subject and
+// the first words, and there the mail stays unread.
+func (s *Service) Glance(ctx context.Context, id string) (*Insight, error) {
+	box, key, web := SplitWebID(id)
+	if !web {
+		return s.Insight(ctx, id)
+	}
+	found, err := s.db.webWith(ctx, `mailbox_id = ? AND key = ?`, box, key)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, ErrNotFound
+	}
+	m := found[0]
+	m.Text = m.Snippet
+	return &Insight{Code: findCode(&m), Trackers: []Tracker{}, Warnings: []Warning{}}, nil
+}
+
 // Insight looks at a message.
 func (s *Service) Insight(ctx context.Context, id string) (*Insight, error) {
 	m, err := s.Get(ctx, id)

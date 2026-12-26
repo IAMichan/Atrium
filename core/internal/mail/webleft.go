@@ -24,6 +24,15 @@ type webLeft struct {
 	mu  sync.Mutex
 	by  map[string]webLeaving
 	ids []string // the oldest first
+	// at is when mail last left its place, for each mailbox.
+	at map[string]time.Time
+}
+
+// since says whether mail of a mailbox was moved after a moment.
+func (l *webLeft) since(mailboxID string, moment time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.at[mailboxID].After(moment)
 }
 
 func (l *webLeft) put(id string, w webLeaving) {
@@ -33,6 +42,11 @@ func (l *webLeft) put(id string, w webLeaving) {
 	if l.by == nil {
 		l.by = map[string]webLeaving{}
 	}
+	if l.at == nil {
+		l.at = map[string]time.Time{}
+	}
+	box, _, _ := SplitWebID(id)
+	l.at[box] = time.Now()
 	if len(l.ids) >= maxWebLeft {
 		l.drop(l.ids[0])
 	}

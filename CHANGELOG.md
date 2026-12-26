@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- One list for the drafts, sent mail, archive, junk or trash of all your mailboxes together, below **All inboxes**, also for Outlook on the web ([docs/mail.md](docs/mail.md#what-you-can-do-with-it)).
+- More of Outlook on the web in Atrium itself: write, answer and forward without going to its page, which still sends it with your own signature. Snooze mail of every web mailbox: it leaves All inboxes and comes back on top at your time, or at once when somebody writes again. A sign-in code gets its copy button in the list and in the notification without opening the mail, and you can swipe for a star. In the app and in the browser ([docs/mail.md](docs/mail.md#outlook-without-an-app-registration)).
 - A phone gives a small tick when you swipe, hold a chat or message, send, react, vote, turn a switch, choose a tab or pick up a call, and two on Android when something did not work. An iPhone with iOS 26.5 or newer only does so when you tap. Turn it off under Settings, Actions and shortcuts, **Haptic feedback** ([docs/web.md](docs/web.md#on-a-phone)).
 - Turn on mail in the browser from your phone: **Ask on your computer** on the Mail page shows a question in Atrium on your computer, and after **Allow** there your mail opens in the browser. A browser still cannot turn it on itself ([docs/web.md](docs/web.md#mail)).
 - See what is in a file before you open it: a PDF in a chat shows its first page, and a photo or video that was sent as a file shows its picture. A link you send gets a card with the title and picture of its page, which goes along on networks that have such cards. For that Atrium opens the page; turn it off with **Previews of links** in Settings, Appearance ([docs/privacy.md](docs/privacy.md)).
@@ -224,6 +226,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Mail opens with all inboxes instead of Today. Today stays at the top of the side bar.
 - Chats with their own notifications are easier to find and change in the settings: they are together by what they do, with one line each, and you can search them. Click or tap a chat to choose when it notifies you and with which sound, or to set it back to default.
 - GIFs and stickers load much faster, in the app and in the browser. Trending and the other groups of GIFs show at once with the pictures of the last time, while new ones come for the next time. New GIFs come twice as many at a time, the ones on top first, and stickers that you have seen stay in memory.
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
