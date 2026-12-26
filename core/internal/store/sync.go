@@ -88,27 +88,6 @@ func (s *Store) SyncIdentities(ctx context.Context) ([]SyncIdentity, error) {
 	return out, rows.Err()
 }
 
-// SyncMessageChats says which chat each of the given messages is in.
-func (s *Store) SyncMessageChats(ctx context.Context, ids []string) (map[string]string, error) {
-	out := map[string]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	rows, err := s.r.QueryContext(ctx, `SELECT id, chat_id FROM messages WHERE id IN (`+placeholders(len(ids))+`)`, anySlice(ids)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, chat string
-		if err = rows.Scan(&id, &chat); err != nil {
-			return nil, err
-		}
-		out[id] = chat
-	}
-	return out, rows.Err()
-}
-
 // SyncBookmarks lists the bookmarked messages with their chat.
 func (s *Store) SyncBookmarks(ctx context.Context) (map[string]string, error) {
 	rows, err := s.r.QueryContext(ctx, `SELECT id, chat_id FROM messages WHERE bookmarked_at > 0`)

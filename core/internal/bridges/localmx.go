@@ -200,8 +200,6 @@ func EventIDFromMessage(msgID string) id.EventID {
 	return id.EventID("$" + strings.TrimPrefix(msgID, "m"))
 }
 
-func (mx *localMX) ghostPrefix() string { return "@" + mx.network + "_" }
-
 func (mx *localMX) ParseGhostMXID(userID id.UserID) (networkid.UserID, bool) {
 	localpart, server, err := userID.Parse()
 	if err != nil || server != ServerName || !strings.HasPrefix(localpart, mx.network+"_") {

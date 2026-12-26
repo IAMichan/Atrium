@@ -122,12 +122,6 @@ func (s *Store) LookupContact(ctx context.Context, network, remoteID string) str
 	return id
 }
 
-func (s *Store) identityName(ctx context.Context, network, remoteID string) string {
-	var name string
-	_ = s.r.QueryRowContext(ctx, `SELECT name FROM identities WHERE network = ? AND remote_id = ?`, network, remoteID).Scan(&name)
-	return name
-}
-
 func (s *Store) loadIdentities(ctx context.Context, contactIDs []string) (map[string][]model.Identity, error) {
 	out := map[string][]model.Identity{}
 	if len(contactIDs) == 0 {

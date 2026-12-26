@@ -134,7 +134,7 @@ func (v *Vault) CreateDB(name, path string) (io.WriteCloser, error) {
 		return f, err
 	}
 	// The format of a database file that the package of the cipher promises to keep: every 4096
-	// bytes are a unit of XTS with their own number. TestCreateDB holds this against the package.
+	// bytes are a unit of XTS with their own number. TestSealDB holds this against the package.
 	c, err := xts.NewCipher(aes.NewCipher, derive(v.dbKey(name), nil, "modernc.org/sqlite/vfs/xts format 1: database", 64))
 	if err != nil {
 		_ = f.Close()

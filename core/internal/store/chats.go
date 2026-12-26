@@ -556,16 +556,6 @@ func (s *Store) ExpireSnoozes(ctx context.Context) (int, error) {
 	return len(ids), nil
 }
 
-// RoomIDForChat maps an API chat ID back to the internal room ID.
-func (s *Store) RoomIDForChat(ctx context.Context, chatID string) (string, error) {
-	var room string
-	err := s.r.QueryRowContext(ctx, `SELECT room_id FROM chats WHERE id = ?`, chatID).Scan(&room)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return room, err
-}
-
 // ChatAccountID is the account a chat belongs to, without loading the chat.
 func (s *Store) ChatAccountID(ctx context.Context, id string) (string, error) {
 	var acc string
@@ -628,13 +618,6 @@ func (s *Store) MessageTS(ctx context.Context, id string) (string, int64, error)
 		return "", 0, ErrNotFound
 	}
 	return chat, ts, err
-}
-
-// ChatIsResolved reports whether a chat has bridge metadata.
-func (s *Store) ChatIsResolved(ctx context.Context, id string) bool {
-	var acc string
-	_ = s.w.QueryRowContext(ctx, `SELECT account_id FROM chats WHERE id = ?`, id).Scan(&acc)
-	return acc != ""
 }
 
 // Emit publishes an event that is not tied to a row (typing, login).
