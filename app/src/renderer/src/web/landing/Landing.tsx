@@ -28,6 +28,7 @@ const NETWORKS = [
   ['gmessages', 'Google Messages'],
   ['twitter', 'X'],
   ['snapchat', 'Snapchat'],
+  ['t3code', 'T3 Code'],
   ['bluesky', 'Bluesky'],
 ] as const
 
@@ -119,7 +120,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
               <span>Come in.</span> <span>Everyone is here.</span>
             </h1>
             <p>
-              WhatsApp, Signal, Slack, your mail and ten more, together in one calm inbox on your
+              WhatsApp, Signal, Slack, your mail and eleven more, together in one calm inbox on your
               own computer.
             </p>
             <div className="land-actions">
