@@ -286,7 +286,10 @@ export function conversationCommands(
   now: number,
   ai = false,
 ): Command[] {
-  const [today, tomorrow, week] = snoozePresets(now)
+  const presets = snoozePresets(now)
+  const [today, tomorrow, week] = (['later-today', 'tomorrow', 'next-week'] as const).map((id) =>
+    presets.find((p) => p.id === id),
+  )
   const commands: Command[] = []
   const key = c.key
   if (c.request) {

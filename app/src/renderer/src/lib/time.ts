@@ -99,11 +99,18 @@ export function pastDays(now: number): { id: string; label: string; at: number }
     change(d)
     return d.getTime()
   }
+  // A month before 31 March is the last day of February, and not 3 March.
+  const monthsBack = (months: number): number =>
+    back((d) => {
+      const day = d.getDate()
+      d.setMonth(d.getMonth() - months)
+      if (d.getDate() !== day) d.setDate(0)
+    })
   return [
     { id: 'yesterday', label: 'Yesterday', at: back((d) => d.setDate(d.getDate() - 1)) },
     { id: 'week', label: 'A week ago', at: back((d) => d.setDate(d.getDate() - 7)) },
-    { id: 'month', label: 'A month ago', at: back((d) => d.setMonth(d.getMonth() - 1)) },
-    { id: 'year', label: 'A year ago', at: back((d) => d.setFullYear(d.getFullYear() - 1)) },
+    { id: 'month', label: 'A month ago', at: monthsBack(1) },
+    { id: 'year', label: 'A year ago', at: monthsBack(12) },
   ]
 }
 
@@ -153,7 +160,10 @@ function atHour(base: Date, hour: number): number {
   return d.getTime()
 }
 
-/** Presets for "Later": in three hours (rounded to the half hour), tomorrow 09:00, next Monday 09:00. */
+/**
+ * Presets for "Later": in three hours (rounded to the half hour), tomorrow 09:00, next Monday 09:00.
+ * The first one is left out when the day is nearly over: in the past it would send a mail at once.
+ */
 export function snoozePresets(now: number): SnoozePreset[] {
   const base = new Date(now)
   const halfHour = 30 * MINUTE
@@ -168,8 +178,14 @@ export function snoozePresets(now: number): SnoozePreset[] {
   const untilMonday = (8 - nextWeek.getDay()) % 7 || 7
   nextWeek.setDate(nextWeek.getDate() + untilMonday)
 
+  const today: SnoozePreset = {
+    id: 'later-today',
+    label: 'Later today',
+    at: laterToday,
+    hint: formatClock(laterToday),
+  }
   return [
-    { id: 'later-today', label: 'Later today', at: laterToday, hint: formatClock(laterToday) },
+    ...(laterToday > now ? [today] : []),
     {
       id: 'tomorrow',
       label: 'Tomorrow',
