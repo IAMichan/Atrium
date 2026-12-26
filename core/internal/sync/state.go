@@ -183,6 +183,22 @@ func (r *rec) wire() *merge.Record {
 	return w
 }
 
+// removalCounts is false for a setting that an older Atrium removed because it does not know it. A
+// removal that somebody asked for clears the value too; that one leaves it. Nothing is written back:
+// the older one would only remove it again, without end.
+func (r *rec) removalCounts() bool {
+	return r.Type != "set" || !laterSetting(r.Key) || r.Fields["v"].V == nil
+}
+
+// live gives the values that count on this device; ok is false when the record is deleted.
+func (r *rec) live() (vals map[string]json.RawMessage, ok bool) {
+	w := r.wire()
+	if !r.removalCounts() {
+		w.Del = nil
+	}
+	return w.Live()
+}
+
 // mergeIn takes in a record from the server, with the rules of merge.Merge.
 func (r *rec) mergeIn(o *merge.Record) {
 	for n, f := range o.Fields {
