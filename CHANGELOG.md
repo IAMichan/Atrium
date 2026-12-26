@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI agents can no longer send files from the folder of the Atrium app itself, such as the sign-ins of web mailboxes, or the saved sign-ins of GitHub CLI, Google Cloud, Claude Code and Codex.
 - Photos and files of disappearing messages, removed chats and removed accounts now also go from your computer, and removing a mailbox removes its words from the search index.
 - The log no longer has phone numbers, names or tokens that the networks put in it.
+- When your keychain is locked and Atrium cannot open your proxy, it stays offline and says so. It used to connect directly, which shows the networks your IP address. The proxy is also no longer forgotten then.
 - Documents in a window of their own are hidden while Atrium is locked, and stay out of screenshots when you turned that on.
 - Files that you send to T3 Code are marked as coming from the internet on Windows and macOS, as files that you save already were. Copies of attachments from web mailboxes no longer stay in the temporary files after a crash.
 - What you share to Atrium in the browser is also removed after an hour when you do not sign in, and signing out there also forgets the previews of your GIFs.
@@ -318,7 +319,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A shared contact with only an email address no longer breaks the chat, and a poll no longer loses a vote count when two changes come in together.
 - Exporting a chat no longer skips or repeats messages when the chat changes while the export runs.
 - Reconnecting an account works every time, also after your computer slept more than once. Turning the import of older messages off and on again no longer leaves it off.
-- A power cut can no longer empty the file with your mail passwords or sign-in, a proxy with a password is kept while your keyring is locked, and the sync server no longer replaces a server key that it cannot read.
+- A power cut can no longer empty the file with your mail passwords or sign-in, and the sync server no longer replaces a server key that it cannot read.
 - Statistics, updates, Today, mail texts and sign-in codes say so when something fails, with a way to try again. When Atrium cannot start, it says why, such as a full disk.
 - Atrium works better with a keyboard and a screen reader: Tab stays inside dialogs, arrow keys work in tabs and choices, and suggestions, colours and an empty search are read aloud. A message at the bottom with **Undo** stays as long as you point at it.
 - Warnings, drafts and counters are easier to read in every theme. Buttons for deleting, answering and declining are readable in the light Zinc look, and the compact chat list works in the Zinc and Infaris looks.

@@ -44,6 +44,7 @@ const bridge: AtriumBridge = {
   setZoom: (factor) => webFrame.setZoomFactor(factor),
   openChatWindow: (key) => ipcRenderer.send(IPC.openChatWindow, key),
   getDesktopSettings: () => ipcRenderer.invoke(IPC.getDesktopSettings),
+  retryProxy: () => ipcRenderer.invoke(IPC.retryProxy),
   setDesktopSettings: (patch) => ipcRenderer.invoke(IPC.setDesktopSettings, patch),
   hasSecret: (name) => ipcRenderer.invoke(IPC.hasSecret, name),
   setSecret: (name, value, address) => ipcRenderer.invoke(IPC.setSecret, name, value, address),

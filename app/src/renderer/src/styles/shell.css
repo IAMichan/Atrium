@@ -636,7 +636,8 @@
   font-size: var(--fs-sm);
 }
 
-.sample-banner {
+.sample-banner,
+.proxy-banner {
   flex-wrap: wrap;
   padding: 6px 12px;
   color: var(--text);

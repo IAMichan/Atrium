@@ -190,6 +190,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
 
   handle(IPC.getDesktopSettings, () => desktop.view())
+  handle(IPC.retryProxy, () => desktop.retryProxy())
   handle(IPC.setDesktopSettings, async (event, raw: unknown) => {
     const patch = parsePatch(raw)
     if (!('error' in patch)) {

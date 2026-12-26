@@ -11,6 +11,7 @@ import { mailBeside } from '@/store/selectors'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
 import { OnComputerOnly } from './OnComputerOnly'
+import { ProxyBanner } from './ProxyBanner'
 import { Rail } from './Rail'
 import { SampleBanner, SampleOnly } from './Sample'
 import { useOtherComputer } from './sync/elsewhere'
@@ -87,6 +88,7 @@ export function Shell() {
           safe.
         </div>
       )}
+      <ProxyBanner />
       <SampleBanner />
       <div className={classes.filter(Boolean).join(' ')}>
         <Rail />

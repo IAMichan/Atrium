@@ -75,6 +75,8 @@ export interface DesktopSettings {
   globalHotkey: string
   /** http, https or socks5 URL; empty follows the system. */
   proxy: string
+  /** The keyring cannot open the proxy, so Atrium stays offline. Only to read. */
+  proxyLocked: boolean
   /** Check for updates by itself and download them in the background. */
   autoUpdate: boolean
   /** Also offer betas. Without it only stable versions, also to someone who runs a beta now. */
@@ -429,6 +431,8 @@ export interface AtriumBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   /** Applies the change and returns the settings as they are now. Rejects with a readable reason. */
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
+  /** Opens a locked proxy again. `proxyLocked` in the answer tells whether that worked. */
+  retryProxy(): Promise<DesktopSettings>
   hasSecret(name: SecretName): Promise<boolean>
   /**
    * Stores a key encrypted by the operating system; an empty value removes it. An AI key is bound
@@ -563,6 +567,7 @@ export const IPC = {
   openChatWindow: 'atrium:open-chat-window',
   getDesktopSettings: 'atrium:get-desktop-settings',
   setDesktopSettings: 'atrium:set-desktop-settings',
+  retryProxy: 'atrium:retry-proxy',
   hasSecret: 'atrium:has-secret',
   setSecret: 'atrium:set-secret',
   shareSecret: 'atrium:share-secret',
