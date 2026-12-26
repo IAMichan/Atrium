@@ -39,6 +39,12 @@ export function startOfDay(ts: number): number {
   return d.getTime()
 }
 
+/** The same time on another day. Not a number of hours: a day has 23 or 25 of them when the clock changes. */
+export function addDays(ts: number, days: number): number {
+  const d = new Date(ts)
+  return d.setDate(d.getDate() + days)
+}
+
 /** Whole calendar days between two timestamps (local time), positive when `ts` is earlier. */
 export function dayDiff(ts: number, now: number): number {
   return Math.round((startOfDay(now) - startOfDay(ts)) / DAY)

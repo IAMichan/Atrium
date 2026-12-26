@@ -12,7 +12,7 @@ import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { isStatusChat } from '@/lib/status'
-import { formatRelative, formatWake } from '@/lib/time'
+import { addDays, formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
 import { wordsOf } from '@/lib/voiceText'
 import { useStore } from '@/store'
@@ -100,7 +100,6 @@ const fold = (v: string): string =>
 function dateValue(input: string): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input
   const now = Date.now()
-  const day = 86_400_000
   const words: Record<string, number> = {
     today: 0,
     yesterday: 1,
@@ -109,8 +108,8 @@ function dateValue(input: string): string | null {
     year: 365,
   }
   const at = words[input.toLowerCase()]
-  if (at !== undefined) return isoDay(now - at * day)
-  const parsed = parseWhen(input, now - 400 * day)
+  if (at !== undefined) return isoDay(addDays(now, -at))
+  const parsed = parseWhen(input, addDays(now, -400))
   return parsed && parsed < now ? isoDay(parsed) : null
 }
 
@@ -374,7 +373,6 @@ export function CommandPalette() {
     } else if (key === 'has') {
       for (const h of HAS) if (!p || h.startsWith(p)) add({ key, value: h }, h)
     } else {
-      const day = 86_400_000
       const choices: [string, number][] = [
         ['Today', 0],
         ['Yesterday', 1],
@@ -387,7 +385,7 @@ export function CommandPalette() {
       for (const [label, days] of choices) {
         if (rows.length >= MAX_HINTS) break
         if (starts(label))
-          add({ key, value: isoDay(now - days * day) }, label, isoDay(now - days * day))
+          add({ key, value: isoDay(addDays(now, -days)) }, label, isoDay(addDays(now, -days)))
       }
       if (rows.length === 0 || !typed) {
         rows.push({

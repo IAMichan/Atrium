@@ -410,7 +410,13 @@ export function createConversationActions(
       if (failed.length === 0) return
       set((s) => {
         const chats = { ...s.chats }
-        for (const id of failed) if (before[id]) chats[id] = before[id]
+        // Only what this changed: a message can have come in meanwhile.
+        for (const id of failed) {
+          const [chat, was] = [chats[id], before[id]]
+          if (!chat || !was) continue
+          const undo = Object.keys(patch).map((k) => [k, was[k as keyof Chat]])
+          chats[id] = { ...chat, ...Object.fromEntries(undo) }
+        }
         return { chats }
       })
       get().showToast(

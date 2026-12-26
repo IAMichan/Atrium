@@ -66,6 +66,16 @@ describe('patchChats', () => {
     expect(state.chats.c2?.archived).toBe(false)
   })
 
+  it('keeps what came in while the change that failed was on its way', async () => {
+    client.patchChat.mockImplementationOnce(async () => {
+      const c0 = state.chats.c0
+      if (c0) state = { ...state, chats: { ...state.chats, c0: { ...c0, unread_count: 7 } } }
+      throw new Error('offline')
+    })
+    await actions.patchChats(['c0'], { archived: true })
+    expect(state.chats.c0).toMatchObject({ archived: false, unread_count: 7 })
+  })
+
   it('repeats pin and mute on the network only when the setting is on', async () => {
     const mirrored = (): unknown[] => client.patchChat.mock.calls.map((c) => c[2])
     await actions.patchChats(['c0'], { pinned: true })
