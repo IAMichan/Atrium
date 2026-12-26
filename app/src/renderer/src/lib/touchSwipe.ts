@@ -1,3 +1,4 @@
+import { haptic, hapticOnRelease } from './haptics'
 import { SWIPE_AT, type ChatGesture } from './quick'
 
 /** The finger has to go this far before it counts as a swipe and not as a tap. */
@@ -28,8 +29,6 @@ type PointerLike = Pick<
 >
 
 const directionOf = (offset: number): Direction => (offset < 0 ? 'left' : 'right')
-/** The phone gives a small tick where letting go starts to count. */
-const tick = (): void => void navigator.vibrate?.(8)
 
 /**
  * One finger sideways. `onMove` gets how far it went, without the first bit that decides that this
@@ -91,7 +90,7 @@ export function createTouchSwipe(
       const shown = far <= SWIPE_AT ? far : SWIPE_AT + (far - SWIPE_AT) * LOOSE
       const next = way !== 0 && allows(directionOf(way)) ? Math.sign(way) * shown : 0
       if (next === offset) return
-      if (Math.abs(offset) < SWIPE_AT && Math.abs(next) >= SWIPE_AT) tick()
+      if (Math.abs(offset) < SWIPE_AT && Math.abs(next) >= SWIPE_AT) haptic() // Letting go counts from here.
       offset = next
       onMove(offset)
     },
@@ -99,7 +98,9 @@ export function createTouchSwipe(
       const done = event && Math.abs(offset) >= SWIPE_AT ? directionOf(offset) : null
       if (offset !== 0) onMove(0)
       offset = 0
-      if (done) onDone(done)
+      if (!done) return
+      hapticOnRelease()
+      onDone(done)
     },
   })
 }
@@ -158,7 +159,7 @@ export function createRowSwipe(on: {
       const width = on.width()
       next = Math.max(-width, Math.min(width, next))
       const now = next !== 0 && Math.abs(next) >= Math.max(width * FULL, room + PAST_OPEN)
-      if (now !== full) tick()
+      if (now !== full) haptic()
       full = now
       offset = next
       on.move(offset, full, true)
@@ -169,12 +170,14 @@ export function createRowSwipe(on: {
       if (event && full) {
         rest = offset = 0
         full = false
+        hapticOnRelease()
         return on.done(side)
       }
       const room = on.room(side)
       // The finger can have stopped before it let go.
       const flick = event && event.timeStamp - last.at < 80 && Math.abs(speed) > FLICK ? speed : 0
       const open = flick ? Math.sign(flick) === Math.sign(offset) : Math.abs(offset) > room / 2
+      if (event && open && rest === 0) haptic()
       settle(event ? (open ? Math.sign(offset) * room : 0) : rest)
     },
   })

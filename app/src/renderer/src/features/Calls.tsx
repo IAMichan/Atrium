@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import {
   Maximize2,
   Mic,
@@ -96,6 +97,7 @@ function Incoming({ call }: { call: Call }) {
       <div className="call-answer">
         <button className="btn call-no" onClick={() => void decline(call.id)}>
           <PhoneOff size={16} aria-hidden="true" /> Decline
+          <Tick />
         </button>
         {call.video && (
           <Tool
@@ -111,6 +113,7 @@ function Incoming({ call }: { call: Call }) {
             <Phone size={16} aria-hidden="true" />
           )}{' '}
           Pick up
+          <Tick />
         </button>
       </div>
     </section>
@@ -138,6 +141,7 @@ function Tool(props: {
       onClick={onClick}
     >
       <Icon size={18} aria-hidden="true" />
+      <Tick />
     </button>
   )
 }

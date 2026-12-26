@@ -24,6 +24,7 @@ import {
 import type { ReactNode } from 'react'
 import type { Message } from '@/api/types'
 import { EmojiGrid } from '@/components/EmojiGrid'
+import { Tick } from '@/components/Tick'
 import { T3Icon } from '@/components/T3Icon'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
 import { removePast } from '@/store/reducers'
@@ -300,6 +301,7 @@ export function MessageMenu({
                 })}
               >
                 {e}
+                <Tick />
               </button>
             )
           })}

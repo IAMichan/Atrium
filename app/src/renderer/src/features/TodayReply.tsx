@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { displayName } from '@/lib/files'
@@ -58,6 +59,7 @@ export function QuickReply({ c, onClose }: { c: Conversation; onClose: () => voi
         onClick={send}
       >
         <SendHorizontal size={18} aria-hidden="true" />
+        <Tick />
       </button>
     </li>
   )

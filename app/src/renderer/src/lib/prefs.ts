@@ -137,6 +137,8 @@ export interface Prefs {
   rowDoubleClick: ChatGesture
   rowSwipeLeft: ChatGesture
   rowSwipeRight: ChatGesture
+  /** A phone ticks when you swipe, hold or tap a button. */
+  haptics: boolean
 
   /** Enter sends, or Ctrl/Cmd and Enter with Enter for a new line. */
   enterSends: 'enter' | 'mod'
@@ -228,6 +230,7 @@ export const defaultPrefs: Prefs = {
   rowDoubleClick: 'none',
   rowSwipeLeft: 'none',
   rowSwipeRight: 'none',
+  haptics: true,
   enterSends: 'enter',
   formatBar: true,
   spellcheck: true,

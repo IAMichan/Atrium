@@ -4,7 +4,10 @@ import { Logo } from '@/components/Logo'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { LOGOS } from '@/lib/logos'
 import { Courtyard } from './Courtyard'
+import { Desktop } from './Desktop'
+import { Mark } from './Mark'
 import { Merge } from './Merge'
+import { OpenSource } from './OpenSource'
 import { Plan } from './Plan'
 import { Walk } from './Walk'
 import './landing.css'
@@ -81,7 +84,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
   const download = (
     <a className="land-btn solid" href={RELEASES} {...outside}>
       <Download size={18} aria-hidden="true" />
-      Download Atrium
+      Download for desktop
     </a>
   )
   return (
@@ -92,8 +95,16 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           Atrium
         </span>
         <nav aria-label="Atrium">
+          <button
+            type="button"
+            className="land-link"
+            onClick={() => document.getElementById('desktop-app')?.scrollIntoView()}
+          >
+            Desktop app
+          </button>
           <a href={REPO} {...outside}>
-            GitHub
+            <Mark of="github" />
+            <span>GitHub</span>
           </a>
           <button type="button" className="land-enter" onClick={onSignIn}>
             Sign in
@@ -145,6 +156,8 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           </ul>
         </section>
 
+        <Desktop releases={RELEASES} />
+
         <section className="land-house">
           <div className="land-wide">
             <div className="land-copy">
@@ -165,10 +178,6 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
                     along.
                   </dd>
                 </div>
-                <div>
-                  <dt>Open to look at</dt>
-                  <dd>All of the code is public, under the AGPL.</dd>
-                </div>
               </dl>
             </div>
             <Plan />
@@ -186,6 +195,8 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
             ))}
           </dl>
         </section>
+
+        <OpenSource repo={REPO} />
 
         <section className="land-last">
           <div className="land-gate">

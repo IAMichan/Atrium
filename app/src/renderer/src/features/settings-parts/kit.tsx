@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { td } from '@/lib/i18n'
 import {
   AudioLines,
@@ -186,6 +187,7 @@ export function Switch({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
+      <Tick />
     </label>
   )
 }
@@ -211,6 +213,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(o.value)}
         >
           {o.label}
+          <Tick />
         </button>
       ))}
     </div>

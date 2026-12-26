@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { Check } from 'lucide-react'
 import type { Message } from '@/api/types'
 import { useStore } from '@/store'
@@ -60,6 +61,7 @@ export function PollView({ message }: { message: Message }) {
               </span>
               <span className="poll-text">{o.text}</span>
               <span className="poll-count">{o.votes}</span>
+              <Tick />
             </button>
           </li>
         ))}

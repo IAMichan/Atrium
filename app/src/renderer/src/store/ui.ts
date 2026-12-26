@@ -1,3 +1,4 @@
+import { hapticError } from '@/lib/haptics'
 import { getClient } from '@/api/session'
 import { privacyOf, saveDrafts, savePrefs, withChatPref, withIncognito } from '@/lib/prefs'
 import { isPhone } from '@/lib/screen'
@@ -144,6 +145,7 @@ export function createUiActions(set: Set, get: Get): UiActions {
           undo()
         })
       if (run) last = { run, until: Date.now() + UNDO_MS }
+      if (options?.tone === 'error') hapticError()
       set({
         toast: { ...options, undo: run, id: ++toastId, text, tone: options?.tone ?? 'info' },
       })

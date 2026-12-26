@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { useEffect, useMemo, useState } from 'react'
 import { bridgeError } from '@/lib/ai'
 import type { Attachment, Chat, Message } from '@/api/types'
@@ -272,6 +273,7 @@ export function StickerTab({
                   draggable={false}
                   onLoad={() => keepPicture(srcOf(s))}
                 />
+                <Tick />
               </button>
             ))}
           </div>
@@ -290,6 +292,7 @@ export function StickerTab({
                 onClick={() => onPack(s)}
               >
                 <img src={stickerSrc(s)} alt="" draggable={false} />
+                <Tick />
               </button>
             ))}
           </div>

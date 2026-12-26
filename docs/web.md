@@ -226,6 +226,13 @@ gesture of the phone goes back a step inside Atrium. Enter starts a new line; th
   Settings, Quick actions has other choices. Mail works the same way.
 - **Mark all as read** is in the filter menu above the chats.
 - Swipe a message to the right to answer it.
+- The phone gives a small tick when something changes under your finger: a swipe that goes far enough, a chat
+  or message that you hold, a message that you send, a reaction, a vote, a switch, another tab or filter,
+  a message that you select, and picking up or ending a call. What did not work gives two on Android. Opening a chat or a
+  menu does nothing. Turn it off under Settings, Actions and shortcuts, **Haptic feedback**. An iPhone with
+  iOS 26.5 or newer only ticks when you tap a button or switch: Safari does not let a web app do it for a
+  swipe or a hold. An iPad and most computers have nothing that ticks, so the setting is not there, nor in
+  the desktop app.
 - The **+** next to the message field shows what you can send, in the place of the keyboard. It is a
   keyboard button then, which brings the keyboard back. The button in the message field does the same
   for GIFs and stickers. Pull the bar on top of those up, or tap it, to see more of them; pull it down

@@ -1,3 +1,4 @@
+import { hapticsBy } from '@/lib/haptics'
 import { hotkeysHere } from '@/lib/hotkeys'
 import { canTakeMailLinks } from '@/lib/mailLinks'
 import { isWebVersion } from '@/lib/web'
@@ -411,6 +412,12 @@ const ENTRIES: SettingEntry[] = [
     words: 'inbox trackpad archive gesture',
   },
   {
+    id: 'haptics',
+    section: 'shortcuts',
+    title: 'Haptic feedback',
+    words: 'vibrate vibration tick phone swipe touch trillen',
+  },
+  {
     id: 'writing-style',
     section: 'writing',
     title: 'Your writing style',
@@ -569,6 +576,7 @@ const ENTRIES: SettingEntry[] = [
 export const SETTING_ENTRIES = ENTRIES.filter(
   (e) =>
     isHere(e.section) &&
+    (e.id !== 'haptics' || hapticsBy() !== null) &&
     (!isWebVersion || (!ONLY_IN_APP.has(e.id) && (e.id !== 'mail-links' || canTakeMailLinks()))),
 )
 

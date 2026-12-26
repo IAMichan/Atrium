@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { useEffect, useRef } from 'react'
 import { applyFilter, FILTERS, filterOf, withFilter, type Edit, type Filter } from './edits'
 
@@ -51,6 +52,7 @@ export function Filters(props: {
         >
           <Sample photo={photo} filter={id} />
           {label}
+          <Tick />
         </button>
       ))}
     </div>

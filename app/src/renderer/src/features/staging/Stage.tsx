@@ -1,3 +1,4 @@
+import { haptic } from '@/lib/haptics'
 import {
   Blend,
   ChevronUp,
@@ -124,6 +125,7 @@ export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
     if (!from || !photo || tool) return
     const up = from.y - event.clientY
     if (Math.abs(up) < SWIPE_PX || Math.abs(up) < Math.abs(event.clientX - from.x)) return
+    haptic()
     setFilters(up > 0)
   }
   const finishCrop = (): void => {
