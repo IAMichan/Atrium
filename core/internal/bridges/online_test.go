@@ -32,7 +32,7 @@ func TestStayOnline(t *testing.T) {
 	ctx := context.Background()
 	here := func(on bool) {
 		t.Helper()
-		if err := m.Here(ctx, on); err != nil {
+		if err := m.Here(ctx, on, "desk"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,10 +63,28 @@ func TestStayOnline(t *testing.T) {
 	here(false)
 	heard("stand-in", "bob", "stand-in", "")
 
+	// With two screens only the last one that leaves ends it.
+	here(true)
+	heard("stand-in", "bob", "stand-in", "", "stand-in")
+	for _, on := range []bool{true, false} {
+		if err := m.Here(ctx, on, "phone"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !m.viewers.isHere() {
+		t.Fatal("the phone took the desk along")
+	}
+	here(false)
+	if m.viewers.isHere() {
+		t.Fatal("still there after the last screen left")
+	}
+	time.Sleep(3 * viewingGrace)
+	before := shy.opened()
+
 	// It also ends when the app does not say anything any more.
 	viewingTimeout = 100 * time.Millisecond
 	here(true)
-	heard("stand-in", "bob", "stand-in", "", "stand-in", "")
+	heard(append(before, "stand-in", "")...)
 }
 
 func TestOnlyTheseNetworksStayOnline(t *testing.T) {

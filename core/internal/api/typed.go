@@ -9,8 +9,9 @@ import (
 
 // staysOnline is implemented by the bridge manager. Optional, like mediaRetrier.
 type staysOnline interface {
-	// Here says whether the person uses their computer. The networks that need it are online then.
-	Here(ctx context.Context, here bool) error
+	// Here says whether the person uses this screen; an empty one is all of them. The networks that
+	// need it are online then.
+	Here(ctx context.Context, here bool, screen string) error
 }
 
 // typed lists who began to write in a chat and sent nothing.
@@ -31,7 +32,7 @@ func (s *Server) setTypedSettings(w http.ResponseWriter, r *http.Request) (any, 
 		return nil, err
 	}
 	if b, ok := s.Backend.(staysOnline); ok && !(in.On && in.StayOnline) {
-		return in, b.Here(r.Context(), false)
+		return in, b.Here(r.Context(), false, "")
 	}
 	return in, nil
 }
@@ -39,12 +40,14 @@ func (s *Server) setTypedSettings(w http.ResponseWriter, r *http.Request) (any, 
 func (s *Server) here(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
 		Here bool `json:"here"`
+		// Screen is a name that a window or tab made up for itself.
+		Screen string `json:"screen"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
 	if b, ok := s.Backend.(staysOnline); ok {
-		return nil, b.Here(r.Context(), in.Here)
+		return nil, b.Here(r.Context(), in.Here, in.Screen[:min(len(in.Screen), 40)])
 	}
 	return nil, nil
 }

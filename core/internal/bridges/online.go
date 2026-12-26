@@ -36,19 +36,29 @@ func standIn(meta any) *bridgev2.Portal {
 	return &bridgev2.Portal{Portal: &database.Portal{Metadata: meta}}
 }
 
-// Here notes that the person uses a computer with Atrium, or no longer. The app repeats it, like
-// which chat is open. Nothing happens unless they chose to stay online.
-func (m *Manager) Here(ctx context.Context, here bool) error {
+// Here notes that the person uses a screen with Atrium, or no longer. The app repeats it, like
+// which chat is open. Nothing happens unless they chose to stay online. With Atrium in the cloud there
+// can be more screens at once, so each says who it is, and only the last one that leaves ends it. An
+// empty screen is all of them, or an app from before they had a name.
+func (m *Manager) Here(ctx context.Context, here bool, screen string) error {
 	if here {
 		s, err := m.store.TypedSettings(ctx)
 		if err != nil {
 			return err
 		}
-		here = s.On && s.StayOnline
+		if !s.On || !s.StayOnline {
+			here, screen = false, ""
+		}
 	}
-	if was := m.setHere(here); !here && !was {
+	was, is := m.setHere(here, screen)
+	if !here && was == is { // nobody was there, or somebody still is
 		return nil
 	}
+	return m.sayHere(ctx)
+}
+
+// sayHere tells the networks whether the person is there now.
+func (m *Manager) sayHere(ctx context.Context) error {
 	accounts, err := m.store.ListAccounts(ctx)
 	if err != nil {
 		return err
@@ -67,33 +77,48 @@ func (m *Manager) Here(ctx context.Context, here bool) error {
 	return nil
 }
 
-// setHere returns what it was. It ends by itself when the app no longer says anything.
-func (m *Manager) setHere(here bool) (was bool) {
+// setHere returns whether somebody was there before, and is now. A screen that no longer says anything
+// is gone by itself.
+func (m *Manager) setHere(here bool, screen string) (was, is bool) {
 	v := &m.viewers
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	was = v.here != nil
-	if was {
-		v.here.Stop()
-		v.here = nil
-	}
+	was = len(v.here) > 0
+	v.leave(screen)
 	if here {
 		var timer *time.Timer
 		timer = time.AfterFunc(viewingTimeout, func() {
 			v.mu.Lock()
-			last := v.here == timer
+			last := v.here[screen] == timer
+			if last {
+				delete(v.here, screen)
+				last = len(v.here) == 0
+			}
 			v.mu.Unlock()
 			if last && m.ctx.Err() == nil {
-				_ = m.Here(m.ctx, false)
+				_ = m.sayHere(m.ctx)
 			}
 		})
-		v.here = timer
+		if v.here == nil {
+			v.here = make(map[string]*time.Timer)
+		}
+		v.here[screen] = timer
 	}
-	return was
+	return was, len(v.here) > 0
+}
+
+// leave forgets one screen, or all of them for an empty name. The caller holds v.mu.
+func (v *viewers) leave(screen string) {
+	for name, timer := range v.here {
+		if screen == "" || name == screen {
+			timer.Stop()
+			delete(v.here, name)
+		}
+	}
 }
 
 func (v *viewers) isHere() bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.here != nil
+	return len(v.here) > 0
 }

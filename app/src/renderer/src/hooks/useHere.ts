@@ -3,6 +3,9 @@ import { getClient } from '@/api/session'
 import { whileHere } from '@/lib/viewing'
 import { useStore } from '@/store'
 
+/** The name of this window or tab: another one can be open on the same chats, and stay in use. */
+const SCREEN = Math.random().toString(36).slice(2)
+
 /** In a browser nobody can say more than whether this page is in front. */
 const atComputer = async (): Promise<boolean> =>
   (await window.atrium?.atComputer()) ?? document.hasFocus()
@@ -31,7 +34,7 @@ export function useHere(): void {
     if (!ready || !wanted) return
     return whileHere(atComputer, (here) => {
       void getClient()
-        .here(here)
+        .here(here, SCREEN)
         .catch(() => undefined)
     })
   }, [ready, wanted, epoch])

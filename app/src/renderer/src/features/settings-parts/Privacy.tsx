@@ -98,6 +98,7 @@ function KeepVanishing() {
 
 function TypedNothing() {
   const { value, change, note, fixed } = useKept(TYPED)
+  const hidden = useStore((s) => s.prefs.hideReceipts || s.prefs.hideTyping)
   return (
     <Group title="When others type">
       <Switch
@@ -116,6 +117,15 @@ function TypedNothing() {
         disabled={fixed || !value?.on}
         onChange={(stay_online) => value && change({ ...value, stay_online })}
       />
+      {value?.on && !value.stay_online && hidden && (
+        <div className="srow">
+          <span className="fine">
+            While you read privately, WhatsApp, Messenger and X do not tell who is typing, so no
+            lines come from them. For WhatsApp and encrypted chats on Messenger, turn on “Also when
+            no chat is open”.
+          </span>
+        </div>
+      )}
       {note}
     </Group>
   )

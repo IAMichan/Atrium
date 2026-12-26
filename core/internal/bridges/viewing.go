@@ -31,8 +31,9 @@ var (
 type viewers struct {
 	mu        sync.Mutex
 	byAccount map[string]*viewer
-	// here runs while the person uses their computer and stays online for that, see online.go.
-	here *time.Timer
+	// here has a timer for each screen where the person is, while they stay online for that. See
+	// online.go.
+	here map[string]*time.Timer
 }
 
 // viewer is the chat that is open on one account.
@@ -165,10 +166,7 @@ func (m *Manager) tellViewing(accountID string, portal *bridgev2.Portal) {
 func (m *Manager) stopViewing() {
 	m.viewers.mu.Lock()
 	defer m.viewers.mu.Unlock()
-	if m.viewers.here != nil {
-		m.viewers.here.Stop()
-		m.viewers.here = nil
-	}
+	m.viewers.leave("")
 	for _, v := range m.viewers.byAccount {
 		v.mu.Lock()
 		if v.timer != nil {

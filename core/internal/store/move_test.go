@@ -57,7 +57,7 @@ func TestMoveNetworks(t *testing.T) {
 		`INSERT INTO typed VALUES (3,'c1','bob','Bob',0,1,2), (4,'c2','x','Secret',0,1,2)`,
 		`INSERT INTO looks VALUES ('c1',60000), ('c2',60000)`,
 		`INSERT INTO reminders (id, chat_id, at, created_at) VALUES ('r1','c1',9,1)`,
-		`INSERT INTO core_state (name, value) VALUES ('chats:groups:a1','1'), ('chats:groups:a2','1'), ('private','x')`,
+		`INSERT INTO core_state (name, value) VALUES ('chats:groups:a1','1'), ('chats:groups:a2','1'), ('private','x'), ('typed:on','1'), ('typed:online','1')`,
 		`INSERT INTO scheduled (id, chat_id, text, send_at, created_at, error) VALUES ('s1','c1','later',99,1,'sending'), ('s2','c1','of another',99,1,'')`)
 	exec(t, there,
 		`INSERT INTO chats (id, room_id, network) VALUES ('old','!whatsapp.1:x','whatsapp')`,
@@ -111,6 +111,9 @@ func TestMoveNetworks(t *testing.T) {
 		`INSERT INTO messages_fts (messages_fts, rank) VALUES ('integrity-check', 1)`)
 	if n := count(t, there, `SELECT count(*) FROM messages_fts WHERE messages_fts MATCH 'after'`); n != 1 {
 		t.Error("a new message cannot be found")
+	}
+	if s, err := there.TypedSettings(ctx); err != nil || !s.On || !s.StayOnline {
+		t.Errorf("who typed is no longer remembered after the move: %+v %v", s, err)
 	}
 	if v, _ := there.CoreState(ctx, "done"); v != "whatsapp" {
 		t.Error("it does not say that it is done", v)

@@ -218,7 +218,7 @@ export function createHttpClient(
     typedSettings: () => get<TypedSettings>('/v1/typed'),
     setTypedSettings: (body: TypedSettings) => put<TypedSettings>('/v1/typed', body),
     /** Says that somebody uses this computer. Only counts for who chose to stay online for that. */
-    here: (here: boolean) => post<void>('/v1/here', { here }),
+    here: (here: boolean, screen: string) => post<void>('/v1/here', { here, screen }),
     cleanStorage: () => post<{ freed_bytes: number }>('/v1/storage/clean'),
 
     accounts: () => get<Account[]>('/v1/accounts'),
