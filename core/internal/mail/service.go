@@ -745,9 +745,10 @@ func (s *Service) Folders(ctx context.Context, id string) ([]Folder, error) {
 
 // List gives a page of messages from this computer. It never waits for a server.
 func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 50
 	}
+	q.Limit = min(q.Limit, 200)
 	if q.Text != "" {
 		q.found = s.found.get(q.Text)
 	}

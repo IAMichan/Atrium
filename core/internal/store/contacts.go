@@ -189,10 +189,11 @@ func (s *Store) GetContact(ctx context.Context, id string) (*model.Contact, erro
 	}
 	return cs[0], nil
 }
+	limit = min(limit, 1000)
 
 // ListContacts returns people the user talks to, optionally filtered.
 func (s *Store) ListContacts(ctx context.Context, q string, limit int) ([]*model.Contact, error) {
-	if limit <= 0 || limit > 1000 {
+	if limit <= 0 {
 		limit = 500
 	}
 	where := `WHERE EXISTS (SELECT 1 FROM identities i WHERE i.contact_id = c.id AND i.is_self = 0)`

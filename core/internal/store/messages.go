@@ -198,9 +198,10 @@ func (s *Store) emitMessage(ctx context.Context, id string) (*model.Message, err
 // precision, so a page is always extended with every message that shares the
 // timestamp of its oldest one: paging on "before" can then never skip any.
 func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64, limit int) ([]*model.Message, bool, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
+	limit = min(limit, 200)
 	if len(chatIDs) == 0 {
 		return []*model.Message{}, false, nil
 	}
@@ -232,9 +233,10 @@ func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64
 // back, it is extended with every message that shares the timestamp of its
 // newest one, so paging on "after" never skips any.
 func (s *Store) ListMessagesAfter(ctx context.Context, chatIDs []string, after int64, limit int) ([]*model.Message, bool, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
+	limit = min(limit, 200)
 	if len(chatIDs) == 0 {
 		return []*model.Message{}, false, nil
 	}
@@ -267,9 +269,10 @@ type MessageWindow struct {
 func (s *Store) PageMessages(ctx context.Context, chatIDs []string, before, after, around int64, limit int) (w MessageWindow, err error) {
 	switch {
 	case around > 0:
-		if limit <= 0 || limit > 200 {
+		if limit <= 0 {
 			limit = 100
 		}
+		limit = min(limit, 200)
 		half := max(1, limit/2)
 		var older, newer []*model.Message
 		if older, w.HasMore, err = s.ListMessages(ctx, chatIDs, around, half); err != nil {

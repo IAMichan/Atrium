@@ -204,9 +204,10 @@ type ChatFilter struct {
 // alone, in a subquery; the expensive columns (last message, labels) are
 // only fetched for the rows of the page.
 func (s *Store) ListChats(ctx context.Context, f ChatFilter) ([]*model.Chat, string, error) {
-	if f.Limit <= 0 || f.Limit > 1000 {
+	if f.Limit <= 0 {
 		f.Limit = 200
 	}
+	f.Limit = min(f.Limit, 1000)
 	t := now()
 	where := []string{"c.hidden = 0"}
 	args := []any{}

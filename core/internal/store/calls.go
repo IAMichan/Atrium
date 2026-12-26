@@ -22,9 +22,10 @@ type CallQuery struct {
 
 // CallHistory lists the calls that were made and received, newest first.
 func (s *Store) CallHistory(ctx context.Context, q CallQuery) (msgs []*model.Message, next string, err error) {
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 60
 	}
+	q.Limit = min(q.Limit, 200)
 	page := messagePage{
 		where: []string{"m." + isCall, "m.deleted = 0", "c.hidden = 0"},
 		text:  q.Text, cursor: q.Cursor, limit: q.Limit,

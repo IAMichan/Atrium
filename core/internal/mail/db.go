@@ -341,9 +341,10 @@ func (d *db) body(ctx context.Context, m *Message) error {
 }
 
 func (d *db) list(ctx context.Context, q Query) (*Page, error) {
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 50
 	}
+	q.Limit = min(q.Limit, 200)
 	from := ` FROM messages x`
 	var where []string
 	var args []any
