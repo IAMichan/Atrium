@@ -54,13 +54,24 @@ export function createLoginActions(set: Set, get: Get): LoginActions {
             setStep(next)
             return
           }
+          const recovered = failures > 0
           failures = 0
-          if (next.step_id !== current.step_id || next.type !== current.type) setStep(next)
-          else if (next.display?.data !== current.display?.data) setStep(next)
+          if (
+            recovered ||
+            next.step_id !== current.step_id ||
+            next.type !== current.type ||
+            next.display?.data !== current.display?.data
+          )
+            setStep(next)
         } catch (error) {
           if (signal.aborted) return
+          if (++failures >= 5) {
+            // Nobody follows the code any more: the step itself failed, so there is a way to start again.
+            if (get().login.step?.login_id === step.login_id)
+              setStep({ ...step, error: message(error) })
+            return
+          }
           set((s) => ({ login: { ...s.login, error: message(error) } }))
-          if (++failures >= 5) return
           await new Promise((resolve) => setTimeout(resolve, 3000))
         }
       }

@@ -448,7 +448,7 @@ export function conversationCommands(
   if (ai) {
     commands.push({
       id: 'summary',
-      label: 'Summarize this chat',
+      label: 'Summarise this chat',
       keywords: 'ai',
       run: () => s.openDialog({ type: 'summary', key }),
     })

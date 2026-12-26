@@ -106,7 +106,7 @@ export function WritingSettings() {
             id="giphy-key"
             name="giphy"
             title="Giphy key"
-            hint="Lets you search GIFs from the message box. Optional: without a key the GIF button stays hidden."
+            hint="Lets you search GIFs from the message field. Optional: without a key the GIF button stays hidden."
           />
         ) : (
           <Row id="giphy-key" title="Giphy key" hint="Adding a key needs the desktop app." />
@@ -120,13 +120,21 @@ function Snippets() {
   const snippets = useStore((s) => s.prefs.snippets)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const save = (next: Snippet[]): void => useStore.getState().setPref('snippets', next)
+  const remove = (s: Snippet): void => {
+    save(snippets.filter((x) => x.id !== s.id))
+    useStore.getState().showToast(`Removed ${s.name}`, {
+      undo: () => save([...useStore.getState().prefs.snippets, s]),
+    })
+  }
 
   return (
     <Group title="Snippets">
       <div className="srow stacked" id="s-snippets">
         <div className="srow-text">
           <b>Text you use often</b>
-          <span>Type a slash and the name in the composer to insert it, for example /thanks.</span>
+          <span>
+            Type a slash and the name in the message field to insert it, for example /thanks.
+          </span>
         </div>
       </div>
       {snippets.map((s) =>
@@ -160,7 +168,7 @@ function Snippets() {
                 type="button"
                 className="icon-btn"
                 aria-label={`Remove ${s.name}`}
-                onClick={() => save(snippets.filter((x) => x.id !== s.id))}
+                onClick={() => remove(s)}
               >
                 <Trash2 size={16} />
               </button>

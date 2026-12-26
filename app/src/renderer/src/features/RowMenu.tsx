@@ -252,7 +252,7 @@ export function ChatMenu({
         {ai && (
           <Item
             icon={Sparkles}
-            label="Summarize"
+            label="Summarise"
             onClick={done(() => s.openDialog({ type: 'summary', key: c.key }))}
           />
         )}

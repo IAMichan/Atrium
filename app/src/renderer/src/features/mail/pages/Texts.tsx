@@ -4,11 +4,11 @@ import { getClient } from '@/api/session'
 import type { Mailbox, MailPicture, MailSignature, MailTemplate } from '@/api/mail'
 import { PICTURE_WIDTHS, readPicture } from '@/lib/signaturePicture'
 import { useStore } from '@/store'
-import { useAction } from '../../dialogs/kit'
+import { errorMessage, useAction } from '../../dialogs/kit'
 import { BoxMark } from '../BoxMark'
 import { SignatureFrame } from '../SignatureFrame'
 import { mailTextsChanged } from '../templates'
-import { Line, LineTool, Page, Section, useMailData } from './kit'
+import { Line, LineTool, Page, PageState, Section, useMailData } from './kit'
 
 export default function Texts() {
   const templates = useMailData(() => getClient().mail.templates())
@@ -31,6 +31,7 @@ export default function Texts() {
           </button>
         }
       >
+        <PageState from={templates} />
         {templates.data?.length === 0 && (
           <p className="mail-page-note">
             No templates yet. Make one for an answer that you give more often.
@@ -80,7 +81,7 @@ function Signature({ box }: { box: Mailbox }) {
   const [text, setText] = useState('')
   const [picture, setPicture] = useState<MailPicture | null>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const { busy, error, run } = useAction()
+  const { busy, error, setError, run } = useAction()
   const take = (now: MailSignature): void => {
     setSaved(now)
     setText(now.text)
@@ -96,12 +97,12 @@ function Signature({ box }: { box: Mailbox }) {
       .mail.signature(box.id)
       .then(
         (now) => live && take(now),
-        () => undefined,
+        (e: unknown) => live && setError(errorMessage(e, 'This could not be loaded')),
       )
     return () => {
       live = false
     }
-  }, [box.id])
+  }, [box.id, setError])
   const samePicture =
     picture?.data === saved?.picture?.data && picture?.width === saved?.picture?.width
   const save = (): void =>

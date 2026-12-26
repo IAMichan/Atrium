@@ -344,7 +344,11 @@ export function RescheduleDialog({ id }: { id: string }) {
             <button type="button" className="btn" onClick={closeDialog}>
               Cancel
             </button>
-            <button type="submit" className="btn primary" disabled={busy || !at || !changed}>
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={busy || !at || !changed || !text.trim()}
+            >
               {busy ? 'Saving…' : 'Save'}
             </button>
           </>
