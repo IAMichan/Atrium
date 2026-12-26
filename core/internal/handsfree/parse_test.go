@@ -119,11 +119,25 @@ func TestParseWhen(t *testing.T) {
 		"vandaag om 18.15":      "22 18:15",
 		"tomorrow evening":      "23 19:00",
 		"morgenochtend om acht": "23 08:00",
+		"at 9 am":               "23 09:00",
+		"at 12 am":              "23 00:00",
+		"tomorrow at 12 pm":     "23 12:00",
+		"om 24 uur":             "23 00:00",
+		"tonight at 12":         "23 00:00",
+		"vanavond om half een":  "23 00:30",
+		"vannacht om 12 uur":    "23 00:00",
+		"vannacht om twee uur":  "23 02:00",
+		"tomorrow night at 11":  "23 23:00",
+		"tomorrow night at 2":   "24 02:00",
 	} {
 		got, ok := ParseWhen(said, now)
 		if !ok || got.Format("2 15:04") != want {
 			t.Errorf("%q: got %s %v, want %s", said, got.Format("2 15:04"), ok, want)
 		}
+	}
+	// After midnight the night is of today.
+	if got, ok := ParseWhen("vannacht om twee uur", time.Date(2026, 12, 23, 0, 30, 0, 0, time.Local)); !ok || got.Format("2 15:04") != "23 02:00" {
+		t.Errorf("after midnight: %s %v", got, ok)
 	}
 	for _, said := range []string{"", "jan", "de bakker", "3", "vandaag om 9 uur"} {
 		if got, ok := ParseWhen(said, now); ok {
