@@ -1,6 +1,7 @@
 import { SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { displayName } from '@/lib/files'
+import { isComposing } from '@/lib/keys'
 import type { Conversation } from '@/lib/merge'
 import { useStore } from '@/store'
 
@@ -26,7 +27,7 @@ export function QuickReply({ c, onClose }: { c: Conversation; onClose: () => voi
     onClose()
   }
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.nativeEvent.isComposing) return
+    if (isComposing(e.nativeEvent)) return
     if (e.key === 'Escape') {
       e.stopPropagation()
       onClose()

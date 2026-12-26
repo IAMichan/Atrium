@@ -26,7 +26,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Mailbox, MailMessage } from '@/api/mail'
 import type { MailWebState } from '@shared/ipc'
 import { useNow } from '@/hooks/useNow'
-import { hasMod, isTypingTarget } from '@/lib/keys'
+import { hasMod, isComposing, isTypingTarget } from '@/lib/keys'
 import { pageDoesMore, personName, viewKey, webMailOf, type MailFilter } from '@/lib/mail'
 import { folderLabel } from '@/lib/mailFolders'
 import { showMailKey } from '@/lib/mailKeys'
@@ -306,6 +306,7 @@ function SearchField() {
         autoComplete="off"
         onChange={(e) => find(e.target.value)}
         onKeyDown={(e) => {
+          if (isComposing(e.nativeEvent)) return
           if (e.key === 'Escape') {
             e.stopPropagation()
             if (text) find('')

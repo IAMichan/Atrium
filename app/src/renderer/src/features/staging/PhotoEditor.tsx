@@ -6,6 +6,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { isComposing } from '@/lib/keys'
 import {
   boxOf,
   dragBox,
@@ -228,7 +229,7 @@ export function PhotoEditor(props: Props) {
             onChange={(e) => setWriting({ ...writing, text: e.target.value })}
             onBlur={() => finishText(true)}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
+              if (isComposing(e.nativeEvent)) return
               if (e.key !== 'Enter' && e.key !== 'Escape') return
               e.preventDefault()
               e.stopPropagation()

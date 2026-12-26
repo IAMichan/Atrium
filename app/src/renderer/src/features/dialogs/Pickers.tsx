@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import type { Chat, Person } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { useNetwork } from '@/components/NetworkBadge'
+import { isComposing } from '@/lib/keys'
 import { useStore } from '@/store'
 import { matches } from '../commands'
 import { Empty, ErrorLine, Loading, errorMessage } from './kit'
@@ -161,7 +162,7 @@ export function PersonPicker({
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
       setActive((i) => Math.min(Math.max(i + step, 0), Math.max(shown.length - 1, 0)))
-    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+    } else if (event.key === 'Enter' && !isComposing(event.nativeEvent)) {
       const person = shown[active]
       if (person) {
         event.preventDefault()
@@ -358,7 +359,7 @@ export function ChatPicker({
           autoComplete="off"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !isComposing(e.nativeEvent)) {
               const first = results[0]
               if (first && !query.trim()) return
               if (first && !selected.has(first.id) && !full) {

@@ -10,6 +10,7 @@ import {
 import { PageBoundary } from '@/components/ErrorBoundary'
 import { usePhone } from '@/hooks/useNarrow'
 import { comboOf, showCombo } from '@/lib/hotkeys'
+import { isComposing } from '@/lib/keys'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
@@ -130,6 +131,7 @@ export function Settings() {
   }
 
   const onSearchKey = (e: ReactKeyboardEvent): void => {
+    if (isComposing(e.nativeEvent)) return
     if (e.key === 'Escape' && query) {
       e.stopPropagation()
       find('')

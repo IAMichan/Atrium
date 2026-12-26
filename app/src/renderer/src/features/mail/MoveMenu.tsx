@@ -1,6 +1,7 @@
 import { Folder, FolderInput, FolderPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Popover } from '@/components/Popover'
+import { isComposing } from '@/lib/keys'
 import { allFolders, findFolders, foldersAbove, folderTree } from '@/lib/mailFolders'
 import { webMailOf } from '@/lib/mail'
 import { useStore } from '@/store'
@@ -91,7 +92,7 @@ function Choices({
           value={find}
           onChange={(e) => setFind(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
+            if (e.key !== 'Enter' || isComposing(e.nativeEvent)) return
             e.preventDefault()
             const first = list.find((n) => n.folder && n.key !== from)
             if (words && first) go(first.key)

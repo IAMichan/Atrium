@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { favourites } from '@/lib/prefs'
+import { isComposing } from '@/lib/keys'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import {
@@ -201,6 +202,7 @@ export function EmojiGrid({ onPick, quick = false }: Props) {
             aria-label="Search emoji"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposing(e.nativeEvent)) return
               if (e.key === 'ArrowDown') {
                 e.preventDefault()
                 e.stopPropagation()

@@ -22,6 +22,7 @@ import {
   unreadInside,
   type FolderNode,
 } from '@/lib/mailFolders'
+import { isComposing } from '@/lib/keys'
 import { useStore } from '@/store'
 import { useFolders } from '@/store/mailFolders'
 import { ContextMenu } from '../RowMenu'
@@ -308,6 +309,7 @@ export function Folders({ mailbox, current }: { mailbox: string; current: string
               value={find}
               onChange={(e) => setFind(e.target.value)}
               onKeyDown={(e) => {
+                if (isComposing(e.nativeEvent)) return
                 if (e.key === 'Escape' && find) {
                   e.stopPropagation()
                   setFind('')

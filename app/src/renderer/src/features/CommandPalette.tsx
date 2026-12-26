@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar'
 import { Dialog } from '@/components/Dialog'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useActiveConversation, useAllConversations } from '@/hooks/useConversations'
+import { isComposing } from '@/lib/keys'
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
@@ -629,7 +630,7 @@ export function CommandPalette() {
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposing(event.nativeEvent)) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1

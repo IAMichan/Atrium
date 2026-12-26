@@ -13,6 +13,7 @@ import {
 } from '@/lib/ask'
 import { useCloudKeys } from '@/lib/cloudKeys'
 import { displayName } from '@/lib/files'
+import { isComposing } from '@/lib/keys'
 import { formatRelative } from '@/lib/time'
 import { wordsOf as saidIn } from '@/lib/voiceText'
 import { isWebVersion } from '@/lib/web'
@@ -135,7 +136,7 @@ export function AskPage() {
                 aria-label="Your question"
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                  if (e.key !== 'Enter' || e.shiftKey || isComposing(e.nativeEvent)) return
                   e.preventDefault()
                   ask()
                 }}
