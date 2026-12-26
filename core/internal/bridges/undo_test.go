@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"maunium.net/go/mautrix/bridgev2"
 
@@ -80,5 +81,61 @@ func TestAChangeThatTheNetworkRefusesIsTold(t *testing.T) {
 	}
 	if r := told(); r.Action != "delete" || r.MessageID != msg.ID {
 		t.Errorf("told %+v", r)
+	}
+}
+
+// noChanges waits until every edit has its answer.
+func noChanges(t *testing.T, m *Manager) {
+	t.Helper()
+	eventually(t, "the answers", func() (bool, bool) {
+		n := 0
+		m.changes.Range(func(any, any) bool { n++; return true })
+		return true, n == 0
+	})
+}
+
+// A message that failed is with nobody, so its new text stays, for when it is sent again.
+func TestAFailedMessageKeepsItsNewText(t *testing.T) {
+	m, st, line, chat := startLine(t)
+	ctx := context.Background()
+	line.login.Client = &changingNet{lineNet: line}
+	line.mu.Lock()
+	line.failNext = []error{errors.New("no")}
+	line.mu.Unlock()
+	msg := waitStatus(t, st, sendText(t, m, chat, "Helo").ID, model.StatusFailed)
+	if err := m.Edit(ctx, chat, msg, "Hello"); err != nil {
+		t.Fatal(err)
+	}
+	noChanges(t, m)
+	time.Sleep(50 * time.Millisecond) // the text would go back just after that
+	got, err := st.GetMessage(ctx, msg.ID)
+	if err != nil || got.Text != "Hello" {
+		t.Fatalf("the message is now %+v, %v", got, err)
+	}
+	if _, err = m.Resend(ctx, chat, got); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, st, msg.ID, model.StatusSent)
+	if texts := line.texts(); texts[len(texts)-1] != "Hello" {
+		t.Errorf("sent %q", texts)
+	}
+}
+
+func TestTwoRefusedEditsGoBackToWhatTheOthersSee(t *testing.T) {
+	m, st, line, chat := startLine(t)
+	ctx := context.Background()
+	line.login.Client = &changingNet{lineNet: line, refuse: errors.New("too old")}
+	msg := waitStatus(t, st, sendText(t, m, chat, "One").ID, model.StatusSent)
+	line.isUp.Store(false) // both wait for the connection
+	for _, text := range []string{"Two", "Three"} {
+		if err := m.Edit(ctx, chat, msg, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line.isUp.Store(true)
+	noChanges(t, m)
+	time.Sleep(50 * time.Millisecond)
+	if got, err := st.GetMessage(ctx, msg.ID); err != nil || got.Text != "One" || got.EditedAt != 0 {
+		t.Errorf("the message is now %+v, %v", got, err)
 	}
 }

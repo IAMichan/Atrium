@@ -44,6 +44,17 @@ func (m *Manager) changeRefused(ctx context.Context, evtID id.EventID, reason st
 	c, action := v.(change), "delete"
 	if c.before != nil {
 		action = "edit"
+		if msg, err := m.store.GetMessage(ctx, c.messageID); err == nil && msg.Status == model.StatusFailed {
+			return nil // nobody has the message itself; it goes with the new text when it is sent again
+		}
+		// An edit on top of this one goes back to what the others see, not to this.
+		m.changes.Range(func(k, v any) bool {
+			if later := v.(change); later.messageID == c.messageID && later.before != nil && later.before.Text == c.text {
+				later.before = c.before
+				m.changes.CompareAndSwap(k, v, later)
+			}
+			return true
+		})
 		if err := m.store.UndoEdit(ctx, c.messageID, c.text, *c.before); err != nil {
 			return err
 		}
