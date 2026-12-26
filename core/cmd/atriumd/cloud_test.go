@@ -353,3 +353,32 @@ func TestNoCloud(t *testing.T) {
 		t.Fatal("turned on what is not there")
 	}
 }
+
+// Looking for what can be removed must not get in the way of an account that is in use.
+func TestCloudSweepLeavesAccountsAlone(t *testing.T) {
+	r, _ := newCloudRig(t)
+	id := cloudID("somebody")
+	if err := os.Mkdir(r.c.path(id), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				r.c.sweepOnce(time.Now())
+			}
+		}
+	}()
+	defer func() { close(stop); <-done }()
+	for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end); time.Sleep(50 * time.Microsecond) {
+		_, _, free, err := r.c.hold("somebody")
+		if err != nil {
+			t.Fatal(err)
+		}
+		free()
+	}
+}
