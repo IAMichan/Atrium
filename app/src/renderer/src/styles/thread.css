@@ -1416,6 +1416,33 @@ button.msg-sender:hover {
   background: var(--hover);
 }
 
+/* The first page of a PDF, or a photo or video sent as a file: over the whole width of the card. Its
+   height is there from the start, so the chat does not jump. */
+.file:has(> .file-preview) {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+.file-preview {
+  flex: 0 0 calc(100% + 28px);
+  height: 170px;
+  margin: -10px -14px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--field);
+}
+
+.file-preview img,
+.file-preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-preview[data-kind='pdf'] img {
+  object-position: top;
+}
+
 /* The type of a file in its colour: white on these reads on a light and on a dark page. */
 .file-type {
   display: inline-flex;

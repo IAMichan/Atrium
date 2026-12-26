@@ -33,11 +33,13 @@ With an Instagram account connected, Atrium also asks Instagram for the stories 
 
 When you choose a network under **All your messages** (Numbers), Atrium asks that network, or for WhatsApp your phone, for the older messages of your chats until it has them all. They are stored like the others.
 
+**Links you send.** With **Previews of links** on (Settings, Appearance), Atrium gets the page of the first link in a message you send, and the picture that page names, to make the card below it. That site then sees your IP address, or the one of your proxy or of the server when your chats are in an always-on Atrium or in the cloud, and that the link was opened. It gets no cookies and nothing about you or the chat. Addresses in your own network are never opened. For links that others send you Atrium opens nothing: a card is only there when the network gives one. Turn the switch off and no page is opened.
+
 That is all. There is no Atrium account you have to create, no server of ours that the app contacts unless you open or use sync, no analytics, no crash reports and no ads. The app does not load images or fonts from the internet: its content security policy only allows the local core.
 
 **Send to T3 Code** (only shown when that app is on your computer) hands the messages you choose to T3 Code, which gives them to the AI service you use there once you press send. Files go along as a copy in the `atrium-t3code` folder of your temporary files, and copies older than a week are removed the next time. To show your threads, Atrium reads their titles from T3 Code's own files on your computer; they go nowhere.
 
-If you set a proxy in Settings, the connections to the networks, the update check and download, web mailboxes and the three optional things above go through it. Microsoft, Gmail and IMAP mailboxes only go through a SOCKS proxy; with an HTTP proxy they connect directly (for Microsoft, signing in and most sending do go through it). The connection between the app and the core on your own computer never does. When your keychain is locked and Atrium cannot open a proxy with a password, it stays offline and says so, until you unlock the keychain or remove the proxy.
+If you set a proxy in Settings, the connections to the networks, the update check and download, web mailboxes, the pages of links you send and the three optional things above go through it. Microsoft, Gmail and IMAP mailboxes only go through a SOCKS proxy; with an HTTP proxy they connect directly (for Microsoft, signing in and most sending do go through it). The connection between the app and the core on your own computer never does. When your keychain is locked and Atrium cannot open a proxy with a password, it stays offline and says so, until you unlock the keychain or remove the proxy.
 
 ## What is stored on your computer
 

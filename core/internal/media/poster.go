@@ -11,8 +11,8 @@ import (
 	"strconv"
 )
 
-// A poster is the picture of a video before it plays. The core cannot read video, so the app draws
-// the first frame and hands it over. It cannot be made again here, so it is not part of the
+// A poster is the picture of a video before it plays, or the first page of a PDF. The core cannot read
+// those, so the app draws it and hands it over. It cannot be made again here, so it is not part of the
 // thumbnail cache: it stays as long as the video, sealed the way the video is.
 
 const (

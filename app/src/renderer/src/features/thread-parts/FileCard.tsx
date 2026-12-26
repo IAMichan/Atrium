@@ -5,6 +5,7 @@ import { displayName } from '@/lib/files'
 import { useStore } from '@/store'
 import { useFetch, useFetchWhenSeen } from '../useFetch'
 import { stageOf } from '../viewer/kind'
+import { FilePreview, previewOf } from './FilePreview'
 import { fileFacts, fileType, isHeic, splitName } from './fileType'
 import { whyNotHere } from './missing'
 import { openInViewer } from './open'
@@ -46,6 +47,8 @@ export function FileCard({
   const { place, waits } = useFetchWhenSeen<HTMLDivElement>(a, get)
   const [pending] = useState(createPending)
   const factsId = useId()
+  const [, setNoPreview] = useState(false)
+  const preview = previewOf(a)
 
   const here = !a.state
   const coming = waits || a.state === 'queued' || get.asking
@@ -88,6 +91,7 @@ export function FileCard({
         : name
   const content = (
     <>
+      {preview && <FilePreview attachment={a} kind={preview} onNone={() => setNoPreview(true)} />}
       <Badge attachment={a} />
       <span className="file-text">
         {/* dir="auto" so that a name from right to left keeps its two parts in order. */}

@@ -27,7 +27,13 @@ func (s *Server) healMime(ctx context.Context, meta store.MediaMeta) string {
 	return meta.Mime
 }
 
-// servePoster answers ?w=N of a video with its poster, or 404 while there is none.
+// hasPoster says whether a file has a picture that the app draws of it: a video or a PDF.
+func hasPoster(base, name string) bool {
+	return strings.HasPrefix(base, "video/") || base == "application/pdf" ||
+		base == "application/octet-stream" && strings.HasSuffix(strings.ToLower(name), ".pdf")
+}
+
+// servePoster answers ?w=N of a video or PDF with its poster, or 404 while there is none.
 func (s *Server) servePoster(w http.ResponseWriter, r *http.Request, id string, want int) {
 	f, err := s.Media.Poster(id, want)
 	if err != nil {
@@ -46,7 +52,7 @@ func (s *Server) servePoster(w http.ResponseWriter, r *http.Request, id string, 
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
-// putPoster keeps the poster the app drew of a video.
+// putPoster keeps the poster the app drew: the first frame of a video or the first page of a PDF.
 func (s *Server) putPoster(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	meta, err := s.Store.GetMediaMeta(r.Context(), id)
@@ -56,8 +62,8 @@ func (s *Server) putPoster(w http.ResponseWriter, r *http.Request) (any, error) 
 	if meta.Mime == "" {
 		meta.Mime = s.healMime(r.Context(), meta)
 	}
-	if base, _, _ := mime.ParseMediaType(meta.Mime); !strings.HasPrefix(base, "video/") {
-		return nil, badRequest("Only a video has a poster")
+	if base, _, _ := mime.ParseMediaType(meta.Mime); !hasPoster(base, meta.Name) {
+		return nil, badRequest("Only a video or a PDF has a poster")
 	}
 	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "image/jpeg" {
 		return nil, badRequest(media.ErrBadPoster.Error())

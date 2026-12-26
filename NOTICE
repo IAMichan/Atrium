@@ -67,6 +67,7 @@ App (Node)
   roosterjs (the mail editor) by Microsoft     MIT
   lucide-react (icons)                         ISC
   emojibase-data (emoji data)                  MIT
+  pdfjs-dist (PDF.js, first page of a PDF) by Mozilla        Apache-2.0
   onnxruntime-web, onnxruntime-node (run the speech model)   MIT
   Inter, via @fontsource-variable/inter        SIL Open Font License 1.1
   Instrument Sans, via @fontsource-variable/instrument-sans  SIL Open Font License 1.1

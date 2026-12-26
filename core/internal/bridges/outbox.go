@@ -46,7 +46,9 @@ type outItem struct {
 	// asked is set for something that act waits for: once act gave up, it must not happen any more.
 	asked bool
 	since time.Time
-	done  chan struct{} // closed when a message has its answer
+	// card gives the card of a link in the message, or closes when there is none.
+	card <-chan *event.BeeperLinkPreview
+	done chan struct{} // closed when a message has its answer
 
 	// Under outbox.mu, for the message log.
 	waited time.Duration
@@ -70,6 +72,10 @@ type outbox struct {
 // queue hands a synthetic Matrix event from the local user to the bridge.
 // It runs asynchronously: the result comes back through SendMessageStatus.
 func (m *Manager) queue(chat *model.Chat, evt *event.Event) error {
+	return m.queueWithCard(chat, evt, nil)
+}
+
+func (m *Manager) queueWithCard(chat *model.Chat, evt *event.Event, card <-chan *event.BeeperLinkPreview) error {
 	if _, err := m.net(chat.Network); err != nil {
 		return err
 	}
@@ -89,7 +95,7 @@ func (m *Manager) queue(chat *model.Chat, evt *event.Event) error {
 		m.own.left(chat.Network, evt.ID)
 	}
 	_, asked := m.waiters.Load(evt.ID)
-	m.enqueue(&outItem{chat: chat, evt: evt, asked: asked, since: time.Now(), done: make(chan struct{})}, false)
+	m.enqueue(&outItem{chat: chat, evt: evt, asked: asked, since: time.Now(), card: card, done: make(chan struct{})}, false)
 	return nil
 }
 
@@ -154,6 +160,7 @@ func (m *Manager) handOver(o *outItem) {
 			return
 		}
 	}
+	addCard(ctx, o)
 	if m.calledOff(ctx, o) {
 		m.finish(o.evt.ID, nil)
 		if o.tries == 0 {

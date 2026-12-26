@@ -730,7 +730,7 @@ export function AppearanceSettings() {
             <Switch
               id="link-previews"
               title="Previews of links"
-              hint="A card with the title and picture under a message with a link."
+              hint="A card with the title and picture under a message with a link. For a link you send, Atrium gets them from its site."
               checked={linkPreviews}
               onChange={set('linkPreviews')}
             />

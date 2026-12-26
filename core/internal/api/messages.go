@@ -19,11 +19,13 @@ type outgoing struct {
 	Mentions    []model.Mention `json:"mentions"`
 	// Agent marks the message as written by an AI agent itself.
 	Agent bool `json:"agent"`
+	// LinkCard gives the first link in the text a card, which means that its page is fetched.
+	LinkCard bool `json:"link_card"`
 }
 
 // check validates the references and returns the message to send.
 func (s *Server) check(r *http.Request, chat *model.Chat, in outgoing, text string) (model.Outgoing, error) {
-	out := model.Outgoing{Text: text, ReplyTo: in.ReplyTo, ThreadRoot: in.ThreadRoot, TxnID: in.ClientTxnID, Mentions: in.Mentions}
+	out := model.Outgoing{Text: text, ReplyTo: in.ReplyTo, ThreadRoot: in.ThreadRoot, TxnID: in.ClientTxnID, Mentions: in.Mentions, LinkCard: in.LinkCard}
 	if in.Agent {
 		out.Text = model.MarkAgent(text)
 	}

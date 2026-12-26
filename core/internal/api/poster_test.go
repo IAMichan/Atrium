@@ -99,6 +99,16 @@ func TestVideoPoster(t *testing.T) {
 	if res.StatusCode != 200 || err != nil || cfg.Width != 256 || res.Header.Get("Content-Type") != "image/jpeg" {
 		t.Fatal(res.Status, cfg.Width, err)
 	}
+	pdf := "/v1/media/" + stored("application/pdf", []byte("%PDF-1.4"))
+	if code := status("GET", pdf+"?w=256", "", nil); code != 404 {
+		t.Error("a PDF without a poster", code)
+	}
+	if code := status("PUT", pdf+"/poster", "image/jpeg", jpegBytes(300, 400)); code != 204 {
+		t.Error("the first page of a PDF", code)
+	}
+	if res, _ := request(t, ts, "GET", pdf+"?w=256", "", "", nil); res.Header.Get("Content-Type") != "image/jpeg" {
+		t.Error("the poster of a PDF", res.Header)
+	}
 	if storage() <= before {
 		t.Error("the poster is not counted", before, storage())
 	}

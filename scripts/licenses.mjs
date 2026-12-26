@@ -14,11 +14,11 @@ const LINE = "=".repeat(80);
 /** LICENSE.exceptions gives rights to others, not to Atrium; see NOTICE. */
 const LICENCE = /^(licen[cs]e|copying|notice|patents)(?!.*\.(exceptions|go)$)/i;
 
-/** The packages that the app has at run time. */
+/** The packages that the app has at run time. Optional ones are for Node, and no part of what is built. */
 export const appPackages = (lock) => [
   ...new Set(
     Object.entries(lock.packages)
-      .filter(([path, { dev }]) => path && !dev && !path.includes("node_modules/@types/"))
+      .filter(([path, { dev, optional }]) => path && !dev && !optional && !path.includes("node_modules/@types/"))
       .map(([path]) => path.replace(/.*node_modules\//, "")),
   ),
 ];
@@ -66,8 +66,8 @@ const go = (args, env = {}) =>
 
 async function addApp() {
   const lock = JSON.parse(readFileSync(join(root, "app/package-lock.json"), "utf8"));
-  for (const [path, { dev, version }] of Object.entries(lock.packages)) {
-    const [name] = path && !dev ? appPackages({ packages: { [path]: {} } }) : [];
+  for (const [path, { dev, optional, version }] of Object.entries(lock.packages)) {
+    const [name] = path && !dev && !optional ? appPackages({ packages: { [path]: {} } }) : [];
     if (!name) continue;
     const folder = join(root, "app", path);
     const found = read(folder);
