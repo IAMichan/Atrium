@@ -17,12 +17,29 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Attachment } from '@/api/types'
 import { bridgeError } from '@/lib/ai'
-import { columnsOf, findGifs, isFavourite, shelfOf, toggleFavourite, type Shelf } from '@/lib/gifs'
+import {
+  columnsOf,
+  findGifs,
+  isFavourite,
+  previewOf,
+  shelfOf,
+  toggleFavourite,
+  type Shelf,
+} from '@/lib/gifs'
+import { keepPicture } from '@/lib/keptPictures'
 import { useStore } from '@/store'
 import type { Gif } from '@shared/ipc'
 import { useSecretAnswer } from './hooks'
 import { KeyboardPanel } from './KeyboardPanel'
-import { GifPicture, NoGifKey, StickerTab, useGifSender, type SendGif } from './PickerPanel'
+import {
+  GifPicture,
+  NoGifKey,
+  receivedStickers,
+  StickerTab,
+  useGifSender,
+  type SendGif,
+} from './PickerPanel'
+import { srcOf } from './save'
 import type { PackSticker } from './stickerPack'
 
 type Group = { id: string; label: string; icon: LucideIcon } & (
@@ -44,6 +61,9 @@ const GROUPS: Group[] = [
 
 const SEARCH_MS = 350
 const COLUMNS = 3
+/** The stickers you see first are fetched while you look at the GIFs, but the GIFs go first. */
+const STICKERS_AHEAD = 12
+const STICKERS_AFTER_MS = 1500
 /** What you had open last, for the next time. */
 let lastTab: 'gif' | 'sticker' = 'gif'
 
@@ -63,6 +83,14 @@ export function GifPanel(props: {
   const field = useRef<HTMLInputElement>(null)
   const gifs = tab === 'gif'
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const { messages } = useStore.getState()
+      for (const s of receivedStickers(messages).slice(0, STICKERS_AHEAD)) keepPicture(srcOf(s))
+    }, STICKERS_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
   const pickTab = (next: typeof tab): void => {
     lastTab = next
     setTab(next)
@@ -74,7 +102,7 @@ export function GifPanel(props: {
   const text = query.trim()
 
   return (
-    <KeyboardPanel label="GIFs and stickers" full={searching} onClose={props.onClose}>
+    <KeyboardPanel label="GIFs and stickers" full={searching} grows onClose={props.onClose}>
       {searching ? (
         <div className="gif-head searching">
           <button
@@ -190,12 +218,18 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
   const [changed, setChanged] = useState(0)
 
   useEffect(() => {
-    if (!hasKey) return
+    // Asked before it is known whether there is a key: that is a question of its own.
+    if (hasKey === false) return
     let alive = true
     const timer = setTimeout(
       () => {
-        ;(shelf ? shelfOf(shelf) : findGifs(query)).then(
-          (gifs) => alive && setFound({ for: wanted, gifs }),
+        ;(shelf ? shelfOf(shelf) : findGifs(query, !typed)).then(
+          (gifs) => {
+            if (!alive) return
+            // In the order of the list, so the top fills first. The tiles would ask by column.
+            for (const gif of gifs) previewOf(gif, () => alive).catch(() => undefined)
+            setFound({ for: wanted, gifs })
+          },
           (e: unknown) =>
             alive &&
             setFound({ for: wanted, gifs: [], error: bridgeError(e, 'Could not load GIFs.') }),
@@ -213,7 +247,7 @@ function Gifs({ video, group, onPick }: { video: boolean; group: Group; onPick: 
   const columns = useMemo(() => columnsOf(gifs ?? [], COLUMNS), [gifs])
 
   if (hasKey === false) return <NoGifKey />
-  if (!gifs)
+  if (!gifs || (found?.error && hasKey === null))
     return (
       <div className="gif-wall-note">
         <span className="spinner" role="status" aria-label="Loading GIFs" />

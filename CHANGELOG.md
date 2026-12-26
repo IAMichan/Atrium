@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Work through the chats in **Today** without answering: a check mark says that you are done with a chat. It is then read and gone from **Waiting for your answer** and from the unanswered chats, on all your devices, until they write again. It is in the menu of a chat too. Where somebody mentioned you there is a button to mark the chat as read.
+- On a phone you can make the GIFs and stickers larger: pull up the bar on top of them, or tap it. Pull it down to make them smaller, and again to close them ([docs/web.md](docs/web.md#on-a-phone)).
 - **Shared** in a chat goes further back than what is on your computer: at the end of the photos, links and files it gets older messages from the network by itself, until the start of the chat. **Files** has a button to the import of everything.
 - AI agents can go all the way back: `load_history` goes on until a date or the start of a chat, `set_history_import` gets everything of a network, and `list_files` and `fetch_files` find and get the photos and files ([docs/ai-agents.md](docs/ai-agents.md#older-messages-photos-and-files)).
 - See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).
@@ -217,6 +218,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- GIFs and stickers load much faster, in the app and in the browser. Trending and the other groups of GIFs show at once with the pictures of the last time, while new ones come for the next time. New GIFs come twice as many at a time, the ones on top first, and stickers that you have seen stay in memory.
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
 - Atrium loads less before the first chat list, and languages other than English load a little faster. In the browser, the chat list of last time shows sooner.
 - In a browser tab, New chat and New mail are now Ctrl+Shift+O (⌘⇧O on a Mac), because the browser keeps Ctrl+N.

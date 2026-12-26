@@ -70,19 +70,36 @@ export function KeyboardPanel(props: {
   label: string
   /** Takes the whole screen, for a field with the keyboard below it. */
   full?: boolean
+  /** Can be pulled up, or tapped on its grip, to show more. */
+  grows?: boolean
   onClose: () => void
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
-  const grip = usePullDown(panel, props.onClose)
+  const [high, setHigh] = useState(false)
+  const grip = usePullDown(
+    panel,
+    props.onClose,
+    props.grows ? { high, onChange: setHigh } : undefined,
+  )
   return (
     <div
-      className={`add-panel ${props.full ? 'full' : ''}`}
+      className={`add-panel ${props.grows ? 'grows' : ''} ${high ? 'high' : ''} ${props.full ? 'full' : ''}`}
       ref={panel}
       role="group"
       aria-label={props.label}
     >
-      {!props.full && <div className="bottom-sheet-grip" aria-hidden="true" {...grip} />}
+      {!props.full &&
+        (props.grows ? (
+          <button
+            type="button"
+            className="bottom-sheet-grip"
+            aria-label={high ? 'Make smaller' : 'Make larger'}
+            {...grip}
+          />
+        ) : (
+          <div className="bottom-sheet-grip" aria-hidden="true" {...grip} />
+        ))}
       {props.children}
     </div>
   )

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { bridgeError } from '@/lib/ai'
-import type { Attachment, Chat } from '@/api/types'
+import type { Attachment, Chat, Message } from '@/api/types'
 import type { Gif } from '@shared/ipc'
 import { EmojiGrid } from '@/components/EmojiGrid'
 import { useStore } from '@/store'
 import { useCloudKeys } from '@/lib/cloudKeys'
 import { findGifs, noteGif, previewOf } from '@/lib/gifs'
 import { downloadGif } from '@/lib/helper'
+import { keepPicture } from '@/lib/keptPictures'
 import { isWebVersion } from '@/lib/web'
-import { useSecret } from './hooks'
+import { useSecretAnswer } from './hooks'
 import { srcOf } from './save'
 import { STICKER_PACK, stickerSrc, type PackSticker } from './stickerPack'
 
@@ -146,19 +147,19 @@ export function NoGifKey() {
 }
 
 function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
-  const hasKey = useSecret('giphy')
+  const hasKey = useSecretAnswer('giphy')
   const [query, setQuery] = useState('')
   const [gifs, setGifs] = useState<Gif[] | null>(null)
   const [error, setError] = useState('')
   const { busy, choose } = useGifSender(video, onPick)
 
   useEffect(() => {
-    if (!hasKey) return
+    if (hasKey === false) return
     let alive = true
     const timer = setTimeout(
       () => {
         setError('')
-        findGifs(query.trim()).then(
+        findGifs(query.trim(), !query.trim()).then(
           (list) => alive && setGifs(list),
           (e: unknown) => {
             if (!alive) return
@@ -175,7 +176,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
     }
   }, [hasKey, query])
 
-  if (!hasKey) return <NoGifKey />
+  if (hasKey === false) return <NoGifKey />
 
   return (
     <div className="gif-tab">
@@ -189,7 +190,7 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="gif-grid scroll">
-        {gifs === null ? (
+        {gifs === null || (error && hasKey === null) ? (
           <span className="spinner emoji-loading" role="status" aria-label="Loading GIFs" />
         ) : gifs.length === 0 ? (
           <p className="emoji-note">{error || (query ? 'No GIFs found.' : 'No GIFs to show.')}</p>
@@ -212,6 +213,22 @@ function GifTab({ video, onPick }: { video: boolean; onPick: SendGif }) {
   )
 }
 
+/** The stickers in these messages, the last one first. */
+export function receivedStickers(messages: Record<string, Message[]>): Attachment[] {
+  const seen = new Map<string, Attachment & { at: number }>()
+  for (const list of Object.values(messages)) {
+    for (const m of list) {
+      if (m.deleted) continue
+      for (const a of m.attachments) {
+        if (a.kind !== 'sticker' || a.state || a.url.startsWith('blob:')) continue
+        const known = seen.get(a.id)
+        if (!known || known.at < m.timestamp) seen.set(a.id, { ...a, at: m.timestamp })
+      }
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.at - a.at)
+}
+
 export function StickerTab({
   query = '',
   onPick,
@@ -223,23 +240,13 @@ export function StickerTab({
   onPack: (sticker: PackSticker) => void
 }) {
   const messages = useStore((s) => s.messages)
-  const received = useMemo(() => {
-    const seen = new Map<string, Attachment & { at: number }>()
-    for (const list of Object.values(messages)) {
-      for (const m of list) {
-        if (m.deleted) continue
-        for (const a of m.attachments) {
-          if (a.kind !== 'sticker' || a.state || a.url.startsWith('blob:')) continue
-          const known = seen.get(a.id)
-          if (!known || known.at < m.timestamp) seen.set(a.id, { ...a, at: m.timestamp })
-        }
-      }
-    }
-    return [...seen.values()]
-      .filter((a) => (a.name ?? '').toLowerCase().includes(query.toLowerCase()))
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 60)
-  }, [messages, query])
+  const received = useMemo(
+    () =>
+      receivedStickers(messages)
+        .filter((a) => (a.name ?? '').toLowerCase().includes(query.toLowerCase()))
+        .slice(0, 60),
+    [messages, query],
+  )
   const pack = STICKER_PACK.filter((s) => s.label.toLowerCase().includes(query.toLowerCase()))
 
   if (received.length + pack.length === 0)
@@ -258,7 +265,13 @@ export function StickerTab({
                 aria-label={s.name || 'Sticker'}
                 onClick={() => onPick(s)}
               >
-                <img src={srcOf(s)} alt="" loading="lazy" draggable={false} />
+                <img
+                  src={srcOf(s)}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                  onLoad={() => keepPicture(srcOf(s))}
+                />
               </button>
             ))}
           </div>
