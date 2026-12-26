@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -343,10 +344,9 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 	if q.Limit <= 0 || q.Limit > 200 {
 		q.Limit = 50
 	}
-	var from strings.Builder
+	from := ` FROM messages x`
 	var where []string
 	var args []any
-	from.WriteString(` FROM messages x`)
 	search := ParseSearch(q.Text)
 	if search.empty() && strings.TrimSpace(q.Text) != "" {
 		return &Page{Messages: []Message{}}, nil
@@ -356,24 +356,24 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 		return nil, err
 	}
 	if walk {
-		from.WriteString(` INDEXED BY messages_sort`)
+		from += ` INDEXED BY messages_sort`
 	}
 	conds, values := search.where(q.found)
 	where, args = append(where, conds...), append(args, values...)
+	picked := q.Text == "" && q.FolderID == ""
 	switch {
 	case q.FolderID != "":
 		where = append(where, `x.folder_id = ?`)
 		args = append(args, q.FolderID)
+	case picked: // see below
 	case q.Role != "":
 		where = append(where, `x.folder_id IN (SELECT id FROM folders WHERE role = ?)`)
 		args = append(args, q.Role)
-	case q.Text == "":
-		where = append(where, `x.folder_id IN (SELECT id FROM folders WHERE role = 'inbox')`)
 	default:
 		// A search looks everywhere except where people throw things away.
 		where = append(where, `x.folder_id NOT IN (SELECT id FROM folders WHERE role IN ('junk', 'trash'))`)
 	}
-	if q.MailboxID != "" {
+	if q.MailboxID != "" && !picked {
 		where = append(where, `x.mailbox_id = ?`)
 		args = append(args, q.MailboxID)
 	}
@@ -391,7 +391,18 @@ func (d *db) list(ctx context.Context, q Query) (*Page, error) {
 		args = append(args, q.BeforeID, q.Before, q.BeforeID)
 	}
 	args = append(args, q.Limit+1)
-	rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+from.String()+` WHERE `+strings.Join(where, " AND ")+` ORDER BY x.sort DESC, x.id DESC LIMIT ?`, args...)
+	if picked {
+		// The newest of each folder on its own, which its index has in order. In one go SQLite reads and
+		// sorts all mail of the inboxes for one page.
+		from = ` FROM folders f CROSS JOIN messages x ON x.n IN (SELECT x.n FROM messages x WHERE x.folder_id = f.id AND ` +
+			strings.Join(where, " AND ") + ` ORDER BY x.sort DESC, x.id DESC LIMIT ?)`
+		where, args = []string{`f.role = ?`}, append(args, cmp.Or(q.Role, "inbox"))
+		if q.MailboxID != "" {
+			where, args = append(where, `f.mailbox_id = ?`), append(args, q.MailboxID)
+		}
+		args = append(args, q.Limit+1)
+	}
+	rows, err := d.r.QueryContext(ctx, `SELECT `+messageCols+from+` WHERE `+strings.Join(where, " AND ")+` ORDER BY x.sort DESC, x.id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

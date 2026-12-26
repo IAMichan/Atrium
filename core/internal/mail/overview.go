@@ -81,8 +81,9 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 			out.Trouble = append(out.Trouble, TroublePart{MailboxID: b.ID, Text: b.Name + ": " + b.Error})
 		}
 	}
-	const inbox = ` FROM messages x WHERE x.folder_id IN (SELECT id FROM folders WHERE role = 'inbox') AND x.snoozed = 0`
-	rows, err := s.db.r.QueryContext(ctx, `SELECT `+messageCols+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key = '' ORDER BY x.sort DESC, x.id DESC LIMIT 15`)
+	const inbox = ` WHERE x.folder_id IN (SELECT id FROM folders WHERE role = 'inbox') AND x.snoozed = 0`
+	// Without the name of the index SQLite reads all mail of the inboxes for the first one.
+	rows, err := s.db.r.QueryContext(ctx, `SELECT `+messageCols+` FROM messages x INDEXED BY messages_unread`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key = '' ORDER BY x.sort DESC, x.id DESC LIMIT 15`)
 	if err != nil {
 		return nil, err
 	}
@@ -99,10 +100,10 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	first := Page{Messages: out.Unread.Messages}
 	withWeb(&first, web, 15)
 	out.Unread.Messages = first.Messages
-	if err = s.db.r.QueryRowContext(ctx, `SELECT COUNT(*)`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key != ''`).Scan(&out.Unread.Lists); err != nil {
+	if err = s.db.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages x`+inbox+` AND (x.unread = 1 OR x.woken = 1) AND x.list_key != ''`).Scan(&out.Unread.Lists); err != nil {
 		return nil, err
 	}
-	if err = s.db.r.QueryRowContext(ctx, `SELECT (SELECT COUNT(*)`+inbox+` AND x.starred = 1) + (SELECT COUNT(*) FROM web_messages WHERE tab != ? AND starred = 1)`, tabFound).Scan(&out.Today.Starred); err != nil {
+	if err = s.db.r.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM messages x`+inbox+` AND x.starred = 1) + (SELECT COUNT(*) FROM web_messages WHERE tab != ? AND starred = 1)`, tabFound).Scan(&out.Today.Starred); err != nil {
 		return nil, err
 	}
 	// What a rule or a person archived today came in too. In Gmail that is a copy.

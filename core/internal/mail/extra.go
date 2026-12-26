@@ -49,6 +49,8 @@ CREATE INDEX IF NOT EXISTS messages_msgid ON messages (message_id);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages (thread);
 CREATE INDEX IF NOT EXISTS messages_sender ON messages (lower(from_email), date);
 CREATE INDEX IF NOT EXISTS messages_files ON messages (sort DESC, id DESC) WHERE has_files = 1;
+CREATE INDEX IF NOT EXISTS messages_unread ON messages (folder_id, sort DESC, id DESC) WHERE unread = 1 OR woken = 1;
+CREATE INDEX IF NOT EXISTS messages_starred ON messages (folder_id, sort DESC, id DESC) WHERE starred = 1;
 CREATE INDEX IF NOT EXISTS messages_snoozed ON messages (mailbox_id) WHERE snoozed > 0 OR woken = 1;
 CREATE INDEX IF NOT EXISTS messages_pending ON messages (folder_id) WHERE pending = 1;
 CREATE INDEX IF NOT EXISTS messages_headed ON messages (mailbox_id) WHERE headed = 0;

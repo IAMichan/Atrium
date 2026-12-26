@@ -97,8 +97,8 @@ func (s *Service) Index(ctx context.Context) ([]Indexed, error) {
 		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+`),
 		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND f.filled_at = 0 AND NOT `+inAllMail+`),
 		(SELECT COALESCE(SUM(f.total), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COUNT(*) FROM messages x JOIN folders f ON f.id = x.folder_id WHERE x.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COUNT(*) FROM messages x JOIN folders f ON f.id = x.folder_id WHERE x.mailbox_id = m.id AND x.indexed = 0 AND f.`+notThrownAway+` AND NOT `+inAllMail+`)
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id AND x.indexed = 0)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`)
 		FROM mailboxes m WHERE m.kind = 'imap' ORDER BY m.position, m.id`)
 	if err != nil {
 		return nil, err
