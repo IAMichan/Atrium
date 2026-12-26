@@ -309,3 +309,138 @@ func TestADamagedServerKeyIsNotReplaced(t *testing.T) {
 		t.Error("started without reading the key that is there")
 	}
 }
+
+// What is cleared by itself: only what can no longer be used, and of nobody else.
+func TestCleanupRemovesOnlyWhatIsOver(t *testing.T) {
+	r := newRig(t, nil)
+	idle, busy := r.signup("idle"), r.signup("busy")
+	now := r.clk.now()
+	ago := func(d time.Duration) int64 { return now.Add(-d).UnixMilli() }
+	const day = 24 * time.Hour
+	session := func(id string, kind sessionKind, created, seen time.Duration, epoch int) {
+		t.Helper()
+		if _, err := r.s.db.Exec(`INSERT INTO sessions (id, user_id, token_hash, created, last_seen, epoch, kind) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id, busy.id, []byte(id), ago(created), ago(seen), epoch, kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.s.db.Exec(`UPDATE users SET key_epoch = 2 WHERE id = ?`, busy.id); err != nil {
+		t.Fatal(err)
+	}
+	session("computer", onComputer, 400*day, 179*day, 2)
+	session("computer-over", onComputer, 400*day, 181*day, 2)
+	session("browser", inBrowser, 179*day, 29*day, 2)
+	session("browser-idle", inBrowser, 60*day, 31*day, 2)
+	session("browser-old", inBrowser, 181*day, 0, 2)
+	session("old-key", onComputer, 60*day, 6*day, 1)
+	session("old-key-over", onComputer, 60*day, 8*day, 1)
+	session("paired", onComputer, 9*time.Minute, 9*time.Minute, 2)
+	session("never-fetched", onComputer, 11*time.Minute, 11*time.Minute, 2)
+	for id, made := range map[string]time.Duration{"paired": 9 * time.Minute, "never-fetched": 11 * time.Minute} {
+		if _, err := r.s.db.Exec(`INSERT INTO pairs (id, secret_hash, user_id, label, commit_hash, state, device_id, created) VALUES (?, x'00', ?, 'x', x'00', 'minted', ?, ?)`,
+			"pair-"+id, busy.id, id, ago(made)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.s.db.Exec(`DELETE FROM known_addr`); err != nil {
+		t.Fatal(err)
+	}
+	for addr, seen := range map[string]time.Duration{"known": 89 * day, "forgotten": 91 * day} {
+		if _, err := r.s.db.Exec(`INSERT INTO known_addr (user_id, addr, seen) VALUES (?, ?, ?)`, busy.id, addr, ago(seen)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.s.cleanup(t.Context())
+
+	left := func(query string, args ...any) string {
+		t.Helper()
+		rows, err := r.s.db.Query(query, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var all []string
+		for rows.Next() {
+			var id string
+			if err = rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, id)
+		}
+		return strings.Join(all, " ")
+	}
+	if got := left(`SELECT id FROM sessions WHERE user_id = ? AND token_hash = CAST(id AS BLOB) ORDER BY id`, busy.id); got != "browser computer old-key paired" {
+		t.Errorf("sessions left: %s", got)
+	}
+	if got := left(`SELECT id FROM pairs`); got != "pair-paired" {
+		t.Errorf("pairings left: %s", got)
+	}
+	if got := left(`SELECT addr FROM known_addr`); got != "known" {
+		t.Errorf("addresses left: %s", got)
+	}
+	for _, m := range []*member{idle, busy} {
+		if code, _ := r.do("GET", "/v1/account", m.tok, nil); code != 200 {
+			t.Errorf("%s was signed out: %d", m.name, code)
+		}
+	}
+}
+
+// A new recovery key takes the place of the old one, and only a device that has the data key can make it.
+func TestANewRecoveryKeyReplacesTheOldOne(t *testing.T) {
+	r := newRig(t, nil)
+	m := r.signup("alex")
+	confirm := func() int {
+		code, _ := r.do("POST", "/v1/recovery/confirm", m.tok, proto.ProofRequest{Proof: r.proof(m, "recovery-confirm", nil)})
+		return code
+	}
+	confirmed := func() bool {
+		var info proto.AccountInfo
+		_, b := r.do("GET", "/v1/account", m.tok, nil)
+		_ = json.Unmarshal(b, &info)
+		return info.RecoveryConfirmed
+	}
+	opens := func(rk crypt.RecoveryKey) bool {
+		code, b := r.do("POST", "/v1/recover/blob", "", proto.RecoverBlobRequest{User: m.name, RecoveryAuth: rk.Auth()})
+		var out proto.RecoverBlobResponse
+		if code != 200 || json.Unmarshal(b, &out) != nil {
+			return false
+		}
+		dk, err := rk.Unwrap(out.RecoveryBlob, m.name)
+		return err == nil && bytes.Equal(dk, m.dk)
+	}
+	if code := confirm(); code != 200 && code != 204 || !confirmed() {
+		t.Fatalf("setup: the first key is not confirmed (%d)", code)
+	}
+
+	next := crypt.NewRecoveryKey()
+	req := proto.SetRecoveryRequest{RecoveryAuth: next.Auth(), RecoveryBlob: next.Wrap(m.dk, m.name)}
+	stolen := *m
+	stolen.dk = crypt.NewDataKey() // somebody with the session, without the data key
+	req.Proof = r.proof(&stolen, "recovery", req.Bind())
+	if code, _ := r.do("POST", "/v1/recovery", m.tok, req); code != 403 {
+		t.Errorf("a new key without the data key: %d", code)
+	}
+	bad := proto.SetRecoveryRequest{RecoveryAuth: next.Auth()[:31], RecoveryBlob: req.RecoveryBlob}
+	bad.Proof = r.proof(m, "recovery", bad.Bind())
+	if code, _ := r.do("POST", "/v1/recovery", m.tok, bad); code != 400 {
+		t.Errorf("half a key: %d", code)
+	}
+	if !opens(m.rk) || opens(next) || !confirmed() {
+		t.Fatal("a refused request changed the recovery key")
+	}
+
+	req.Proof = r.proof(m, "recovery", req.Bind())
+	if code, b := r.do("POST", "/v1/recovery", m.tok, req); code != 200 && code != 204 {
+		t.Fatalf("%d %s", code, b)
+	}
+	if opens(m.rk) {
+		t.Error("the old recovery key still works")
+	}
+	if !opens(next) {
+		t.Error("the new recovery key does not work")
+	}
+	if confirmed() {
+		t.Error("the new key counts as written down before the person said so")
+	}
+}
