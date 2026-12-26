@@ -9,6 +9,7 @@ import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
 import { watchSpeech } from '@/lib/voiceText'
 import { applyTheme } from '@/lib/theme'
+import { AppBoundary } from '@/components/ErrorBoundary'
 import { useStore } from '@/store'
 import { App } from './App'
 
@@ -29,14 +30,18 @@ if (import.meta.env.VITE_ATRIUM_WEB === true) {
   void import('@/web/WebApp').then(({ WebApp }) =>
     page.render(
       <StrictMode>
-        <WebApp />
+        <AppBoundary>
+          <WebApp />
+        </AppBoundary>
       </StrictMode>,
     ),
   )
 } else {
   page.render(
     <StrictMode>
-      <App />
+      <AppBoundary>
+        <App />
+      </AppBoundary>
     </StrictMode>,
   )
   if (wantsToConnect()) useStore.getState().setView('add-account')

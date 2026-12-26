@@ -1,5 +1,6 @@
 import { td, uiLanguage } from '@/lib/i18n'
 import { useEffect } from 'react'
+import { ErrorBoundary, OverlayBoundary } from '@/components/ErrorBoundary'
 import { Logo } from '@/components/Logo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
@@ -15,14 +16,13 @@ import { useStore } from '@/store'
 import { useCalls } from '@/calls'
 import { later } from '@/lib/later'
 import { AgentRequests } from './features/AgentRequests'
-import { Conversation } from './features/Conversation'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
 import { SharedIn } from './features/SharedIn'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
 import { SyncBridge } from './features/sync/SyncBridge'
-import { Shell, TitleBar } from './features/Shell'
+import { ChatPane, Shell, TitleBar } from './features/Shell'
 import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
 
@@ -30,6 +30,8 @@ const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
 const MailDialogs = later(() => import('./features/mail/MailDialogs').then((m) => m.MailDialogs))
 
 const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
+
+const closeDialog = (): void => useStore.setState({ dialog: null })
 
 export function App() {
   useShortcuts()
@@ -49,22 +51,49 @@ export function App() {
         <Starting />
       ) : solo ? (
         <div className="shell solo">
-          <Conversation />
+          <ChatPane />
         </div>
       ) : (
         <Shell />
       )}
-      {!solo && <UpdateNotice />}
-      {!solo && <AgentRequests />}
-      {!solo && <ApprovalRequests />}
-      {!solo && <Handsfree />}
-      {!solo && mailDialog && <MailDialogs />}
+      {!solo && (
+        <>
+          <ErrorBoundary>
+            <UpdateNotice />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <AgentRequests />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <ApprovalRequests />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <Handsfree />
+          </ErrorBoundary>
+        </>
+      )}
+      {!solo && mailDialog && (
+        <OverlayBoundary close={closeDialog}>
+          <MailDialogs />
+        </OverlayBoundary>
+      )}
       <Overlays />
+      {/* Not in a boundary of its own: a call that goes on without its window cannot be ended. */}
       {calls && <Calls />}
-      <SyncBridge />
+      <ErrorBoundary>
+        <SyncBridge />
+      </ErrorBoundary>
       <SystemHooks />
-      {!solo && <MailBridge />}
-      {!solo && <SharedIn />}
+      {!solo && (
+        <>
+          <ErrorBoundary>
+            <MailBridge />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <SharedIn />
+          </ErrorBoundary>
+        </>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OverlayBoundary } from '@/components/ErrorBoundary'
 import { later } from '@/lib/later'
 import { useStore } from '@/store'
 
@@ -7,15 +8,31 @@ const CommandPalette = later(() => import('./CommandPalette').then((m) => m.Comm
 const Viewer = later(() => import('./Viewer').then((m) => m.Viewer))
 const Dialogs = later(() => import('./Dialogs').then((m) => m.Dialogs))
 
+const closeDialog = (): void => useStore.setState({ dialog: null })
+const closePalette = (): void => useStore.setState({ paletteOpen: false })
+const closeViewer = (): void => useStore.setState({ lightbox: null })
+
 export function Overlays() {
   const dialog = useStore((s) => s.dialog !== null)
   const palette = useStore((s) => s.paletteOpen)
   const viewer = useStore((s) => s.lightbox !== null)
   return (
     <>
-      {dialog && <Dialogs />}
-      {palette && <CommandPalette />}
-      {viewer && <Viewer />}
+      {dialog && (
+        <OverlayBoundary close={closeDialog}>
+          <Dialogs />
+        </OverlayBoundary>
+      )}
+      {palette && (
+        <OverlayBoundary close={closePalette}>
+          <CommandPalette />
+        </OverlayBoundary>
+      )}
+      {viewer && (
+        <OverlayBoundary close={closeViewer}>
+          <Viewer />
+        </OverlayBoundary>
+      )}
       <ToastView />
     </>
   )

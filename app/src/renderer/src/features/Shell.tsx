@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { PageBoundary } from '@/components/ErrorBoundary'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useLock } from '@/lib/appLock'
@@ -48,6 +49,16 @@ export function TitleBar() {
   )
 }
 
+/** The open chat. Another chat may work when this one does not. */
+export function ChatPane() {
+  const key = useStore((s) => s.activeKey)
+  return (
+    <PageBoundary resetKey={key}>
+      <Conversation />
+    </PageBoundary>
+  )
+}
+
 export function Shell() {
   const view = useStore((s) => s.view)
   const status = useStore((s) => s.coreStatus)
@@ -78,41 +89,49 @@ export function Shell() {
       <SampleBanner />
       <div className={classes.filter(Boolean).join(' ')}>
         <Rail />
-        {sample && (view === 'add-account' || view === 'move-accounts') ? (
-          <main className="stage">
-            <SampleOnly />
-          </main>
-        ) : (elsewhere && view === 'add-account') ||
-          ((elsewhere || isWebVersion) && view === 'move-accounts') ? (
-          <OnComputerOnly />
-        ) : view === 'add-account' ? (
-          <AddAccount key={agentLogin} />
-        ) : view === 'move-accounts' ? (
-          <MoveAccounts key={agentLogin} />
-        ) : view === 'settings' ? (
-          <Settings />
-        ) : view === 'mail' ? (
-          <MailPage />
-        ) : view === 'today' ? (
-          <TodayPage />
-        ) : view === 'files' ? (
-          <AllFiles />
-        ) : view === 'calls' ? (
-          <CallsPage />
-        ) : view === 'communities' ? (
-          <CommunitiesPage />
-        ) : view === 'ask' ? (
-          <AskPage />
-        ) : view === 'status' ? (
-          <StatusPage />
-        ) : view === 'stats' ? (
-          <StatsPage />
-        ) : (
-          <>
-            {!wide && <Inbox />}
-            {mailOpen ? <InboxMail /> : <Conversation />}
-          </>
-        )}
+        <PageBoundary resetKey={view}>
+          {sample && (view === 'add-account' || view === 'move-accounts') ? (
+            <main className="stage">
+              <SampleOnly />
+            </main>
+          ) : (elsewhere && view === 'add-account') ||
+            ((elsewhere || isWebVersion) && view === 'move-accounts') ? (
+            <OnComputerOnly />
+          ) : view === 'add-account' ? (
+            <AddAccount key={agentLogin} />
+          ) : view === 'move-accounts' ? (
+            <MoveAccounts key={agentLogin} />
+          ) : view === 'settings' ? (
+            <Settings />
+          ) : view === 'mail' ? (
+            <MailPage />
+          ) : view === 'today' ? (
+            <TodayPage />
+          ) : view === 'files' ? (
+            <AllFiles />
+          ) : view === 'calls' ? (
+            <CallsPage />
+          ) : view === 'communities' ? (
+            <CommunitiesPage />
+          ) : view === 'ask' ? (
+            <AskPage />
+          ) : view === 'status' ? (
+            <StatusPage />
+          ) : view === 'stats' ? (
+            <StatsPage />
+          ) : (
+            <>
+              {!wide && <Inbox />}
+              {mailOpen ? (
+                <PageBoundary>
+                  <InboxMail />
+                </PageBoundary>
+              ) : (
+                <ChatPane />
+              )}
+            </>
+          )}
+        </PageBoundary>
       </div>
     </>
   )
