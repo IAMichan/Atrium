@@ -38,7 +38,7 @@ const (
 	maxSaid        = 8 << 20
 	maxChatText    = 400_000
 	maxChatParts   = 200
-	gifsAtOnce     = 6
+	gifsAtOnce     = 12
 	gifWait        = 20 * time.Second
 	chatWait       = 90 * time.Second
 	transcribeWait = 3 * time.Minute
@@ -66,7 +66,13 @@ type outside struct {
 
 func theInternet() outside {
 	// The address of an AI service is typed by a person, and the cloud has others in its network.
-	return outside{client: mail.PublicClient(), giphy: "https://api.giphy.com/v1/gifs", safe: mail.PublicAddress}
+	client := mail.PublicClient()
+	if t, ok := client.Transport.(*http.Transport); ok {
+		// The previews of GIFs come many at a time from one server. A new connection for each took
+		// longer than the picture.
+		t.DisableKeepAlives, t.MaxIdleConnsPerHost, t.IdleConnTimeout = false, gifsAtOnce, 30*time.Second
+	}
+	return outside{client: client, giphy: "https://api.giphy.com/v1/gifs", safe: mail.PublicAddress}
 }
 
 type storedKey struct {

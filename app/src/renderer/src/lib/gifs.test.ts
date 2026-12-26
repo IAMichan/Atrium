@@ -1,7 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { columnsOf, findGifs, isFavourite, noteGif, previewOf, toggleFavourite } from './gifs'
 
-const { searchGifs, gifPreview } = vi.hoisted(() => ({ searchGifs: vi.fn(), gifPreview: vi.fn() }))
+const { searchGifs, gifPreview, groups } = vi.hoisted(() => ({
+  searchGifs: vi.fn(),
+  gifPreview: vi.fn(),
+  groups: new Map<string, unknown>(),
+}))
+vi.mock('./gifPreviews', () => ({
+  gifPreviews: () => Promise.resolve(undefined),
+  gifGroups: (_mode: string, act: (db: unknown) => unknown) =>
+    Promise.resolve(
+      act({
+        get: (key: string) => groups.get(key),
+        put: (value: unknown, key: string) => groups.set(key, value),
+      }),
+    ),
+}))
 vi.mock('./helper', () => ({ searchGifs, gifPreview }))
 
 const gif = (id: string, height = 100) => ({ id, title: id, preview: 'data:', width: 100, height })
@@ -13,6 +27,7 @@ const recent = (): string[] =>
 
 beforeEach(() => {
   kept.clear()
+  groups.clear()
   searchGifs.mockReset()
   gifPreview.mockReset()
   vi.stubGlobal('localStorage', {
@@ -59,6 +74,32 @@ describe('findGifs', () => {
     await findGifs('cat')
     expect(searchGifs).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps a group with its pictures, but nothing that was typed', async () => {
+    searchGifs.mockImplementation(() => Promise.resolve([{ ...gif('a'), preview: '', from: 'a' }]))
+    gifPreview.mockResolvedValue('data:a')
+    await findGifs('typed')
+    await findGifs('group', true)
+    await vi.waitFor(() => expect([...groups.keys()]).toEqual(['group']))
+    expect(groups.get('group')).toMatchObject({ gifs: [{ id: 'a', preview: 'data:a' }] })
+  })
+
+  it('shows a kept group at once, and renews an older one for the next time', async () => {
+    const hours = (n: number) => Date.now() - n * 60 * 60_000
+    groups.set('new', { at: hours(0.5), gifs: [gif('old')] })
+    expect(await findGifs('new', true)).toMatchObject([{ id: 'old' }])
+    expect(searchGifs).not.toHaveBeenCalled()
+
+    searchGifs.mockResolvedValue([gif('fresh')])
+    groups.set('stale', { at: hours(5), gifs: [gif('old')] })
+    expect(await findGifs('stale', true)).toMatchObject([{ id: 'old' }])
+    await vi.waitFor(async () =>
+      expect(await findGifs('stale', true)).toMatchObject([{ id: 'fresh' }]),
+    )
+
+    groups.set('ancient', { at: hours(24 * 30), gifs: [gif('old')] })
+    expect(await findGifs('ancient', true)).toMatchObject([{ id: 'fresh' }])
+  })
 })
 
 describe('previewOf', () => {
@@ -69,13 +110,30 @@ describe('previewOf', () => {
     gifPreview.mockImplementation(
       (from: string) => new Promise((resolve) => answers.push(() => resolve(`data:${from}`))),
     )
-    const gifs = Array.from({ length: 8 }, (_, i) => later(`g${i}`))
-    const all = Promise.all(gifs.map((g) => previewOf(g, () => g.id !== 'g6')))
-    expect(gifPreview).toHaveBeenCalledTimes(6)
+    const gifs = Array.from({ length: 15 }, (_, i) => later(`g${i}`))
+    const all = Promise.all(gifs.map((g) => previewOf(g, () => g.id !== 'g13')))
+    expect(gifPreview).toHaveBeenCalledTimes(12)
     answers.forEach((answer) => answer())
-    await vi.waitFor(() => expect(gifPreview).toHaveBeenCalledTimes(7))
-    answers[6]?.()
-    expect((await all).slice(5)).toEqual(['data:g5', '', 'data:g7'])
+    await vi.waitFor(() => expect(gifPreview).toHaveBeenCalledTimes(14))
+    answers.slice(12).forEach((answer) => answer())
+    expect((await all).slice(12)).toEqual(['data:g12', '', 'data:g14'])
+  })
+
+  it('fetches what shows before what is only kept, and each once', async () => {
+    const answers: (() => void)[] = []
+    gifPreview.mockImplementation(
+      (from: string) => new Promise((resolve) => answers.push(() => resolve(`data:${from}`))),
+    )
+    const ahead = Array.from({ length: 13 }, (_, i) => previewOf(later(`a${i}`)))
+    const shown = [previewOf(later('s'), () => true), previewOf(later('a0'), () => true)]
+    answers[0]?.()
+    await vi.waitFor(() => expect(gifPreview).toHaveBeenCalledTimes(13))
+    expect(gifPreview).toHaveBeenLastCalledWith('s')
+    answers.forEach((answer) => answer())
+    await vi.waitFor(() => expect(gifPreview).toHaveBeenCalledTimes(14))
+    answers[13]?.()
+    await Promise.all(ahead)
+    expect(await Promise.all(shown)).toEqual(['data:s', 'data:a0'])
   })
 
   it('stays with the GIF, and can be tried again after it failed', async () => {

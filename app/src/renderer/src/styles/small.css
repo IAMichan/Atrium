@@ -555,6 +555,16 @@
   }
 
   /* ---- What you can add, in the place of the keyboard and as high ---- */
+  :root {
+    --panel-low: clamp(260px, var(--keyboard-height, 300px), 60dvh);
+
+    /* Leaves the name of the chat, the field and the last message. */
+    --panel-high: max(
+      var(--panel-low),
+      calc(var(--app-height, 100dvh) - var(--titlebar) - var(--safe-top) - 200px)
+    );
+  }
+
   .composer-wrap:has(> .add-panel) {
     padding-bottom: 0;
   }
@@ -562,13 +572,33 @@
   .add-panel {
     display: flex;
     flex-direction: column;
-    height: var(--keyboard-height, 300px);
-    min-height: 260px;
-    max-height: 60dvh;
+    height: var(--panel-low);
     margin: 8px -12px 0;
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     background: var(--raised, var(--bg));
     box-shadow: var(--shadow-pop);
+  }
+
+  /* A long message above it takes from its height, not from the top of the chat. */
+  .composer-wrap:has(> .add-panel.grows) {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    min-height: 0;
+  }
+
+  .composer-wrap > :not(.add-panel.grows) {
+    flex-shrink: 0;
+  }
+
+  /* GIFs and stickers can be pulled up. usePullDown reads how far from these. */
+  .add-panel.grows {
+    min-height: var(--panel-low);
+    max-height: var(--panel-high);
+  }
+
+  .add-panel.high {
+    height: var(--panel-high);
   }
 
   /* While the keyboard comes or goes there is room for one of the two. */
@@ -583,6 +613,7 @@
     z-index: 70;
     display: flex;
     height: var(--app-height, 100dvh);
+    min-height: 0;
     max-height: none;
     margin: 0;
     padding-top: calc(var(--titlebar) + var(--safe-top));
@@ -1173,6 +1204,7 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
+    width: 100%;
     height: 26px;
     touch-action: none;
   }
@@ -1248,7 +1280,11 @@
 
   /* And not over the panel in the place of the keyboard. */
   .app:has(.shell .thread .add-panel:not(.full)) .toast {
-    bottom: calc(clamp(260px, var(--keyboard-height, 300px), 60dvh) + 76px);
+    bottom: calc(var(--panel-low) + 76px);
+  }
+
+  .app:has(.shell .thread .add-panel.high:not(.full)) .toast {
+    bottom: calc(var(--panel-high) + 76px);
   }
 
   /* ---- Photos, videos and status updates ---- */
