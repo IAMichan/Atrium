@@ -106,7 +106,7 @@ func TestOnlyNetworksThatNeedAViewerGetOne(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	if want := []string{"messenger", "twitter", "whatsapp"}; !slices.Equal(got, want) {
+	if want := []string{"messenger", "t3code", "twitter", "whatsapp"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

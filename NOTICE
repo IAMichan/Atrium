@@ -76,6 +76,7 @@ App (Node)
     Paths from Simple Icons                    CC0-1.0
     LinkedIn and Slack marks do not come from Simple Icons; see logos.ts
     Microsoft Teams colour icon                by Microsoft, via Wikimedia Commons
+    T3 Code icon                               from pingdotgg/t3code (MIT)
 
 Downloaded by the app when you ask for it, not shipped with it
 
@@ -89,6 +90,6 @@ shipped in the application. Check their package.json files for licences.
 Trademarks
 
 WhatsApp, Telegram, Signal, Instagram, Messenger, LinkedIn, Slack, Discord,
-Microsoft Teams, Google Messages, X, Bluesky, Snapchat and other names and logos are
+Microsoft Teams, Google Messages, X, Bluesky, Snapchat, T3 Code and other names and logos are
 trademarks of their respective owners. Atrium uses them only to show which network a
 chat belongs to. Atrium is not affiliated with, sponsored by or endorsed by any of them.

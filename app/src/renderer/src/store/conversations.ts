@@ -377,7 +377,9 @@ export function createConversationActions(
     async patchChats(chatIds, patch) {
       const before = get().chats
       const mirror =
-        get().prefs.mirror && (patch.pinned !== undefined || patch.muted_until !== undefined)
+        (get().prefs.mirror && (patch.pinned !== undefined || patch.muted_until !== undefined)) ||
+        // The archive is where the threads go that are settled in T3 Code.
+        (patch.archived !== undefined && chatIds.some((id) => before[id]?.network === 't3code'))
       set((s) => {
         const chats = { ...s.chats }
         for (const id of chatIds) {

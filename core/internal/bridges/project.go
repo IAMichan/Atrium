@@ -14,6 +14,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 )
 
 // project turns one Matrix event that the bridge "sent" into store rows.
@@ -141,6 +142,9 @@ func (mx *localMX) project(ctx context.Context, sender *intent, roomID id.RoomID
 		mx.relate(&n, mc.RelatesTo)
 		n.Previews = mx.previews(mc)
 		n.Mention = mentionsMe(mc)
+		if content.Raw[t3code.QuietKey] == true {
+			n.Quiet, n.CountUnread = true, false
+		}
 		if n.Kind == "" && strings.TrimSpace(n.Text) == "" && len(n.Attachments)+len(n.Previews) == 0 {
 			// The connector had nothing to say about it: better a line than an empty bubble.
 			n.Kind, n.Text, n.HTML = "notice", unsupportedText, ""

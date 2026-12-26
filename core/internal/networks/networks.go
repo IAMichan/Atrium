@@ -60,6 +60,7 @@ var Catalogue = []Info{
 	{ID: "snapchat", Name: "Snapchat", Letter: "C", Color: "#FFFC00", Caps: model.ChatCapabilities{Reply: true, Delete: true, Typing: true, ReadReceipts: true, MaxTextLength: 31000}},
 	{ID: "gmessages", Name: "Google Messages", Letter: "G", Color: "#1A73E8", Caps: model.ChatCapabilities{Reply: true, React: true, ReadReceipts: true, Attachments: true}},
 	{ID: "twitter", Name: "X", Letter: "X", Color: "#111111", Caps: model.ChatCapabilities{Reply: true, React: true, Typing: true, ReadReceipts: true, Attachments: true}},
+	{ID: "t3code", Name: "T3 Code", Letter: "3", Color: "#18181B", Caps: model.ChatCapabilities{ReadReceipts: true, Attachments: true, Rename: true, MaxTextLength: 120000}},
 	{ID: "bluesky", Name: "Bluesky", Letter: "B", Color: "#1185FE", Caps: model.ChatCapabilities{React: true}},
 }
 

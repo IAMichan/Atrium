@@ -22,6 +22,7 @@ export type NetworkID =
   | 'twitter'
   | 'bluesky'
   | 'snapchat'
+  | 't3code'
   | (string & {})
 
 export interface LoginFlowInfo {
@@ -1261,4 +1262,106 @@ export interface SharedQuery {
   chat_ids?: string
   cursor?: string
   limit?: number
+}
+
+// ---- coding agents of T3 Code ----------------------------------------------------------------
+
+export interface CoderModel {
+  provider: string
+  model: string
+  options?: { id: string; value: string | boolean }[]
+}
+
+export type CoderAccess = 'approval-required' | 'auto-accept-edits' | 'auto' | 'full-access'
+
+export interface CoderOption {
+  value: string
+  label: string
+  description?: string
+}
+
+export interface CoderQuestion {
+  id: string
+  header?: string
+  question: string
+  options: CoderOption[]
+  multiple?: boolean
+  /** Another answer than the options can be typed. */
+  own: boolean
+  optional?: boolean
+}
+
+/** What a coding agent waits for. `elsewhere` can only be done in T3 Code itself. */
+export interface CoderRequest {
+  id: string
+  kind: 'questions' | 'approval' | 'elsewhere'
+  prompt?: string
+  reason?: string
+  decisions?: { id: string; label: string; warning?: string }[]
+  questions?: CoderQuestion[]
+}
+
+/** How the coding agent of a chat is doing. */
+export interface Coder {
+  thread_id: string
+  environment_id: string
+  project?: string
+  branch?: string
+  status: 'idle' | 'queued' | 'working' | 'waiting' | 'done' | 'stopped' | 'failed'
+  error?: string
+  /** False when you may only read here. */
+  control: boolean
+  settled: boolean
+  request?: CoderRequest
+  /** A plan that waits for a yes, in Markdown. */
+  plan?: string
+  queued: { id: string; text: string }[]
+  held?: boolean
+  model: CoderModel
+  access: CoderAccess
+  planning: boolean
+  /** What a message does while the agent works. */
+  delivery: 'steer' | 'queue'
+}
+
+export type CoderAnswers = Record<string, string | string[]>
+
+export type CoderAction =
+  | { do: 'stop' | 'settle' | 'unsettle' | 'build' | 'resume-queue' }
+  | { do: 'decide'; id: string; decision: string }
+  | { do: 'answer'; id: string; answers: CoderAnswers }
+  | { do: 'dismiss' | 'send-queued' | 'drop-queued'; id: string }
+  | { do: 'model'; model: CoderModel }
+  | { do: 'access'; access: CoderAccess }
+  | { do: 'planning'; planning: boolean }
+  | { do: 'delivery'; delivery: Coder['delivery'] }
+
+export interface CoderModelEntry {
+  id: string
+  name: string
+  default?: boolean
+  /** Without choices it is on or off. */
+  options?: { id: string; name: string; choices?: CoderOption[]; value?: string | boolean }[]
+}
+
+/** What a new coding agent can be started with. */
+export interface CoderChoices {
+  /** The computer it works on. */
+  name: string
+  control: boolean
+  projects: { id: string; name: string; model?: CoderModel; worktree?: boolean }[]
+  providers: { id: string; name: string; models: CoderModelEntry[] }[]
+  model?: CoderModel
+  access: CoderAccess
+  worktree: boolean
+}
+
+export interface CoderStart {
+  project: string
+  text: string
+  model: CoderModel
+  access: CoderAccess
+  planning: boolean
+  worktree: boolean
+  client_txn_id: string
 }

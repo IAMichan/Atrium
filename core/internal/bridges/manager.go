@@ -37,6 +37,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 )
 
 // Connector describes a compiled-in network connector.
@@ -305,6 +306,9 @@ func (m *Manager) startNetwork(ctx context.Context, dir string, c Connector) err
 	}
 	if tc, ok := nc.(*telegram.TelegramConnector); ok {
 		nc = &tgConnector{TelegramConnector: tc, m: m}
+	}
+	if t3, ok := nc.(*t3code.Connector); ok {
+		t3.Changed = m.coderChanged
 	}
 	marks := c.MarksViewOnce || m.marksViewOnce(ctx, c, nc)
 	path := filepath.Join(dir, c.Network+".db")

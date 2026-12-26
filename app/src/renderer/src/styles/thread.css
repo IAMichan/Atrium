@@ -62,6 +62,7 @@
 
 /* The same column as the messages, which have a scrollbar beside them. */
 .composer-wrap,
+.agent-bar,
 .selection-bar {
   --edge: max(0px, (100% - var(--scrollbar) - var(--thread-max)) / 2);
   width: min(var(--thread-max), 100% - var(--scrollbar));

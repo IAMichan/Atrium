@@ -10,6 +10,7 @@ New here? Start with the [README](../README.md) and the [FAQ](faq.md).
 | [Switching](switching.md) | Bring your accounts over from Beeper or another app |
 | [Mail](mail.md) | Gmail, IMAP and Outlook next to your chats |
 | [AI agents](ai-agents.md) | Let Claude Code, Codex or another agent work in Atrium |
+| [T3 Code](t3code.md) | Your coding agents as chats |
 | [Hands-free](hands-free.md) | Hear and answer messages by voice |
 | [Privacy](privacy.md) | What is stored where, and what leaves your computer |
 

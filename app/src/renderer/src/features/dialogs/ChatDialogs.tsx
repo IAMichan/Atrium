@@ -14,6 +14,8 @@ import { isComposing } from '@/lib/keys'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { conversationByKey } from '@/store/selectors'
+import { T3CODE } from '../coder/useCoder'
+import { NewCoderDialog } from '../coder/CoderDialogs'
 import { matches } from '../commands'
 import {
   focusSubmit,
@@ -238,7 +240,15 @@ export function NewChatDialog() {
     const c = key ? conversationByKey(s, key, Date.now()) : null
     return c?.chats[0]?.account_id
   })
-  const all = useMemo(() => Object.values(accountMap), [accountMap])
+  // The chats of T3 Code are agents: those start with a task, in a dialog of their own.
+  const all = useMemo(
+    () => Object.values(accountMap).filter((a) => a.network !== T3CODE),
+    [accountMap],
+  )
+  const hasCoder = useMemo(
+    () => Object.values(accountMap).some((a) => a.network === T3CODE && usable(a)),
+    [accountMap],
+  )
   const ready = useMemo(() => all.filter(usable), [all])
   const [mode, setMode] = useState<'dm' | 'group'>('dm')
   const [accountId, setAccountId] = useState<string | null>(
@@ -303,6 +313,16 @@ export function NewChatDialog() {
             {m === 'dm' ? 'One person' : 'Group'}
           </button>
         ))}
+        {hasCoder && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            onClick={() => useStore.getState().openDialog({ type: 'new-coder' })}
+          >
+            Agent
+          </button>
+        )}
       </div>
     </>
   )
@@ -310,6 +330,7 @@ export function NewChatDialog() {
   const noAccounts = ready.length === 0
   const title = 'New chat'
 
+  if (noAccounts && hasCoder) return <NewCoderDialog />
   if (noAccounts) {
     return (
       <Modal

@@ -56,6 +56,7 @@ import type { Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { useRecorder, type Recording } from '@/lib/recorder'
 import { useStore } from '@/store'
+import { T3CODE, useCoder } from './coder/useCoder'
 import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
 import { OnceMark } from './staging/OnceMark'
@@ -170,6 +171,7 @@ export function Composer(props: Props) {
   const { changeChat, removeChat, openSettings, archive } = useStore.getState()
   const signedOut = account?.state === 'logged_out' || account?.state === 'bad_credentials'
   const closed = !!chat.request || !!chat.read_only || !!chat.blocked || !account || signedOut
+  const coder = useCoder(chat)
   const refused = useStore((s) => closed && s.dropped?.key === conversation.key)
   useEffect(() => {
     if (!refused) return
@@ -209,6 +211,18 @@ export function Composer(props: Props) {
           },
           { label: declineLabel, run: decline },
         ]}
+      />
+    )
+  }
+  if (chat.network === T3CODE && (chat.read_only || coder?.control === false)) {
+    return (
+      <GateBar
+        text={
+          chat.read_only
+            ? 'Atrium may only read here. Connect T3 Code again to steer the agents.'
+            : 'From a browser you can only read what the agents on this computer do.'
+        }
+        actions={[]}
       />
     )
   }

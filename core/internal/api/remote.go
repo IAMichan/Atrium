@@ -25,6 +25,8 @@ var remoteRoutes = map[string]bool{
 	"GET /v1/accounts/{id}/people/search":        true,
 	"GET /v1/accounts/{id}/spaces":               true,
 	"PUT /v1/accounts/{id}/spaces/{space}":       true,
+	"GET /v1/accounts/{id}/coder":                true,
+	"POST /v1/accounts/{id}/coder":               true, // see mayStartAgents
 	"POST /v1/accounts/{id}/chats":               true,
 	"GET /v1/accounts/{id}/groups":               true,
 	"POST /v1/accounts/{id}/groups":              true,
@@ -55,6 +57,8 @@ var remoteRoutes = map[string]bool{
 	"POST /v1/chats/{id}/contacts":               true,
 	"GET /v1/chats/{id}/receipts":                true,
 	"GET /v1/chats/{id}/typed":                   true,
+	"GET /v1/chats/{id}/coder":                   true,
+	"POST /v1/chats/{id}/coder":                  true, // see maySteer
 	"PUT /v1/chats/{id}/labels":                  true,
 	"GET /v1/chats/{id}/export":                  true,
 	"POST /v1/chats/{id}/scheduled":              true,

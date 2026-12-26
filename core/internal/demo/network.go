@@ -64,7 +64,7 @@ func (s *Sim) LoadHistory(ctx context.Context, ch *model.Chat) (bool, error) {
 	if v, ok := s.history.Load(ch.ID); ok {
 		n = v.(int)
 	}
-	if n >= historyBatches || ch.Kind == "channel" {
+	if n >= historyBatches || ch.Kind == "channel" || ch.Network == "t3code" {
 		return false, nil
 	}
 	oldest, _, err := s.store.ListMessages(ctx, []string{ch.ID}, 0, 200)

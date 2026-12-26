@@ -8,6 +8,7 @@ import { networkInfo } from '@/lib/networks'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { LookAround } from './Sample'
+import { ConnectHere } from './coder/ConnectHere'
 import { SyncWelcome } from './sync'
 import { CookieLogin, Display, Done, Fields, Problem, tidy } from './settings-parts/connect/Steps'
 
@@ -304,6 +305,9 @@ export function Step({
       )}
       {step.type === 'display_and_wait' && !dead && (
         <Display step={step} network={network} name={name} onRestart={onRestart} />
+      )}
+      {step.type === 'user_input' && network === 't3code' && !isWebVersion && (
+        <ConnectHere read={step.step_id.endsWith('.read')} busy={busy} />
       )}
       {step.type === 'user_input' && (
         <Fields key={step.step_id} step={step} busy={busy} failed={failed} />

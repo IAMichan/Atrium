@@ -87,6 +87,7 @@ You also get snooze, reminders, labels, rules, words that always notify, one pag
 | <img alt="" src="docs/images/networks/discord.svg" width="24"> | **Discord** | QR code, browser, or email and password |
 | <img alt="" src="docs/images/networks/snapchat.svg" width="24"> | **Snapchat** | Browser. Shows photos and voice messages, sends text only, [through Snapchat for Web](docs/faq.md#how-does-snapchat-work) |
 | <img alt="" src="docs/images/networks/signal.svg" width="24"> | **Signal** | QR code |
+| <img alt="" src="docs/images/networks/t3code.svg" width="24"> | **T3 Code** | One click on the same computer, or a pairing link. [Your coding agents as chats](docs/t3code.md) |
 
 All of these are in the installers. A core you build yourself needs [an extra step](docs/signal.md) for Signal. Not every network has been tested with real accounts yet. Something not working? [Report a network problem](https://github.com/IAMichan/Atrium/issues/new?template=network_problem.yml).
 
@@ -195,7 +196,7 @@ Contributions are welcome, and testing a network with a real account helps a lot
 
 ## Documentation
 
-- **Use Atrium:** [FAQ](docs/faq.md) · [Switching](docs/switching.md) · [Mail](docs/mail.md) · [AI agents](docs/ai-agents.md) · [Hands-free](docs/hands-free.md) · [Privacy](docs/privacy.md)
+- **Use Atrium:** [FAQ](docs/faq.md) · [Switching](docs/switching.md) · [Mail](docs/mail.md) · [AI agents](docs/ai-agents.md) · [T3 Code](docs/t3code.md) · [Hands-free](docs/hands-free.md) · [Privacy](docs/privacy.md)
 - **On more devices:** [Sync](docs/sync.md) · [Browser](docs/web.md) · [Always-on](docs/always-on.md) · [Cloud](docs/cloud.md)
 - **Build on it:** [Architecture](docs/architecture.md) · [Local API](docs/api.md) · [Mail API](docs/api-mail.md) · [Adding a network](docs/adding-a-network.md) · [Signal](docs/signal.md) · [Performance](docs/performance.md)
 

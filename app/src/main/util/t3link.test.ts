@@ -9,6 +9,7 @@ describe('t3Link', () => {
       't3code://threads/7b32-ab/mcp:launch:3cb0?prompt=Hi%20%26%20bye',
     )
     expect(t3Link('Hi', null)).toBe('t3code://new?prompt=Hi')
+    expect(t3Link('', thread)).toBe('t3code://threads/7b32-ab/mcp:launch:3cb0')
   })
   it('keeps everything in the text out of the command line', () => {
     const link = t3Link('" --inspect\n%PATH% & del \u00e9 \ud83d', null)

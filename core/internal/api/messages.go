@@ -32,6 +32,9 @@ func (s *Server) check(r *http.Request, chat *model.Chat, in outgoing, text stri
 	if chat.ReadOnly {
 		return out, badRequest("You cannot write in this chat")
 	}
+	if err := s.maySteer(r, chat); err != nil {
+		return out, err
+	}
 	if in.ThreadRoot != "" && !chat.Capabilities.Threads {
 		return out, badRequest("This network has no threads")
 	}
@@ -308,6 +311,9 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	to, err := s.Store.GetChat(r.Context(), in.ChatID)
 	if err != nil {
+		return nil, err
+	}
+	if err = s.maySteer(r, to); err != nil {
 		return nil, err
 	}
 	out := model.Outgoing{Text: msg.Text, TxnID: in.ClientTxnID}

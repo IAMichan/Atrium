@@ -596,6 +596,16 @@ export function appCommands(s: AppState, now = Date.now()): Command[] {
       keywords: 'start message compose group',
       run: () => s.openDialog({ type: 'new-chat' }),
     },
+    ...(Object.values(s.accounts).some((a) => a.network === 't3code')
+      ? [
+          {
+            id: 'new-coder',
+            label: 'New agent…',
+            keywords: 't3 code claude codex start',
+            run: () => s.openDialog({ type: 'new-coder' }),
+          },
+        ]
+      : []),
     {
       id: 'broadcast',
       label: 'Send to several chats…',

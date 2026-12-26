@@ -107,6 +107,8 @@ export type DialogState =
   | { type: 'go-date' }
   | { type: 'merge'; key: string }
   | { type: 'new-chat' }
+  | { type: 'new-coder' }
+  | { type: 'coder'; chatId: string }
   | { type: 'broadcast' }
   | { type: 'poll'; chatId: string; out: Partial<Outgoing> }
   | { type: 'location'; chatId: string }

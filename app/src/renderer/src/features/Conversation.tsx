@@ -38,6 +38,8 @@ import { useStore } from '@/store'
 import { chatKey } from '@/store/conversations'
 import { mergeTimeline } from '@/store/selectors'
 import { useNarrow, usePhone } from '@/hooks/useNarrow'
+import { AgentBar } from './coder/AgentBar'
+import { T3CODE } from './coder/useCoder'
 import { Composer } from './Composer'
 import { showPlace } from './sync/elsewhere'
 import { SelectionBar } from './thread-parts/SelectionBar'
@@ -255,6 +257,9 @@ function Thread({ conversation, lane, onLane, children }: ThreadProps) {
             choiceKey={conversation.key}
           />
         </div>
+        {target?.network === T3CODE && (
+          <AgentBar key={target.id} chat={target} chatKey={conversation.key} />
+        )}
         {target && (
           <Composer
             conversation={conversation}
@@ -343,6 +348,7 @@ function useSubtitle(conversation: Convo, lane: string | null): string {
   const account = accounts[primary?.account_id ?? '']
   const sameNetwork = Object.values(accounts).filter((a) => a.network === account?.network).length
   const via = sameNetwork > 1 && account ? ` · ${accountLabel(account)}` : ''
+  if (primary?.network === T3CODE) return `${names[0] ?? ''}${via}`
   const count = people ? ` · ${people.length} ${people.length === 1 ? 'member' : 'members'}` : ''
   const community = conversation.community ? `${conversation.community} · ` : ''
   return `${community}${kind}${names[0] ?? ''}${via}${count}`

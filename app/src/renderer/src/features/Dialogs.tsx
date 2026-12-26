@@ -1,4 +1,5 @@
 import { useStore } from '@/store'
+import { CoderDialog, NewCoderDialog } from './coder/CoderDialogs'
 import { AgentsDialog } from './dialogs/AgentsDialog'
 import {
   AddMemberDialog,
@@ -49,6 +50,10 @@ export function Dialogs() {
       return <MergeDialog chatKey={dialog.key} />
     case 'new-chat':
       return <NewChatDialog />
+    case 'new-coder':
+      return <NewCoderDialog />
+    case 'coder':
+      return <CoderDialog chatId={dialog.chatId} />
     case 'add-member':
       return <AddMemberDialog chatId={dialog.chatId} />
     case 'rename':

@@ -11,7 +11,9 @@ const ID = /^[A-Za-z0-9:_-]{1,200}$/
  * Null when the text or the thread cannot go in a link.
  */
 export function t3Link(prompt: unknown, thread: unknown): string | null {
-  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > T3_MAX_PROMPT) return null
+  if (typeof prompt !== 'string' || prompt.length > T3_MAX_PROMPT) return null
+  // Without a text there is only a thread to open.
+  if (!prompt.trim() && thread === null) return null
   let where = 'new'
   if (thread !== null) {
     const { environment, id } = (thread ?? {}) as { environment?: unknown; id?: unknown }
@@ -19,6 +21,7 @@ export function t3Link(prompt: unknown, thread: unknown): string | null {
     if (!ID.test(environment) || !ID.test(id)) return null
     where = `threads/${environment}/${id}`
   }
+  if (!prompt.trim()) return `t3code://${where}`
   // Half of an emoji cannot be encoded.
   const link = `t3code://${where}?prompt=${encodeURIComponent(prompt.replace(/[\ud800-\udfff]/gu, '\ufffd'))}`
   return link.length > MAX_LINK ? null : link
