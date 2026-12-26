@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { CalendarClock, Mic, Send, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
@@ -204,6 +205,7 @@ export function RecordingBar(props: {
           </span>
           <button type="button" className="send" aria-label="Stop recording" onClick={onStop}>
             <Mic size={16} />
+            <Tick />
           </button>
         </>
       ) : (
@@ -219,6 +221,7 @@ export function RecordingBar(props: {
             </div>
             <button type="button" className="send" aria-label="Send voice message" onClick={onSend}>
               <Send size={16} />
+              <Tick />
             </button>
           </>
         )

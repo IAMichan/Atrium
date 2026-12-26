@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Mailbox, MailMessage } from '@/api/mail'
@@ -246,6 +247,7 @@ export function LineTool({
       onClick={onClick}
     >
       <Icon size={16} aria-hidden="true" />
+      <Tick />
     </button>
   )
 }

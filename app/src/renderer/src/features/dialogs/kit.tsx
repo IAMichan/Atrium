@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import { td } from '@/lib/i18n'
 import { CircleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -166,6 +167,7 @@ export function Buttons({
       </button>
       <button type="submit" className="btn primary" disabled={disabled || busy}>
         {busy ? (busyLabel ?? `${label}…`) : label}
+        <Tick />
       </button>
     </>
   )

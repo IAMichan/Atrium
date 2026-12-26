@@ -176,6 +176,38 @@
   transition: background-color 120ms var(--ease);
 }
 
+/* What makes a phone tick (components/Tick.tsx). */
+/* Without weight, so what already has a place of its own keeps it. */
+:where(button, label):where(:has(> .tick)) {
+  position: relative;
+}
+
+/* Links in the text of a setting stay above it. */
+.srow:has(> .tick) :is(a, button) {
+  position: relative;
+  z-index: 1;
+}
+
+label.tick {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+label:has(> input:disabled) > .tick {
+  display: none;
+}
+
+.haptic-switch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .send:disabled {
   background: var(--field);
   color: var(--muted);

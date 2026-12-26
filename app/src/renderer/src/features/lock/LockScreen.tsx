@@ -1,3 +1,4 @@
+import { hapticError } from '@/lib/haptics'
 import { CircleAlert, Eye, EyeOff, ScanFace } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Logo } from '@/components/Logo'
@@ -37,6 +38,10 @@ function Locked() {
   const [forgot, setForgot] = useState(false)
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState(false)
+  const fail = (): void => {
+    hapticError()
+    setWrong(true)
+  }
   const field = useRef<HTMLInputElement>(null)
   const looking = useRef(false)
   const boxes = digits > 0 && !forgot
@@ -75,9 +80,9 @@ function Locked() {
           'Atrium no longer asks for a passcode. You can set a new one in Settings, Privacy.',
         )
       }
-      if (!found) setWrong(true)
+      if (!found) fail()
     } catch (error) {
-      if (!(error instanceof WaitError)) setWrong(true)
+      if (!(error instanceof WaitError)) fail()
     }
     setText('')
     setBusy(false)
