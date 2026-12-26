@@ -1,11 +1,14 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
+import { later } from '@/lib/later'
 import type { Conversation } from '@/lib/merge'
 import { useStore } from '@/store'
 import type { SidePanel as SideState } from '@/store/types'
-import { FilesPanel } from './FilesPanel'
 import { FindPanel } from './FindPanel'
-import { ThreadPanel } from './ThreadPanel'
+
+const FilesPanel = later(() => import('./FilesPanel').then((m) => m.FilesPanel), LoadFailed)
+const ThreadPanel = later(() => import('./ThreadPanel').then((m) => m.ThreadPanel), LoadFailed)
 
 interface ShellProps {
   title: string

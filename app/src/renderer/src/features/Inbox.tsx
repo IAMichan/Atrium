@@ -684,8 +684,7 @@ function FilterMenu({ counts }: { counts: { requests: number; low: number; draft
             <button
               key={id}
               className="menu-item"
-              role="menuitemradio"
-              aria-checked={tab === id}
+              aria-pressed={tab === id}
               onClick={() => {
                 close()
                 setTab(tab === id ? 'all' : id)
@@ -806,7 +805,7 @@ function showAtOnce(list: HTMLElement): () => void {
 function Skeleton() {
   const face = useFaceSize()
   return (
-    <div className="skeleton" aria-label="Loading chats">
+    <div className="skeleton" role="status" aria-label="Loading chats">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="row">
           <span className="bone" style={{ width: face, height: face, borderRadius: '50%' }} />
@@ -1134,7 +1133,6 @@ const Row = memo(function Row({ conversation: c, tabbable, jump, onMenu }: RowPr
           className="icon-btn small"
           aria-label={`Actions for ${title}`}
           title="More"
-          aria-haspopup="menu"
           tabIndex={-1}
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()

@@ -204,6 +204,12 @@ const INPUT_TYPES: Partial<Record<LoginField['type'], string>> = {
   url: 'url',
 }
 
+const AUTOCOMPLETE: Partial<Record<LoginField['type'], string>> = {
+  phone_number: 'tel',
+  email: 'email',
+  '2fa_code': 'one-time-code',
+}
+
 const FALLBACK_HINT: Partial<Record<LoginField['type'], string>> = {
   phone_number: 'Include the country code, for example +31 6 12345678.',
   '2fa_code': 'Type the code exactly as you received it.',
@@ -239,7 +245,7 @@ function FieldInput({
         className={`input${field.type === '2fa_code' ? ' otp' : ''}`}
         type={secret && shown ? 'text' : (INPUT_TYPES[field.type] ?? 'text')}
         inputMode={field.type === '2fa_code' ? 'numeric' : undefined}
-        autoComplete={field.type === '2fa_code' ? 'one-time-code' : 'off'}
+        autoComplete={AUTOCOMPLETE[field.type] ?? 'off'}
         autoFocus={autoFocus}
         spellCheck={false}
         placeholder={field.placeholder}

@@ -70,6 +70,7 @@ func TestWarnings(t *testing.T) {
 	const list = "List-Unsubscribe: <https://click.esp.example/u>\n"
 	for i := range 6 {
 		p.deliver(t, "INBOX", auth("pass", "bakery.example")+plainMail("Ann Baker <ann@bakery.example>", fmt.Sprint("Bread ", i), "x"))
+		p.deliver(t, "INBOX", auth("pass", "t-online.de")+plainMail("Kim Berg <kim@t-online.de>", fmt.Sprint("Hello ", i), "x"))
 	}
 	p.deliver(t, "Sent", strings.Replace(plainMail(me, "Order", "x"), "To: "+me, "To: Ann Baker <ann@bakery.example>", 1), imap.FlagSeen)
 	cases := []struct{ raw, want string }{
@@ -83,6 +84,7 @@ func TestWarnings(t *testing.T) {
 		{htmlMail(auth("pass", "site.example")+"Reply-To: visitor@gmail.com\n", "Site <wordpress@site.example>", "Contact form", "x"), "reply_to/info first/info"},
 		// And what deserves a look.
 		{htmlMail(auth("pass", "gmail.com"), "Ann Baker <ann.baker.1983@gmail.com>", "New address", "Can you pay this?"), "known_name/caution first/info"},
+		{htmlMail(auth("pass", "t-online.de"), "Kim Berg <kim.berg.77@t-online.de>", "Everybody can have an address there", "x"), "known_name/caution first/info"},
 		{htmlMail(auth("fail", "bank.example"), "Bank <info@bank.example>", "Account", `<a href="https://evil.example/login">https://www.bank.example/login</a>`), "sender_failed/caution link/caution first/info"},
 		{htmlMail(list, "Bank <news@bank.example>", "Dressed as a newsletter", `<a href="https://evil.example/login">www.bank.example</a>`), "link/caution"},
 		{htmlMail(auth("pass", "evil.example"), `"service@paypal.com" <x@evil.example>`, "Name", "x"), "name_address/caution first/info"},
@@ -94,7 +96,7 @@ func TestWarnings(t *testing.T) {
 	}
 	s := open(t, t.TempDir())
 	p.add(t, s)
-	eventually(t, "the mail", func() bool { return len(s.mustList(t, Query{})) == 6+len(cases) })
+	eventually(t, "the mail", func() bool { return len(s.mustList(t, Query{})) == 12+len(cases) })
 	if err := s.Refresh(t.Context(), Query{Role: RoleSent}); err != nil {
 		t.Fatal(err)
 	}

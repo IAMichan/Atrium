@@ -77,7 +77,10 @@ const same = (name: string): string =>
 /** With more people of one name than this, the name says nothing. */
 const MAX_SAME = 5
 
-/** Everybody can have an address here, so it says nothing about who is a colleague. */
+/**
+ * Everybody can have an address here, so it says nothing about who is a colleague. The same as
+ * freeMail of the core, which lib/core.test.ts checks.
+ */
 const PUBLIC_MAIL =
   /^((gmail|googlemail|icloud|me|mac|aol|msn|mail|zoho|fastmail|proton|protonmail)\.(com|me)|(outlook|hotmail|live|yahoo|ymail|gmx|web|yandex)(\.[a-z]+)+|(ziggo|kpnmail|kpnplanet|planet|hetnet|xs4all|solcon|home|casema|upcmail|telfort|tele2)\.nl|(t-online|freenet)\.de|(orange|free|wanadoo|laposte|sfr)\.fr)$/
 

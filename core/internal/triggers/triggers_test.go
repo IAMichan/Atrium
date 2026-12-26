@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -201,5 +202,59 @@ func TestNothingStartsWithoutAccess(t *testing.T) {
 		if _, err := w.s.Set(context.Background(), in); err == nil {
 			t.Errorf("%+v was taken", in)
 		}
+	}
+}
+
+// The whole way: a message comes in, and T3 Code hears about it once the agent is done writing.
+func TestAMessageThatComesInStartsWork(t *testing.T) {
+	synctest.Test(t, testAMessageThatComesInStartsWork)
+}
+
+func testAMessageThatComesInStartsWork(t *testing.T) {
+	w := newWorld(t)
+	w.set(Trigger{Thread: "mine"})
+	ctx, stop := context.WithCancel(t.Context())
+	defer func() { stop(); synctest.Wait() }()
+	w.s.Start(ctx)
+	comes := func(id, text string) {
+		t.Helper()
+		if _, err := w.s.o.Store.InsertMessage(ctx, store.NewMessage{ID: id, ChatID: w.chat, SenderID: "m", SenderName: "Michan", Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := func(d time.Duration) { time.Sleep(d); synctest.Wait() }
+	later(5 * time.Second) // the first look
+	comes("a", "just me, Michan")
+	later(settle + 2*time.Second)
+	w.expect(0)
+	comes("b", model.MarkAgent("here is a file"))
+	later(settle - 2*time.Second)
+	w.expect(0)
+	comes("c", model.MarkAgent("and what it is about"))
+	later(settle + 2*time.Second)
+	w.expect(1, "here is a file", "and what it is about")
+
+	// What had to wait goes within a minute, and nothing goes twice.
+	w.bot.look = handsfree.Look{Asks: true}
+	comes("d", model.MarkAgent("one more"))
+	later(settle + 2*time.Second)
+	w.expect(1)
+	w.bot.look = handsfree.Look{}
+	later(again + 2*time.Second)
+	w.expect(2, "one more")
+	later(3 * again)
+	w.expect(2)
+
+	// Without the trigger nothing starts any more, also after a restart.
+	for _, want := range []bool{true, false} {
+		if had, err := w.s.Remove(w.chat); err != nil || had != want {
+			t.Fatalf("removed %v, %v", had, err)
+		}
+	}
+	comes("e", model.MarkAgent("still there?"))
+	later(2 * again)
+	w.expect(2)
+	if next, err := New(w.s.o); err != nil || len(next.List()) != 0 {
+		t.Errorf("after a restart: %+v, %v", next.List(), err)
 	}
 }

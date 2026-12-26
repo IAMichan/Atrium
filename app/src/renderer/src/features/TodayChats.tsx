@@ -166,7 +166,7 @@ export function TodayChatSections({ today: t }: { today: Today }) {
             {ai && (
               <LineTool
                 icon={Sparkles}
-                label="Summarize"
+                label="Summarise"
                 onClick={() => openDialog({ type: 'summary', key: c.key })}
               />
             )}

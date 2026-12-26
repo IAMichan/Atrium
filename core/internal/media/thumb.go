@@ -135,7 +135,7 @@ func (s *Store) finish(base string, fl *flight, path string, err error) {
 	thumbMu.Unlock()
 	close(fl.done)
 	if err == nil && thumbCount.Add(1)%pruneEvery == 0 {
-		go s.pruneThumbs()
+		go s.pruneThumbs(cacheBudget)
 	}
 }
 
@@ -385,8 +385,8 @@ func (s *Store) removeThumbs(id string) {
 	}
 }
 
-// pruneThumbs keeps the cache under its budget by removing the oldest files.
-func (s *Store) pruneThumbs() {
+// pruneThumbs keeps the cache under a budget by removing the oldest files.
+func (s *Store) pruneThumbs(budget int64) {
 	type entry struct {
 		path string
 		size int64
@@ -404,12 +404,12 @@ func (s *Store) pruneThumbs() {
 		}
 		return nil
 	})
-	if total <= cacheBudget {
+	if total <= budget {
 		return
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].mod < all[j].mod })
 	for _, e := range all {
-		if total <= cacheBudget*3/4 {
+		if total <= budget*3/4 {
 			break
 		}
 		if os.Remove(e.path) == nil {

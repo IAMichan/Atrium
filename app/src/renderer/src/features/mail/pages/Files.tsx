@@ -12,7 +12,7 @@ import {
   Sheet,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { MailFile, MailFileKind, MailFileQuery } from '@/api/mail'
 import { useNow } from '@/hooks/useNow'
@@ -189,7 +189,7 @@ function usePages(first: Found | null, query: MailFileQuery, key: string) {
   return { files, more: own ? rest.more : !!first?.more, busy, next }
 }
 
-export function FileLine({ f }: { f: MailFile }) {
+const FileLine = memo(function FileLine({ f }: { f: MailFile }) {
   const now = useNow()
   const [broken, setBroken] = useState(false)
   const Icon = ICONS[f.kind] ?? FileIcon
@@ -234,4 +234,4 @@ export function FileLine({ f }: { f: MailFile }) {
       />
     </Line>
   )
-}
+})

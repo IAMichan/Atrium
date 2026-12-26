@@ -114,8 +114,8 @@
   background: var(--border-strong);
 }
 
-.call-tool[aria-pressed='true'],
-.call-tool[aria-pressed='true']:hover:not(:disabled) {
+.call-tool[data-off],
+.call-tool[data-off]:hover:not(:disabled) {
   background: var(--text);
   color: var(--bg);
 }
@@ -218,7 +218,6 @@
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  background: var(--surface);
 }
 
 .call-card-icon {

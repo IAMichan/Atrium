@@ -72,4 +72,7 @@ describe('cardsText', () => {
       ]),
     ).toBe('Nina\nClub\n+31 1\nn@example.com\n\n+31 2')
   })
+  it('takes a card with only an email address, which the core sends without phones', () => {
+    expect(cardsText([{ name: 'Nina', emails: ['n@example.com'] }])).toBe('Nina\nn@example.com')
+  })
 })

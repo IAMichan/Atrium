@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/IAMichan/atrium/core/internal/atrest"
+
 	_ "modernc.org/sqlite" // pure Go, so the binary needs no C library
 )
 
@@ -174,17 +176,20 @@ func isBusy(err error) bool {
 
 func newID() string { b := make([]byte, 16); _, _ = rand.Read(b); return hex.EncodeToString(b) }
 
-// secret returns the server key (pepper), creating it on first start.
+// secret returns the server key (pepper), creating it on first start. A key that is there but cannot
+// be read is never replaced: with a new one nobody can sign in any more.
 func secret(dir string) ([]byte, error) {
 	path := filepath.Join(dir, "server.key")
-	if b, err := os.ReadFile(path); err == nil && len(b) == 32 {
+	b, err := os.ReadFile(path)
+	switch {
+	case err == nil && len(b) == 32:
 		return b, nil
-	}
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	case err == nil:
+		return nil, fmt.Errorf("%s is damaged: put it back from a backup", path)
+	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	}
-	return b, os.Rename(tmp, path)
+	b = make([]byte, 32)
+	_, _ = rand.Read(b)
+	return b, atrest.Replace(path, b)
 }

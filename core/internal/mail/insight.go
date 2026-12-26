@@ -393,7 +393,7 @@ func (c inspector) warnings() []Warning {
 	}
 	if r := c.replyTo(); r != "" {
 		level := LevelInfo
-		if freeMail[domainOf(r)] && !freeMail[domain] && !c.familiar() && !robots.MatchString(from.Email) && !c.form() {
+		if freeMail.MatchString(domainOf(r)) && !freeMail.MatchString(domain) && !c.familiar() && !robots.MatchString(from.Email) && !c.form() {
 			level = LevelCaution // a company that wants its answers at a free address
 		}
 		add(WarnReplyTo, level, "Your answer goes to %s, which is another address than that of the sender.", r)
@@ -437,7 +437,7 @@ func (c inspector) sameName() *Known {
 	for i := range c.people {
 		k := &c.people[i]
 		if (k.Sent > 0 || k.Received >= 3) && !strings.EqualFold(k.Email, c.m.From.Email) && bareName(k.Name) == name {
-			if site(domainOf(k.Email)) == site(domainOf(c.m.From.Email)) && !freeMail[domainOf(k.Email)] {
+			if site(domainOf(k.Email)) == site(domainOf(c.m.From.Email)) && !freeMail.MatchString(domainOf(k.Email)) {
 				return nil
 			}
 			return k
@@ -446,11 +446,9 @@ func (c inspector) sameName() *Known {
 	return nil
 }
 
-var freeMail = map[string]bool{
-	"gmail.com": true, "googlemail.com": true, "outlook.com": true, "hotmail.com": true, "live.com": true, "msn.com": true, "yahoo.com": true, "icloud.com": true, "me.com": true,
-	"aol.com": true, "gmx.com": true, "gmx.net": true, "gmx.de": true, "web.de": true, "mail.com": true, "proton.me": true, "protonmail.com": true, "zoho.com": true, "yandex.com": true,
-	"hotmail.nl": true, "live.nl": true, "outlook.nl": true, "ziggo.nl": true, "kpnmail.nl": true, "planet.nl": true, "hetnet.nl": true, "xs4all.nl": true, "solcon.nl": true, "home.nl": true,
-}
+// freeMail are the domains where everybody can have an address. The app has the same list in
+// lib/mailPeople.ts, which a test there checks.
+var freeMail = regexp.MustCompile(`^((gmail|googlemail|icloud|me|mac|aol|msn|mail|zoho|fastmail|proton|protonmail)\.(com|me)|(outlook|hotmail|live|yahoo|ymail|gmx|web|yandex)(\.[a-z]+)+|(ziggo|kpnmail|kpnplanet|planet|hetnet|xs4all|solcon|home|casema|upcmail|telfort|tele2)\.nl|(t-online|freenet)\.de|(orange|free|wanadoo|laposte|sfr)\.fr)$`)
 
 // form says that a website sent this for one of its visitors.
 func (c inspector) form() bool {

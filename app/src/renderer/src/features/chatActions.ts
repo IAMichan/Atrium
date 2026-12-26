@@ -24,6 +24,7 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { openChatWindow } from '@/web/ownWindow'
 import { useHasAi } from '@/lib/helper'
+import { errorMessage } from './dialogs/kit'
 import { isViewOnce } from './thread-parts/ViewOnce'
 
 const HOUR = 3_600_000
@@ -94,7 +95,7 @@ export const askAbout = (c: Pick<Conversation, 'title' | 'chatIds'>): void =>
   useStore.setState({ view: 'ask', askIn: { title: c.title, chatIds: c.chatIds } })
 
 /**
- * True once an AI service key is stored, so "Summarize" is only offered when it can work. A model
+ * True once an AI service key is stored, so "Summarise" is only offered when it can work. A model
  * on this computer, such as Ollama, needs no key.
  */
 export function useAiReady(): boolean {
@@ -214,9 +215,7 @@ export async function exportConversation(c: Conversation, format: 'txt' | 'json'
     }
     showToast(`Saved ${c.title} as ${format === 'txt' ? 'text' : 'JSON'}`)
   } catch (error) {
-    showToast(error instanceof Error ? error.message : 'Could not export this chat', {
-      tone: 'error',
-    })
+    showToast(errorMessage(error, 'Could not export this chat'), { tone: 'error' })
   }
 }
 

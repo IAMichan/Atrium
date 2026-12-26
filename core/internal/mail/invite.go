@@ -655,7 +655,7 @@ func (s *Service) claimAnswer(ctx context.Context, inv *Invite, said string, aga
 	if _, err = conn.ExecContext(ctx, `PRAGMA synchronous = FULL`); err != nil {
 		return nil, err
 	}
-	defer func() { _, _ = conn.ExecContext(ctx, `PRAGMA synchronous = NORMAL`) }()
+	defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA synchronous = NORMAL`) }()
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return nil, err

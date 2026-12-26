@@ -83,11 +83,6 @@ export class UpdateFlow {
     this.timer.unref?.()
   }
 
-  stop(): void {
-    this.auto = false
-    if (this.timer) clearTimeout(this.timer)
-  }
-
   /** Asking twice at once is one check. */
   check(): Promise<void> {
     this.asked = true

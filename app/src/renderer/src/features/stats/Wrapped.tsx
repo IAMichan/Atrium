@@ -11,6 +11,7 @@ import {
 import type { TalkStats, YearStats } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
 import { displayName } from '@/lib/files'
+import { trapTab } from '@/lib/focusTrap'
 import { t } from '@/lib/i18n'
 import {
   atNight,
@@ -181,7 +182,12 @@ export function Wrapped({ stats, onClose }: { stats: YearStats; onClose: () => v
       if (before?.isConnected) before.focus({ preventScroll: true })
     }
   }, [])
+  // Back on the first step cannot be used, and would take the focus and so the keys with it.
+  useEffect(() => {
+    if (at === 0) root.current?.focus()
+  }, [at])
   const onKeyDown = (event: KeyboardEvent): void => {
+    trapTab(event, root.current)
     const act = {
       ArrowRight: () => go(1),
       ArrowLeft: () => go(-1),
@@ -219,11 +225,14 @@ export function Wrapped({ stats, onClose }: { stats: YearStats; onClose: () => v
       <button type="button" className="icon-btn wr-close" aria-label="Close" onClick={onClose}>
         <X size={20} />
       </button>
-      <section key={slide.id} className="wr-slide" aria-live="polite">
-        <p className="wr-kicker">{slide.kicker}</p>
-        <div className="wr-big">{slide.big}</div>
-        {slide.rest && <div className="wr-rest">{slide.rest}</div>}
-      </section>
+      {/* Stays the same element, or a screen reader does not notice the next step. */}
+      <div className="wr-stage" aria-live="polite">
+        <section key={slide.id} className="wr-slide">
+          <p className="wr-kicker">{slide.kicker}</p>
+          <div className="wr-big">{slide.big}</div>
+          {slide.rest && <div className="wr-rest">{slide.rest}</div>}
+        </section>
+      </div>
       <footer className="wr-foot">
         <button type="button" className="btn" disabled={at === 0} onClick={() => go(-1)}>
           Back

@@ -18,6 +18,14 @@ import (
 // noticed quickly.
 const maxSleep = 15 * time.Second
 
+// What was only wanted when nobody answered, and came due while the computer was off or asleep,
+// waits for the messages of that time: the answer may be among them. settle is how long a
+// connection must stand before they are taken to be here, patience how long it waits at most.
+const (
+	settle   = 30 * time.Second
+	patience = 5 * time.Minute
+)
+
 // Sender sends a text message; the API backends implement it.
 type Sender interface {
 	SendText(ctx context.Context, chat *model.Chat, out model.Outgoing) (*model.Message, error)
@@ -28,6 +36,14 @@ type Scheduler struct {
 	store *store.Store
 	send  Sender
 	wake  chan struct{}
+
+	settle, patience time.Duration
+	// since is when the program started or the computer woke, connected when the accounts were
+	// first seen connected after that. Only Run uses them, and holding.
+	since     time.Time
+	connected map[string]time.Time
+	holding   bool
+
 	// Skip, when set, names messages that another device sends (see sync).
 	Skip func(id string) bool
 }
@@ -35,7 +51,8 @@ type Scheduler struct {
 func New(log zerolog.Logger, st *store.Store, send Sender) *Scheduler {
 	return &Scheduler{
 		log: log.With().Str("component", "schedule").Logger(), store: st, send: send,
-		wake: make(chan struct{}, 1),
+		wake: make(chan struct{}, 1), settle: settle, patience: patience,
+		since: time.Now(), connected: map[string]time.Time{},
 	}
 }
 
@@ -51,7 +68,10 @@ func (s *Scheduler) Wake() {
 func (s *Scheduler) Run(ctx context.Context) {
 	for {
 		s.tick(ctx)
-		timer := time.NewTimer(s.untilNext(ctx))
+		wait := s.untilNext(ctx)
+		// Without the monotonic clock, which stands still while some computers sleep.
+		before := time.Now().Round(0)
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -60,7 +80,42 @@ func (s *Scheduler) Run(ctx context.Context) {
 		case <-timer.C:
 		}
 		timer.Stop()
+		if time.Now().Round(0).Sub(before) > wait+time.Minute {
+			s.since = time.Now()
+			clear(s.connected)
+		}
 	}
+}
+
+// hold tells whether something that is due must wait for the messages of the time the computer was
+// off or asleep.
+func (s *Scheduler) hold(ctx context.Context, chatID string, at int64) bool {
+	if at > s.since.UnixMilli() || time.Since(s.since) > s.patience {
+		return false
+	}
+	id, err := s.store.ChatAccountID(ctx, chatID)
+	if err != nil {
+		return false
+	}
+	a, err := s.store.GetAccount(ctx, id)
+	if err != nil {
+		return false
+	}
+	switch a.State {
+	case model.StateLoggedOut, model.StateBadCredentials:
+		return false
+	case model.StateConnected, model.StateBackfilling:
+		if s.connected[id].IsZero() {
+			s.connected[id] = time.Now()
+		}
+		if time.Since(s.connected[id]) >= s.settle {
+			return false
+		}
+	default:
+		delete(s.connected, id)
+	}
+	s.holding = true
+	return true
 }
 
 func (s *Scheduler) untilNext(ctx context.Context) time.Duration {
@@ -78,6 +133,9 @@ func (s *Scheduler) untilNext(ctx context.Context) time.Duration {
 	if at := s.store.NextReminder(ctx); at > 0 {
 		wait = min(wait, time.Until(time.UnixMilli(at)))
 	}
+	if s.holding {
+		return max(time.Second, wait)
+	}
 	return max(250*time.Millisecond, wait)
 }
 
@@ -85,7 +143,11 @@ func (s *Scheduler) tick(ctx context.Context) {
 	if _, err := s.store.ExpireSnoozes(ctx); err != nil && ctx.Err() == nil {
 		s.log.Warn().Err(err).Msg("Failed to expire snoozes")
 	}
-	if err := s.store.FireReminders(ctx); err != nil && ctx.Err() == nil {
+	s.holding = false
+	err := s.store.FireRemindersExcept(ctx, func(r *model.Reminder) bool {
+		return r.IfNoReply && s.hold(ctx, r.ChatID, r.At)
+	})
+	if err != nil && ctx.Err() == nil {
 		s.log.Warn().Err(err).Msg("Failed to show reminders")
 	}
 	due, err := s.store.DueScheduled(ctx)
@@ -96,7 +158,7 @@ func (s *Scheduler) tick(ctx context.Context) {
 		return
 	}
 	for _, m := range due {
-		if s.Skip != nil && s.Skip(m.ID) {
+		if s.Skip != nil && s.Skip(m.ID) || m.CancelOnReply && s.hold(ctx, m.ChatID, m.SendAt) {
 			continue
 		}
 		if _, err = s.SendNow(ctx, m); errors.Is(err, store.ErrBusy) {
@@ -111,7 +173,8 @@ func (s *Scheduler) tick(ctx context.Context) {
 // SendNow sends a scheduled message right away. It is marked as sending first and
 // removed when the network took it, so it is sent at most once by itself. If the
 // program ends in between it is not lost: it stays on the list as interrupted, and
-// the person chooses to send it again or discard it.
+// the person chooses to send it again or discard it. A message that went out leaves the list also
+// when ctx ended by then.
 func (s *Scheduler) SendNow(ctx context.Context, m *model.Scheduled) (*model.Message, error) {
 	chat, err := s.store.GetChat(ctx, m.ChatID)
 	if err != nil {
@@ -127,7 +190,7 @@ func (s *Scheduler) SendNow(ctx context.Context, m *model.Scheduled) (*model.Mes
 		_ = s.store.FailScheduled(ctx, m.ID, err.Error())
 		return msg, err
 	}
-	if rerr := s.store.RemoveScheduled(ctx, m.ID); rerr != nil && !errors.Is(rerr, store.ErrNotFound) {
+	if rerr := s.store.RemoveScheduled(context.WithoutCancel(ctx), m.ID); rerr != nil && !errors.Is(rerr, store.ErrNotFound) {
 		s.log.Warn().Err(rerr).Msg("A sent scheduled message could not be taken off the list")
 	}
 	return msg, nil

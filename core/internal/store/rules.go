@@ -528,10 +528,14 @@ func (s *Store) TryChatRule(ctx context.Context, r model.ChatRule) (*model.ChatR
 	if err != nil {
 		return nil, err
 	}
+	newest := "messages m JOIN"
+	if s.tsIndex.Load() { // else SQLite reads every message to find the newest ones
+		newest = "messages m INDEXED BY messages_ts CROSS JOIN"
+	}
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT m.id, m.chat_id, m.sender_name || char(10) || COALESCE(i.name, ''), m.text, m.attachments <> '[]', c.network, c.kind,
 			COALESCE(NULLIF(c.custom_title, ''), NULLIF(c.title, ''), o.name, '')
-		FROM messages m JOIN chats c ON c.id = m.chat_id
+		FROM `+newest+` chats c ON c.id = m.chat_id
 		LEFT JOIN identities i ON i.network = c.network AND i.remote_id = m.sender_id
 		LEFT JOIN identities o ON c.kind = 'dm' AND o.network = c.network AND o.remote_id = c.other_remote_id
 		WHERE m.is_me = 0 AND m.deleted = 0 AND m.kind NOT IN ('system', 'notice') AND c.hidden = 0

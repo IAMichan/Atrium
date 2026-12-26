@@ -203,9 +203,10 @@ type ChatFilter struct {
 // alone, in a subquery; the expensive columns (last message, labels) are
 // only fetched for the rows of the page.
 func (s *Store) ListChats(ctx context.Context, f ChatFilter) ([]*model.Chat, string, error) {
-	if f.Limit <= 0 || f.Limit > 1000 {
+	if f.Limit <= 0 {
 		f.Limit = 200
 	}
+	f.Limit = min(f.Limit, 1000)
 	t := now()
 	where := []string{"c.hidden = 0"}
 	args := []any{}
@@ -554,16 +555,6 @@ func (s *Store) ExpireSnoozes(ctx context.Context) (int, error) {
 	return len(ids), nil
 }
 
-// RoomIDForChat maps an API chat ID back to the internal room ID.
-func (s *Store) RoomIDForChat(ctx context.Context, chatID string) (string, error) {
-	var room string
-	err := s.r.QueryRowContext(ctx, `SELECT room_id FROM chats WHERE id = ?`, chatID).Scan(&room)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return room, err
-}
-
 // ChatAccountID is the account a chat belongs to, without loading the chat.
 func (s *Store) ChatAccountID(ctx context.Context, id string) (string, error) {
 	var acc string
@@ -582,12 +573,25 @@ func IsMuted(c *model.Chat) bool {
 // DeleteChatByRoom removes a chat and its messages.
 func (s *Store) DeleteChatByRoom(ctx context.Context, roomID string) error {
 	id := ChatIDFromRoom(roomID)
-	res, err := s.w.ExecContext(ctx, `DELETE FROM chats WHERE id = ?`, id)
+	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	files, err := filesOf(ctx, tx, `m.chat_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
 		return err
 	}
 	s.chats.Delete(roomID)
 	if n, _ := res.RowsAffected(); n > 0 {
+		s.dropped(files)
 		s.emit("chat.removed", map[string]string{"id": id})
 	}
 	return nil
@@ -613,13 +617,6 @@ func (s *Store) MessageTS(ctx context.Context, id string) (string, int64, error)
 		return "", 0, ErrNotFound
 	}
 	return chat, ts, err
-}
-
-// ChatIsResolved reports whether a chat has bridge metadata.
-func (s *Store) ChatIsResolved(ctx context.Context, id string) bool {
-	var acc string
-	_ = s.w.QueryRowContext(ctx, `SELECT account_id FROM chats WHERE id = ?`, id).Scan(&acc)
-	return acc != ""
 }
 
 // Emit publishes an event that is not tied to a row (typing, login).

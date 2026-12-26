@@ -2,6 +2,7 @@ import { CircleAlert, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { getClient } from '@/api/session'
 import type { SyncMailSignIn, SyncStatus } from '@/api/types'
+import { td } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { MicrosoftAgain } from '../mail/microsoft'
 import { Row, Switch } from '../settings-parts/kit'
@@ -23,7 +24,7 @@ export function MailPasswords({ status }: { status: SyncStatus }) {
             .getState()
             .showToast('Mail passwords leave your account. Your computers keep the ones they have.')
       })
-      .catch((e: unknown) => useStore.getState().showToast(syncError(e)))
+      .catch((e: unknown) => useStore.getState().showToast(td(syncError(e)), { tone: 'error' }))
       .finally(() => {
         void refreshSyncStatus()
         setBusy(false)

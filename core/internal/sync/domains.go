@@ -597,7 +597,7 @@ func (d *reminderDomain) scan(ctx context.Context) (map[string]map[string]json.R
 
 func (d *reminderDomain) apply(ctx context.Context, items []item) (map[string][]string, error) {
 	done := map[string][]string{}
-	due := false
+	due := map[string]bool{}
 	for _, it := range items {
 		chat := d.cm.byKey[str(it.vals["chat"])]
 		if chat == "" || it.vals["at"] == nil {
@@ -613,7 +613,7 @@ func (d *reminderDomain) apply(ctx context.Context, items []item) (map[string][]
 					if _, err = d.e.Store.SaveReminder(ctx, *cur); err != nil {
 						return nil, err
 					}
-					due = true
+					due[it.key] = true
 				case !errors.Is(err, store.ErrNotFound):
 					return nil, err
 				}
@@ -628,8 +628,9 @@ func (d *reminderDomain) apply(ctx context.Context, items []item) (map[string][]
 		}
 		done[it.key] = it.changed
 	}
-	if due {
-		if err := d.e.Store.FireReminders(ctx); err != nil {
+	if len(due) > 0 {
+		// Only these: the scheduler decides about the others, which may wait for an answer.
+		if err := d.e.Store.FireRemindersExcept(ctx, func(r *model.Reminder) bool { return !due[r.ID] }); err != nil {
 			return nil, err
 		}
 	}

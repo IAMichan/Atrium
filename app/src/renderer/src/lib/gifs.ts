@@ -1,6 +1,6 @@
 import type { Gif } from '@shared/ipc'
+import { gifPreviews as run } from './gifPreviews'
 import { gifPreview, searchGifs } from './helper'
-import { localDb } from './localDb'
 
 /**
  * The GIFs you sent last and the ones you keep. Which they are is in localStorage, so signing out
@@ -12,7 +12,6 @@ type Shelves = Record<Shelf, Known[]>
 
 const KEY = 'atrium.gifs'
 const LIMITS: Record<Shelf, number> = { recent: 24, favourites: 60 }
-const run = localDb('atrium-gifs', 'previews')
 
 const isKnown = (value: unknown): value is Known => {
   const gif = value as Partial<Known> | null

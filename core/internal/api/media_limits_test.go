@@ -56,6 +56,34 @@ func TestUploadOverTheCapIsRefusedWithAClearAnswer(t *testing.T) {
 	}
 }
 
+// The fields beside a file stay in memory, so many of them together are refused.
+func TestUploadWithTooManyFields(t *testing.T) {
+	t.Parallel()
+	ts := serve(t)
+	chat := chatNamed(t, ts, "Emma Clarke")
+	for size, want := range map[int]int{10: 200, 700 << 10: 400} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		for _, name := range []string{"a", "b"} {
+			_ = mw.WriteField(name, strings.Repeat("x", size))
+		}
+		part, _ := mw.CreateFormFile("file", "a.txt")
+		_, _ = part.Write([]byte("text"))
+		_ = mw.Close()
+		req, _ := http.NewRequest("POST", ts.URL+"/v1/chats/"+chat.ID+"/messages", &body)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("two fields of %d bytes: %d", size, res.StatusCode)
+		}
+	}
+}
+
 // With too little free disk space nothing is accepted, and the answer says what to do.
 func TestUploadIsRefusedWhenTheDiskIsAlmostFull(t *testing.T) {
 	t.Parallel()

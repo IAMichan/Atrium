@@ -7,7 +7,8 @@ import { BottomSheet } from './BottomSheet'
 
 interface TriggerProps {
   'aria-expanded': boolean
-  'aria-haspopup': 'menu'
+  /** On a phone it is a real dialog. The menu beside the button is a group of buttons, not a menu. */
+  'aria-haspopup': 'dialog' | undefined
   onClick: () => void
 }
 
@@ -90,7 +91,7 @@ export function Popover({
       {trigger(
         {
           'aria-expanded': open,
-          'aria-haspopup': 'menu',
+          'aria-haspopup': phone ? 'dialog' : undefined,
           onClick: () => {
             setPlaced({ side, align })
             setOpen((o) => !o)

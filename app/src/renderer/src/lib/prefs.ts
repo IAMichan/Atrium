@@ -403,8 +403,17 @@ export function loadDrafts(): Record<string, Draft> {
 }
 
 let draftTimer: ReturnType<typeof setTimeout> | undefined
+let unsaved: Record<string, Draft> | undefined
 
 export function saveDrafts(drafts: Record<string, Draft>): void {
   clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => write(DRAFTS, drafts), 300)
+  unsaved = drafts
+  draftTimer = setTimeout(flushDrafts, 300)
+}
+
+/** What still waits to be written, for a window that closes. */
+export function flushDrafts(): void {
+  clearTimeout(draftTimer)
+  if (unsaved) write(DRAFTS, unsaved)
+  unsaved = undefined
 }

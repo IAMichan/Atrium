@@ -38,6 +38,7 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   border-width: 2px;
+  background-color: var(--scroll-thumb-hover);
 }
 
 ::-webkit-scrollbar-button,
@@ -123,6 +124,16 @@ a {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  /* What is picked shows by its background, and that is gone here. */
+  :is(button, [role='option']):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true']
+    ):not([role='switch'], :focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

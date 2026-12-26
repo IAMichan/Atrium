@@ -498,6 +498,10 @@
   color: var(--text);
 }
 
+.wrapped :is(.btn:not(.primary), .icon-btn):hover:not(:disabled) {
+  background: var(--hover);
+}
+
 .wr-steps {
   position: absolute;
   top: calc(44px + var(--safe-top));
@@ -522,6 +526,11 @@
   position: absolute;
   top: calc(56px + var(--safe-top));
   right: calc(8vw - 8px + var(--safe-right));
+}
+
+.wr-stage {
+  display: grid;
+  min-height: 0;
 }
 
 .wr-slide {
@@ -663,4 +672,11 @@
   .wr-slide {
     animation: none;
   }
+}
+
+.count-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }

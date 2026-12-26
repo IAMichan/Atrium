@@ -310,6 +310,7 @@ function ForgotPassword({
             className="input"
             value={user}
             onChange={(e) => setUser(e.target.value)}
+            autoComplete="username"
             spellCheck={false}
           />
         </Field>

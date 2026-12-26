@@ -310,11 +310,7 @@ func (b brain) replyMail(ctx context.Context, text string) string {
 		// Somebody else gets the answer, which is how a swindler does it.
 		who = to.Email + l.say(", een ander adres dan dat van de afzender", ", which is not the address it came from")
 	}
-	subject := m.Subject
-	if !regexp.MustCompile(`(?i)^\s*(?:re|antw)\s*:`).MatchString(subject) {
-		subject = "Re: " + subject
-	}
-	return b.readyMail(ctx, Letter{MailboxID: m.MailboxID, Subject: subject, Text: text, ReplyTo: m.ID, ToName: to.Name, ToEmail: to.Email}, who)
+	return b.readyMail(ctx, Letter{MailboxID: m.MailboxID, Subject: model.ReplySubject(m.Subject), Text: text, ReplyTo: m.ID, ToName: to.Name, ToEmail: to.Email}, who)
 }
 
 // readyMail reads a mail back. Mail always asks: it goes to strangers as well, and nobody can take it back.

@@ -16,11 +16,6 @@ export class RetryBudget {
     this.stamps.push(t)
     return true
   }
-
-  /** The page came up healthy: start counting again. */
-  reset(): void {
-    this.stamps = []
-  }
 }
 
 /** Errors worth a reload. ERR_ABORTED (-3) only means a newer navigation replaced this one. */

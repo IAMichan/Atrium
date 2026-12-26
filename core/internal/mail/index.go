@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-message/charset"
@@ -96,8 +97,8 @@ func (s *Service) Index(ctx context.Context) ([]Indexed, error) {
 		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+`),
 		(SELECT COUNT(*) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND f.filled_at = 0 AND NOT `+inAllMail+`),
 		(SELECT COALESCE(SUM(f.total), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COUNT(*) FROM messages x JOIN folders f ON f.id = x.folder_id WHERE x.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
-		(SELECT COUNT(*) FROM messages x JOIN folders f ON f.id = x.folder_id WHERE x.mailbox_id = m.id AND x.indexed = 0 AND f.`+notThrownAway+` AND NOT `+inAllMail+`)
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`),
+		(SELECT COALESCE(SUM((SELECT COUNT(*) FROM messages x WHERE x.folder_id = f.id AND x.indexed = 0)), 0) FROM folders f WHERE f.mailbox_id = m.id AND f.`+notThrownAway+` AND NOT `+inAllMail+`)
 		FROM mailboxes m WHERE m.kind = 'imap' ORDER BY m.position, m.id`)
 	if err != nil {
 		return nil, err
@@ -371,7 +372,15 @@ func decodeStart(raw []byte, encoding, set string) string {
 			}
 		}
 	}
-	return string(raw)
+	for i := len(raw) - 1; i >= max(0, len(raw)-utf8.UTFMax); i-- {
+		if utf8.RuneStart(raw[i]) {
+			if !utf8.FullRune(raw[i:]) {
+				raw = raw[:i] // half a letter
+			}
+			break
+		}
+	}
+	return readable(string(raw))
 }
 
 // putTexts makes messages searchable, together with their copies in other folders.

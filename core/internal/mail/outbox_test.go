@@ -234,6 +234,27 @@ func TestPlannedMailOfAWebMailbox(t *testing.T) {
 	eventually(t, "an empty outbox", func() bool { return len(s.mustOutbox(t)) == 0 })
 }
 
+// The app reads the people as a list, so there always is one.
+func TestWaitingForAHiddenReceiver(t *testing.T) {
+	p := startProvider(t, modern...)
+	s := open(t, t.TempDir())
+	m := p.add(t, s)
+	if err := s.Send(t.Context(), Outgoing{MailboxID: m.ID, Bcc: []Address{{"", "Ann@example.com"}}, Subject: "Hidden", Text: "x", RemindDays: 3}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := s.FollowUps(t.Context())
+	if err != nil || len(l) != 1 || len(l[0].People) != 1 || l[0].People[0] != "ann@example.com" {
+		t.Errorf("waiting: %+v %v", l, err)
+	}
+	// Kept by a version that left the hidden receivers out.
+	if _, err = s.db.w.ExecContext(t.Context(), "UPDATE followups SET people = 'null'"); err != nil {
+		t.Fatal(err)
+	}
+	if l, err = s.FollowUps(t.Context()); err != nil || len(l) != 1 || l[0].People == nil {
+		t.Errorf("without people: %+v %v", l, err)
+	}
+}
+
 func TestWaitingForAnAnswer(t *testing.T) {
 	p := startProvider(t, modern...)
 	s := open(t, t.TempDir())

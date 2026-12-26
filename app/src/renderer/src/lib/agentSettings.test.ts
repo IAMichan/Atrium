@@ -8,6 +8,7 @@ const desktop: DesktopSettings = {
   openAtLogin: false,
   globalHotkey: '',
   proxy: 'socks5://user@host:1',
+  proxyLocked: false,
   autoUpdate: true,
   betaUpdates: false,
   hideFromCapture: false,
@@ -22,7 +23,14 @@ describe('settings for an AI agent', () => {
       (name) => !names.includes(name),
     )
     // A new setting has to be added to the table, or to this list with a reason.
-    expect(missing.sort()).toEqual(['aiUrl', 'chats', 'hiddenAccounts', 'panelOpen', 'proxy'])
+    expect(missing.sort()).toEqual([
+      'aiUrl',
+      'chats',
+      'hiddenAccounts',
+      'panelOpen',
+      'proxy',
+      'proxyLocked',
+    ])
     expect(JSON.stringify(all)).not.toContain('socks5')
     expect(all.quietUntil?.value).toBe('off')
   })

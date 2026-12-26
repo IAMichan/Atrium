@@ -115,7 +115,7 @@ func (c *fakeClient) receiveContent(chat, from, id string, part *bridgev2.Conver
 func openChat(t *testing.T, st *store.Store, client *fakeClient, id string) *model.Chat {
 	t.Helper()
 	client.receive(id, "bob", "open-"+id, "Hello")
-	return eventually(t, "the chat to open", func() (*model.Chat, bool) {
+	chat := eventually(t, "the chat to open", func() (*model.Chat, bool) {
 		chats, _, _ := st.ListChats(context.Background(), store.ChatFilter{})
 		for _, ch := range chats {
 			if ch.LastMessage != nil && ch.Capabilities.MaxTextLength == 1000 {
@@ -124,6 +124,8 @@ func openChat(t *testing.T, st *store.Store, client *fakeClient, id string) *mod
 		}
 		return nil, false
 	})
+	bridgeKnows(t, st, client, chat)
+	return chat
 }
 
 func lastMessage(t *testing.T, st *store.Store, chatID, kind string) *model.Message {

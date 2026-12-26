@@ -113,9 +113,23 @@ describe('answers', () => {
   it('goes on with the same people after your own mail', () => {
     expect(replyPeople(mail('1', { from: me, to: [jan] }), me.email, false).to).toEqual([jan])
   })
+  it('never writes to somebody twice, or to yourself', () => {
+    const NOOR = { email: noor.email.toUpperCase() }
+    const ME = { email: 'Me@Example.com' }
+    expect(replyPeople(mail('1', { cc: [NOOR, jan] }), me.email, true)).toEqual({
+      to: [noor],
+      cc: [jan],
+    })
+    const own = mail('1', { from: me, to: [ME, jan], cc: [noor] })
+    expect(replyPeople(own, me.email, true)).toEqual({ to: [jan], cc: [noor] })
+    expect(replyPeople(mail('1', { reply_to: [jan, ME] }), me.email, false).to).toEqual([jan])
+    expect(replyPeople(mail('1', { from: me, to: [ME] }), me.email, false).to).toEqual([ME])
+  })
   it('adds Re and Fwd once', () => {
     expect(replySubject('Hello')).toBe('Re: Hello')
     expect(replySubject('Antw: Hello')).toBe('Antw: Hello')
+    expect(replySubject('AW: Hello')).toBe('AW: Hello')
+    expect(replySubject('Sv [2]: Hello')).toBe('Sv [2]: Hello')
     expect(forwardSubject('FW: Hello')).toBe('FW: Hello')
     expect(forwardSubject('Re: Hello')).toBe('Fwd: Re: Hello')
   })

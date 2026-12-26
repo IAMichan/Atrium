@@ -286,7 +286,10 @@ export function conversationCommands(
   now: number,
   ai = false,
 ): Command[] {
-  const [today, tomorrow, week] = snoozePresets(now)
+  const presets = snoozePresets(now)
+  const [today, tomorrow, week] = (['later-today', 'tomorrow', 'next-week'] as const).map((id) =>
+    presets.find((p) => p.id === id),
+  )
   const commands: Command[] = []
   const key = c.key
   if (c.request) {
@@ -448,7 +451,7 @@ export function conversationCommands(
   if (ai) {
     commands.push({
       id: 'summary',
-      label: 'Summarize this chat',
+      label: 'Summarise this chat',
       keywords: 'ai',
       run: () => s.openDialog({ type: 'summary', key }),
     })
@@ -939,16 +942,21 @@ function keyOf(chat: { kind: string; contact_id?: string; id: string }): string 
   return chat.kind === 'dm' && chat.contact_id ? `c:${chat.contact_id}` : `chat:${chat.id}`
 }
 
+const fold = (v: string): string =>
+  v
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+/** The words of the last query: one keystroke asks about thousands of names with the same one. */
+let asked = { query: '', words: [] as string[] }
+
 /** Every word of the query has to start a word of the text. */
 export function matches(query: string, text: string): boolean {
-  const fold = (v: string): string =>
-    v
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-  const words = fold(text).split(/[\s.@/_-]+/)
-  return fold(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((q) => words.some((w) => w.startsWith(q)))
+  if (query !== asked.query) asked = { query, words: fold(query).split(/\s+/).filter(Boolean) }
+  const folded = fold(text)
+  // Most names do not have it anywhere, and finding that out is cheaper than taking them apart.
+  if (!asked.words.every((q) => folded.includes(q))) return false
+  const words = folded.split(/[\s.@/_-]+/)
+  return asked.words.every((q) => words.some((w) => w.startsWith(q)))
 }

@@ -2,6 +2,7 @@ import { SendHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
+import { isComposing } from '@/lib/keys'
 import { useStore } from '@/store'
 import { MessageRow } from './MessageRow'
 import { PanelShell } from './SidePanel'
@@ -67,7 +68,7 @@ export function ThreadPanel({ root }: { root: Message }) {
     void useStore.getState().sendText(chatId, value, { thread_root: rootId })
   }
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' || event.shiftKey || isComposing(event.nativeEvent)) return
     const { enterSends } = useStore.getState().prefs
     if (enterSends === 'mod' && !event.ctrlKey && !event.metaKey) return
     event.preventDefault()

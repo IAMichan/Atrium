@@ -450,7 +450,8 @@ export interface ContactPhone {
 export interface ContactCard {
   name: string
   org?: string
-  phones: ContactPhone[]
+  /** Not there on a card with only an email address. */
+  phones?: ContactPhone[]
   emails?: string[]
 }
 
@@ -729,6 +730,15 @@ export interface AgentTrigger {
 }
 
 export type VoiceLanguage = 'nl' | 'en'
+
+/** An edit or a delete that the network did not take: the others see the message as it was. */
+export interface ChangeRefused {
+  chat_id: string
+  message_id: string
+  action: 'edit' | 'delete'
+  /** In the words of the network. */
+  reason: string
+}
 
 /** The settings of hands-free that the core keeps, and how it is doing. */
 export interface HandsfreeStatus {

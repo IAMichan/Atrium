@@ -1,9 +1,11 @@
+import { rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, nativeTheme, session } from 'electron'
 import type { CoreConnection } from '../shared/ipc'
 import { kindOf } from '../shared/office/page'
+import { hideWithTheLock } from './beside'
 import { renderDocument } from './office/render'
 import { checkFiles, saveInto } from './saveMedia'
 import { openExternalSafely } from './security'
@@ -32,7 +34,14 @@ export async function openFile(file: unknown, core: CoreConnection | null): Prom
     }
   }
   const dir = await mkdtemp(join(root, 'file-'))
-  const clean = (): void => void rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  const clean = (): void => {
+    try {
+      // At once: when Atrium quits, work that is still waiting is dropped and the copy would stay.
+      rmSync(dir, { recursive: true, force: true })
+    } catch {
+      // Windows still reads it. The next document takes it away.
+    }
+  }
   const [path] = await saveInto(dir, list, core)
   const name = list[0]?.name ?? ''
   let page: string | null = null
@@ -64,6 +73,7 @@ export async function openFile(file: unknown, core: CoreConnection | null): Prom
     },
   })
   windows.add(win)
+  hideWithTheLock(win)
   const address = pathToFileURL(page).href
   win.on('page-title-updated', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(({ url }) => {

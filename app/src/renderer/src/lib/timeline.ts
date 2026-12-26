@@ -139,7 +139,8 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
     const newNetwork =
       options.separateNetworks &&
       (message.network !== lastNetwork || message.account_id !== lastAccount)
-    const dayLabel = formatDayLabel(message.timestamp, options.now)
+    // Only for a separator: the name of a day is the slowest part of a long chat.
+    const dayLabel = newNetwork || newDay ? formatDayLabel(message.timestamp, options.now) : ''
 
     if (newNetwork) {
       items.push({
@@ -189,7 +190,8 @@ export function buildTimeline(messages: Message[], options: TimelineOptions): Ti
       bare(prev) &&
       bare(message)
     ) {
-      above.album = [...(above.album ?? [above.message]), message]
+      if (above.album) above.album.push(message)
+      else above.album = [above.message, message]
       prev = message
       continue
     }

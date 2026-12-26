@@ -76,9 +76,10 @@ func (s *Server) dismissSuggestion(_ http.ResponseWriter, r *http.Request) (any,
 
 func (s *Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 	q, limit := r.URL.Query().Get("q"), queryInt(r, "limit")
-	if limit <= 0 || limit > 100 {
+	if limit <= 0 {
 		limit = 30
 	}
+	limit = min(limit, 100)
 	query := store.ParseSearch(q)
 	query.Limit = limit
 	if ids := r.URL.Query().Get("chat_ids"); ids != "" {

@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"testing"
+	"time"
 )
 
 func put(t *testing.T, s *Store, data []byte) string {
@@ -77,5 +78,48 @@ func TestExifOrientation(t *testing.T) {
 	}
 	if exifOrientation([]byte{0xFF, 0xD8, 0xFF, 0xDA, 0, 2}) != 1 {
 		t.Fatal("no exif means 1")
+	}
+}
+
+// A cache that grew too large loses its oldest small versions, and never a photo itself.
+func TestTheOldestThumbnailsGoFirst(t *testing.T) {
+	s, _ := New(t.TempDir())
+	var paths, photos []string
+	for i := range 8 {
+		img := image.NewRGBA(image.Rect(0, 0, 600, 600))
+		img.Set(i, i, color.White)
+		var buf bytes.Buffer
+		_ = png.Encode(&buf, img)
+		id := put(t, s, buf.Bytes())
+		p, _, err := s.Thumb(id, 256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(time.Duration(i-8) * time.Hour)
+		if err = errors.Join(os.Truncate(p, 1000), os.Chtimes(p, at, at)); err != nil {
+			t.Fatal(err)
+		}
+		paths, photos = append(paths, p), append(photos, id)
+	}
+	left := func() (n int) {
+		for i, p := range paths {
+			if _, err := os.Stat(p); err == nil {
+				n++
+			} else if n > 0 {
+				t.Errorf("number %d went before an older one", i)
+			}
+		}
+		return n
+	}
+	if s.pruneThumbs(8000); left() != 8 {
+		t.Fatalf("%d left, while all of them fit", left())
+	}
+	if s.pruneThumbs(7999); left() != 5 { // three quarters of it, so that not every new one clears again
+		t.Errorf("%d left", left())
+	}
+	for _, id := range photos {
+		if _, err := s.Path(id); err != nil {
+			t.Errorf("a photo is gone: %v", err)
+		}
 	}
 }

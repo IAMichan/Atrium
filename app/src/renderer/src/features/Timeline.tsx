@@ -11,6 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { Virtualizer, type VirtualizerHandle } from 'virtua'
+import { useShallow } from 'zustand/react/shallow'
 import type { Message, Receipt } from '@/api/types'
 import { NetworkBadge, useNetwork } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
@@ -59,11 +60,12 @@ interface Props {
 
 /** Per message of yours: the people in a group who have read up to it. */
 function useSeenBy(conversation: Conversation, messages: Message[]): Map<string, Receipt[]> {
-  const receipts = useStore((s) => s.receipts)
   const groupIds = useMemo(
     () => conversation.chats.filter((c) => c.kind !== 'dm').map((c) => c.id),
     [conversation.chats],
   )
+  // Only of these groups: somebody reads something in another chat all the time.
+  const receipts = useStore(useShallow((s) => groupIds.map((id) => s.receipts[id])))
   const idsKey = conversation.chatIds.join(',')
   useEffect(() => {
     if (idsKey) useStore.getState().loadReceipts(idsKey.split(','))
@@ -71,7 +73,7 @@ function useSeenBy(conversation: Conversation, messages: Message[]): Map<string,
 
   return useMemo(() => {
     const seen = new Map<string, Receipt[]>()
-    for (const chatId of groupIds) {
+    for (const [i, chatId] of groupIds.entries()) {
       const mine = messages.filter(
         (m) =>
           m.chat_id === chatId &&
@@ -82,7 +84,7 @@ function useSeenBy(conversation: Conversation, messages: Message[]): Map<string,
       )
       if (mine.length === 0) continue
       const ownIds = new Set(messages.filter((m) => m.sender.is_me).map((m) => m.sender.id))
-      for (const r of Object.values(receipts[chatId] ?? {})) {
+      for (const r of Object.values(receipts[i] ?? {})) {
         if (!r.person_id || ownIds.has(r.person_id)) continue
         const at = mine.findLast((m) => m.timestamp <= r.read_up_to)
         if (!at) continue

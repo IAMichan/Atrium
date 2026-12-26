@@ -216,6 +216,8 @@ export interface OutgoingMail {
   reply_all?: boolean
   /** The message whose files go along. */
   forward_id?: string
+  /** The draft on the server that this goes on with; it stays in the same conversation. */
+  draft_id?: string
   /** `data` is base64. */
   files?: { name: string; type: string; data: string }[]
   /** Reminds you when nobody answers in so many days. */

@@ -176,7 +176,6 @@ export interface ListCopy {
 export interface UiState {
   coreStatus: CoreUiStatus
   coreMessage: string
-  coreAttempt: number
   streamOpen: boolean
   loaded: boolean
   /** The chats on the screen that a browser kept from last time, until the real ones are here. */
@@ -261,7 +260,8 @@ export interface UiState {
   selection: string[] | null
   /** Deleted messages of the open chat that show what they said. */
   shownDeleted: ShownDeleted
-  editing: Message | null
+  /** The message that is being edited. `draft` is the new text when saving it did not work. */
+  editing: (Message & { draft?: string }) | null
   timelines: Record<string, TimelineMeta>
   /** Chats of which the network has nothing older than what is here. */
   historyEnd: Record<string, true>
@@ -417,11 +417,9 @@ export interface Actions {
   readAll(): void
   /** Changes every selected chat that is still in the list, then ends the selection. */
   changeSelected(change: 'archive' | 'read' | 'mute'): void
-  setLabels(key: string, labels: string[]): Promise<void>
   /** Runs a change on the network and puts the resulting chat in place. */
   changeChat(run: Promise<Chat>, done?: string): Promise<boolean>
   removeChat(run: Promise<void>, chatId: string, done: string): Promise<void>
-  saveReminder(reminder: Partial<Reminder>): Promise<void>
   patchChats(chatIds: string[], patch: ChatPatch): Promise<void>
 
   /** Loads the status updates of the last day and asks Instagram for new stories. */

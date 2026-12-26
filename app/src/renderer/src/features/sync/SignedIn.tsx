@@ -75,6 +75,16 @@ function statusLine(s: SyncStatus, now: number): { text: string; hint: string; t
   }
 }
 
+/** Says it when a button or a switch here did not work, and reads how things are either way. */
+async function attempt(work: Promise<unknown>): Promise<void> {
+  try {
+    await work
+  } catch (e) {
+    useStore.getState().showToast(td(syncError(e)), { tone: 'error' })
+  }
+  await refreshSyncStatus()
+}
+
 interface Props {
   status: SyncStatus
   onRecoveryKey: (key: string, intro: string) => void
@@ -89,12 +99,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
 
   const syncNow = (): void => {
     setBusy(true)
-    void getClient()
-      .syncNow()
-      .finally(() => {
-        void refreshSyncStatus()
-        setBusy(false)
-      })
+    void attempt(getClient().syncNow()).finally(() => setBusy(false))
   }
 
   return (
@@ -187,11 +192,7 @@ export function SignedIn({ status, onRecoveryKey }: Props) {
           title="Sync computer-specific settings"
           hint="Text size, compact view, panel layout, hotkeys and quiet hours. Off by default, because screens and keyboards differ."
           checked={status.device_settings}
-          onChange={(v) => {
-            void getClient()
-              .syncOptions({ device_settings: v })
-              .then(() => refreshSyncStatus())
-          }}
+          onChange={(v) => void attempt(getClient().syncOptions({ device_settings: v }))}
         />
       </Group>
 
@@ -343,12 +344,7 @@ function WarningRow({ warning }: { warning: SyncWarning }) {
         disabled={busy}
         onClick={() => {
           setBusy(true)
-          void getClient()
-            .syncAcceptWarning()
-            .finally(() => {
-              void refreshSyncStatus()
-              setBusy(false)
-            })
+          void attempt(getClient().syncAcceptWarning()).finally(() => setBusy(false))
         }}
       >
         Keep syncing anyway
@@ -372,9 +368,7 @@ function Networks({ status }: { status: SyncStatus }) {
   const left = todo.length + boxes.length
   const skipped = status.connect_skipped
   const setSkipped = (v: boolean): void => {
-    void getClient()
-      .syncOptions({ connect_skipped: v })
-      .then(() => refreshSyncStatus())
+    void attempt(getClient().syncOptions({ connect_skipped: v }))
   }
   return (
     <>
@@ -477,7 +471,10 @@ function Devices({
   const load = (): void => {
     getClient()
       .syncDevices()
-      .then(setList)
+      .then((now) => {
+        setList(now)
+        setError(null)
+      })
       .catch((e: unknown) => setError(syncError(e)))
   }
   useEffect(() => {

@@ -173,7 +173,7 @@ button.seen:hover {
   color: var(--muted);
 }
 
-.row.unread .row-preview {
+.row.unread .row-preview:not(.typing) {
   color: var(--soft);
 }
 

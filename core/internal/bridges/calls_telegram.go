@@ -72,7 +72,8 @@ func (c *tgConnector) LoadUserLogin(ctx context.Context, login *bridgev2.UserLog
 		t.do(func() { t.heard(u.PhoneCallID, u.Data) })
 		return nil
 	})
-	c.m.callers.Store(AccountID("telegram", login.ID), caller(t))
+	old, _ := c.m.callers.Swap(AccountID("telegram", login.ID), caller(t))
+	stopCaller(old)
 	return nil
 }
 
@@ -123,10 +124,15 @@ type tgCaller struct {
 	// them.
 	jobs chan func()
 	open map[int64]*tgCall
+
+	// ctx ends when the account gets a new client or goes away: this one gets no more news then.
+	ctx  context.Context //nolint:containedctx // it is the life of the caller
+	stop context.CancelFunc
 }
 
 func newTGCaller(m *Manager, api tgAPI, self int64) *tgCaller {
 	t := &tgCaller{m: m, api: api, self: self, jobs: make(chan func(), 64), open: map[int64]*tgCall{}}
+	t.ctx, t.stop = context.WithCancel(m.ctx)
 	go t.work()
 	return t
 }
@@ -139,7 +145,7 @@ func (t *tgCaller) work() {
 		select {
 		case job := <-t.jobs:
 			job()
-		case <-t.m.ctx.Done():
+		case <-t.ctx.Done():
 			return
 		}
 	}
@@ -148,7 +154,7 @@ func (t *tgCaller) work() {
 func (t *tgCaller) do(job func()) {
 	select {
 	case t.jobs <- job:
-	case <-t.m.ctx.Done():
+	case <-t.ctx.Done():
 	}
 }
 
@@ -215,8 +221,8 @@ func (t *tgCaller) request(ctx context.Context, user, hash int64, info model.Cal
 	select {
 	case a := <-done:
 		return a.c, a.err
-	case <-t.m.ctx.Done():
-		return nil, t.m.ctx.Err()
+	case <-t.ctx.Done():
+		return nil, t.ctx.Err()
 	}
 }
 
@@ -307,8 +313,8 @@ func (l *tgCall) Answer(context.Context) error {
 	select {
 	case err := <-done:
 		return err
-	case <-l.t.m.ctx.Done():
-		return l.t.m.ctx.Err()
+	case <-l.t.ctx.Done():
+		return l.t.ctx.Err()
 	}
 }
 

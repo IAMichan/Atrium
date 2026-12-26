@@ -40,16 +40,12 @@ func (s *Store) UpsertIdentity(ctx context.Context, in IdentityInput) (contactID
 		in.Network, in.RemoteID).Scan(&contactID)
 	if errors.Is(err, sql.ErrNoRows) {
 		contactID = newContactID(in.Network, in.RemoteID)
-		if _, err = s.w.ExecContext(ctx, `INSERT OR IGNORE INTO contacts (id, display_name, avatar) VALUES (?, ?, ?)`,
-			contactID, in.Name, in.AvatarID); err != nil {
-			return "", err
-		}
-		_, err = s.w.ExecContext(ctx, `
-			INSERT INTO identities (network, remote_id, account_id, contact_id, name, handle, avatar, is_self)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.Network, in.RemoteID, in.AccountID, contactID, in.Name, in.Handle, in.AvatarID, b2i(in.IsSelf))
+		added, err := s.addIdentity(ctx, contactID, in)
 		if err != nil {
 			return "", err
+		}
+		if !added { // somebody else stored this person in the meantime
+			return s.UpsertIdentity(ctx, in)
 		}
 	} else if err != nil {
 		return "", err
@@ -83,6 +79,30 @@ func (s *Store) UpsertIdentity(ctx context.Context, in IdentityInput) (contactID
 	return contactID, nil
 }
 
+// addIdentity stores a new person, unless the identity is there already.
+func (s *Store) addIdentity(ctx context.Context, contactID string, in IdentityInput) (bool, error) {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO contacts (id, display_name, avatar) VALUES (?, ?, ?)`,
+		contactID, in.Name, in.AvatarID); err != nil {
+		return false, err
+	}
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO identities (network, remote_id, account_id, contact_id, name, handle, avatar, is_self)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (network, remote_id) DO NOTHING`,
+		in.Network, in.RemoteID, in.AccountID, contactID, in.Name, in.Handle, in.AvatarID, b2i(in.IsSelf))
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return false, nil
+	}
+	return true, tx.Commit()
+}
+
 // refreshContactProfile picks the contact's name and avatar from its
 // identities unless the user renamed it.
 func (s *Store) refreshContactProfile(ctx context.Context, contactID string) error {
@@ -100,12 +120,6 @@ func (s *Store) LookupContact(ctx context.Context, network, remoteID string) str
 	var id string
 	_ = s.r.QueryRowContext(ctx, `SELECT contact_id FROM identities WHERE network = ? AND remote_id = ?`, network, remoteID).Scan(&id)
 	return id
-}
-
-func (s *Store) identityName(ctx context.Context, network, remoteID string) string {
-	var name string
-	_ = s.r.QueryRowContext(ctx, `SELECT name FROM identities WHERE network = ? AND remote_id = ?`, network, remoteID).Scan(&name)
-	return name
 }
 
 func (s *Store) loadIdentities(ctx context.Context, contactIDs []string) (map[string][]model.Identity, error) {
@@ -172,9 +186,10 @@ func (s *Store) GetContact(ctx context.Context, id string) (*model.Contact, erro
 
 // ListContacts returns people the user talks to, optionally filtered.
 func (s *Store) ListContacts(ctx context.Context, q string, limit int) ([]*model.Contact, error) {
-	if limit <= 0 || limit > 1000 {
+	if limit <= 0 {
 		limit = 500
 	}
+	limit = min(limit, 1000)
 	where := `WHERE EXISTS (SELECT 1 FROM identities i WHERE i.contact_id = c.id AND i.is_self = 0)`
 	args := []any{}
 	if q = strings.TrimSpace(q); q != "" {
@@ -203,7 +218,9 @@ func (s *Store) queryContacts(ctx context.Context, where string, args ...any) ([
 		out = append(out, &c)
 		ids = append(ids, c.ID)
 	}
-	_ = rows.Close()
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
 	idents, err := s.loadIdentities(ctx, ids)
 	if err != nil {
 		return nil, err

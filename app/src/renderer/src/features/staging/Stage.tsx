@@ -50,18 +50,18 @@ import { PhotoEditor, usePhoto, type Tool } from './PhotoEditor'
 import type { PendingFile } from './pendingFile'
 
 const COLORS = [
-  { name: 'Red', value: '#e5382b' },
-  { name: 'Orange', value: '#f59e0b' },
-  { name: 'Yellow', value: '#fde047' },
-  { name: 'Green', value: '#22c55e' },
-  { name: 'Blue', value: '#3b82f6' },
-  { name: 'White', value: '#ffffff' },
-  { name: 'Black', value: '#000000' },
+  { label: 'Red', value: '#e5382b' },
+  { label: 'Orange', value: '#f59e0b' },
+  { label: 'Yellow', value: '#fde047' },
+  { label: 'Green', value: '#22c55e' },
+  { label: 'Blue', value: '#3b82f6' },
+  { label: 'White', value: '#ffffff' },
+  { label: 'Black', value: '#000000' },
 ]
-const STEPS: { step: Step; name: string }[] = [
-  { step: 0, name: 'Small' },
-  { step: 1, name: 'Normal' },
-  { step: 2, name: 'Large' },
+const STEPS: { step: Step; label: string }[] = [
+  { step: 0, label: 'Small' },
+  { step: 1, label: 'Normal' },
+  { step: 2, label: 'Large' },
 ]
 
 // The same colour and size for the next photo.
@@ -350,8 +350,8 @@ export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
                 key={c.value}
                 type="button"
                 className="stage-color"
-                aria-label={c.name}
-                title={c.name}
+                aria-label={c.label}
+                title={c.label}
                 aria-pressed={color === c.value}
                 style={{ background: c.value }}
                 // Text that is being typed takes the colour too, so the field stays open.
@@ -365,8 +365,8 @@ export function Stage({ item, onEdits, onHd, onClose, onSend }: Props) {
                 key={s.step}
                 type="button"
                 className="stage-step"
-                aria-label={s.name}
-                title={s.name}
+                aria-label={s.label}
+                title={s.label}
                 aria-pressed={step === s.step}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setStep((lastStep = s.step))}

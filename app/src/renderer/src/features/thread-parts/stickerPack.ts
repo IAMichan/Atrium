@@ -6,7 +6,8 @@
 export interface PackSticker {
   id: string
   /** What the sticker says, for screen readers and as the file name. */
-  name: string
+  /** Not `name`: the build does not translate that. */
+  label: string
   svg: string
 }
 
@@ -161,56 +162,60 @@ const face = (e: string, m: string, blush = true): string => `${blush ? cheeks :
 export const STICKER_PACK: PackSticker[] = [
   {
     id: 'hi',
-    name: 'Hi',
+    label: 'Hi',
     svg: svg(
       body(-6) + face(eyes.happy, mouths.grin) + hand(420, 220, false, 18) + lines(436, 120),
     ),
   },
-  { id: 'love', name: 'Love', svg: svg(body() + face(eyes.hearts, mouths.smile)) },
+  { id: 'love', label: 'Love', svg: svg(body() + face(eyes.hearts, mouths.smile)) },
   {
     id: 'laugh',
-    name: 'Laughing',
+    label: 'Laughing',
     svg: svg(body(8) + face(eyes.happy, mouths.grin) + tear(146, 262) + tear(366, 262)),
   },
   {
     id: 'thumbs-up',
-    name: 'Thumbs up',
+    label: 'Thumbs up',
     svg: svg(body() + face(eyes.wink, mouths.smile) + hand(410, 400, true, -8)),
   },
   {
     id: 'sad',
-    name: 'Sad',
+    label: 'Sad',
     svg: svg(body() + face(eyes.sad, mouths.frown, false) + tear(218, 300)),
   },
-  { id: 'wow', name: 'Wow', svg: svg(body() + face(eyes.wide, mouths.o)) },
+  { id: 'wow', label: 'Wow', svg: svg(body() + face(eyes.wide, mouths.o)) },
   {
     id: 'sleepy',
-    name: 'Sleepy',
+    label: 'Sleepy',
     svg: svg(body(-4) + face(eyes.shut, mouths.small) + zed(360, 96, 1.4) + zed(430, 44, 1)),
   },
-  { id: 'party', name: 'Party', svg: svg(confetti + body() + hat + face(eyes.happy, mouths.grin)) },
+  {
+    id: 'party',
+    label: 'Party',
+    svg: svg(confetti + body() + hat + face(eyes.happy, mouths.grin)),
+  },
   {
     id: 'thinking',
-    name: 'Thinking',
+    label: 'Thinking',
     svg: svg(body(-8) + face(eyes.open, mouths.flat, false) + question),
   },
-  { id: 'coffee', name: 'Coffee', svg: svg(body(-6) + face(eyes.shut, mouths.smile) + cup) },
+  { id: 'coffee', label: 'Coffee', svg: svg(body(-6) + face(eyes.shut, mouths.smile) + cup) },
   {
     id: 'heart',
-    name: 'Heart',
+    label: 'Heart',
     svg: svg(
       heart(256, 250, 7, '#fff') +
         heart(256, 250, 6, RED) +
         `<ellipse cx="190" cy="150" rx="34" ry="18" fill="#fff" opacity=".4" transform="rotate(-30 190 150)"/>`,
     ),
   },
-  { id: 'ok', name: 'OK', svg: svg(body() + face(eyes.happy, mouths.smile) + check) },
-  { id: 'angry', name: 'Angry', svg: svg(body() + face(eyes.cross, mouths.frown, false) + steam) },
-  { id: 'cool', name: 'Cool', svg: svg(body(6) + face(eyes.glasses, mouths.small, false)) },
-  { id: 'silly', name: 'Silly', svg: svg(body(-10) + face(eyes.wink, mouths.tongue)) },
+  { id: 'ok', label: 'OK', svg: svg(body() + face(eyes.happy, mouths.smile) + check) },
+  { id: 'angry', label: 'Angry', svg: svg(body() + face(eyes.cross, mouths.frown, false) + steam) },
+  { id: 'cool', label: 'Sunglasses', svg: svg(body(6) + face(eyes.glasses, mouths.small, false)) },
+  { id: 'silly', label: 'Silly', svg: svg(body(-10) + face(eyes.wink, mouths.tongue)) },
   {
     id: 'amazed',
-    name: 'Amazed',
+    label: 'Amazed',
     svg: svg(
       body() + face(eyes.stars, mouths.grin) + star(80, 120, 28, GOLD) + star(440, 90, 22, GOLD),
     ),

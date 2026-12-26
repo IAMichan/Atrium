@@ -26,7 +26,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Mailbox, MailMessage } from '@/api/mail'
 import type { MailWebState } from '@shared/ipc'
 import { useNow } from '@/hooks/useNow'
-import { hasMod, isTypingTarget } from '@/lib/keys'
+import { hasMod, isComposing, isTypingTarget } from '@/lib/keys'
 import { pageDoesMore, personName, viewKey, webMailOf, type MailFilter } from '@/lib/mail'
 import { folderLabel } from '@/lib/mailFolders'
 import { showMailKey } from '@/lib/mailKeys'
@@ -306,6 +306,7 @@ function SearchField() {
         autoComplete="off"
         onChange={(e) => find(e.target.value)}
         onKeyDown={(e) => {
+          if (isComposing(e.nativeEvent)) return
           if (e.key === 'Escape') {
             e.stopPropagation()
             if (text) find('')
@@ -596,7 +597,6 @@ function RowTools({ m }: { m: MailMessage }) {
       <button
         className={`mail-star${m.starred ? ' on' : ''}`}
         aria-label={m.starred ? 'Remove the star' : 'Add a star'}
-        aria-pressed={m.starred}
         tabIndex={-1}
         onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
       >
@@ -608,7 +608,7 @@ function RowTools({ m }: { m: MailMessage }) {
 
 function Skeleton() {
   return (
-    <div className="inbox-list skeleton" aria-label="Loading mail">
+    <div className="inbox-list skeleton" role="status" aria-label="Loading mail">
       {Array.from({ length: 7 }, (_, i) => (
         <div key={i} className="row">
           <span className="bone" style={{ width: 34, height: 34, borderRadius: '50%' }} />

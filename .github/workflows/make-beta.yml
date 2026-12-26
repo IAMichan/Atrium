@@ -83,6 +83,8 @@ jobs:
           # Only with automatic stable releases does a version stop getting betas after a day.
           CLOSE: ${{ vars.AUTO_RELEASE != 'false' && '--close' || '' }}
         run: |
+          # Without it tee hides that there is no version, such as for a tag of one that is out.
+          set -o pipefail
           git for-each-ref --format='%(refname:short) %(creatordate:unix)' refs/tags > tags.txt
           auto=()
           if [ -z "$WANT" ]; then

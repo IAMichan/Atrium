@@ -66,6 +66,22 @@ const attachmentKind = (mime: string): Attachment['kind'] => {
   return major === 'image' || major === 'video' || major === 'audio' ? major : 'file'
 }
 
+/** Whether a message shows this file, as its own or as the one it answers. */
+const shows = (m: Message, url: string): boolean =>
+  m.attachments.some((a) => a.url === url) || m.reply_to?.attachment?.url === url
+
+/** Looks through every message in memory, so without making a text of all of them. */
+function inUse({ messages, past, lightbox }: ReturnType<Get>, url: string): boolean {
+  return (
+    Object.values(messages).some((list) => list.some((m) => shows(m, url))) ||
+    !!past?.messages.some((m) => shows(m, url)) ||
+    (!!lightbox &&
+      ('photo' in lightbox
+        ? lightbox.photo.url === url
+        : lightbox.items.some((i) => i.attachment.url === url || shows(i.message, url))))
+  )
+}
+
 export function createSendingActions(set: Set, get: Get): SendingActions {
   const put = (message: Message): void => set((s) => showMessage(s, message))
 
@@ -86,8 +102,7 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
     const url = previews.get(txn)
     if (!url) return
     setTimeout(() => {
-      const { messages, past, lightbox } = get()
-      if (JSON.stringify([messages, past, lightbox]).includes(url)) return dropPreview(txn)
+      if (inUse(get(), url)) return dropPreview(txn)
       previews.delete(txn)
       URL.revokeObjectURL(url)
     }, PREVIEW_MS)
@@ -368,10 +383,15 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
 
     async editMessage(message, text) {
       set({ editing: null })
+      const { activeKey } = get()
       try {
         put(await getClient().editMessage(message.id, text))
       } catch (error) {
         get().showToast(errorText(error), { tone: 'error' })
+        // Back in the field, or the new text is gone. Not over something else that is written now.
+        const now = get()
+        if (now.activeKey === activeKey && !now.editing && !now.replyTo)
+          set({ editing: { ...message, draft: text } })
       }
     },
 

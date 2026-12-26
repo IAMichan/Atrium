@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AtriumClient } from '@/api/http'
+import { addDays } from '@/lib/time'
 import type { Mailbox, MailBody, MailFolder, MailMessage, MailQuery } from '@/api/mail'
 import type { Chat } from '@/api/types'
 import { setClient } from '@/api/session'
@@ -212,7 +213,7 @@ describe('changing mail', () => {
 })
 
 describe('putting mail off', () => {
-  const tomorrow = Date.now() + 86_400_000
+  const tomorrow = addDays(Date.now(), 1)
 
   it('takes it out of the inbox at once, opens the next one and puts it back', async () => {
     get().openMessageMail('m1')

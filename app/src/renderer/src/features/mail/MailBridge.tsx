@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import { flushMailDrafts } from '@/lib/mailDrafts'
 import { loadMailFiles, loadMailPages } from '@/lib/mailFiles'
 import { followMailLinks } from '@/lib/mailLinks'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { openMailto } from './compose'
 import { mailArrived } from './ready'
@@ -92,8 +93,10 @@ export function MailBridge(): null {
     let waiting: string[] = []
     const open = (url: string): void => {
       // At the start of Atrium the mailboxes come a moment later.
-      if (useStore.getState().mail.loaded) openMailto(url)
-      else waiting.push(url)
+      if (useStore.getState().mail.loaded) return openMailto(url)
+      waiting.push(url)
+      // In a browser mail can be off or away. Its page says so, and this mail opens when it is there.
+      if (isWebVersion) useStore.getState().openMail()
     }
     const stopLoading = useStore.subscribe((s, before) => {
       if (!s.mail.loaded || before.mail.loaded) return

@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { useFileDrop } from '@/hooks/useFileDrop'
-import { hasMod } from '@/lib/keys'
+import { hasMod, isComposing } from '@/lib/keys'
 import { addPeople, formatAddress, inAtrium, mailPeople, parseAddresses } from '@/lib/mail'
 import { firstGap } from '@/lib/mailAnswers'
 import { draftText, draftWords, isUntouched, type MailDraft } from '@/lib/mailDrafts'
@@ -211,7 +211,7 @@ function Form({ draft: d }: { draft: MailDraft }) {
       e.stopPropagation()
       return send()
     }
-    if (matches.length === 0 || e.nativeEvent.isComposing) return
+    if (matches.length === 0 || isComposing(e.nativeEvent)) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const step = e.key === 'ArrowDown' ? 1 : -1
       setPick((chosen + step + matches.length) % matches.length)

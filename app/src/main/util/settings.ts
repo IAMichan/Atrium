@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   openAtLogin: false,
   globalHotkey: '',
   proxy: '',
+  proxyLocked: false,
   autoUpdate: true,
   betaUpdates: false,
   hideFromCapture: false,
@@ -121,6 +122,13 @@ const PROXY_VARS = [
   'all_proxy',
 ]
 
+/**
+ * Takes the place of a proxy that cannot be opened. Nothing answers there, so nothing goes out:
+ * connecting directly would show the networks the address that the proxy hides. It is a SOCKS one,
+ * because mailboxes do not use an HTTP proxy and would connect directly.
+ */
+export const OFFLINE_PROXY = 'socks5://127.0.0.1:1'
+
 /** Environment for the core. The core must still reach its own loopback API without the proxy. */
 export function proxyEnv(proxy: string): Record<string, string> {
   if (!proxy) return {}
@@ -157,6 +165,7 @@ export function parseSettings(
     openAtLogin: value.openAtLogin === true,
     globalHotkey: isValidAccelerator(hotkey) ? hotkey : '',
     proxy: proxy && !('error' in parseProxy(proxy)) ? proxy : '',
+    proxyLocked: false,
     autoUpdate: value.autoUpdate !== false,
     betaUpdates: typeof value.betaUpdates === 'boolean' ? value.betaUpdates : onBeta,
     hideFromCapture: value.hideFromCapture === true,

@@ -322,7 +322,7 @@ type PairSession struct {
 	nonce  []byte
 }
 
-// NewPairSession mixes the shared secret with everything both sides saw.
+// Session mixes the shared secret with everything both sides saw.
 func (p *PairKey) Session(peer, pubNew, pubOld, nonce []byte) (*PairSession, error) {
 	pub, err := ecdh.X25519().NewPublicKey(peer)
 	if err != nil {

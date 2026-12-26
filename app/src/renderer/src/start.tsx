@@ -3,11 +3,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
 import { startLock } from '@/features/lock/follow'
+import { watchArrowKeys } from '@/lib/arrowKeys'
 import { watchLongPress } from '@/lib/longPress'
 import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
 import { watchSpeech } from '@/lib/voiceText'
 import { applyTheme } from '@/lib/theme'
+import { AppBoundary } from '@/components/ErrorBoundary'
 import { useStore } from '@/store'
 import { App } from './App'
 
@@ -16,6 +18,7 @@ startAppearance()
 startLock()
 startPrivacyScreen()
 watchLongPress()
+watchArrowKeys()
 watchSpeech()
 if (window.atrium) document.documentElement.dataset.chrome = 'desktop'
 
@@ -27,14 +30,18 @@ if (import.meta.env.VITE_ATRIUM_WEB === true) {
   void import('@/web/WebApp').then(({ WebApp }) =>
     page.render(
       <StrictMode>
-        <WebApp />
+        <AppBoundary>
+          <WebApp />
+        </AppBoundary>
       </StrictMode>,
     ),
   )
 } else {
   page.render(
     <StrictMode>
-      <App />
+      <AppBoundary>
+        <App />
+      </AppBoundary>
     </StrictMode>,
   )
   if (wantsToConnect()) useStore.getState().setView('add-account')

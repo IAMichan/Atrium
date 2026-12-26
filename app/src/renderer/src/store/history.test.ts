@@ -117,6 +117,16 @@ describe('a person on two accounts', () => {
     expect(state.timelines['c:p1']?.from).toBe(1020)
   })
 
+  it('keeps what was read when it opens again without a connection', async () => {
+    await actions.loadTimeline('c:p1')
+    const was = state.timelines['c:p1']
+    client.messages.mockRejectedValueOnce(new Error('offline'))
+    await actions.loadTimeline('c:p1')
+    expect(state.timelines['c:p1']).toEqual(was)
+    await actions.loadOlder('c:p1')
+    expect(state.messages.c1).toHaveLength(100)
+  })
+
   it('starts again when an account joins the conversation', async () => {
     const both = state.chats
     state = { ...state, chats: { c2: both.c2! } }

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Label, LabelHours } from '@/api/types'
-import { LABEL_COLORS } from '@/lib/labels'
+import { isComposing } from '@/lib/keys'
+import { colorName, LABEL_COLORS } from '@/lib/labels'
 import { newTxnId } from '@/lib/id'
 import { useStore } from '@/store'
 import { useConversationByKey, Empty, Modal, closeDialog, useAction } from './kit'
@@ -113,6 +114,7 @@ export function LabelsDialog({ chatKey }: { chatKey: string }) {
                 aria-label="Search labels"
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
+                  if (isComposing(e.nativeEvent)) return
                   if (e.key === 'Enter' && shown.length === 1 && shown[0] && query.trim()) {
                     e.preventDefault()
                     toggle(shown[0].id)
@@ -288,7 +290,8 @@ export function LabelDialog({ label }: { label?: Label }) {
               type="button"
               role="radio"
               aria-checked={color === c}
-              aria-label={c}
+              aria-label={colorName(c)}
+              title={colorName(c)}
               className="dlg-swatch"
               style={{ background: c }}
               onClick={() => setColor(c)}

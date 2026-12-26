@@ -50,15 +50,18 @@ var (
 type historyImport struct {
 	conn Connector
 
-	mu     sync.Mutex
-	stop   context.CancelFunc
-	phone  bool // ask it too
-	status model.HistoryImport
-	shown  time.Time
-	misses int
-	pace   *phonePace
-	restTo time.Time // nothing is asked before this
-	next   time.Time // when a network may get its next question; only for importOneByOne
+	mu   sync.Mutex
+	stop context.CancelFunc
+	// stopped is set while a run that was told to stop is still busy, and again when the user wants it
+	// back meanwhile.
+	stopped, again bool
+	phone          bool // ask it too
+	status         model.HistoryImport
+	shown          time.Time
+	misses         int
+	pace           *phonePace
+	restTo         time.Time // nothing is asked before this
+	next           time.Time // when a network may get its next question; only for importOneByOne
 	// left has the chats that this run is done with, also when what there is of them does not come in.
 	left map[string]bool
 }
@@ -243,6 +246,7 @@ func (m *Manager) SetHistoryImport(ctx context.Context, network string, run, ask
 	}
 	h.mu.Lock()
 	stop := h.stop
+	h.stopped, h.again = stop != nil, false
 	h.mu.Unlock()
 	if stop != nil {
 		stop()
@@ -264,6 +268,7 @@ func (m *Manager) startHistoryImport(ctx context.Context, h *historyImport, askP
 	defer h.mu.Unlock()
 	h.phone = askPhone // also when it runs already: from the next round on
 	if h.stop != nil {
+		h.again = h.stopped // the run that was told to stop is still busy with that
 		return
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
@@ -275,12 +280,17 @@ func (m *Manager) startHistoryImport(ctx context.Context, h *historyImport, askP
 		done := m.runHistory(ctx, h)
 		final := context.WithoutCancel(ctx)
 		h.mu.Lock()
-		if done {
+		again, phone := h.again, h.phone
+		if done && !again {
 			// Before anybody can see that it ended, or this could undo the choice to start again.
 			_ = m.store.SetCoreState(final, h.flag(), "")
 		}
-		h.stop = nil
+		h.stop, h.stopped, h.again = nil, false, false
 		h.mu.Unlock()
+		if again && m.ctx.Err() == nil {
+			m.startHistoryImport(m.ctx, h, phone)
+			return
+		}
 		if st, err := m.historyStatus(final, h); err == nil {
 			m.store.PublishHistory(st)
 		}

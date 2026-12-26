@@ -122,18 +122,6 @@
   background: var(--bg);
 }
 
-.identity-name {
-  flex-shrink: 0;
-}
-
-.identity-handle {
-  flex: 1;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  text-align: right;
-  user-select: text;
-}
-
 .identities .link-btn {
   position: absolute;
   inset: 1px 1px 1px auto;
@@ -459,20 +447,11 @@ mark {
 .switch {
   position: relative;
   flex-shrink: 0;
-  width: 34px;
+  width: 36px;
   height: 20px;
   border-radius: var(--r-md);
   background: var(--border-strong);
-  color: var(--soft);
   transition: background-color 120ms var(--ease);
-}
-
-.switch > svg {
-  position: absolute;
-  top: 4.5px;
-  left: 4.5px;
-  z-index: 1;
-  transition: translate 120ms var(--ease);
 }
 
 .switch::before {
@@ -482,22 +461,44 @@ mark {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg);
+  background: #fff;
   content: '';
   transition: translate 120ms var(--ease);
 }
 
 .switch[aria-checked='true'] {
   background: var(--accent);
-  color: var(--accent);
 }
 
 .switch[aria-checked='true']::before {
-  translate: 14px 0;
+  background: var(--on-accent);
+  translate: 16px 0;
 }
 
-.switch[aria-checked='true'] > svg {
-  translate: 14px 0;
+@media (forced-colors: active) {
+  .switch {
+    outline: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonFace;
+    forced-color-adjust: none;
+  }
+
+  .switch::before {
+    background: ButtonText;
+  }
+
+  .switch[aria-checked='true'] {
+    background: Highlight;
+    color: Highlight;
+  }
+
+  .switch[aria-checked='true']::before {
+    background: HighlightText;
+  }
+
+  .switch:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
 
 .select {
@@ -1019,9 +1020,17 @@ mark {
 }
 
 .palette-chip button {
+  position: relative;
   display: flex;
   padding: 2px;
   border-radius: var(--r-xs);
+}
+
+/* Small to see, large enough to hit. */
+.palette-chip button::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
 }
 
 .palette-chip button:hover {
@@ -1113,6 +1122,6 @@ mark {
   max-width: 100%;
   margin-top: 3px;
   /* Not the muted small line it follows. */
-  color: color-mix(in oklab, var(--account) 70%, var(--text));
+  color: color-mix(in oklab, var(--account) 50%, var(--text));
   font-size: calc(10.5px * var(--text-scale));
 }

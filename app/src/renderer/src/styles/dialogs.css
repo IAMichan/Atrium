@@ -21,34 +21,13 @@
   min-height: 38px;
 }
 
-.merge-head {
-  padding: 18px 20px 6px;
-}
-
-.merge-head h2 {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-
-.merge-head p {
-  margin-top: 6px;
-  color: var(--soft);
-  text-wrap: pretty;
-}
-
-.dialog-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: 14px 20px 18px;
-}
-
 /* Dialog frame */
 .dlg {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow-wrap: break-word;
 }
 
 .dlg-head {
@@ -86,8 +65,14 @@
   padding: 8px 0 0;
 }
 
+/* The list scrolls. When there is no room for it, as above a keyboard, everything does. */
 .dlg-body.fill {
-  overflow: hidden;
+  overflow: hidden auto;
+}
+
+/* A search field comes in sight together with what it finds. */
+.dlg-body.fill .palette-input > input {
+  scroll-margin-bottom: 158px;
 }
 
 .dlg-scroll {
@@ -586,7 +571,7 @@ li.chip button {
   overflow: hidden;
   border-radius: var(--r-md);
   background: var(--bg);
-  color: var(--accent);
+  color: var(--link);
 }
 
 .dlg-map svg:first-child {
@@ -640,7 +625,7 @@ li.chip button {
 .btn.danger.solid {
   border-color: transparent;
   background: color-mix(in srgb, var(--danger) 72%, #000);
-  color: var(--on-accent);
+  color: #fff;
 }
 
 .btn.danger.solid:hover:not(:disabled) {
@@ -689,7 +674,7 @@ li.chip button {
   width: 22px;
   height: 22px;
   border-radius: var(--r-sm);
-  color: var(--on-accent);
+  color: #fff;
 }
 
 .dlg-swatches,

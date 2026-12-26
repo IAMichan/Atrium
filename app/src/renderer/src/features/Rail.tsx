@@ -82,7 +82,7 @@ interface ButtonProps {
   /** Its chats are kept out of All chats. */
   hidden?: boolean
   /** It opens a menu. */
-  menu?: { 'aria-expanded': boolean; 'aria-haspopup': 'menu' }
+  menu?: { 'aria-expanded': boolean; 'aria-haspopup': 'dialog' | undefined }
   onMenu?: (x: number, y: number) => void
   onClick: () => void
   onTip: (tip: Tip | null) => void

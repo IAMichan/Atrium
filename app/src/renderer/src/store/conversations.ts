@@ -1,6 +1,5 @@
 import { getClient } from '@/api/session'
 import type { Chat, ChatPatch } from '@/api/types'
-import { newTxnId } from '@/lib/id'
 import { privacyOf } from '@/lib/prefs'
 import { NONE_SHOWN } from '@/lib/shownDeleted'
 import { formatWake } from '@/lib/time'
@@ -46,10 +45,8 @@ type ConversationActions = Pick<
   | 'archiveRead'
   | 'readAll'
   | 'changeSelected'
-  | 'setLabels'
   | 'changeChat'
   | 'removeChat'
-  | 'saveReminder'
   | 'patchChats'
 >
 
@@ -205,12 +202,13 @@ export function createConversationActions(
         void getClient()
           .receipts(id)
           .then((list) =>
-            set((s) => ({
-              receipts: {
-                ...s.receipts,
-                [id]: Object.fromEntries(list.map((r) => [r.person_id, r])),
-              },
-            })),
+            set((s) => {
+              const now = { ...s.receipts[id] }
+              // Somebody can have read further while the answer was on its way.
+              for (const r of list)
+                if (!((now[r.person_id]?.read_up_to ?? 0) > r.read_up_to)) now[r.person_id] = r
+              return { receipts: { ...s.receipts, [id]: now } }
+            }),
           )
           .catch(() => undefined)
       }
@@ -286,7 +284,9 @@ export function createConversationActions(
           },
         }))
       } catch {
-        if (!known()) return
+        const now = known()
+        // What was read before stays, with the place from where the older messages go on.
+        if (!now || now.status === 'ready') return
         set((s) => ({
           timelines: {
             ...s.timelines,
@@ -410,7 +410,13 @@ export function createConversationActions(
       if (failed.length === 0) return
       set((s) => {
         const chats = { ...s.chats }
-        for (const id of failed) if (before[id]) chats[id] = before[id]
+        // Only what this changed: a message can have come in meanwhile.
+        for (const id of failed) {
+          const [chat, was] = [chats[id], before[id]]
+          if (!chat || !was) continue
+          const undo = Object.keys(patch).map((k) => [k, was[k as keyof Chat]])
+          chats[id] = { ...chat, ...Object.fromEntries(undo) }
+        }
         return { chats }
       })
       get().showToast(
@@ -554,25 +560,6 @@ export function createConversationActions(
       )
     },
 
-    async setLabels(key, labels) {
-      const c = target(key)
-      if (!c) return
-      set((s) => ({
-        chats: {
-          ...s.chats,
-          ...Object.fromEntries(c.chatIds.map((id) => [id, { ...(s.chats[id] as Chat), labels }])),
-        },
-      }))
-      try {
-        await Promise.all(c.chatIds.map((id) => getClient().setChatLabels(id, labels)))
-      } catch {
-        set((s) => ({
-          chats: { ...s.chats, ...Object.fromEntries(c.chats.map((x) => [x.id, x])) },
-        }))
-        get().showToast('Could not change the labels', { tone: 'error' })
-      }
-    },
-
     async changeChat(run, done) {
       try {
         const chat = await run
@@ -588,9 +575,10 @@ export function createConversationActions(
     },
 
     async removeChat(run, chatId, done) {
+      // The news that it is gone can be faster than the answer, and then nobody knows its key.
+      const key = conversationKeyOfChat(get(), chatId)
       try {
         await run
-        const key = conversationKeyOfChat(get(), chatId)
         set((s) => ({
           chats: omit(s.chats, chatId),
           activeKey: s.activeKey === key ? null : s.activeKey,
@@ -598,20 +586,6 @@ export function createConversationActions(
         get().showToast(done)
       } catch (error) {
         get().showToast(error instanceof Error ? error.message : 'That did not work', {
-          tone: 'error',
-        })
-      }
-    },
-
-    async saveReminder(reminder) {
-      try {
-        const saved = await getClient().saveReminder(reminder.id ?? newTxnId(), reminder)
-        set((s) => ({ dialog: null, reminders: { ...s.reminders, [saved.id]: saved } }))
-        get().showToast(
-          `Reminder set for ${formatWake(saved.at, Date.now()).replace(/^(at|on|om|op|um|am) /, '')}`,
-        )
-      } catch (error) {
-        get().showToast(error instanceof Error ? error.message : 'Could not set the reminder', {
           tone: 'error',
         })
       }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 )
@@ -101,12 +102,23 @@ func (s *Store) cancelRemindersOnReply(ctx context.Context, chatID string) error
 // The announcement is sent after that and removed once sent, so one that a crash
 // interrupted is sent at the next call (at least once, never lost).
 func (s *Store) FireReminders(ctx context.Context) error {
+	return s.FireRemindersExcept(ctx, nil)
+}
+
+// FireRemindersExcept is FireReminders without the due reminders for which hold is true: they stay.
+func (s *Store) FireRemindersExcept(ctx context.Context, hold func(*model.Reminder) bool) error {
 	if err := s.flushPending(ctx); err != nil {
 		return err
 	}
 	due, err := s.queryReminders(ctx, ` WHERE r.at <= ? ORDER BY r.at`, now())
-	if err != nil || len(due) == 0 {
+	if err != nil {
 		return err
+	}
+	if hold != nil {
+		due = slices.DeleteFunc(due, hold)
+	}
+	if len(due) == 0 {
+		return nil
 	}
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {

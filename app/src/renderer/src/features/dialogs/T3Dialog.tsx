@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { T3Thread } from '@shared/ipc'
 import type { Message } from '@/api/types'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/keys'
 import { useStore } from '@/store'
 import { mergeTimeline } from '@/store/selectors'
 import { Segmented } from '../settings-parts/kit'
@@ -117,7 +118,7 @@ export function T3Dialog({ chatKey, message }: { chatKey: string; message?: Mess
           placeholder="For example: fix this and make a pull request"
           onChange={(e) => setAsk(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            if (e.key !== 'Enter' || e.shiftKey || isComposing(e.nativeEvent)) return
             e.preventDefault()
             e.currentTarget.form?.requestSubmit()
           }}

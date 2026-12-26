@@ -6,6 +6,7 @@ import type * as files from '@/lib/files'
 import { imageSize } from '@/lib/files'
 import { defaultPrefs } from '@/lib/prefs'
 import { chat, message } from '@/testing/fixtures'
+import { upsertMessages } from './reducers'
 import { sentLast } from './selectors'
 import { createSendingActions } from './sending'
 import type { Get, Set } from './slice'
@@ -120,6 +121,19 @@ describe('sendText', () => {
     expect(list()).toHaveLength(1)
     expect(list()[0]).toMatchObject({ id: 'srv-1', status: 'sent' })
     expect(client.sendMessage).toHaveBeenCalledWith('c1', expect.objectContaining({ text: 'hi' }))
+  })
+
+  it('does not offer to send it again when it went out and only the answer got lost', async () => {
+    client.sendMessage?.mockImplementationOnce(
+      async (_c: string, body: { client_txn_id: string }) => {
+        const real = served(body.client_txn_id, { text: 'hi', sender: mine })
+        state.messages = upsertMessages(state.messages, [real]) // the news from the core
+        throw new Error('Connection lost')
+      },
+    )
+    await actions.sendText('c1', 'hi')
+    expect(list()).toHaveLength(1)
+    expect(list()[0]).toMatchObject({ id: 'srv-1', status: 'sent' })
   })
 
   it('ignores empty text and unknown chats', async () => {
@@ -282,6 +296,24 @@ describe('the file of a send in memory', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(revoke).not.toHaveBeenCalled()
     state.lightbox = null
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays while an answer or old messages still show it', async () => {
+    const attachment = { id: 'f', kind: 'file' as const, mime: '', name: 'p', url: 'blob:own' }
+    const quote = { id: 'x', sender_name: 'You', text: '', attachment } as Message['reply_to']
+    await actions.sendFile('c1', photo)
+    state.messages = { ...state.messages, g1: [message('a', { reply_to: quote })] }
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).not.toHaveBeenCalled()
+    state.messages = { ...state.messages, g1: [] }
+    state.past = {
+      messages: [message('b', { attachments: [attachment] as Message['attachments'] })],
+    } as AppState['past']
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(revoke).not.toHaveBeenCalled()
+    state.past = null
     await vi.advanceTimersByTimeAsync(30_000)
     expect(revoke).toHaveBeenCalledTimes(1)
   })
@@ -608,6 +640,21 @@ describe('edit, delete, react, bookmark, typing', () => {
     client.editMessage?.mockRejectedValue(new Error('Too old to edit'))
     await actions.editMessage(message('m1'), 'x')
     expect(toasts()).toEqual(['Too old to edit'])
+  })
+
+  it('a failed edit gives the new text back', async () => {
+    client.editMessage?.mockRejectedValue(new Error('offline'))
+    await actions.editMessage(message('m1', { text: 'typo' }), 'fixed')
+    expect(state.editing).toMatchObject({ id: 'm1', text: 'typo', draft: 'fixed' })
+  })
+
+  it('a failed edit does not get in the way of another', async () => {
+    client.editMessage?.mockImplementation(async () => {
+      state.editing = message('m2')
+      throw new Error('offline')
+    })
+    await actions.editMessage(message('m1'), 'fixed')
+    expect(state.editing?.id).toBe('m2')
   })
 
   it('delete empties the message locally after the core agreed, and tells when it fails', async () => {

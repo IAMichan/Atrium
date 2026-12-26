@@ -47,6 +47,8 @@ import { gist } from '@/lib/moments'
 import { comboOf, keysOf, showCombo } from '@/lib/hotkeys'
 import { completeSmiley } from '@/lib/quick'
 import { openedByKeyboard } from '@/lib/navIntent'
+import { isComposing } from '@/lib/keys'
+import { later } from '@/lib/later'
 import { isTouch } from '@/lib/screen'
 import { movedTo } from '@/lib/moved'
 import type { Conversation } from '@/lib/merge'
@@ -57,7 +59,6 @@ import { hotkeyActions } from './commands'
 import { bake, type History } from './staging/edits'
 import { OnceMark } from './staging/OnceMark'
 import { pendingFile, release, takesOnce, type PendingFile } from './staging/pendingFile'
-import { Stage } from './staging/Stage'
 import { Strip } from './staging/Strip'
 import { showPlace } from './sync/elsewhere'
 import { AddPanel, type AddActions } from './thread-parts/AddPanel'
@@ -69,9 +70,10 @@ import { useKeyboardPanel, type PanelKind } from './thread-parts/KeyboardPanel'
 import { GateBar, micMessage, RecordingBar, ScheduledStrip } from './thread-parts/ComposerParts'
 import { cleanLinks } from '@/lib/cleanLinks'
 import { QuotePicture } from './thread-parts/QuotePicture'
+import { keepMentions, mentionsIn, mentionsOfDraft } from './thread-parts/mentions'
 import { PickerPanel } from './thread-parts/PickerPanel'
 import { STICKER_SIZE, stickerFile, type PackSticker } from './thread-parts/stickerPack'
-import { SuggestList, type Suggestion } from './thread-parts/SuggestList'
+import { SuggestList, suggestId, type Suggestion } from './thread-parts/SuggestList'
 import { useWriteHelp } from './thread-parts/WriteHelp'
 import {
   completeShortcode,
@@ -80,6 +82,8 @@ import {
   MARKERS,
   toggleMarker,
 } from './thread-parts/typing'
+
+const Stage = later(() => import('./staging/Stage').then((m) => m.Stage))
 
 interface Props {
   conversation: Conversation
@@ -259,7 +263,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   /** The file that is shown large. The text in the field is its caption. */
   const [activeId, setActiveId] = useState<number | null>(null)
   const active = files.find((f) => f.id === activeId) ?? files[0]
-  const [mentions, setMentions] = useState<Mention[]>([])
+  const [mentions, setMentions] = useState<Mention[]>(() => mentionsOfDraft(key, text))
   const [recording, setRecording] = useState<Recording | null>(null)
   const [note, setNote] = useState('')
   const [picker, setPicker] = useState(false)
@@ -355,14 +359,19 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   const [editingId, setEditingId] = useState<string | null>(null)
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null)
-    setText(editing ? editing.text : (useStore.getState().drafts[key]?.text ?? ''))
+    setText(
+      editing ? (editing.draft ?? editing.text) : (useStore.getState().drafts[key]?.text ?? ''),
+    )
   }
+
+  useEffect(() => keepMentions(key, mentions), [key, mentions])
 
   // A message taken back with Undo puts its text in the draft.
   useEffect(() => {
-    if (storeDraft && !editing)
-      setText((current) => (current === storeDraft ? current : storeDraft))
-  }, [storeDraft, editing])
+    if (!storeDraft || editing) return
+    setText((current) => (current === storeDraft ? current : storeDraft))
+    if (input.current?.value !== storeDraft) setMentions(mentionsOfDraft(key, storeDraft))
+  }, [key, storeDraft, editing])
 
   const trigger = useMemo(
     () =>
@@ -516,6 +525,13 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
   const dragging = useFileDrop(root, '.thread', addFiles)
 
+  // The pictures of files that were not sent stay in memory until they are let go.
+  const waiting = useRef(files)
+  useEffect(() => {
+    waiting.current = files
+  }, [files])
+  useEffect(() => () => release(waiting.current), [])
+
   // Files dropped on this chat in the inbox.
   const dropped = useStore((s) => (s.dropped?.key === key ? s.dropped : null))
   const takeFiles = useRef(addFiles)
@@ -566,8 +582,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
       return next
     })
 
-  const keptMentions = (from = text): Mention[] =>
-    mentions.filter((m) => from.includes(`@${m.name}`))
+  const keptMentions = (from = text): Mention[] => mentionsIn(from, mentions)
 
   const clear = (): void => {
     setText('')
@@ -630,7 +645,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposing(event.nativeEvent)) return
     const mod = event.ctrlKey || event.metaKey
     if (showSuggest) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -1075,6 +1090,7 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
                 aria-label="Message"
                 aria-autocomplete={showSuggest ? 'list' : undefined}
                 aria-controls={showSuggest ? 'composer-suggest' : undefined}
+                aria-activedescendant={showSuggest ? suggestId(picked) : undefined}
                 data-composer
                 onChange={(e) => change(e.target.value, e.target.selectionStart)}
                 spellCheck={spellcheck}

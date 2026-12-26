@@ -1,4 +1,5 @@
 import { clearChatPictures } from '@/lib/chatPictures'
+import { clearGifPreviews } from '@/lib/gifPreviews'
 import { clearMailStore } from '@/lib/mailFiles'
 import { fromBase64, toBase64, type Bytes } from './crypto'
 import { STASH } from './session-keys'
@@ -72,6 +73,7 @@ export function forgetEverything(notice?: string): void {
   sessionStorage.clear()
   void clearChatPictures()
   void clearMailStore()
+  void clearGifPreviews()
   if (notice) sessionStorage.setItem(NOTICE, notice)
 }
 
@@ -136,6 +138,7 @@ export function keepStorageWithTheTab(): void {
       localStorage.clear()
       void clearChatPictures()
       void clearMailStore()
+      void clearGifPreviews()
     }
     restore()
     window.addEventListener('pagehide', () => {

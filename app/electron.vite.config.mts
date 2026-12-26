@@ -62,6 +62,8 @@ export default defineConfig({
     build: { minify: true },
     // Leaves the browser version (vite.browser.config.mts) out of the app.
     define: { 'import.meta.env.VITE_ATRIUM_WEB': 'false' },
+    // Read as JSON: much faster than as a script, and every other language than English waits for it.
+    json: { namedExports: false, stringify: true },
     plugins: [i18n(), react(), cspMeta()],
     resolve: { alias },
   },

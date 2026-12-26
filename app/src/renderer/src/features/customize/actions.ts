@@ -1,5 +1,5 @@
 import type { ThemeMode } from '@shared/ipc'
-import { ACCENTS, accentHex, INFARIS_ACCENT, OWN_FILLS, ZINC_ACCENT } from '@/lib/palette'
+import { accentHex, INFARIS_ACCENT, OWN_FILLS, ZINC_ACCENT } from '@/lib/palette'
 import { defaultPrefs, savePrefs, type Prefs } from '@/lib/prefs'
 import { useStore } from '@/store'
 import { LOOK_KEYS } from './lookCode'
@@ -119,6 +119,3 @@ export function resetLook(): void {
     },
   })
 }
-
-export const ACCENT_LABEL = (accent: string): string =>
-  ACCENTS.find((a) => a.id === accent)?.label ?? 'Custom'

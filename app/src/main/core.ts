@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { app } from 'electron'
 import { coreOverrides, type CoreOverrides } from './util/devFlags'
+import { lastWords } from './util/lastWords'
 import { mediaTokenFor } from './util/mediaToken'
 import type { CoreConnection, CoreStatus } from '../shared/ipc'
 
@@ -50,6 +51,8 @@ export class CoreSupervisor {
   private status: CoreStatus = { state: 'starting' }
   private listeners = new Set<Listener>()
   private failures = 0
+  /** What the core said when it gave up. Kept over the restarts, as it can come after the exit. */
+  private said: string | null = null
   private stopping = false
   private restartTimer: NodeJS.Timeout | null = null
   private leaving: Promise<void> = Promise.resolve()
@@ -194,6 +197,7 @@ export class CoreSupervisor {
         const parsed: unknown = JSON.parse(line)
         if (!isReadyLine(parsed)) return
         ready = true
+        this.said = null
         clearTimeout(readyTimer)
         this.setStatus({
           state: 'ready',
@@ -209,7 +213,10 @@ export class CoreSupervisor {
         // Not the handshake line; ignore (the core may print logs on stdout).
       }
     })
-    child.stderr?.on('data', (chunk: Buffer) => process.stderr.write(`[core] ${chunk}`))
+    child.stderr?.on('data', (chunk: Buffer) => {
+      process.stderr.write(`[core] ${chunk}`)
+      this.said = lastWords(String(chunk)) ?? this.said
+    })
 
     child.once('error', (error) => this.onExit(child, startedAt, ready, error.message))
     child.once('exit', (code, signal) =>
@@ -226,7 +233,10 @@ export class CoreSupervisor {
     if (this.failures > MAX_FAILURES) {
       // "Try again" then starts the real one.
       this.sampling = false
-      this.setStatus({ state: 'failed', message: `The core keeps stopping (${reason}).` })
+      this.setStatus({
+        state: 'failed',
+        message: `The core keeps stopping (${this.said ?? reason}).`,
+      })
       return
     }
     this.setStatus({ state: 'restarting', attempt: this.failures, reason })

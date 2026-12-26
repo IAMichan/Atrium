@@ -7,6 +7,7 @@ import type { UiLanguage } from '@/lib/i18n'
 import { formatFileSize } from '@/lib/time'
 import { useStore } from '@/store'
 import { matches } from '../commands'
+import { errorMessage } from '../dialogs/kit'
 import { useOtherComputer } from '../sync/elsewhere'
 import { BackupGroup } from './Backup'
 import { ShareSettings } from './ShareSettings'
@@ -150,7 +151,7 @@ function StorageGroup() {
       setMessage(freed_bytes > 0 ? `Freed ${formatFileSize(freed_bytes)}.` : 'Nothing to clean up.')
       load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not clean up. Try again.')
+      setError(errorMessage(e, 'Could not clean up. Try again.'))
     }
     setBusy(false)
   }
@@ -165,7 +166,9 @@ function StorageGroup() {
             ? elsewhere
               ? `${formatFileSize(storage.media_bytes)} on the computer with your chats, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message. Clean up in Atrium on that computer.`
               : `${formatFileSize(storage.media_bytes)} on this computer, of which ${formatFileSize(storage.unused_bytes)} is no longer used by any message.`
-            : 'Reading…'
+            : error
+              ? undefined
+              : 'Reading…'
         }
       >
         {!elsewhere && (
@@ -218,7 +221,7 @@ function ExportGroup() {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not export. Try again.')
+      setError(errorMessage(e, 'Could not export. Try again.'))
     }
     setBusy(false)
   }

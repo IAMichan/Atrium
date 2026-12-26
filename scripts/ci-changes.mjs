@@ -10,13 +10,23 @@ const DOCS = /\.md$/
 const TESTS = /(_test\.go|\.test\.(ts|tsx|mts|mjs))$/
 /** Tools that people run by hand; CI only lints them. */
 const TOOLS = /^app\/scripts\/(perf|screenshots|make-[\w-]+)\.(mjs|cjs)$/
+/** What the tests and the format check of the app read outside app/ (the test looks for more). */
+const APP_READS =
+  /^(\.editorconfig|core\/internal\/(handsfree\/control\.go|sync\/(settings_policy\.go|crypt\/testdata\/web\.json)))$/
+/** What the tests of the core read outside core/. */
+const CORE_READS = /^docs\/(hands-free|api|api-mail)\.md$/
+/** What licenses.test.mjs reads, besides the workflows and the config of the installers. */
+const LICENCES = /^(THIRD-PARTY-LICENSES\.txt|app\/package-lock\.json|core\/go\.mod)$/
 const GO_SETUP = /^\.github\/actions\//
-/** What the sync server is built from (the test compares this with its imports), and the always-on image. */
+/**
+ * What the sync server is built from, and the always-on image. The test compares this with the
+ * imports of the server, so it also runs when that code changes.
+ */
 const IMAGE =
-  /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(infarisauth|syncserver|sync\/(proto|crypt))\/)/
+  /^(Dockerfile|\.dockerignore|scripts\/(changelog|next-version)\.mjs)$|^deploy\/(always-on|cloud)\/Dockerfile|^core\/(cmd\/atriumd\/(alwayson|cloud)|Dockerfile$|\.dockerignore$|go\.(mod|sum)$|third_party\/|cmd\/atrium-sync\/|internal\/(atrest|infarisauth|syncserver|sync\/(proto|crypt))\/)/
 /** Everything that decides whether an installer works and whether the app can update itself. */
 const INSTALLERS =
-  /^(\.github\/(workflows\/build\.yml$|actions\/)|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|macSwap|installType))\.ts$))/
+  /^(\.github\/(workflows\/build\.yml$|actions\/)|scripts\/sign-release\.mjs$|core\/scripts\/|app\/(electron-builder\.yml$|build\/|scripts\/(before-pack\.cjs|mac-share\.cjs|update-test\.mjs)$|src\/renderer\/src\/features\/UpdateNotice\.tsx$|src\/main\/(update|util\/(update\w*|release|semver|macSwap|installType|installing))\.ts$))/
 const PACKERS =
   /(^|\/)(electron[\w-]*|@electron\/[\w-]+|app-builder[\w-]*|builder-util[\w-]*|dmg-[\w-]+)$/
 
@@ -43,9 +53,14 @@ export function jobsFor(files, packers = false) {
   const core = (f) => f.startsWith('core/') && !DOCS.test(f)
   const app = (f) => f.startsWith('app/')
   return {
-    workflows: some((f) => /^(\.github\/(workflows|actions)|scripts)\//.test(f)),
-    core: some((f) => core(f) || GO_SETUP.test(f)),
-    app: some(app),
+    workflows: some(
+      (f) =>
+        /^(\.github\/(workflows|actions)|scripts)\//.test(f) ||
+        LICENCES.test(f) ||
+        (IMAGE.test(f) && f.endsWith('.go') && !TESTS.test(f)),
+    ),
+    core: some((f) => core(f) || CORE_READS.test(f) || GO_SETUP.test(f)),
+    app: some((f) => app(f) || APP_READS.test(f)),
     smoke: some(
       (f) =>
         GO_SETUP.test(f) ||

@@ -49,7 +49,7 @@ type statFiles struct {
 	voiceMS               int64
 }
 
-// clocks turns times into statClocks. Messages come in order, so most are on the day of the one
+// clocks turns times into a statClock each. Messages come in order, so most are on the day of the one
 // before, and that day needs no calendar.
 type clocks struct {
 	loc      *time.Location

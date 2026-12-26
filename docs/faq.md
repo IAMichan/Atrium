@@ -114,7 +114,7 @@ Yes. Choose **Bring accounts over from another app** in Settings, Accounts. You 
 
 ## Can my AI agent use Atrium?
 
-Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, Accounts. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
+Yes, over MCP or from the command line, once you turn on **Let AI agents use Atrium** in Settings, AI and speech. You choose whether it may only see your accounts, also read, or also send, edit and delete messages, with or without your yes each time. You always sign in yourself. See [ai-agents.md](ai-agents.md).
 
 ## Is there a phone app?
 

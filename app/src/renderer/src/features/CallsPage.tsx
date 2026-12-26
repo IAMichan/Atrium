@@ -1,12 +1,13 @@
 import { MessageSquare, Phone, Search, Video } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { useCalls } from '@/calls'
 import { canCallBack, isMissed, recordDetail, recordTitle } from '@/calls/text'
 import { Avatar } from '@/components/Avatar'
+import { useNow } from '@/hooks/useNow'
 import { displayName } from '@/lib/files'
-import { formatClock, formatDayLabel } from '@/lib/time'
+import { formatClock, formatDayLabel, startOfDay } from '@/lib/time'
 import { useStore } from '@/store'
 import { CallIcon } from './thread-parts/CallCard'
 import { useEnd, usePages } from './usePages'
@@ -41,10 +42,7 @@ export function CallsPage() {
     (message) => !!message.call,
   )
   const end = useEnd(next, !!error)
-  // The times follow the 12 or 24-hour setting.
-  useStore((s) => s.prefs.clock)
   const calls = found?.messages
-  const days = useMemo(() => byDay(calls ?? [], Date.now()), [calls])
 
   return (
     <main className="page all-files scroll">
@@ -89,14 +87,7 @@ export function CallsPage() {
             </p>
           </div>
         )}
-        {days.map((day) => (
-          <section key={day.label}>
-            <h2 className="section-label">{day.label}</h2>
-            {day.calls.map((call) => (
-              <Row key={call.id} call={call} />
-            ))}
-          </section>
-        ))}
+        {calls && <Days calls={calls} />}
         {error ? (
           <div className="all-files-end" role="alert">
             <span>{error}</span>
@@ -115,6 +106,23 @@ export function CallsPage() {
     </main>
   )
 }
+
+/** Every page that came in, so typing in the search field must not draw it again. */
+const Days = memo(function Days({ calls }: { calls: Message[] }) {
+  // The times follow the 12 or 24-hour setting.
+  useStore((s) => s.prefs.clock)
+  // "Today" is not today any more after midnight.
+  const today = startOfDay(useNow())
+  const days = useMemo(() => byDay(calls, today), [calls, today])
+  return days.map((day) => (
+    <section key={day.label}>
+      <h2 className="section-label">{day.label}</h2>
+      {day.calls.map((call) => (
+        <Row key={call.id} call={call} />
+      ))}
+    </section>
+  ))
+})
 
 function Row({ call }: { call: Message }) {
   const chat = useStore((s) => s.chats[call.chat_id])

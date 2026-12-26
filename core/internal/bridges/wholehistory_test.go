@@ -21,6 +21,7 @@ import (
 	"maunium.net/go/mautrix/event"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
 )
 
 func startPhone(t *testing.T) (*Manager, *fakeClient, *model.Chat, func() int) {
@@ -63,6 +64,39 @@ func TestTheWholeHistoryComesIn(t *testing.T) {
 	if more, err := m.LoadHistory(ctx, chat); more || err != nil {
 		t.Errorf("after the end: %v %v", more, err)
 	}
+}
+
+// A run that is stopped is still busy with its last question for a moment. Turning it on again in that
+// time was forgotten, while the choice said that it was on.
+func TestAnImportThatIsTurnedOffAndOnGoesOn(t *testing.T) {
+	m, client, _, count := startPhone(t)
+	ctx := context.Background()
+	client.mu.Lock()
+	client.older = 5
+	client.mu.Unlock()
+	busy, on := make(chan struct{}, 1), make(chan struct{})
+	historyPause = func() time.Duration {
+		select {
+		case busy <- struct{}{}:
+		default:
+		}
+		<-on
+		return time.Millisecond
+	}
+	if err := m.SetHistoryImport(ctx, "", true, true); err != nil {
+		t.Fatal(err)
+	}
+	<-busy
+	for _, run := range []bool{false, true} {
+		if err := m.SetHistoryImport(ctx, "", run, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(on)
+	eventually(t, "the end", func() (bool, bool) {
+		st, _ := m.HistoryImport(ctx)
+		return true, st.State == model.HistoryDone && count() == 6
+	})
 }
 
 // diskNet is a network like WhatsApp: it gave this computer older messages, which are in the real
@@ -159,6 +193,11 @@ func startDisk(t *testing.T, chats ...string) (*Manager, *diskNet) {
 		client.receive(chat, "bob", "new-"+chat, "Hello")
 	}
 	historyIs(t, m, "the chats", func(st model.HistoryImport) bool { return st.Messages == len(chats)+1 })
+	all, _, err := m.store.ListChats(context.Background(), store.ChatFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridgeKnows(t, m.store, client, all...)
 	return m, net
 }
 
@@ -235,7 +274,7 @@ func TestAChatThatFailsHoldsUpNothing(t *testing.T) {
 func TestAChatWithNothingToAskForDoesNotKeepItGoing(t *testing.T) {
 	m, client, _, _ := startPhone(t)
 	client.receive("team", "bob", "g-1", "Morning") // began after linking: the network has no history of it
-	historyIs(t, m, "the group", func(st model.HistoryImport) bool { return st.Chats == 2 })
+	historyIs(t, m, "the group", func(st model.HistoryImport) bool { return st.Chats == 2 && st.Messages == 2 })
 	client.mu.Lock()
 	client.older = 3
 	client.mu.Unlock()

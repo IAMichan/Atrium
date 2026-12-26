@@ -174,6 +174,15 @@ describe('handleEvent', () => {
     })
   })
 
+  it('tells that an edit or a delete did not reach the others', () => {
+    const text = (): string | undefined => useStore.getState().toast?.text
+    const about = { chat_id: 'c1', message_id: 'm1', reason: 'too old' }
+    event('change.refused', { ...about, action: 'edit' })
+    expect(text()).toContain('still see the old text')
+    event('change.refused', { ...about, action: 'delete' })
+    expect(text()).toContain('was not deleted for the others')
+  })
+
   it('stays quiet about a reaction when that is off, or the chat is muted', async () => {
     setPrefs({ notifyReactions: false })
     event('reaction.added', reaction())

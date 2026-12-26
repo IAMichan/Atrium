@@ -136,11 +136,7 @@ func saveCreds(dir string, c *Credentials) error {
 	} else if usesFileKey() {
 		b = []byte(keyedPrefix + base64.StdEncoding.EncodeToString(crypt.SealRecord(fileKey, "this-device", credName, b)))
 	}
-	tmp := credPath(dir) + ".tmp"
-	if err = os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, credPath(dir))
+	return atrest.Replace(credPath(dir), b)
 }
 
 // CredentialProtection says how this build keeps the sign-in on disk.
@@ -187,7 +183,7 @@ func (r *rec) wire() *merge.Record {
 	return w
 }
 
-// mergeIn takes in a record from the server.
+// mergeIn takes in a record from the server, with the rules of merge.Merge.
 func (r *rec) mergeIn(o *merge.Record) {
 	for n, f := range o.Fields {
 		if cur, ok := r.Fields[n]; !ok || f.H.After(cur.H) {

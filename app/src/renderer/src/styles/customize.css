@@ -20,15 +20,13 @@
 }
 
 /* ---- Corners ---- */
-:root {
-  --radius: var(--r-md);
-}
-
 :root[data-corners='square']
   :where([class]):not(
     .avatar,
     .avatar-face,
     .avatar-face img,
+    .avatar-zoom,
+    .mail-face,
     .status-ring,
     .status-dot,
     .spinner,
@@ -36,9 +34,12 @@
     .rail-warn,
     .rail-dot,
     .label-dot,
+    .mail-dot,
     .timeline-loading,
     .typing-dots i,
     .voice-play,
+    .hands-orb,
+    .once-mark,
     .poll-mark,
     .lightbox-nav,
     .emoji-tones span,
@@ -103,6 +104,16 @@
 
 :root[data-message-style='flat'] .msg.me .edited {
   color: var(--muted);
+}
+
+/* These are drawn for the accent, and here they are on the page. */
+:root[data-message-style='flat'] .msg.me .voice-play {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:root[data-message-style='flat'] .msg.me .bubble .quote:not(.standalone) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
 }
 
 :root[data-message-style='flat'] .msg.me .bubble ::selection {
@@ -192,7 +203,7 @@
 /* Small text beside the bubbles gets a ground of its own on a picture. */
 :root[data-chat-bg='photo']
   :is(.thread-body, .ap-chat)
-  :is(.msg-sender, .msg-time, .msg-meta, .thread-link, .typing, .agent-run, .strip-btn) {
+  :is(.msg-sender, .msg-time, .msg-meta, .thread-link, .typing, .agent-run, .strip-btn, .fwd) {
   padding: 1px 8px;
   border-radius: var(--r-md);
   background: var(--bg);
@@ -210,10 +221,18 @@
 /* Cards that are only a line on the plain page. */
 :root[data-chat-bg='photo']
   .timeline
-  :is(.file, .link-card, .place, .poll, .contact-card, .translation, .msg-failed):not(
-    .bubble *,
-    :hover:is(.file, .link-card, .place)
-  ) {
+  :is(
+    .file,
+    .link-card,
+    .place,
+    .poll,
+    .contact-card,
+    .view-once,
+    .call-card,
+    .code-btn,
+    .translation,
+    .msg-failed
+  ):not(.bubble *, :hover:is(.file, .link-card, .place, .code-btn)) {
   background: var(--bg);
 }
 

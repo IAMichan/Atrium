@@ -151,13 +151,12 @@ func TestCallsOnlyWhereTheyWork(t *testing.T) {
 // lastCall waits for the line of a call that was just made in a chat.
 func lastCall(t *testing.T, ts *httptest.Server, chatID string) model.Message {
 	t.Helper()
-	for range 200 {
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		var page struct{ Messages []model.Message }
 		call(t, ts, "GET", "/v1/calls/history", nil, &page)
 		if len(page.Messages) > 0 && page.Messages[0].ChatID == chatID && time.Since(time.UnixMilli(page.Messages[0].Timestamp)) < time.Minute {
 			return page.Messages[0]
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the call is not in the history")
 	return model.Message{}

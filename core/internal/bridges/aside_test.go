@@ -70,19 +70,23 @@ func startSlow(t *testing.T) (*Manager, *store.Store, *slowNet, *model.Chat) {
 		}
 		return chats[0], true
 	})
-	// The store has a message a moment before the bridge's own database does.
-	nb, err := m.net(chat.Network)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "the bridge to know the message", func() (bool, bool) {
-		last, _, _ := st.LastMessageID(context.Background(), chat.ID)
-		msg, err := nb.br.DB.Message.GetPartByMXID(context.Background(), EventIDFromMessage(last))
-		return true, err == nil && msg != nil
-	})
+	bridgeKnows(t, st, client, chat)
 	slow := &slowNet{fakeClient: client, delay: slowAnswer}
 	client.login.Client = slow
 	return m, st, slow, chat
+}
+
+// bridgeKnows waits until the bridge has the last message of the chats too. The store has a message a
+// moment before the bridge's own database does, and what the bridge does next depends on that one.
+func bridgeKnows(t *testing.T, st *store.Store, client *fakeClient, chats ...*model.Chat) {
+	t.Helper()
+	for _, chat := range chats {
+		eventually(t, "the bridge to know the message", func() (bool, bool) {
+			last, _, _ := st.LastMessageID(context.Background(), chat.ID)
+			msg, err := client.login.Bridge.DB.Message.GetPartByMXID(context.Background(), EventIDFromMessage(last))
+			return true, err == nil && msg != nil
+		})
+	}
 }
 
 // sendQuickly sends a message and reports how long it took until the network had it.

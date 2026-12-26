@@ -162,6 +162,23 @@ func (s *Service) forwarded(ctx context.Context, out Outgoing) ([]OutputFile, er
 	return files, nil
 }
 
+// goOn keeps a draft in the conversation that it was started in.
+func (s *Service) goOn(ctx context.Context, out *Outgoing) error {
+	id := out.DraftID
+	out.DraftID = ""
+	if id == "" || out.thread != nil || out.ReplyTo != "" {
+		return nil
+	}
+	m, err := s.db.message(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil // gone in the meantime; what was written still counts
+	}
+	if err == nil && m.inReplyTo != "" {
+		out.thread = &thread{m.inReplyTo, m.references}
+	}
+	return err
+}
+
 func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*composed, error) {
 	out, err := s.Validate(ctx, out, draft)
 	if err != nil {
@@ -173,6 +190,9 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 	}
 	if c.box.Kind == KindWeb {
 		return nil, ErrWeb
+	}
+	if err = s.goOn(ctx, &out); err != nil {
+		return nil, err
 	}
 	var inReplyTo string
 	var refs []string
@@ -187,7 +207,7 @@ func (s *Service) compose(ctx context.Context, out Outgoing, draft bool) (*compo
 		if c.orig, err = s.Get(ctx, out.ReplyTo); err != nil {
 			return nil, err
 		}
-		inReplyTo, refs = c.orig.messageID, c.orig.references
+		inReplyTo, refs = c.orig.messageID, c.orig.chain()
 	}
 	if len(refs) > 30 {
 		refs = append(refs[:1:1], refs[len(refs)-29:]...)
@@ -261,7 +281,7 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 		return errors.New(sentence(err))
 	}
 	defer func() { _ = sc.Close() }()
-	if err = guarded(ctx, 5*time.Minute, sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) }); err != nil {
+	if err = guarded(ctx, sendLimit(len(c.raw)), sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) }); err != nil {
 		var refused *smtp.SMTPError
 		if errors.As(err, &refused) {
 			return &refusal{Invalid{"The mail server refused this mail: " + clip(oneLine(refused.Message), 200)}, refused.Code < 500}
@@ -271,6 +291,13 @@ func (s *Service) deliver(ctx context.Context, c *composed) error {
 	_ = sc.Quit()
 	s.sent(ctx, c)
 	return nil
+}
+
+// sendLimit is how long the upload of a mail may take. A fixed limit cuts off every mail with large
+// files on a slow line, each time at the same point.
+func sendLimit(size int) time.Duration {
+	const slow = 32 << 10 // bytes per second
+	return 5*time.Minute + time.Duration(size/slow)*time.Second
 }
 
 // sent does the housekeeping after a mail went out, which must not make it look as if it failed.
@@ -287,7 +314,7 @@ func (s *Service) followSent(ctx context.Context, c *composed) {
 		return
 	}
 	f := FollowUp{MailboxID: c.box.ID, Subject: c.mail.Subject, SentAt: time.Now().UnixMilli(), messageID: c.messageID}
-	for _, a := range slices.Concat(c.mail.To, c.mail.Cc) {
+	for _, a := range slices.Concat(c.mail.To, c.mail.Cc, c.mail.Bcc) {
 		f.People = append(f.People, strings.ToLower(a.Email))
 	}
 	if _, err := s.follow(ctx, f, c.mail.RemindDays); err != nil {
@@ -360,7 +387,10 @@ func (s *Service) keepDraft(ctx context.Context, c *composed) error {
 	if w == nil {
 		return ErrOffline
 	}
-	return w.do(ctx, func() error {
+	if state, _ := w.status(); state == StateNeedsPassword {
+		return ErrPassword
+	}
+	return w.doFor(ctx, copyLimit, func() error {
 		f, err := s.db.folderByRole(ctx, c.box.ID, RoleDrafts)
 		if errors.Is(err, ErrNotFound) {
 			f, err = w.create(ctx, "Drafts", RoleDrafts)

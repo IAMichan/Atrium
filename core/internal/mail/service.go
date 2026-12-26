@@ -59,6 +59,9 @@ type Service struct {
 	talks   webTalks
 	left    webLeft
 
+	// adding is held from the look whether a mailbox is there already until it is.
+	adding sync.Mutex
+
 	mu      sync.Mutex
 	ctx     context.Context
 	workers map[string]*worker
@@ -464,7 +467,7 @@ func (s *Service) Add(ctx context.Context, n New) (*Mailbox, error) {
 			return nil, err
 		}
 	}
-	if err = s.db.addMailbox(ctx, &m); err != nil {
+	if err = s.keep(ctx, &m); err != nil {
 		_ = s.secrets.remove(m.ID, m.SecretIn)
 		return nil, err
 	}
@@ -491,6 +494,16 @@ func (s *Service) free(ctx context.Context, m Mailbox) error {
 		}
 	}
 	return nil
+}
+
+// keep stores a new mailbox. Signing in took a while, so the same one can be there by now.
+func (s *Service) keep(ctx context.Context, m *Mailbox) error {
+	s.adding.Lock()
+	defer s.adding.Unlock()
+	if err := s.free(ctx, *m); err != nil {
+		return err
+	}
+	return s.db.addMailbox(ctx, m)
 }
 
 // sharesSignIn says whether a mailbox can use the sign-in of another one.
@@ -660,7 +673,25 @@ func (s *Service) Drop(ctx context.Context, id string) error {
 	s.talks.forget(id)
 	s.left.forget(id)
 	s.hub.Publish("mail.removed", map[string]string{"id": id})
+	s.scrubSoon()
 	return nil
+}
+
+// scrubSoon works in the background: with a lot of mail it takes a while.
+func (s *Service) scrubSoon() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ctx == nil || s.ctx.Err() != nil {
+		return
+	}
+	ctx := s.ctx
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		if err := s.db.scrub(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn().Err(err).Msg("Words of removed mail can still be in the files of the mail for a while")
+		}
+	}()
 }
 
 // Reconnect tries again now.
@@ -714,9 +745,10 @@ func (s *Service) Folders(ctx context.Context, id string) ([]Folder, error) {
 
 // List gives a page of messages from this computer. It never waits for a server.
 func (s *Service) List(ctx context.Context, q Query) (*Page, error) {
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 50
 	}
+	q.Limit = min(q.Limit, 200)
 	if q.Text != "" {
 		q.found = s.found.get(q.Text)
 	}

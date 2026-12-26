@@ -89,9 +89,10 @@ func (s *Service) Files(ctx context.Context, q FileQuery) (*FilePage, error) {
 	if q.Kind != "" && q.Kind != FileOther && fileKinds[q.Kind] == nil {
 		return nil, invalid("The kind of file is pdf, image, document, spreadsheet, presentation, archive, audio, video, calendar or other")
 	}
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 50
 	}
+	q.Limit = min(q.Limit, 200)
 	where := []string{`x.has_files = 1`, `x.folder_id NOT IN (SELECT id FROM folders WHERE role IN ('junk', 'trash', 'drafts'))`}
 	var args []any
 	add := func(clause string, values ...any) { where, args = append(where, clause), append(args, values...) }

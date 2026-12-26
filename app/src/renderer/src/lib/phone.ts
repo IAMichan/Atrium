@@ -1,4 +1,4 @@
-import type { Contact, ContactCard, Identity, Person } from '@/api/types'
+import type { Contact, ContactCard, ContactPhone, Identity, Person } from '@/api/types'
 import { displayName } from './files'
 
 /**
@@ -25,7 +25,7 @@ export function phonesOf(identities: Pick<Identity, 'handle'>[]): string[] {
  * The card to share of someone, or null when no number is known. It has the name the network gives,
  * not the one you gave them in Atrium: that one is only for you.
  */
-export function cardOf(identities: Pick<Identity, 'handle' | 'name'>[]): ContactCard | null {
+export function cardOf(identities: Pick<Identity, 'handle' | 'name'>[]): PhoneCard | null {
   const phones = phonesOf(identities)
   if (phones.length === 0) return null
   const names = identities.map((i) => ({ name: displayName(i.name).trim(), handle: i.handle }))
@@ -34,18 +34,20 @@ export function cardOf(identities: Pick<Identity, 'handle' | 'name'>[]): Contact
   return { name, phones: phones.map((number) => ({ number })) }
 }
 
+type PhoneCard = ContactCard & { phones: ContactPhone[] }
+
 /** Someone whose number can be shared, under the name you know them by. */
 export interface Shareable {
   name: string
   avatar_url?: string
-  card: ContactCard
+  card: PhoneCard
 }
 
 /** Everyone with a phone number, by name: your contacts, then who else the networks know. */
 export function shareable(contacts: Contact[], people: Person[]): Shareable[] {
   const seen = new Set<string>()
   const found: Shareable[] = []
-  const add = (name: string, avatar_url: string | undefined, card: ContactCard) => {
+  const add = (name: string, avatar_url: string | undefined, card: PhoneCard) => {
     const numbers = card.phones.map((p) => digitsOf(p.number))
     if (numbers.every((n) => seen.has(n))) return
     numbers.forEach((n) => seen.add(n))
@@ -66,7 +68,7 @@ export function shareable(contacts: Contact[], people: Person[]): Shareable[] {
 export function cardsText(cards: ContactCard[]): string {
   return cards
     .map((c) =>
-      [...new Set([c.name, c.org, ...c.phones.map((p) => p.number), ...(c.emails ?? [])])]
+      [...new Set([c.name, c.org, ...(c.phones ?? []).map((p) => p.number), ...(c.emails ?? [])])]
         .filter(Boolean)
         .join('\n'),
     )

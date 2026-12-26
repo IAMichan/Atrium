@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
 import type { AtriumClient } from '@/api/http'
 import type { Mailbox, OutgoingMail, PlannedMail, PlannedPatch } from '@/api/mail'
 import { setClient } from '@/api/session'
@@ -8,7 +9,8 @@ vi.stubGlobal('window', globalThis)
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 vi.stubGlobal('document', { hasFocus: () => true })
 const { useStore } = await import('@/store')
-const { answerMail, changePlanned, planMail, savePlanned } = await import('./compose')
+const { answerMail, changePlanned, planMail, savePlanned, sendMail, takeBack } =
+  await import('./compose')
 
 const get = () => useStore.getState()
 const planned = (patch: Partial<PlannedMail> = {}): PlannedMail => ({
@@ -43,6 +45,8 @@ const api = {
   changePlanned: vi.fn(async (_id: string, _patch: PlannedPatch) => planned({ rev: 5 })),
   sendPlanned: vi.fn(async () => undefined),
   planned: vi.fn(async () => planned()),
+  move: vi.fn(async () => undefined),
+  send: vi.fn(async (_mail: OutgoingMail) => undefined),
 }
 const box = { id: 'b1', kind: 'imap', name: 'Work', email: 'me@example.com' } as Mailbox
 const initial = get()
@@ -80,6 +84,12 @@ it('sends the formatting of a mail that comes from the outbox', async () => {
   )
 })
 
+it('says which draft it goes on with, so that an answer stays an answer', async () => {
+  const id = get().startMail({ to: [{ email: 'noor@example.com' }], text: 'Hi', replaces: 'm7' })
+  await planMail(id ?? '', Date.now() + 7_200_000)
+  expect(api.plan.mock.calls[0]?.[0]).toMatchObject({ draft_id: 'm7', reply_to_id: undefined })
+})
+
 it('keeps the draft when the core refuses the time', async () => {
   api.plan.mockRejectedValueOnce(new Error('Choose a moment within two years'))
   const id = get().startMail({ text: 'Hi' })
@@ -115,4 +125,66 @@ it('answers mail of a web mailbox in its page', async () => {
   expect(mailWebOpen).toHaveBeenCalledWith('w1', 'a', undefined, undefined, 'forward')
   expect(get().mail.drafts).toEqual([])
   vi.stubGlobal('atrium', undefined)
+})
+
+describe('sending', () => {
+  const write = (): string => get().startMail({ to: [{ email: 'noor@example.com' }], text: 'Hi' })!
+  const draft = () => get().mail.drafts[0]
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+  afterEach(() => vi.useRealTimers())
+
+  it('waits for Undo, and then sends it once', async () => {
+    get().setPref('undoSend', 10)
+    const id = write()
+    sendMail(id)
+    expect(get().mail).toMatchObject({ composing: null, drafts: [{ id, state: 'held' }] })
+    await vi.advanceTimersByTimeAsync(9_900)
+    expect(api.send).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(api.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: [{ email: 'noor@example.com' }], text: 'Hi' }),
+    )
+    expect(get().mail.drafts).toEqual([])
+    takeBack(id)
+    expect(get().toast?.text).toBe('This mail has already gone out')
+  })
+
+  it('sends nothing after Undo, and opens the mail again', async () => {
+    get().setPref('undoSend', 10)
+    const id = write()
+    sendMail(id)
+    get().toast?.undo?.()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(api.send).not.toHaveBeenCalled()
+    expect(get().mail).toMatchObject({ composing: id, drafts: [{ id, state: 'writing' }] })
+  })
+
+  it('keeps a mail that was not sent, and says when it may have gone out all the same', async () => {
+    get().setPref('undoSend', 0)
+    const id = write()
+    api.send.mockRejectedValueOnce(new ApiError(502, 'refused', 'The address is wrong'))
+    sendMail(id)
+    await vi.waitFor(() => expect(draft()?.state).toBe('writing'))
+    expect(draft()?.problem).toBe('The address is wrong')
+    for (const lost of [new ApiError(502, 'maybe_sent', 'x'), new TypeError('Failed to fetch')]) {
+      api.send.mockRejectedValueOnce(lost)
+      sendMail(id)
+      await vi.waitFor(() => expect(draft()?.state).toBe('writing'))
+      expect(draft()?.problem).toMatch(/^This mail may have been sent already/)
+    }
+    expect(draft()).toMatchObject({ id, text: 'Hi' })
+  })
+
+  it('throws the old draft on the server away only after sending', async () => {
+    get().setPref('undoSend', 0)
+    const id = get().startMail({ to: [{ email: 'noor@example.com' }], text: 'Hi', replaces: 'd1' })!
+    api.send.mockRejectedValueOnce(new ApiError(502, 'refused', 'No'))
+    sendMail(id)
+    await vi.waitFor(() => expect(draft()?.state).toBe('writing'))
+    expect(api.move).not.toHaveBeenCalled()
+    sendMail(id)
+    await vi.waitFor(() => expect(get().mail.drafts).toEqual([]))
+    expect(api.move).toHaveBeenCalledExactlyOnceWith(['d1'], { role: 'trash' })
+  })
 })

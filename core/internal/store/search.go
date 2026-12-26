@@ -116,9 +116,10 @@ func (s *Store) SearchMessages(ctx context.Context, q SearchQuery) ([]*model.Mes
 	if q.empty() {
 		return []*model.Message{}, nil
 	}
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 30
 	}
+	q.Limit = min(q.Limit, 200)
 	where := []string{"m.deleted = 0", "c.hidden = 0", "m.kind <> 'system'"}
 	var args []any
 	add := func(cond string, vals ...any) {

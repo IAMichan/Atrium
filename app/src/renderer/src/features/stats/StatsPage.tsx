@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n'
 import { num } from '@/lib/stats'
 import { useStore } from '@/store'
 import { Segmented } from '../settings-parts/kit'
+import { CountFailed } from './CountFailed'
 import { Details } from './Details'
 import { Imports } from './Imports'
 import { Wrapped } from './Wrapped'
@@ -20,8 +21,9 @@ const REFRESH_MS = 60_000
 /** How much you wrote with whom, the import of everything, and the year in review. */
 export function StatsPage() {
   const [year, setYear] = useState(() => new Date().getFullYear())
-  const [stats, setStats] = useState<YearStats | null>(null)
+  const [counted, setCounted] = useState<{ year: number; stats: YearStats } | null>(null)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [show, setShow] = useState(false)
   const history = useStore((s) => s.history)
   const running = !!history?.some(isImporting)
@@ -45,7 +47,7 @@ export function StatsPage() {
         .yearStats(year)
         .then((s) => {
           if (!alive) return
-          setStats(s)
+          setCounted({ year, stats: s })
           setFailed(false)
         })
         .catch(() => alive && setFailed(true))
@@ -55,9 +57,15 @@ export function StatsPage() {
       alive = false
       window.clearInterval(timer)
     }
-  }, [year, running])
+  }, [year, running, attempt])
 
-  const years = stats ? [...stats.years.slice(0, 4), 0] : [year]
+  // While another year is counted the numbers of the last one stay, but not when that fails.
+  const stats = failed && counted?.year !== year ? null : (counted?.stats ?? null)
+  const years = counted ? [...counted.stats.years.slice(0, 4), 0] : [year]
+  const choose = (next: number): void => {
+    setFailed(false)
+    setYear(next)
+  }
   return (
     <main className="page stats-page scroll">
       <div className="stats-body">
@@ -67,11 +75,18 @@ export function StatsPage() {
             label="Year"
             value={year}
             options={years.map((y) => ({ value: y, label: y === 0 ? t('Everything') : String(y) }))}
-            onChange={setYear}
+            onChange={choose}
           />
         </header>
         {history && <Imports list={history} />}
-        {failed && !stats && <p role="alert">Could not count your messages.</p>}
+        {failed && !stats && (
+          <CountFailed
+            onRetry={() => {
+              setFailed(false)
+              setAttempt((n) => n + 1)
+            }}
+          />
+        )}
         {!stats && !failed && <span className="spinner" role="status" aria-label="Loading" />}
         {stats && stats.all.total === 0 && <p>No messages in this year yet.</p>}
         {stats && stats.all.total > 0 && (

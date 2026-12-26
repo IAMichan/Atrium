@@ -4,6 +4,7 @@ import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useNow } from '@/hooks/useNow'
+import { isComposing } from '@/lib/keys'
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { isTouch } from '@/lib/screen'
@@ -105,7 +106,7 @@ export function FindBar({ conversation }: { conversation: Conversation }) {
   }, [])
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposing(event.nativeEvent)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       // The chat is at the newest hit already; without the keyboard there is more of it to see.
@@ -191,7 +192,7 @@ export function FindPanel({ conversation }: { conversation: Conversation }) {
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposing(event.nativeEvent)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       go(index + (event.shiftKey ? -1 : 1))

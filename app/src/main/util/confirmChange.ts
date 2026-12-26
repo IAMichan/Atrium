@@ -16,7 +16,9 @@ export function confirmationFor(
   patch: Partial<DesktopSettings>,
 ): Confirmation | null {
   const lines: Confirmation['lines'] = []
-  if (patch.proxy !== undefined && patch.proxy !== current.proxy) {
+  if (patch.proxy === '' && current.proxyLocked) {
+    lines.push({ text: 'Send all Atrium traffic directly, without your proxy.', value: '' })
+  } else if (patch.proxy !== undefined && patch.proxy !== current.proxy) {
     const info = parseProxy(patch.proxy || current.proxy)
     const where =
       'error' in info ? 'an unreadable address' : `${info.host}${info.port ? `:${info.port}` : ''}`

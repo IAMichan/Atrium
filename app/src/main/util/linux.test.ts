@@ -31,6 +31,15 @@ describe('the menu entry of an AppImage', () => {
     expect(types?.length).toBeGreaterThan(0)
     expect(wanted).toContain(`MimeType=${types?.join(';')};x-scheme`)
   })
+  it('is found in the menu like the .deb', () => {
+    const config = readFileSync(resolve(__dirname, '../../../electron-builder.yml'), 'utf8')
+    const linux = config.replaceAll('\r', '').split(/^linux:\n/m)[1] ?? ''
+    const deb = (key: string): string | undefined =>
+      new RegExp(`^ +${key}: (.+)$`, 'm').exec(linux)?.[1]
+    expect(wanted).toContain(`\nComment=${deb('description')}\n`)
+    expect(wanted).toContain(`\nCategories=${deb('category')};\n`)
+    expect(wanted).toContain(`\nKeywords=${deb('Keywords')}\n`)
+  })
   it('goes in the data folder of the user', () => {
     expect(entryPlaces({}, '/home/a').entry).toBe(
       '/home/a/.local/share/applications/atrium-app.desktop',

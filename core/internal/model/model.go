@@ -442,6 +442,14 @@ type LabelHours struct {
 	To   string `json:"to"`
 }
 
+// ChangeRefused is an edit or a delete ("edit" or "delete") that the network did not take.
+type ChangeRefused struct {
+	ChatID    string `json:"chat_id"`
+	MessageID string `json:"message_id"`
+	Action    string `json:"action"`
+	Reason    string `json:"reason"`
+}
+
 // Reminder brings a chat, or one message in it, back at a set time.
 type Reminder struct {
 	ID        string `json:"id"`

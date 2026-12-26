@@ -138,6 +138,58 @@ func (k *talk) say(text, want string) handsfree.Answer {
 	return a
 }
 
+// sends says something that sends a message, and checks that it went to the person. On a busy computer
+// the answer can come before the network has the message: it then says so, and it still has to arrive.
+func (k *talk) sends(text, to string) {
+	k.t.Helper()
+	k.arrives(k.say(text, to), to)
+}
+
+func (k *talk) arrives(a handsfree.Answer, to string) {
+	k.t.Helper()
+	if strings.Contains(a.Say, "Verstuurd naar "+to) || strings.Contains(a.Say, "Sent to "+to) {
+		return
+	}
+	if !strings.Contains(a.Say, "Het bericht aan "+to+" is onderweg") && !strings.Contains(a.Say, "The message to "+to+" is on its way") {
+		k.t.Fatalf("not sent to %s: %q", to, a.Say)
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		states := k.states(to)
+		if !slices.Contains(states, "pending") {
+			if slices.Contains(states, "failed") {
+				k.t.Fatalf("the message to %s failed", to)
+			}
+			return
+		} else if time.Now().After(end) {
+			k.t.Fatalf("the message to %s never arrived", to)
+		}
+	}
+}
+
+// states gives the status of the messages of the person in the chats with a title.
+func (k *talk) states(title string) (states []string) {
+	k.t.Helper()
+	chats, _, err := k.st.ListChats(context.Background(), store.ChatFilter{Filter: "all", Limit: 100})
+	if err != nil {
+		k.t.Fatal(err)
+	}
+	for _, c := range chats {
+		if c.Title != title {
+			continue
+		}
+		msgs, _, err := k.st.ListMessages(context.Background(), []string{c.ID}, 0, 50)
+		if err != nil {
+			k.t.Fatal(err)
+		}
+		for _, m := range msgs {
+			if m.Sender.IsMe {
+				states = append(states, m.Status)
+			}
+		}
+	}
+	return states
+}
+
 // last gives the newest message of the person in the chat with a title on a network.
 func (k *talk) last(network, title string) *model.Message {
 	k.t.Helper()
@@ -190,7 +242,7 @@ func TestTalkMessages(t *testing.T) {
 	if got := k.last("whatsapp", "Sanne Verhoef").Text; strings.Contains(got, "koffie") {
 		t.Fatal("it was sent before the yes")
 	}
-	k.say("ja", "Verstuurd naar Sanne Verhoef")
+	k.sends("ja", "Sanne Verhoef")
 	if got := k.last("whatsapp", "Sanne Verhoef").Text; got != "Ik neem koffie en een spel mee" {
 		t.Fatalf("sent %q", got)
 	}
@@ -212,7 +264,7 @@ func TestTalkMessages(t *testing.T) {
 	k.say("ja", "Er staat niets klaar")
 	k.say("stuur een appje naar Emma", "Wat wil je sturen naar Emma Clarke")
 	k.say("Bedankt!", "Naar Emma Clarke: Bedankt!")
-	k.say("klopt", "Verstuurd naar Emma Clarke")
+	k.sends("klopt", "Emma Clarke")
 	k.say("stuur een appje naar Zwaluwstaart", "geen gesprek met Zwaluwstaart")
 	k.say("stop", "ik doe het niet")
 	k.say("stuur morgen om 9 uur een appje naar Emma goedemorgen", "Naar Emma Clarke, morgen om 09:00: Goedemorgen.")
@@ -222,7 +274,7 @@ func TestTalkMessages(t *testing.T) {
 	k.say("reageer met een duimpje", "Gereageerd met 👍 bij Sanne Verhoef")
 	k.say("herinner me hieraan over een uur", "Ik herinner je |Sanne Verhoef")
 	k.say("stuur dit door naar Emma", "bericht van Sanne Verhoef door naar Emma Clarke. Goed?")
-	k.say("ja", "Verstuurd naar Emma Clarke")
+	k.sends("ja", "Emma Clarke")
 	k.say("demp dit gesprek", "gedempt")
 	if a := k.say("stop", "tot zo"); !a.End {
 		t.Error("the conversation goes on after stop")
@@ -233,7 +285,7 @@ func TestTalkWithoutAsking(t *testing.T) {
 	t.Parallel()
 	k := handsFree(t, "en")
 	k.set(map[string]any{"confirm": false})
-	k.say("send a message to Emma Clarke saying I am on my way", "Sent to Emma Clarke")
+	k.sends("send a message to Emma Clarke saying I am on my way", "Emma Clarke")
 	// A name that sounds like another one is still read back.
 	k.say("send a message to Emna saying hello", "To Emma Clarke: Hello.|Send it?")
 	k.say("no", "I will not do it")
@@ -264,7 +316,7 @@ func TestTalkAgent(t *testing.T) {
 	// Another device: it never heard about this, and asks.
 	k.say("wat zei T3 Code?", "Het contract klopt.")
 	k.say("stuur dit naar de desbetreffende persoon", "Naar Emma Clarke: Het contract klopt.|Versturen?")
-	k.say("ja", "Verstuurd naar Emma Clarke")
+	k.sends("ja", "Emma Clarke")
 	if got := k.last("signal", "Emma Clarke").Text; got != "Het contract klopt." {
 		t.Fatalf("sent %q", got)
 	}
@@ -492,7 +544,7 @@ func TestNewsStartsTalk(t *testing.T) {
 		return a
 	}
 	k.say("stuur een appje naar Sanne ben je er al", "Naar Sanne")
-	k.say("ja", "Verstuurd")
+	k.sends("ja", "Sanne Verhoef")
 	news := k.heard("message")
 	a := turn("auto", handsfree.StartText)
 	if a.End || a.ChatID != news.ChatID || !strings.HasPrefix(a.Say, news.Say) {
@@ -502,9 +554,7 @@ func TestNewsStartsTalk(t *testing.T) {
 		t.Fatalf("the reply gives %+v", a)
 	}
 	// A second message does not start a second conversation: this one mentions it.
-	if a = turn("auto", "ja"); !strings.Contains(a.Say, "Verstuurd") {
-		t.Fatalf("yes gives %+v", a)
-	}
+	k.arrives(turn("auto", "ja"), "Sanne Verhoef")
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	if _, more := k.voice.After(ctx, news.ID); len(more) == 0 {
@@ -541,7 +591,7 @@ func TestNewMessageIsSaid(t *testing.T) {
 	k := handsFree(t, "nl")
 	// The demo answers a message after a while, like a person.
 	k.say("stuur een appje naar Sanne ben je er al", "Naar Sanne")
-	k.say("ja", "Verstuurd")
+	k.sends("ja", "Sanne Verhoef")
 	a := k.heard("message")
 	if !strings.Contains(a.Say, "zegt: ") || a.ChatID == "" {
 		t.Fatalf("said %+v", a)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { MailInvite, MailRepeats } from '@/api/mail'
 import { calendarEvent, isOver, kindText, repeatText, whenText } from './invite'
 import { setClockFormat } from './time'
@@ -46,6 +46,15 @@ describe('when it is', () => {
       isOver(invite({ start: at(7, 10), repeats: { ...repeats, until: '2026-07-14' } }), at(20, 1)),
     ).toBe(true)
   })
+})
+
+it('is not over in the last hour of a day of 25 hours', () => {
+  vi.stubEnv('TZ', 'Europe/Amsterdam')
+  const day = '2026-10-25'
+  expect(isOver(invite({ day, last_day: day }), new Date(2026, 9, 25, 23, 30).getTime())).toBe(
+    false,
+  )
+  vi.unstubAllEnvs()
 })
 
 describe('how it repeats', () => {

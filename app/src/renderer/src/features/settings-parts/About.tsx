@@ -25,6 +25,11 @@ const NOTICES: [name: string, use: string, licence: string][] = [
   ['mautrix-teams', 'Microsoft Teams, by YourSandwich', 'AGPL-3.0'],
   ['mautrix-go', 'The base of the network connectors', 'MPL-2.0'],
   ['whatsmeow', 'The WhatsApp protocol', 'MPL-2.0'],
+  ['meowcaller', 'Calls on WhatsApp', 'MIT'],
+  ['libsignal', 'The Signal protocol', 'AGPL-3.0'],
+  ['roosterjs', 'The mail editor', 'MIT'],
+  ['ONNX Runtime', 'Speech to text', 'MIT'],
+  ['noble', 'Encryption', 'MIT'],
 ]
 
 export function AboutSettings() {
