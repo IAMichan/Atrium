@@ -59,6 +59,17 @@ describe('web mailboxes in a browser', () => {
     useStore.getState().setMailSearch('plan')
     expect(list.mock.lastCall?.[0]).toMatchObject({ mailbox: 'w1', folder: undefined, q: 'plan' })
   })
+  it('gets mail that is only counted, and then reads the list with all inboxes', async () => {
+    useStore.getState().openMail({ mailbox: null, folder: null })
+    list.mockClear()
+    refresh.mockRejectedValueOnce(new Error('The page did not answer'))
+    await useStore.getState().fetchWebMail(['w1', 'g1'])
+    expect(refresh.mock.calls.map(([query]) => query)).toEqual([
+      { mailbox: 'w1' },
+      { mailbox: 'g1' },
+    ])
+    expect(list).toHaveBeenCalledOnce()
+  })
   it('leaves Gmail to its page', () => {
     useStore.getState().openMail({ mailbox: 'g1', folder: null })
     expect(list).not.toHaveBeenCalled()

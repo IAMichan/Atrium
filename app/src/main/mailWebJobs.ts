@@ -97,6 +97,8 @@ const TALK_MS = 2500
 const TALK_STEP_MS = 50
 /** With less time than this left, no next mail is changed: it could end halfway. */
 const CHANGE_NEEDS_MS = 8000
+/** How much of the inbox is read to know what is new. */
+export const RECENT = 30
 /** How long the page may take to get the pictures inside a mail, and to show that there are any. */
 const PICTURES_MS = 12_000
 const NO_PICTURES_MS = 3000
@@ -169,6 +171,8 @@ export class MailJob {
       case 'list':
         if (job.quiet && job.path) return this.everything(job.path, job.limit ?? 25)
         return this.list(job.limit ?? 25, job.folder, job.path)
+      case 'recent':
+        return this.recent(RECENT).then((parts) => ({ parts }))
       case 'folders':
         return this.folders()
       case 'search':

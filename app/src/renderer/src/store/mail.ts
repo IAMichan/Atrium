@@ -139,6 +139,8 @@ export interface MailActions {
   setMailFilter(filter: MailFilter): void
   setMailSearch(text: string): void
   loadMailList(): Promise<void>
+  /** Gets the newest mail of these web mailboxes from their pages now. Done when it is in the list. */
+  fetchWebMail(ids: string[]): Promise<void>
   loadMoreMail(): Promise<void>
   /** The mail between the chats, when that is on. */
   loadInboxMail(): Promise<void>
@@ -1007,6 +1009,12 @@ export function createMailActions(set: SetState, get: Get): MailActions {
       refresh(view)
       if (!view.mailbox) window.atrium?.mailWebCheck?.()
       await read(view)
+    },
+
+    async fetchWebMail(ids) {
+      const { mail: client } = getClient()
+      await Promise.all(ids.map((mailbox) => client.refresh({ mailbox }).catch(() => undefined)))
+      if (!isWeb(mail().view)) await read(mail().view)
     },
 
     loadMoreMail: () => readMore(mail().view),

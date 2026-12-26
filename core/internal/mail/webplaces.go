@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -81,13 +82,24 @@ func (d *db) olderInbox(ctx context.Context, q Query) ([]Message, error) {
 }
 
 // RefreshWeb reads the top of a folder of a web mailbox again, or of its inbox. What came in is told as a
-// change, and only for a folder that was never read this waits until it is.
+// change. This waits only for a folder that was never read, and for an inbox that counts unread mail
+// while none of it is known here.
 func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) error {
 	box, err := s.db.mailbox(ctx, mailboxID)
 	if err != nil {
 		return err
 	}
-	if box.Kind != KindWeb || box.Provider == ProviderGmailWeb || s.ctx == nil {
+	if box.Kind != KindWeb || s.ctx == nil {
+		return nil
+	}
+	if folder == "" && box.Unread > 0 {
+		if listed, err := s.db.webUnreadListed(ctx, mailboxID); err != nil {
+			return err
+		} else if !listed {
+			return s.readRecent(ctx, mailboxID)
+		}
+	}
+	if box.Provider == ProviderGmailWeb {
 		return nil
 	}
 	if folder == "" {
@@ -115,6 +127,45 @@ func (s *Service) RefreshWeb(ctx context.Context, mailboxID, folder string) erro
 		return nil
 	}
 	// Junk and trash have nothing to show until now, so this once the answer is worth the wait.
+	select {
+	case r := <-done:
+		return r.Err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// webUnreadListed says whether any unread mail in the inbox of a web mailbox is known here.
+func (d *db) webUnreadListed(ctx context.Context, mailboxID string) (listed bool, err error) {
+	err = d.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM web_messages WHERE mailbox_id = ? AND tab != ? AND unread = 1)`, mailboxID, tabFound).Scan(&listed)
+	return listed, err
+}
+
+// readRecent gets the start of the inbox from the page now, because somebody waits for it.
+func (s *Service) readRecent(ctx context.Context, mailboxID string) error {
+	done := s.talks.reading.DoChan("inbox "+mailboxID, func() (any, error) {
+		raw, err := s.jobs.Run(s.ctx, Job{MailboxID: mailboxID, Action: JobRecent})
+		if err != nil {
+			return nil, err
+		}
+		var got struct {
+			Parts []WebPage `json:"parts"`
+		}
+		if err = json.Unmarshal(raw, &got); err != nil {
+			return nil, err
+		}
+		read := len(got.Parts) > 0 // and nothing in it is unread
+		for _, part := range got.Parts {
+			if err = s.PutWeb(s.ctx, mailboxID, part); err != nil {
+				return nil, err
+			}
+			read = read && part.Complete && !slices.ContainsFunc(part.Messages, func(m WebRow) bool { return m.Unread })
+		}
+		if read { // the count was of before
+			_, err = s.SetWebUnread(s.ctx, mailboxID, 0)
+		}
+		return nil, err
+	})
 	select {
 	case r := <-done:
 		return r.Err

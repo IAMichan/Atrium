@@ -100,6 +100,7 @@ describe('parseJob', () => {
     const job = { id: 'j', mailbox_id: 'm1' }
     expect(parseJob({ ...job, action: 'list', folder: 'archive' })?.folder).toBe('archive')
     expect(parseJob({ ...job, action: 'list', folder: 'toString' })).toBeNull()
+    expect(parseJob({ ...job, action: 'recent' })).toEqual({ ...job, action: 'recent' })
     const near = { text: ' plan ', folder: 'archive', subject: '' }
     expect(parseJob({ ...job, action: 'read', key: 'k', near })?.near).toEqual({
       ...{ text: 'plan', folder: 'archive' },

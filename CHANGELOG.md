@@ -320,6 +320,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With a 12-hour clock, the time beside a message you point at stays on one line.
 - An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.
 - A message that was sent is no longer shown as failed when only the connection was lost right after, so it does not go out twice.
+- New mail in a web mailbox, such as Outlook on the web, shows in **All inboxes** by itself. Atrium could say that there was new mail in a mailbox and leave it to you to open that one, also for a long time when its page was out of sight.
 - **Only if nobody replies** waits for the messages you missed after your computer was off or asleep, so it no longer sends or reminds when there was an answer already.
 - Sending and reacting feels smoother, most of all in the browser, where everything first travels to your computer. A reaction and a changed message show at once and go back when they could not be sent. Messages that you send quickly after each other no longer change places for a moment, and a message no longer flashes lighter with "Sending…" unless it takes longer than a second. A reaction that you give just after your phone wakes up is tried again over the new connection.
 - Late in the evening, **Later today** is no longer offered when that time has passed. A mail that you put off with it went out at once. **A month ago** in **Go to a date** goes to the last day of a shorter month.

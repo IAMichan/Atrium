@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -134,5 +135,50 @@ func TestBodyNodes(t *testing.T) {
 	}
 	if _, _, err := BodyNodes(`<p><img src="data:image/png;base64,AAAA"></p>`); err == nil {
 		t.Error("a picture was left out in silence")
+	}
+}
+
+// The page counts its new mail before the list has it, and somebody who looks wants to see it.
+func TestRefreshGetsMailThatIsOnlyCounted(t *testing.T) {
+	s := open(t, t.TempDir())
+	box := webBox(t, s)
+	var asked atomic.Int32
+	answer := `{"parts":[{"tab":"focused","complete":true,"messages":[{"key":"new","from":"Noor","subject":"New","date":1798000000000,"unread":true}]},{"tab":"other","complete":true,"messages":[]}]}`
+	s.jobs.publish = func(j Job) {
+		if j.Action != JobRecent || j.Quiet {
+			t.Errorf("job: %+v", j)
+		}
+		asked.Add(1)
+		go func() { _ = s.jobs.Finish(j.ID, []byte(answer), "", false) }()
+	}
+	refresh := func(unread int) {
+		t.Helper()
+		if _, err := s.SetWebUnread(t.Context(), box, unread); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RefreshWeb(t.Context(), box, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh(0)
+	if n := asked.Load(); n != 0 {
+		t.Errorf("asked %d times while nothing is new", n)
+	}
+	refresh(1)
+	if got := subjectsOf(s.mustList(t, Query{Role: RoleInbox})); got != "New" {
+		t.Errorf("all inboxes: %q", got)
+	}
+	refresh(1) // it is known now
+	if n := asked.Load(); n != 1 {
+		t.Errorf("asked %d times", n)
+	}
+	// It was read elsewhere, and the count here is of before.
+	answer = `{"parts":[{"tab":"focused","complete":true,"messages":[]},{"tab":"other","complete":true,"messages":[]}]}`
+	if err := s.PutWeb(t.Context(), box, WebPage{Tab: "focused", Complete: true}); err != nil {
+		t.Fatal(err)
+	}
+	refresh(1)
+	if m, err := s.Mailbox(t.Context(), box); err != nil || m.Unread != 0 {
+		t.Errorf("unread: %d %v", m.Unread, err)
 	}
 }

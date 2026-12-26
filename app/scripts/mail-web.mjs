@@ -1440,6 +1440,23 @@ const testOther = jobPart(
       await sleep(2000)
       same(await open('a'), 'Prioriteit', 'the part that is open')
     })
+    await step('somebody who asks gets both parts right away', async () => {
+      await page.show('b')
+      arrives('a', 'Asked for', true)
+      const from = Date.now()
+      const { parts } = await page.run('a', 'recent')
+      const took = Date.now() - from
+      same(
+        parts.map((part) => part.tab),
+        ['focused', 'other'],
+        'parts',
+      )
+      assert(
+        parts[1].messages.some((m) => m.subject === 'Asked for' && m.unread),
+        'the new mail is missing',
+      )
+      return `${took} ms`
+    })
   },
 )
 
