@@ -103,9 +103,8 @@ func TestCloudLock(t *testing.T) {
 	if err := e.CloudUnlock(ctx, false); err == nil {
 		t.Fatal("a device unlocked it by itself")
 	}
-	if err := e.CloudUnlock(ctx, true); err != nil {
-		t.Fatal(err)
-	}
+	// Right after a start the folder can still be held, and then the answer is to try again.
+	until(t, "it unlocks", func() bool { return e.CloudUnlock(ctx, true) == nil })
 	if s := cloudState(t, e); s.State != proto.CloudOn || s.Paused {
 		t.Fatalf("%+v", s)
 	}
@@ -113,9 +112,7 @@ func TestCloudLock(t *testing.T) {
 
 	// Turned off while it is locked: it can still sign out, and nothing stays.
 	r.restart(t, ts)
-	if err := e.CloudOff(ctx); err != nil {
-		t.Fatal(err)
-	}
+	until(t, "it turns off", func() bool { return e.CloudOff(ctx) == nil })
 	until(t, "everything is gone", func() bool { left, _ := os.ReadDir(r.dir); return len(left) == 0 })
 	if list, err := e.Devices(ctx); err != nil || len(list) != 1 {
 		t.Fatalf("the account still has it: %+v %v", list, err)
