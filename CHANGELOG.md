@@ -286,6 +286,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Sending and reacting feels smoother, most of all in the browser, where everything first travels to your computer. A reaction and a changed message show at once and go back when they could not be sent. Messages that you send quickly after each other no longer change places for a moment, and a message no longer flashes lighter with "Sending…" unless it takes longer than a second. A reaction that you give just after your phone wakes up is tried again over the new connection.
 - The old photo of a WhatsApp group or community no longer comes back when it is removed while Atrium is just updating that chat.
 - A chat that you answered is gone from **Today** and from the unanswered chats at once, instead of staying there until your answer has left. It comes back when you take the answer back or when it could not be sent.
 - Icons no longer show as emoji: the arrow when you swipe a message to answer it, the groups in the emoji picker, and the sign for a message of an AI agent in the inbox.

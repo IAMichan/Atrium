@@ -83,8 +83,44 @@ const STATUS_RANK: Record<MessageStatus, number> = {
   read: 4,
 }
 
-function byTime(a: Message, b: Message): number {
-  return a.timestamp - b.timestamp || a.id.localeCompare(b.id)
+/** On its way to the core, which has not given it its own number and time yet. */
+const isLeaving = (m: Message): boolean => m.status === 'pending' && m.id.startsWith('pending:')
+
+/**
+ * Oldest first, and what is still leaving under everything else. Its time is of the clock here, and
+ * that of the core can differ or be later by the way to it: messages would change places for a moment.
+ */
+export function byTime(a: Message, b: Message): number {
+  return (
+    Number(isLeaving(a)) - Number(isLeaving(b)) ||
+    a.timestamp - b.timestamp ||
+    a.id.localeCompare(b.id)
+  )
+}
+
+/** Whether a change of a message can give it another place in the list. */
+const moves = (before: Message, after: Message): boolean =>
+  before.timestamp !== after.timestamp || isLeaving(before) !== isLeaving(after)
+
+/** A message with your reaction added or taken away, until the core answers. */
+export function withReaction(message: Message, key: string, on: boolean): Message {
+  const old = message.reactions.find((r) => r.key === key)
+  if (!!old?.me === on) return message
+  if (!old) {
+    const mine = { key, count: 1, me: true, senders: ['You'] }
+    return { ...message, reactions: [...message.reactions, mine] }
+  }
+  const others = old.senders.filter((name) => name !== 'You')
+  const next = {
+    key,
+    count: old.count + (on ? 1 : -1),
+    me: on,
+    senders: on ? [...others, 'You'] : others,
+  }
+  return {
+    ...message,
+    reactions: message.reactions.flatMap((r) => (r !== old ? [r] : next.count > 0 ? [next] : [])),
+  }
 }
 
 function mergeMessage(existing: Message, incoming: Message): Message {
@@ -123,7 +159,7 @@ export function upsertMessage(list: Message[] | undefined, incoming: Message): M
   const merged = mergeMessage(existing, incoming)
   const next = [...current]
   next[index] = merged
-  return merged.timestamp === existing.timestamp ? next : next.sort(byTime)
+  return moves(existing, merged) ? next.sort(byTime) : next
 }
 
 export function upsertMessages(
@@ -179,7 +215,7 @@ function upsertPage(list: Message[] | undefined, incoming: Message[]): Message[]
     if (JSON.stringify(merged) === JSON.stringify(existing)) continue
     next[index] = merged
     note(merged, index)
-    if (merged.timestamp !== existing.timestamp) sorted = false
+    if (moves(existing, merged)) sorted = false
     changed = true
   }
   if (!changed) return list as Message[]

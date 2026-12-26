@@ -221,9 +221,13 @@ export function bodyStream(used: (bytes: number) => void, cancelled: () => void)
   }
 }
 
+const REACTION = /^\/v1\/messages\/[^/]+\/reactions(\/|$)/
+
 /** Asking this again does no harm: it only reads, or the computer knows a message by its number. */
-export function repeatable(req: TunnelRequest): boolean {
+export function repeatable(req: TunnelRequest, path = ''): boolean {
   if (req.method === 'GET') return true
+  // A reaction that is there already is not added again, and one that is gone stays gone.
+  if (REACTION.test(path)) return true
   if (req.body instanceof FormData) return req.body.has('client_txn_id')
   return typeof req.body === 'string' && req.body.includes('"client_txn_id":')
 }
@@ -326,7 +330,7 @@ export class Tunnel {
   /** Like fetch, for a path of the local API. */
   async fetch(path: string, req: TunnelRequest): Promise<Response> {
     const places = FILE.test(path) ? this.mediaPlaces : this.places
-    for (let again = repeatable(req); ; again = false) {
+    for (let again = repeatable(req, path); ; again = false) {
       req.signal?.throwIfAborted()
       const release = await places.take()
       try {
