@@ -161,6 +161,8 @@ export interface MessagePreview {
   timestamp: number
   /** How far your own message got; absent for messages of others. */
   status?: MessageStatus
+  /** An AI agent wrote it as itself. */
+  agent?: boolean
 }
 
 /** The newest reaction in a chat, when that came after the last message. */

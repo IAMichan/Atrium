@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   BarChart3,
   BellOff,
+  Bot,
   Camera,
   ChevronRight,
   Clock,
@@ -835,6 +836,8 @@ interface Preview {
   who?: string
   text: string
   icon?: LucideIcon | null
+  /** An AI agent wrote it as itself. */
+  agent?: boolean
   sent?: keyof typeof SENT
 }
 
@@ -858,6 +861,7 @@ function previewOf(c: Conversation, typing: string | undefined): Preview {
     who: displayName(who),
     text: displayName(shown),
     icon,
+    agent: last.agent,
     sent: last.is_me && !call ? last.status : undefined,
   }
 }
@@ -885,11 +889,12 @@ function PreviewLine({ preview, draft }: { preview: Preview; draft: string | und
         <b className="row-draft">Draft:</b> {draft}
       </>
     )
-  const { who, text, icon: Icon, sent } = preview
+  const { who, text, icon: Icon, agent, sent } = preview
   return (
     <>
       {sent && <SentMark state={sent} />}
       {who}
+      {agent && <Bot size={12} className="row-kind" aria-label="Agent" />}
       {Icon && !compact && <Icon size={12} className="row-kind" aria-hidden="true" />}
       {text}
     </>

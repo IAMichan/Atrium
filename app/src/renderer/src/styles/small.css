@@ -1555,7 +1555,8 @@
     margin-bottom: 0;
   }
 
-  .msg[data-swipe]::before {
+  .msg[data-swipe]::before,
+  .msg[data-swipe]::after {
     left: 26px;
   }
 

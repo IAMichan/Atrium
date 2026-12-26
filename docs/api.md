@@ -292,7 +292,7 @@ A message does not fail because the account happens to have no connection: it st
 | `PUT /v1/messages/{id}/transcripts/{media}` | `{text}` | The `Message`, with this text as `transcript` of the attachment with id `media`. The app makes the text, the core keeps it and finds it in search. Empty when nobody speaks. `404` when the message has no such recording. |
 | `GET /v1/bookmarks` | | List of bookmarked `Message`. |
 
-A `Chat` has `last_message?` and, when somebody reacted after that message, `last_reaction?`: `{sender_name, is_me, key, text, timestamp}`, with the start of the message that was reacted to as `text`. A reaction does not change `last_activity_at`.
+A `Chat` has `last_message?`, with `agent: true` when an AI agent wrote it as itself, and, when somebody reacted after that message, `last_reaction?`: `{sender_name, is_me, key, text, timestamp}`, with the start of the message that was reacted to as `text`. A reaction does not change `last_activity_at`.
 
 A `Message` has `id`, `chat_id`, `account_id`, `network`, `sender: {id, name, is_me, avatar_url?}`, `timestamp`, `kind` (`text`, `media`, `poll`, `location`, `contact`, `view_once`, `call`, `notice` or `system`), `text`, `html?`, `attachments`, `reply_to?` (`{id, chat_id?, sender_name, text, attachment?}`, with the first file of that message), `reactions` (each with `people`: who reacted), `edited_at?`, `deleted?`, `kept?` (of a deleted or view-once message: `/deleted` has what it said), `status` (`pending`, `sent`, `delivered`, `read` or `failed`; in a group `read` means that everyone has read it), `error?`, `client_txn_id?`, `poll?`, `location?`, `call?`, `previews?`, `thread_root?`, `thread_count?` and `bookmarked_at?`. Search and bookmark results also carry `chat_title`.
 
