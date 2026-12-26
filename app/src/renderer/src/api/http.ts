@@ -13,6 +13,10 @@ import type {
   Call,
   CallQuery,
   Chat,
+  Coder,
+  CoderAction,
+  CoderChoices,
+  CoderStart,
   ChatFilter,
   ChatPatch,
   ChatRule,
@@ -239,6 +243,16 @@ export function createHttpClient(
     groupSpecs: (id: string) => get<GroupSpec[]>(account(id, '/groups')),
     createGroup: (id: string, body: { type: string; name: string; people: string[] }) =>
       post<Chat>(account(id, '/groups'), body),
+
+    coder: (chatId: string) => get<Coder>(chat(chatId, '/coder')),
+    actCoder: (chatId: string, action: CoderAction) => post<Coder>(chat(chatId, '/coder'), action),
+    coderChoices: (id: string) => get<CoderChoices>(account(id, '/coder')),
+    startCoder: (id: string, body: CoderStart) => post<Chat>(account(id, '/coder'), body),
+    /** T3 Code on this computer, wherever the chats come from. Not for a browser. */
+    t3Here: () => get<{ here: boolean; away: boolean }>('/v1/t3code'),
+    /** A code to connect it with. It works once. */
+    pairT3: (read: boolean, away: boolean) =>
+      post<{ address: string; code: string }>('/v1/t3code/pair', { read, away }),
 
     startLogin: (network: string, flowId: string) =>
       post<LoginStep>('/v1/logins', { network, flow_id: flowId }),

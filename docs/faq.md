@@ -26,7 +26,7 @@ No. It has no analytics, no crash reports and no telemetry. It only talks to the
 
 ## Which networks work?
 
-WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord, Signal and Snapchat are built in. The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
+WhatsApp, Telegram, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, Google Messages, X, Bluesky, Discord, Signal and Snapchat are built in, and so are the agents of [T3 Code](t3code.md). The [README](../README.md) has a table. Atrium is still early and has not yet been tested with real accounts on every network, so expect rough edges, and tell us what you find.
 
 ## Can I call with it?
 
@@ -47,6 +47,7 @@ By itself a network only gives Atrium the newest messages of a chat, up to a few
 - **WhatsApp** has them on your phone. What it gave this computer while linking comes in without your phone. For the rest Atrium asks your phone, and WhatsApp shows a notification there for every 50 messages.
 - **Signal** hands over your history once, while linking. All it gave is on this computer; there is no way to ask for more later.
 - **Telegram, Discord, Slack, Microsoft Teams, Instagram, Messenger, LinkedIn, X and Google Messages** are asked page by page, with a pause in between that is longer for a stricter network. That can take days. It is more than a person normally reads, so the risk of the question above gets larger: they can limit or lock an account for it.
+- **T3 Code** has them on the computer where it runs, so nobody else is asked.
 - **Bluesky and Snapchat** do not give older messages.
 
 It gets your direct and group chats, not the channels of Discord servers, Slack workspaces and teams, and not the answers in Slack threads. Files over 1 MB come when you look at them. End-to-end encrypted chats on Messenger stay without their old messages.

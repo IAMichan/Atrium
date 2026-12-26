@@ -48,6 +48,7 @@ import { useHands } from '@/lib/handsfree'
 import { autoText } from '@/lib/voiceText'
 import { isWebVersion } from '@/lib/web'
 import { useCalls } from '@/calls'
+import { coderChanged } from '@/features/coder/useCoder'
 import type { Get, Set } from './slice'
 import type { Actions, AppState } from './types'
 
@@ -511,6 +512,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'call.updated') {
         useCalls.getState().changed(event.data as Call)
+        return
+      }
+      if (event.type === 'coder.updated') {
+        coderChanged((event.data as { chat_id: string }).chat_id)
         return
       }
       if (event.type === 'agent.request') {

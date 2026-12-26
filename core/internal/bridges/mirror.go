@@ -8,17 +8,21 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 )
 
 // Mirror repeats what the user did to a chat here on the network itself, so the phone shows the
 // same: pinned, muted and marked as unread. It only sends what the network can store and returns
 // at once; a network that refuses changes nothing here.
 //
-// Archiving is not in this list: no connector can send it.
+// Archiving is only repeated for T3 Code, where it settles a thread: no other connector can send it.
 func (m *Manager) Mirror(ctx context.Context, chat *model.Chat, p store.ChatPatch, unread *bool) {
 	_, ul, err := m.connectedLogin(ctx, chat.AccountID)
 	if err != nil {
 		return
+	}
+	if p.Archived != nil && chat.Network == t3code.NetworkID {
+		m.putAway(ctx, chat, *p.Archived)
 	}
 	send := func(typ event.Type, content any) {
 		if err := m.queue(chat, &event.Event{Type: typ, Content: event.Content{Parsed: content}}); err != nil {

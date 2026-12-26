@@ -132,12 +132,16 @@ These only work in the app on the computer, and the computer refuses them when a
 - keeping view-once and disappearing messages, and showing who typed but sent nothing, unless your chats
   are in the cloud or on an always-on Atrium: you see here whether they are on
 - searching all mail on the computer, and how the pages of web mailboxes stay awake
+- letting an agent of [T3 Code](t3code.md) work: writing to it, allowing something, starting or stopping it.
+  An agent runs commands on that computer, so a browser that is signed in could otherwise do so too. You
+  can read it, and steer it here when your chats are in the cloud or on an always-on Atrium
 - everything about the Atrium account itself: password, recovery key, other computers, deleting it
 
 An account is made in the app, not here.
 
 These need the program itself, so a web page does not have them: the tray, opening at login, the proxy, a
-shortcut that works from every app, staying out of screenshots, sending to T3 Code, and locking together
+shortcut that works from every app, staying out of screenshots, sending to T3 Code and opening it, connecting the T3 Code of the
+computer you are at with one click, and locking together
 with the computer. A document opens in the page, not in a window of its own: it stays in the sandbox
 that keeps it away from your chats.
 

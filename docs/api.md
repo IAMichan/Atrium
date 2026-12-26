@@ -61,6 +61,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 | 403 | `forbidden` | Unexpected `Host` header. |
 | 403 | `forbidden_origin` | The `Origin` is not allowed. |
 | 403 | `only_on_computer` | A browser asked for something that only works in the app. |
+| 403 | `not_from_here` | A browser can only read what coding agents do on a normal computer. |
 | 403 | `not_allowed` | The level for AI agents is too low for this. |
 | 404 | `not_found` | The thing does not exist (also: unknown media ID). |
 | 409 | `busy`, `conflict`, `finished`, ... | It clashes with something else, such as a message that is being sent right now, a call on another screen or a mailbox that is there already. |
@@ -146,6 +147,21 @@ The agent key opens only these, and `403` for everything else. The API token doe
 | `POST /v1/agent/requests` | `{action: "add", network, flow_id?}` `{action: "remove", account_id}` or `{action: "move", source?: "beeper", accounts?: [{network, label?}]}` (1 to 50 accounts, unless there is a source) | The request, `waiting`. The same question twice gives the open request. At most 10 open, each waits 15 minutes for a first answer. |
 | `GET /v1/agent/requests/{id}` | | The request, when it is finished or after 25 seconds. |
 
+### Coding agents of T3 Code
+
+A chat with `network: "t3code"` is a thread of a coding agent in [T3 Code](t3code.md). Writing in it is an ordinary message. The rest of what a person can do there:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/chats/{id}/coder` | | `Coder`: `{thread_id, environment_id, project?, branch?, status, error?, control, settled, request?, plan?, queued: [{id, text}], held?, model: {provider, model, options?: [{id, value}]}, access, planning, delivery}`. `status` is `idle`, `queued`, `working`, `waiting`, `done`, `stopped` or `failed`. `control` is `false` when this account, or this browser, may only read. `request` is what the agent waits for: `{id, kind, prompt?, reason?, decisions?: [{id, label, warning?}], questions?: [{id, header?, question, options: [{value, label, description?}], multiple?, own, optional?}]}`, where `kind` is `approval`, `questions`, or `elsewhere` for what only works in T3 Code itself. `plan` is a plan that waits for a yes, in Markdown. `held` says that the queue stands still. `404` for another network. |
+| `POST /v1/chats/{id}/coder` | `{do, id?, decision?, feedback?, answers?, model?, access?, planning?, delivery?}` | The `Coder`. `do` is `stop`, `decide` (`id` of the request, `decision`, `feedback?`), `answer` (`id`, `answers` by the ID of the question), `dismiss` (`id`), `settle`, `unsettle`, `model`, `access` (`approval-required`, `auto-accept-edits`, `auto` or `full-access`), `planning`, `delivery` (`steer` or `queue`: what a message does while the agent works), `build` (carry out the plan), `send-queued` and `drop-queued` (`id` of the message) or `resume-queue`. |
+| `GET /v1/accounts/{id}/coder` | | What a new agent can be started with: `{name, control, projects: [{id, name, model?, worktree?}], providers: [{id, name, models: [{id, name, default?, options?: [{id, name, choices?, value?}]}]}], model?, access, worktree}`. `name` is the computer it works on. |
+| `POST /v1/accounts/{id}/coder` | `{project, text, model, access, planning, worktree, client_txn_id}` | The `Chat` of the new agent. The same `client_txn_id` again starts nothing twice. |
+| `GET /v1/t3code` | | `{here, away}`: whether T3 Code is open on this computer, and whether T3 Connect makes it reachable from elsewhere. Always about this computer, also when the app shows the chats of another one. |
+| `POST /v1/t3code/pair` | `{read, away}` | `{address, code}` to connect the T3 Code of this computer with `POST /v1/logins`. The code works once, for five minutes. With `read` it only gives access to look. |
+
+A browser that opens a normal computer can only read here: `403 not_from_here` for everything that lets an agent work, a message in the chat included. The last two routes are not open to a browser at all.
+
 ### Hands-free
 
 How people use this is in [hands-free.md](hands-free.md). The app uses these routes:
@@ -215,7 +231,7 @@ How people use this is in [hands-free.md](hands-free.md). The app uses these rou
 | `GET /v1/stats/years/{year}` | | `{year, years, all, people, groups, people_count, group_count}`: the `Stats` of a year on the computer's clock, or of everything for `0`, with the 25 people and 25 groups with the most messages. |
 | `POST /v1/chats/{id}/typing` | `{typing: bool}` | `204`. Does nothing when the network has no typing indicators. |
 | `POST /v1/chats/{id}/prepare` | | `204`, at once. Gets the chat ready for a first message in the background: tries the connection and, on WhatsApp, asks which devices the people in it have. Call it when a chat is opened. The other side does not notice, and calling it often does no harm. |
-| `POST /v1/chats/{id}/viewing` | `{viewing: bool}` | `204`. Says that the user looks at this chat, or no longer does. WhatsApp, Messenger and X only tell who is typing while a chat is open; the user shows as online there meanwhile. Repeat it every 30 seconds: after 75 seconds without a word it ends. Other networks ignore it. |
+| `POST /v1/chats/{id}/viewing` | `{viewing: bool}` | `204`. Says that the user looks at this chat, or no longer does. WhatsApp, Messenger and X only tell who is typing while a chat is open; the user shows as online there meanwhile. Repeat it every 30 seconds: after 75 seconds without a word it ends. A thread of T3 Code is followed step by step meanwhile. Other networks ignore it. |
 | `POST /v1/here` | `{here: bool, screen?: string}` | `204`. Says that somebody uses this computer, or no longer does. When `stay_online` is on (`PUT /v1/typed`), the accounts on WhatsApp and Messenger are online meanwhile, also without an open chat; otherwise it does nothing. Repeat it every 30 seconds: after 75 seconds without a word it ends. `screen` is a name that a window made up for itself: with more of them, only the last one that leaves counts. |
 | `PUT /v1/chats/{id}/labels` | `{labels: [label_id]}` | The `Chat`. Replaces the labels. |
 | `GET /v1/chats/{id}/receipts` | | List of `Receipt`: `{chat_id, person_id, name, avatar_url?, read_up_to, read_at?}`. How far each person has read, and when they read that message. |
@@ -548,6 +564,7 @@ The first frame is always `hello`:
 | `reaction.added` | `{message, name, key, timestamp}`: somebody just reacted to a message of the user. A `message.upserted` with the reaction in it comes before it. |
 | `typing` | `{chat_id, sender_name, typing, timeout_ms?}`. Without a repeat it ends after `timeout_ms`. |
 | `receipt` | the `Receipt` |
+| `coder.updated` | `{chat_id}`: ask again how the coding agent of that chat is doing. |
 | `call.updated` | the `Call`, when it begins to ring and on every change until it has ended |
 | `contact.updated` | the `Contact` |
 | `contact.removed` | `{id}` (after a merge) |

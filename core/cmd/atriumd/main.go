@@ -295,6 +295,7 @@ func run(o options) error {
 			return fmt.Errorf("seed demo: %w", err)
 		}
 	} else {
+		bridges.OnServer = o.alwaysOn
 		mgr := bridges.NewManager(log, st, md, o.dataDir)
 		mgr.Vault = o.vault
 		mgr.SignIns = signIns

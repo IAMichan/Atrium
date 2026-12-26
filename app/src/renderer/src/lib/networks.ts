@@ -21,6 +21,7 @@ const FALLBACKS: Record<string, NetworkInfo> = {
   gmessages: { id: 'gmessages', name: 'Google Messages', letter: 'G', color: '#1A73E8' },
   twitter: { id: 'twitter', name: 'X', letter: 'X', color: '#111111' },
   snapchat: { id: 'snapchat', name: 'Snapchat', letter: 'C', color: '#FFFC00' },
+  t3code: { id: 't3code', name: 'T3 Code', letter: '3', color: '#18181B' },
   bluesky: { id: 'bluesky', name: 'Bluesky', letter: 'B', color: '#1185FE' },
 }
 

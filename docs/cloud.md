@@ -22,6 +22,9 @@ set it up.
   within a few minutes.
 - The networks see a new device that connects from a data centre. Some trust that less and may ask
   you to confirm it, or sign you out. The [risks per network](faq.md) are the same as in the app.
+- [T3 Code](t3code.md) works there through T3 Connect, while the computer with your projects is on. The
+  cloud then keeps a key with which agents can work on that computer: read
+  [what that means](t3code.md#before-you-connect-it-to-a-server) first.
 - Snapchat is not available there. Signal is in the service of Infaris, but not in an image you
   [build yourself](#running-it). Mail stays on your computers. The browser can [show it
   from there](web.md#mail) while one of them is on.

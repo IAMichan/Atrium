@@ -101,6 +101,7 @@ var accounts = []struct{ network, name, handle, state, msg string }{
 	{"telegram", "Alex Morgan", "@alex_example", model.StateConnected, ""},
 	{"slack", "Northwind workspace", "alex@northwind.example", model.StateConnected, ""},
 	{"discord", "alexm", "alexm", model.StateConnected, ""},
+	{"t3code", "Studio computer", "", model.StateConnected, ""},
 	{"linkedin", "Alex Morgan", "alex@example.com", model.StateTransientDisconnect, "No answer from LinkedIn. Atrium keeps trying."},
 }
 
@@ -114,6 +115,7 @@ var people = map[string][]person{
 	"signal":    {{"sg-emma", "Emma Clarke", "+44 7700 900142"}, {"sg-ravi", "Ravi Patel", "+44 7700 900177"}},
 	"slack":     {{"sl-priya", "Priya Shah", "priya"}, {"sl-ben", "Ben Okafor", "ben"}},
 	"discord":   {{"dc-kai", "Kai", "kai.codes"}, {"dc-mo", "Mo", "mo_draws"}},
+	"t3code":    {{"t3-claude", "Claude", ""}},
 	"linkedin":  {{"li-marta", "Marta Kowalska", "marta-kowalska"}},
 }
 
@@ -247,6 +249,18 @@ var chats = []chat{
 		{ago: 40 * min, from: "wa-sanne", photo: true},
 		{ago: 38 * min, from: "wa-sanne", text: "Packing for the lake house"},
 	}},
+	{network: "t3code", kind: "group", title: codePlans, lines: []line{
+		{ago: 27 * hr, text: "Make a plan so the notes also work without internet"},
+		{ago: 26*hr + 40*min, from: "t3-claude", text: "Here is the plan. It takes three steps.", rich: true},
+	}},
+	{network: "t3code", kind: "group", title: codeStops, lines: []line{
+		{ago: 25 * hr, text: "Bring all packages up to date"},
+		{ago: 24*hr + 50*min, from: "t3-claude", text: "Two packages are behind. I want to install the new versions now."},
+	}},
+	{network: "t3code", kind: "group", title: codeAsks, lines: []line{
+		{ago: 24*hr + 30*min, text: "The photo wall is slow on a phone. Can you find out why?"},
+		{ago: 24*hr + 20*min, from: "t3-claude", text: "The photos are sent in **full size**. I can make small ones in `src/photos.ts`.", rich: true},
+	}},
 }
 
 // Sim implements the API backend on top of the seeded store.
@@ -261,6 +275,7 @@ type Sim struct {
 	// history counts per chat ID how often older messages were asked for.
 	history sync.Map
 	spaces  *demoSpaces
+	coders  coders
 	calls   *calls.Book
 	// Faster makes people answer this many times faster, for tests. Zero is the normal pace.
 	Faster int
@@ -270,7 +285,7 @@ func accountID(network string) string { return "a-demo-" + network }
 
 // New seeds the store and returns the simulator. ctx bounds its timers.
 func New(ctx context.Context, st *store.Store, md *media.Store) (*Sim, error) {
-	s := &Sim{store: st, media: md, ctx: ctx, spaces: newSpaces(), calls: calls.NewBook(st.Emit)}
+	s := &Sim{store: st, media: md, ctx: ctx, spaces: newSpaces(), coders: coders{byChat: map[string]*model.Coder{}}, calls: calls.NewBook(st.Emit)}
 	faces := map[string]string{}
 	for name := range looks {
 		id, err := s.portrait(ctx, name)
@@ -379,6 +394,9 @@ func (s *Sim) seedChat(ctx context.Context, i int, c chat, names map[string]stri
 	ch, err := s.store.ResolveChat(ctx, room, meta)
 	if err != nil {
 		return err
+	}
+	if c.network == "t3code" {
+		s.seedCoder(ch)
 	}
 	now := time.Now()
 	ids := make([]string, len(c.lines))
@@ -688,6 +706,10 @@ func (s *Sim) send(ctx context.Context, ch *model.Chat, out model.Outgoing, n st
 	}
 	if ch.Capabilities.Call && strings.Contains(strings.ToLower(n.Text), "call me") {
 		s.after(2500*time.Millisecond, func(context.Context) { s.ring(ch, strings.Contains(strings.ToLower(n.Text), "video")) })
+		return msg, nil
+	}
+	if ch.Network == "t3code" {
+		s.toCoder(ch, n.ID, n.Text)
 		return msg, nil
 	}
 	if ch.Kind == "dm" && !ch.Blocked {

@@ -17,11 +17,16 @@ import (
 	"maunium.net/go/mautrix/bridgev2"
 
 	"github.com/IAMichan/atrium/core/internal/snapchat"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 	"github.com/IAMichan/atrium/core/internal/webhost"
 )
 
 // WebHost reaches the web clients that the desktop app runs for networks without another way in.
 var WebHost = webhost.New()
+
+// OnServer is set before anything starts when Atrium runs on a server. An address that a person types
+// there may only lead to the internet, not into the network of that server.
+var OnServer bool
 
 // Every connector starts from its own example config. The overrides below
 // drop name suffixes such as "(WA)", because Atrium shows the network itself,
@@ -135,6 +140,12 @@ initial_chat_sync_count: 200
 		Later:   true,
 		Flows:   []string{snapchat.FlowIDBrowser},
 		New:     configured(func() bridgev2.NetworkConnector { return &snapchat.Connector{Host: WebHost} }, ""),
+	})
+	Register(Connector{
+		Network: t3code.NetworkID,
+		Later:   true, TypingNeedsViewer: true, HistoryPause: 3 * time.Second,
+		Flows: []string{t3code.FlowIDControl, t3code.FlowIDRead},
+		New:   configured(func() bridgev2.NetworkConnector { return &t3code.Connector{Server: OnServer} }, ""),
 	})
 	Register(Connector{
 		Network: "bluesky",

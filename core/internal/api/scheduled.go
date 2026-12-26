@@ -77,6 +77,9 @@ func (s *Server) patchScheduled(w http.ResponseWriter, r *http.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
+	if err = s.maySteer(r, chat); err != nil {
+		return nil, err
+	}
 	if in.Text != nil {
 		if err = checkText(chat, *in.Text); err != nil {
 			return nil, err
@@ -105,6 +108,11 @@ func (s *Server) sendScheduled(_ http.ResponseWriter, r *http.Request) (any, err
 	}
 	m, err := s.Store.GetScheduled(r.Context(), r.PathValue("id"))
 	if err != nil {
+		return nil, err
+	}
+	if chat, err := s.Store.GetChat(r.Context(), m.ChatID); err != nil {
+		return nil, err
+	} else if err = s.maySteer(r, chat); err != nil {
 		return nil, err
 	}
 	// Without the cancel of the request: a window that closes now does not stop it halfway.

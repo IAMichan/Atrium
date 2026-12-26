@@ -156,7 +156,7 @@ func (in *intent) MarkTyping(ctx context.Context, roomID id.RoomID, what bridgev
 		"typing":      timeout > 0,
 		"timeout_ms":  timeout.Milliseconds(),
 	})
-	if !in.mx.isSelf(ctx, in.ghost, in.mx.receiverOf(ctx, roomID)) {
+	if !in.mx.isAgentChat() && !in.mx.isSelf(ctx, in.ghost, in.mx.receiverOf(ctx, roomID)) {
 		in.mx.m.writing(ctx, chatID, string(in.ghost), name, what == bridgev2.TypingTypeRecordingMedia, timeout)
 	}
 	return nil

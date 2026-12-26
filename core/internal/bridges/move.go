@@ -19,6 +19,7 @@ import (
 	"github.com/IAMichan/atrium/core/internal/backup"
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/snapchat"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 )
 
 // This file lets internal/move take the sign-ins of a network to another Atrium. A sign-in may only
@@ -125,11 +126,12 @@ func (m *Manager) bridgesDir() string { return filepath.Join(m.dataDir, "bridges
 
 // Movable lists the networks that work here and whose sign-in can be used on another computer.
 // Snapchat runs in a window of the app. Signal can be linked there again as one more device, and not
-// every program for a server has it.
+// every program for a server has it. T3 Code only listens to the computer that it gave the key to, and
+// its address on this computer means nothing elsewhere.
 func (m *Manager) Movable() []string {
 	out := []string{}
 	for _, c := range registry {
-		if c.Network == snapchat.NetworkID || c.Network == "signal" {
+		if c.Network == snapchat.NetworkID || c.Network == t3code.NetworkID || c.Network == "signal" {
 			continue
 		}
 		if _, err := m.net(c.Network); err == nil {

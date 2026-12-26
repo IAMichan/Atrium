@@ -374,12 +374,14 @@ type NewMessage struct {
 	// CountUnread increments the chat's unread counter (incoming, live).
 	CountUnread bool
 	Mention     bool
-	ThreadRoot  string
-	Poll        *model.Poll
-	Location    *model.Location
-	Previews    []model.LinkPreview
-	Forwarded   *model.Forwarded
-	Contacts    []model.ContactCard
+	// Quiet is for a message that is no news, such as a step of an agent on its way to an answer.
+	Quiet      bool
+	ThreadRoot string
+	Poll       *model.Poll
+	Location   *model.Location
+	Previews   []model.LinkPreview
+	Forwarded  *model.Forwarded
+	Contacts   []model.ContactCard
 	// SenderAvatar is the photo of a sender who is no contact.
 	SenderAvatar string
 	Call         *model.CallRecord
@@ -479,6 +481,9 @@ func (s *Store) InsertMessage(ctx context.Context, n NewMessage) (*model.Message
 		return nil, err
 	}
 	m.Alert = alert
+	if n.Quiet {
+		m.Alert = &model.Alert{Notify: model.NotifyNever}
+	}
 	s.emit("message.upserted", m)
 	if n.ThreadRoot != "" {
 		_, _ = s.emitMessage(ctx, n.ThreadRoot) // its reply count changed

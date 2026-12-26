@@ -14,6 +14,7 @@ import (
 
 	"github.com/IAMichan/atrium/core/internal/networks"
 	"github.com/IAMichan/atrium/core/internal/snapchat"
+	"github.com/IAMichan/atrium/core/internal/t3code"
 )
 
 // The connectors describe their login methods for people who run a bridge.
@@ -53,6 +54,8 @@ var (
 		"snapchat/" + snapchat.FlowIDBrowser:            {"Sign in on the website", "Opens the normal Snapchat sign-in page. Atrium then keeps Snapchat for Web running in the background. Snapchat does not allow unofficial apps and can restrict an account for it."},
 		"gmessages/google":                              {"Sign in with Google", "Then tap the matching emoji on your phone."},
 		"gmessages/qr":                                  {"Scan a QR code", "In Google Messages, open Device pairing on your phone."},
+		"t3code/" + t3code.FlowIDControl:                {"Read and steer", "Answer agents, stop them and start new ones. Anyone who can use your Atrium can then have agents work on that computer."},
+		"t3code/" + t3code.FlowIDRead:                   {"Only read", "See what the agents do and hear when they are done. Atrium gets a key that cannot do more."},
 		"bluesky/password":                              {"Use an app password", "Make one in Bluesky under Settings, Privacy and security, App passwords, and allow direct messages."},
 	}
 )

@@ -39,6 +39,8 @@ That is all. There is no Atrium account you have to create, no server of ours th
 
 **Send to T3 Code** (only shown when that app is on your computer) hands the messages you choose to T3 Code, which gives them to the AI service you use there once you press send. Files go along as a copy in the `atrium-t3code` folder of your temporary files, and copies older than a week are removed the next time. To show your threads, Atrium reads their titles from T3 Code's own files on your computer; they go nowhere.
 
+**T3 Code as a network** (off until you connect it, see [t3code.md](t3code.md)): Atrium asks T3 Code for your threads and keeps them like your other chats. What you write, with its files, goes to T3 Code, which gives it to the AI service you use there. On the same computer nothing leaves it on the way. From another computer, the cloud or an always-on Atrium it goes through the address you connected; with T3 Connect that is a tunnel of T3 Code, whose operator is one more party in between. The key to T3 Code is kept with your network sign-ins.
+
 If you set a proxy in Settings, the connections to the networks, the update check and download, web mailboxes, the pages of links you send and the three optional things above go through it. Microsoft, Gmail and IMAP mailboxes only go through a SOCKS proxy; with an HTTP proxy they connect directly (for Microsoft, signing in and most sending do go through it). The connection between the app and the core on your own computer never does. When your keychain is locked and Atrium cannot open a proxy with a password, it stays offline and says so, until you unlock the keychain or remove the proxy.
 
 ## What is stored on your computer
