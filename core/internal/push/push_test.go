@@ -22,6 +22,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -174,11 +175,10 @@ type world struct {
 	n        int
 }
 
+// start makes a world. It belongs in synctest.Test: there the clock only moves on when nothing is busy,
+// so waiting costs no time and a slow computer changes nothing.
 func start(t *testing.T) *world {
 	t.Helper()
-	old := settle
-	settle = 500 * time.Millisecond
-	t.Cleanup(func() { settle = old })
 	ctx, cancel := context.WithCancel(context.Background())
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "a.db"), events.NewHub())
 	if err != nil {
@@ -218,10 +218,7 @@ func (w *world) says(text string) {
 
 func (w *world) expect(want ...note) {
 	w.t.Helper()
-	for end := time.Now().Add(5 * time.Second); len(w.phone.notes()) < len(want) && time.Now().Before(end); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	time.Sleep(3 * settle) // and nothing more
+	time.Sleep(3 * settle) // what is wanted, and nothing more
 	got := w.phone.notes()
 	if len(got) != len(want) {
 		w.t.Fatalf("got %+v, want %+v", got, want)
@@ -244,6 +241,10 @@ func (w *world) add(d Device) {
 }
 
 func TestAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
+	synctest.Test(t, testAMessageThatCouldNotBeReadAtFirst)
+}
+
+func testAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	w.add(w.phone.device("phone", true))
 	line := func(id string, at time.Time) {
@@ -271,7 +272,9 @@ func TestAMessageThatCouldNotBeReadAtFirst(t *testing.T) {
 	w.expect()
 }
 
-func TestNotifications(t *testing.T) {
+func TestNotifications(t *testing.T) { synctest.Test(t, testNotifications) }
+
+func testNotifications(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	chat := w.bob.ID
 	w.says("nobody asked")
@@ -322,6 +325,10 @@ func TestNotifications(t *testing.T) {
 }
 
 func TestABrowserThatWasSignedOutHearsNothing(t *testing.T) {
+	synctest.Test(t, testABrowserThatWasSignedOutHearsNothing)
+}
+
+func testABrowserThatWasSignedOutHearsNothing(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	d := w.phone.device("phone", true)
 	w.add(d)
@@ -344,7 +351,9 @@ func TestABrowserThatWasSignedOutHearsNothing(t *testing.T) {
 	}
 }
 
-func TestPushServiceAnswers(t *testing.T) {
+func TestPushServiceAnswers(t *testing.T) { synctest.Test(t, testPushServiceAnswers) }
+
+func testPushServiceAnswers(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	d := w.phone.device("phone", true)
 	w.add(d)
@@ -361,7 +370,9 @@ func TestPushServiceAnswers(t *testing.T) {
 	}
 }
 
-func TestOnlyKnownPushServices(t *testing.T) {
+func TestOnlyKnownPushServices(t *testing.T) { synctest.Test(t, testOnlyKnownPushServices) }
+
+func testOnlyKnownPushServices(t *testing.T) {
 	w := start(t)
 	good := w.phone.device("phone", true)
 	for _, e := range []string{
@@ -410,7 +421,9 @@ func (quietLine) Mute(bool) error              { return nil }
 func (quietLine) Camera(bool) error            { return nil }
 func (quietLine) Receive(calls.Frame)          {}
 
-func TestCalls(t *testing.T) {
+func TestCalls(t *testing.T) { synctest.Test(t, testCalls) }
+
+func testCalls(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	w.add(w.phone.device("phone", false))
 	book := calls.NewBook(func(string, any) {})
@@ -428,13 +441,17 @@ func TestCalls(t *testing.T) {
 	}
 	w.expect(note{Title: "Friends · WhatsApp", Body: "📞 Missed call", Chat: w.bob.ID, Network: "whatsapp"})
 
-	if err := ring().Answer(ctx, "this-app"); err != nil {
+	c = ring()
+	if err := c.Answer(ctx, "this-app"); err != nil {
 		t.Fatal(err)
 	}
 	w.expect()
+	c.Close(calls.Ended)
 }
 
-func TestMail(t *testing.T) {
+func TestMail(t *testing.T) { synctest.Test(t, testMail) }
+
+func testMail(t *testing.T) {
 	w := start(t)
 	read := map[string]bool{}
 	w.Unread = func(_ context.Context, id string) bool { return !read[id] }
@@ -461,7 +478,9 @@ func TestMail(t *testing.T) {
 	w.expect(note{Title: "Bob", Body: "Nieuwe mail", Mail: "mail:b"})
 }
 
-func TestMailOnlyWhereItMayBeRead(t *testing.T) {
+func TestMailOnlyWhereItMayBeRead(t *testing.T) { synctest.Test(t, testMailOnlyWhereItMayBeRead) }
+
+func testMailOnlyWhereItMayBeRead(t *testing.T) {
 	w := start(t)
 	ctx := context.Background()
 	var on atomic.Bool
@@ -489,7 +508,9 @@ func TestMailOnlyWhereItMayBeRead(t *testing.T) {
 	}
 }
 
-func TestWhichAccountAndWhoseFace(t *testing.T) {
+func TestWhichAccountAndWhoseFace(t *testing.T) { synctest.Test(t, testWhichAccountAndWhoseFace) }
+
+func testWhichAccountAndWhoseFace(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	img := image.NewRGBA(image.Rect(0, 0, 400, 300))
 	for i := range img.Pix {
@@ -568,6 +589,10 @@ func TestSummary(t *testing.T) {
 }
 
 func TestATakenBackMessageGivesNothing(t *testing.T) {
+	synctest.Test(t, testATakenBackMessageGivesNothing)
+}
+
+func testATakenBackMessageGivesNothing(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	w.add(w.phone.device("phone", true))
 	w.says("oops")
