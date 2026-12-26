@@ -4,6 +4,33 @@ import { isInstalled } from './installed'
 const KEYBOARD = 80
 const LOOK_AGAIN_MS = 400
 
+/**
+ * The bar of iOS with the arrows and the check mark, with the room around it: about 67 on iOS 26.
+ * The row with suggestions is lower, so a keyboard without that row is not taken for this.
+ */
+const BAR = { min: 58, max: 76 }
+const KEYBOARDS_KEY = 'atrium.keyboards'
+const FORGET_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The highest keyboard that iOS told, by the width of the page, and when it last did. */
+type Keyboards = Record<string, { height: number; at: number }>
+
+function readKeyboards(): Keyboards {
+  try {
+    return (JSON.parse(localStorage.getItem(KEYBOARDS_KEY) ?? '{}') as Keyboards | null) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function saveKeyboards(keyboards: Keyboards): void {
+  try {
+    localStorage.setItem(KEYBOARDS_KEY, JSON.stringify(keyboards))
+  } catch {
+    // Then only until the app closes.
+  }
+}
+
 /** Opened from the home screen of an iPhone. Nobody can resize that window, unlike on an iPad. */
 const onIPhone = (): boolean => /iPhone|iPod/.test(navigator.userAgent) && isInstalled()
 
@@ -30,6 +57,10 @@ function showField(): void {
  * Opened from the home screen an iPhone can make the page smaller too, with the room for the home
  * bar still in it, and leave it that small after the keyboard has gone, 100dvh as well. So the app
  * remembers how tall the page was without a keyboard.
+ *
+ * There iOS 26 also sometimes leaves its bar with the arrows and the check mark out of what it
+ * tells, and that bar then lies over the message field. So the app remembers how high the keyboard
+ * is with the bar, and takes that when exactly the bar is missing.
  */
 export function followKeyboard(): () => void {
   const view = window.visualViewport
@@ -39,6 +70,7 @@ export function followKeyboard(): () => void {
   let shown = 0 // the height that the field was last scrolled into
   const tallest = new Map<number, number>() // by width: upright and on its side
   let again: ReturnType<typeof setTimeout> | undefined
+  const keyboards = iPhone ? readKeyboards() : {}
 
   if (iPhone) {
     // Lay the keyboard over the page in every version of iOS, so that the page keeps its height.
@@ -61,6 +93,21 @@ export function followKeyboard(): () => void {
     tallest.set(width, height)
     return height
   }
+  /** Only for a height that stayed: while the keyboard moves, iOS tells others too. */
+  const learn = (height: number): void => {
+    const known = keyboards[window.innerWidth]
+    const now = Date.now()
+    // Not seen for a week: another keyboard, or an iOS without the bar.
+    if (known && height < known.height && now - known.at < FORGET_MS) return
+    if (known && height === known.height && now - known.at < FORGET_MS / 7) return
+    keyboards[window.innerWidth] = { height, at: now }
+    saveKeyboards(keyboards)
+  }
+  const withBar = (height: number): number => {
+    const known = keyboards[window.innerWidth]?.height ?? 0
+    const missing = known - height
+    return missing >= BAR.min && missing <= BAR.max ? known : height
+  }
   const reset = (): void => {
     style.removeProperty('--app-height')
     style.removeProperty('--safe-bottom')
@@ -73,18 +120,30 @@ export function followKeyboard(): () => void {
     if (view.scale >= 1.05) return reset()
     const full = fullHeight()
     if (full - view.height <= KEYBOARD) return reset()
-    if (iPhone) again = setTimeout(fit, LOOK_AGAIN_MS) // iOS does not always tell that it closed
+    const told = Math.round(full - view.height)
+    if (iPhone) {
+      const { innerWidth: width } = window
+      // iOS does not always tell that it closed.
+      again = setTimeout(() => {
+        const stayed =
+          width === window.innerWidth && told === Math.round(fullHeight() - view.height)
+        if (stayed && view.scale < 1.05 && isWriting()) learn(told)
+        fit()
+      }, LOOK_AGAIN_MS)
+    }
     if (iPhone && !isWriting()) {
       reset()
       style.setProperty('--app-height', `${full}px`)
     } else {
-      style.setProperty('--app-height', `${Math.round(view.height)}px`)
+      const covered = withBar(told)
+      const visible = Math.round(full - covered)
+      style.setProperty('--app-height', `${visible}px`)
       style.setProperty('--safe-bottom', '0px')
-      style.setProperty('--keyboard-height', `${Math.round(full - view.height)}px`)
+      style.setProperty('--keyboard-height', `${covered}px`)
       dataset.keyboard = ''
       // The field can be further down in a dialog or a mail than what is left of it.
-      if (shown !== view.height && isWriting()) showField()
-      shown = view.height
+      if (shown !== visible && isWriting()) showField()
+      shown = visible
     }
     window.scrollTo(0, 0)
   }
