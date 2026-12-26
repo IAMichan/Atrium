@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { PageBoundary } from '@/components/ErrorBoundary'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useActiveConversation } from '@/hooks/useConversations'
 import { useLock } from '@/lib/appLock'
@@ -10,6 +11,7 @@ import { mailBeside } from '@/store/selectors'
 import { Conversation } from './Conversation'
 import { Inbox } from './Inbox'
 import { OnComputerOnly } from './OnComputerOnly'
+import { ProxyBanner } from './ProxyBanner'
 import { Rail } from './Rail'
 import { SampleBanner, SampleOnly } from './Sample'
 import { useOtherComputer } from './sync/elsewhere'
@@ -48,6 +50,16 @@ export function TitleBar() {
   )
 }
 
+/** The open chat. Another chat may work when this one does not. */
+export function ChatPane() {
+  const key = useStore((s) => s.activeKey)
+  return (
+    <PageBoundary resetKey={key}>
+      <Conversation />
+    </PageBoundary>
+  )
+}
+
 export function Shell() {
   const view = useStore((s) => s.view)
   const status = useStore((s) => s.coreStatus)
@@ -59,6 +71,7 @@ export function Shell() {
   // On a phone the list waits behind the chat, so there is nothing to hide.
   const wide = useStore((s) => s.inboxHidden && s.activeKey !== null) && !phone
   const mailOpen = useStore(mailBeside)
+  const mailShown = useStore((s) => s.mail.composing ?? s.mail.openId)
   const chatOpen = useStore((s) => s.view === 'inbox' && !!s.activeKey) || mailOpen
   const firstRun = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
   const classes = [
@@ -75,44 +88,53 @@ export function Shell() {
           safe.
         </div>
       )}
+      <ProxyBanner />
       <SampleBanner />
       <div className={classes.filter(Boolean).join(' ')}>
         <Rail />
-        {sample && (view === 'add-account' || view === 'move-accounts') ? (
-          <main className="stage">
-            <SampleOnly />
-          </main>
-        ) : (elsewhere && view === 'add-account') ||
-          ((elsewhere || isWebVersion) && view === 'move-accounts') ? (
-          <OnComputerOnly />
-        ) : view === 'add-account' ? (
-          <AddAccount key={agentLogin} />
-        ) : view === 'move-accounts' ? (
-          <MoveAccounts key={agentLogin} />
-        ) : view === 'settings' ? (
-          <Settings />
-        ) : view === 'mail' ? (
-          <MailPage />
-        ) : view === 'today' ? (
-          <TodayPage />
-        ) : view === 'files' ? (
-          <AllFiles />
-        ) : view === 'calls' ? (
-          <CallsPage />
-        ) : view === 'communities' ? (
-          <CommunitiesPage />
-        ) : view === 'ask' ? (
-          <AskPage />
-        ) : view === 'status' ? (
-          <StatusPage />
-        ) : view === 'stats' ? (
-          <StatsPage />
-        ) : (
-          <>
-            {!wide && <Inbox />}
-            {mailOpen ? <InboxMail /> : <Conversation />}
-          </>
-        )}
+        <PageBoundary resetKey={view}>
+          {sample && (view === 'add-account' || view === 'move-accounts') ? (
+            <main className="stage">
+              <SampleOnly />
+            </main>
+          ) : (elsewhere && view === 'add-account') ||
+            ((elsewhere || isWebVersion) && view === 'move-accounts') ? (
+            <OnComputerOnly />
+          ) : view === 'add-account' ? (
+            <AddAccount key={agentLogin} />
+          ) : view === 'move-accounts' ? (
+            <MoveAccounts key={agentLogin} />
+          ) : view === 'settings' ? (
+            <Settings />
+          ) : view === 'mail' ? (
+            <MailPage />
+          ) : view === 'today' ? (
+            <TodayPage />
+          ) : view === 'files' ? (
+            <AllFiles />
+          ) : view === 'calls' ? (
+            <CallsPage />
+          ) : view === 'communities' ? (
+            <CommunitiesPage />
+          ) : view === 'ask' ? (
+            <AskPage />
+          ) : view === 'status' ? (
+            <StatusPage />
+          ) : view === 'stats' ? (
+            <StatsPage />
+          ) : (
+            <>
+              {!wide && <Inbox />}
+              {mailOpen ? (
+                <PageBoundary resetKey={mailShown}>
+                  <InboxMail />
+                </PageBoundary>
+              ) : (
+                <ChatPane />
+              )}
+            </>
+          )}
+        </PageBoundary>
       </div>
     </>
   )

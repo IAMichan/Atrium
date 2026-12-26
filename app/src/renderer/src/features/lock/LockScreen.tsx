@@ -7,17 +7,21 @@ import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { DigitField } from './DigitField'
 
-/** Seconds until the next try is allowed. */
-function useWait(until: number): number {
+const secondsTo = (until: number): number => Math.max(0, Math.ceil((until - Date.now()) / 1000))
+
+/** Seconds until the next try is allowed, and how many that were at first. */
+function useWait(until: number): [now: number, first: number] {
   const [now, setNow] = useState(() => Date.now())
+  const [first, setFirst] = useState(() => secondsTo(until))
   const waiting = until > now
+  useEffect(() => setFirst(secondsTo(until)), [until])
   useEffect(() => {
     setNow(Date.now())
     if (until <= Date.now()) return
     const timer = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(timer)
   }, [until, waiting])
-  return Math.max(0, Math.ceil((until - now) / 1000))
+  return [Math.max(0, Math.ceil((until - now) / 1000)), first]
 }
 
 export function LockScreen() {
@@ -27,7 +31,7 @@ export function LockScreen() {
 
 function Locked() {
   const { until, digits, bio, starting } = useLock()
-  const wait = useWait(until)
+  const [wait, firstWait] = useWait(until)
   const [text, setText] = useState('')
   const [shown, setShown] = useState(false)
   const [forgot, setForgot] = useState(false)
@@ -156,20 +160,28 @@ function Locked() {
             {`Unlock with ${biometricsName()}`}
           </button>
         )}
-        <div className="lock-says" role="alert">
-          {waiting ? (
+        <div className="lock-says">
+          {waiting && (
             <p className="sproblem">
               <CircleAlert size={14} aria-hidden="true" />
               {`Too many wrong tries. Try again in ${wait} s.`}
             </p>
-          ) : (
-            wrong && (
-              <p className="sproblem">
-                <CircleAlert size={14} aria-hidden="true" />
-                {forgot ? 'That is not the recovery code.' : 'That is not the passcode.'}
-              </p>
-            )
           )}
+          <div role="alert">
+            {waiting ? (
+              // Once: a screen reader would otherwise say every second that goes by.
+              <span className="sr-only">
+                {`Too many wrong tries. Try again in ${firstWait} s.`}
+              </span>
+            ) : (
+              wrong && (
+                <p className="sproblem">
+                  <CircleAlert size={14} aria-hidden="true" />
+                  {forgot ? 'That is not the recovery code.' : 'That is not the passcode.'}
+                </p>
+              )
+            )}
+          </div>
         </div>
         <button
           type="button"

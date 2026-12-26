@@ -42,12 +42,18 @@ export function StatusPage() {
   // The order at the moment of opening: looking at someone must not reshuffle who comes next.
   const [order, setOrder] = useState<string[]>([])
 
-  useEffect(() => {
-    void useStore
+  const [failed, setFailed] = useState(false)
+  const load = (): void => {
+    setFailed(false)
+    useStore
       .getState()
       .loadStatuses()
-      .catch(() => useStore.getState().showToast('Could not load the updates', { tone: 'error' }))
-  }, [])
+      .catch(() => {
+        setFailed(true)
+        useStore.getState().showToast('Could not load the updates', { tone: 'error' })
+      })
+  }
+  useEffect(load, [])
 
   const chosen = useRef<string | null>(null)
   const [showSeen, setShowSeen] = useState(false)
@@ -99,7 +105,15 @@ export function StatusPage() {
           </p>
         </header>
         {groups.length === 0 && busy && <GhostTiles />}
-        {groups.length === 0 && !busy && (
+        {groups.length === 0 && !busy && failed && (
+          <div className="empty">
+            <h2>Could not load the updates</h2>
+            <button type="button" className="btn" onClick={load}>
+              Try again
+            </button>
+          </div>
+        )}
+        {groups.length === 0 && !busy && !failed && (
           <div className="empty">
             <h2>No updates right now</h2>
             <p>When a contact posts a status, it shows up here and not between your chats.</p>

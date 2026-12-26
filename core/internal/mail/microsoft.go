@@ -122,6 +122,7 @@ func (t *tokens) put(key string, a accessToken) {
 	if t.list == nil {
 		t.turn, t.list = map[string]*sync.Mutex{}, map[string]accessToken{}
 	}
+	a.until = a.until.Round(0) // by the clock on the wall: the other one stands still while a Mac sleeps
 	t.list[key] = a
 }
 
@@ -550,7 +551,7 @@ func (s *Service) finishSignIn(ctx context.Context, in *SignIn, q url.Values) (*
 	if m.SecretIn, err = s.secrets.set(m.ID, string(raw)); err != nil {
 		return nil, err
 	}
-	if err = s.db.addMailbox(ctx, &m); err != nil {
+	if err = s.keep(ctx, &m); err != nil {
 		_ = s.secrets.remove(m.ID, m.SecretIn)
 		return nil, err
 	}
@@ -655,6 +656,21 @@ func (s *Service) sendMicrosoft(ctx context.Context, c *composed) error {
 	if len(c.raw) > graphMax {
 		return s.sendLarge(ctx, c)
 	}
+	err := s.sendGraph(ctx, c)
+	if errors.Is(err, errOldToken) {
+		// It was kept, and can have ended early: a new password, or a computer that slept. Nothing went
+		// out, so once more with a new one.
+		err = s.sendGraph(ctx, c)
+	}
+	if errors.Is(err, errOldToken) {
+		return ErrPassword
+	}
+	return err
+}
+
+var errOldToken = errors.New("Microsoft does not take this token any more")
+
+func (s *Service) sendGraph(ctx context.Context, c *composed) error {
 	// From a shared mailbox the mail goes out of that mailbox, so that it is in its sent mail too.
 	// Without the permission for that, Microsoft may still take it from the account itself.
 	from, scope, shared := "/me", scopeSend, c.box.SessionOf != ""
@@ -699,7 +715,7 @@ func (s *Service) sendMicrosoft(ctx context.Context, c *composed) error {
 	switch {
 	case res.StatusCode == http.StatusUnauthorized:
 		s.tokens.forget(cmp.Or(c.box.SessionOf, c.box.ID))
-		return ErrPassword
+		return errOldToken
 	case missing && res.StatusCode == http.StatusForbidden:
 		return &refusal{Invalid{"Microsoft does not let Atrium send from this shared mailbox yet. Open the settings of the mailbox and sign in again"}, false}
 	case shared && res.StatusCode == http.StatusForbidden:
@@ -736,7 +752,7 @@ func (s *Service) sendLarge(ctx context.Context, c *composed) error {
 		return errors.New(sentence(err))
 	}
 	defer func() { _ = sc.Close() }()
-	err = guarded(ctx, 5*time.Minute, sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) })
+	err = guarded(ctx, sendLimit(len(c.raw)), sc.Close, func() error { return sc.SendMail(c.box.Email, c.to, bytes.NewReader(c.raw)) })
 	var refused *smtp.SMTPError
 	switch {
 	case errors.As(err, &refused):

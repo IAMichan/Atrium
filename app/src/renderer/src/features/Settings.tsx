@@ -7,8 +7,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { PageBoundary } from '@/components/ErrorBoundary'
 import { usePhone } from '@/hooks/useNarrow'
 import { comboOf, showCombo } from '@/lib/hotkeys'
+import { isComposing } from '@/lib/keys'
 import { isTouch } from '@/lib/screen'
 import { useStore } from '@/store'
 import type { SettingsSection } from '@/store/types'
@@ -129,6 +131,7 @@ export function Settings() {
   }
 
   const onSearchKey = (e: ReactKeyboardEvent): void => {
+    if (isComposing(e.nativeEvent)) return
     if (e.key === 'Escape' && query) {
       e.stopPropagation()
       find('')
@@ -278,7 +281,9 @@ export function Settings() {
                 <h2>{SECTION_TITLES[section]}</h2>
                 {SECTION_HINTS[section] && <p>{SECTION_HINTS[section]}</p>}
               </header>
-              {sample && (section === 'sync' || section === 'cloud') ? <SampleOnly /> : page?.()}
+              <PageBoundary resetKey={section}>
+                {sample && (section === 'sync' || section === 'cloud') ? <SampleOnly /> : page?.()}
+              </PageBoundary>
             </>
           )}
         </div>

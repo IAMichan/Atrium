@@ -5,7 +5,7 @@ describe('sticker pack', () => {
   it('has sixteen stickers with their own ids and names', () => {
     expect(STICKER_PACK).toHaveLength(16)
     expect(new Set(STICKER_PACK.map((s) => s.id)).size).toBe(16)
-    expect(STICKER_PACK.every((s) => s.name.trim() !== '')).toBe(true)
+    expect(STICKER_PACK.every((s) => s.label.trim() !== '')).toBe(true)
   })
 
   it('draws every sticker as a whole, self-contained SVG', () => {

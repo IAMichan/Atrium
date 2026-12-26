@@ -12,6 +12,25 @@ const SHARED = 'atrium-shared'
 const KEEP_MS = 60 * 60_000
 export const PASTE = '#paste'
 
+const isOld = (response: Response): boolean =>
+  Date.now() - Number(response.headers.get('X-At')) > KEEP_MS
+
+/** Without a sign-in nothing takes it out, so what is too old goes whenever the page is open. */
+export function forgetOldShared(): () => void {
+  const look = async (): Promise<void> => {
+    if (!('caches' in window) || !(await caches.has(SHARED))) return
+    const cache = await caches.open(SHARED)
+    for (const request of await cache.keys()) {
+      const response = await cache.match(request)
+      if (response && isOld(response)) await cache.delete(request)
+    }
+  }
+  const run = (): void => void look().catch(() => undefined)
+  run()
+  const timer = setInterval(run, 60_000)
+  return () => clearInterval(timer)
+}
+
 /** Takes it out, so it comes only once and does not stay in the browser. */
 async function take(): Promise<void> {
   if (!('caches' in window) || !(await caches.has(SHARED))) return
@@ -22,7 +41,7 @@ async function take(): Promise<void> {
     const response = await cache.match(request)
     if (!response) continue
     const { headers } = response
-    if (Date.now() - Number(headers.get('X-At')) > KEEP_MS) continue
+    if (isOld(response)) continue
     const name = headers.get('X-Name')
     if (name === null) text = await response.text()
     else {

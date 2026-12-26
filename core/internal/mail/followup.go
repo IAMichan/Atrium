@@ -50,6 +50,9 @@ func scanFollowUps(rows *sql.Rows) ([]FollowUp, error) {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(people), &f.People)
+		if f.People == nil { // the app reads a list
+			f.People = []string{}
+		}
 		out = append(out, f)
 	}
 	return out, rows.Err()
@@ -111,8 +114,8 @@ func (s *Service) Follow(ctx context.Context, id string, days int) (*FollowUp, e
 	if m.messageID == "" {
 		return nil, invalid("This mail has no id, so an answer to it cannot be recognised")
 	}
-	f := FollowUp{MailboxID: m.MailboxID, Subject: m.Subject, SentAt: m.Date, messageID: m.messageID}
-	for _, a := range slices.Concat(m.To, m.Cc) {
+	f := FollowUp{MailboxID: m.MailboxID, Subject: m.Subject, SentAt: m.Date, messageID: m.messageID, People: []string{}}
+	for _, a := range slices.Concat(m.To, m.Cc, m.Bcc) {
 		f.People = append(f.People, strings.ToLower(a.Email))
 	}
 	if a, err := s.answerTo(ctx, f); err != nil {

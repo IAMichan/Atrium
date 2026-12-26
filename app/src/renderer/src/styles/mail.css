@@ -95,7 +95,7 @@
   justify-content: center;
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--account) 18%, transparent);
-  color: color-mix(in oklab, var(--account) 65%, var(--text));
+  color: color-mix(in oklab, var(--account) 50%, var(--text));
   font-weight: var(--fw-semibold);
   line-height: 1;
 }
@@ -272,7 +272,6 @@ img.box-mark {
 
 /* Unread mail that is further inside. */
 .mail-count.inside {
-  opacity: 0.7;
   font-weight: var(--fw-regular);
 }
 
@@ -962,6 +961,7 @@ button.mail-file:hover:not(:disabled) {
 }
 
 .mail-chip button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -969,6 +969,13 @@ button.mail-file:hover:not(:disabled) {
   height: 20px;
   border-radius: var(--r-xs);
   color: var(--muted);
+}
+
+/* Small to see, large enough to hit. */
+.mail-chip button::after {
+  position: absolute;
+  inset: -3px;
+  content: '';
 }
 
 .mail-chip button:hover {
@@ -1087,7 +1094,7 @@ button.mail-file:hover:not(:disabled) {
 }
 
 .rich-tools option {
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .rich-font {
@@ -1123,6 +1130,15 @@ button.mail-file:hover:not(:disabled) {
 .rich-link .input {
   flex: 1;
   min-width: 0;
+}
+
+/* A window with too little room for the text of a new mail scrolls. */
+.mail-composer {
+  overflow-y: auto;
+}
+
+.mail-composer > * {
+  flex-shrink: 0;
 }
 
 .mail-composer > .mail-files {

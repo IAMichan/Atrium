@@ -1,6 +1,7 @@
 import { ArrowLeft, ExternalLink, Home, RefreshCw, Zap } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { Mailbox } from '@/api/mail'
+import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
 import { BoxMark, boxStatus } from './BoxMark'
 import { fasterWay } from './faster'
@@ -131,7 +132,7 @@ export function WebMail({ box }: { box: Mailbox }) {
             {status}
           </span>
         )}
-        {faster && (
+        {faster && !isWebVersion && (
           <button
             className="icon-btn"
             aria-label="Faster, in Atrium itself…"

@@ -112,13 +112,21 @@ export function comboOf(event: KeyboardEvent): string | null {
   return parts.filter(Boolean).join('+')
 }
 
+/** A tab of a browser keeps Ctrl+N for itself. Atrium in a window of its own does get it. */
+const TAB_KEYS: Partial<Record<HotkeyId, string>> =
+  isWebVersion && !globalThis.matchMedia?.('(display-mode: standalone)').matches
+    ? { newChat: 'mod+shift+o' }
+    : {}
+
 export function keysOf(id: HotkeyId, custom: Record<string, string>): string {
-  return custom[id] ?? HOTKEYS.find((h) => h.id === id)?.keys ?? ''
+  return custom[id] ?? TAB_KEYS[id] ?? HOTKEYS.find((h) => h.id === id)?.keys ?? ''
 }
 
 export function findHotkey(combo: string, custom: Record<string, string>): HotkeyId | null {
   if (!combo) return null
-  return HOTKEYS.find((h) => keysOf(h.id, custom) === combo)?.id ?? null
+  const on = HOTKEYS.filter((h) => keysOf(h.id, custom) === combo)
+  // What somebody chose goes before a normal one: those differ between the app and a browser tab.
+  return (on.find((h) => h.id in custom) ?? on[0])?.id ?? null
 }
 
 const NAMES: Record<string, string> = {

@@ -23,6 +23,8 @@ import { attempt, Line, LineTool, MailLine, Page, Section } from './kit'
 export default function Today() {
   const none = useStore((s) => s.mail.boxes.length === 0)
   const o = useStore((s) => (none ? null : s.mail.overview))
+  const loaded = useStore((s) => s.loaded)
+  const loadError = useStore((s) => s.loadError)
   const today = useToday(o)
   const offline = useAccountTrouble()
   const now = useNow()
@@ -32,6 +34,7 @@ export default function Today() {
   }, [none])
   const news = useMailNews(o)
   const quiet =
+    loaded &&
     nothingIn(today) &&
     today.agenda.today.length + today.missed.length + today.requests.length === 0 &&
     offline.length === 0 &&
@@ -45,12 +48,23 @@ export default function Today() {
       <Glance today={today} mail={o?.unread.messages.length ?? 0} />
       <div className="today-cols">
         <div className="today-main">
+          {!loaded && loadError && (
+            <div className="empty">
+              <h2>Could not load your chats</h2>
+              <p>{loadError}</p>
+              <button className="btn" onClick={() => void useStore.getState().loadAll()}>
+                Try again
+              </button>
+            </div>
+          )}
           <ChatTrouble failed={today.failed} />
           {o && news && <MailTrouble o={o} news={news} />}
           <DayAgenda items={today.agenda.today} />
           <TodayChatSections today={today} />
           {o && news && <MailSections o={o} news={news} />}
-          {!none && !o && <span className="spinner" role="status" aria-label="Loading" />}
+          {((!loaded && !loadError) || (!none && !o)) && (
+            <span className="spinner" role="status" aria-label="Loading" />
+          )}
           {quiet && (
             <div className="empty">
               <h2>Nothing needs you now</h2>

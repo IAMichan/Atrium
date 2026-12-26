@@ -1,8 +1,17 @@
 import { logOut } from './account'
+import { flushMailDrafts } from '@/lib/mailDrafts'
+import { flushDrafts } from '@/lib/prefs'
 import { closeChatWindows } from './ownWindow'
 import { pushOff } from './push'
 import { forgetShared } from './shared'
 import { forgetEverything, loadSession } from './session'
+
+function forget(notice?: string): void {
+  // What still waits to be written would come back in the storage while the page reloads.
+  flushDrafts()
+  flushMailDrafts()
+  forgetEverything(notice)
+}
 
 /** Signs this browser out and starts from an empty page. */
 export async function signOutOfBrowser(): Promise<void> {
@@ -11,7 +20,7 @@ export async function signOutOfBrowser(): Promise<void> {
   await pushOff()
   await forgetShared()
   const ended = !session || (await logOut(session.token))
-  forgetEverything(
+  forget(
     ended
       ? undefined
       : 'The server could not be reached, so this browser can still be in your list of devices. Remove it there on your computer.',
@@ -23,6 +32,6 @@ export async function signOutOfBrowser(): Promise<void> {
 export function sessionEnded(): void {
   void pushOff()
   void forgetShared()
-  forgetEverything('This browser was signed out. Sign in again to go on.')
+  forget('This browser was signed out. Sign in again to go on.')
   location.reload()
 }

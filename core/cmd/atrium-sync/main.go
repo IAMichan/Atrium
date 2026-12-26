@@ -66,14 +66,7 @@ func run(cfg syncserver.Config) error {
 	defer stop()
 	go srv.Run(ctx)
 
-	hs := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           srv.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		BaseContext:       func(_ net.Listener) context.Context { return ctx },
-	}
+	hs := newHTTP(ctx, cfg.Addr, srv.Handler())
 	switch {
 	case cfg.Signup == syncserver.SignupClosed:
 		log.Info("sign-up is closed")
@@ -105,4 +98,18 @@ func run(cfg syncserver.Config) error {
 	defer cancel()
 	_ = hs.Shutdown(sctx)
 	return srv.Close() // flushes the write-ahead log into the database file
+}
+
+// newHTTP sets the limits on a connection. WebSockets take theirs over, so these do not end them.
+func newHTTP(ctx context.Context, addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      5 * time.Minute, // for who asks for much and does not read it
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    64 << 10,
+		BaseContext:       func(_ net.Listener) context.Context { return ctx },
+	}
 }

@@ -24,6 +24,7 @@ import { td } from '@/lib/i18n'
 import { MediaTile } from './MediaTile'
 import { isVisual } from './viewer/kind'
 import { useEffect, useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { getClient } from '@/api/session'
 import type { Chat, Contact, MergeSuggestion, Person } from '@/api/types'
 import { Avatar } from '@/components/Avatar'
@@ -599,11 +600,12 @@ function MemberName({ person, accountId }: { person: Person; accountId: string }
 }
 
 function SharedMedia({ chatIds }: { chatIds: string[] }) {
-  const messages = useStore((s) => s.messages)
+  // Only of these chats: a message in another one changes nothing here.
+  const lists = useStore(useShallow((s) => chatIds.map((id) => s.messages[id])))
   const media = useMemo(() => {
     const found: MediaItem[] = []
-    for (const id of chatIds) {
-      for (const message of messages[id] ?? []) {
+    for (const list of lists) {
+      for (const message of list ?? []) {
         if (message.deleted || message.status === 'pending') continue
         for (const attachment of message.attachments) {
           if (isVisual(attachment)) found.push({ attachment, message })
@@ -611,7 +613,7 @@ function SharedMedia({ chatIds }: { chatIds: string[] }) {
       }
     }
     return found.sort((a, b) => b.message.timestamp - a.message.timestamp)
-  }, [chatIds, messages])
+  }, [lists])
   const preview = media.slice(0, MAX_MEDIA)
   const seeAll = (): void => useStore.getState().setSide({ type: 'files' })
   return (

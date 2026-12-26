@@ -58,6 +58,8 @@ jobs:
           subject-path: assets/*
       - name: Write the release notes
         run: |
+          # Without it tee hides that a file on the buttons is missing, and that is published then.
+          set -o pipefail
           node scripts/changelog.mjs markdown "${TAG#v}" "$SHA" > changes.md
           node scripts/release-notes.mjs assets "$TAG" "$GH_REPO" < changes.md | tee notes.md
       - name: Publish

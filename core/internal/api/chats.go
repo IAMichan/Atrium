@@ -374,7 +374,7 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, chat *model.Ch
 	if err != nil {
 		return nil, badRequest("Invalid upload")
 	}
-	fields := map[string]string{}
+	fields, room := map[string]string{}, int64(uploadOverhead)
 	var up *model.Upload
 	defer func() {
 		if up != nil {
@@ -390,8 +390,9 @@ func (s *Server) sendFile(w http.ResponseWriter, r *http.Request, chat *model.Ch
 			return nil, badRequest("The upload was cut off or is larger than " + media.Human(limit))
 		}
 		if part.FormName() != "file" {
-			val, err := io.ReadAll(io.LimitReader(part, maxJSONBody))
-			if err != nil {
+			// These stay in memory, so all of them share what the body has besides the file.
+			val, err := io.ReadAll(io.LimitReader(part, room+1))
+			if room -= int64(len(part.FormName()) + len(val)); err != nil || room < 0 {
 				return nil, badRequest("Invalid upload")
 			}
 			fields[part.FormName()] = string(val)

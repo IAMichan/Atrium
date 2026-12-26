@@ -18,6 +18,10 @@ RUN go build -trimpath -tags nodynamic -ldflags="-s -w" -o /out/atriumd ./cmd/at
  && mkdir -p /out/data /out/tmp && chown 10001:10001 /out/data && chmod 700 /out/data && chmod 1777 /out/tmp
 
 FROM scratch
+LABEL org.opencontainers.image.title="Always-on Atrium" \
+      org.opencontainers.image.description="Keeps your chats connected while your computers are off" \
+      org.opencontainers.image.source="https://github.com/IAMichan/Atrium" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/atriumd /atriumd
 COPY --from=build /out/tmp /tmp

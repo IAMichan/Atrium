@@ -53,6 +53,26 @@ describe('buildTimeline: days', () => {
   })
 })
 
+describe('buildTimeline: albums', () => {
+  const photo = (id: string, ts: number): ReturnType<typeof message> =>
+    message(id, {
+      timestamp: ts,
+      text: '',
+      attachments: [{ id, kind: 'image', mime: 'image/jpeg', name: '', size: 1, url: `/m/${id}` }],
+    })
+
+  it('puts photos that came one after the other in one row, in order', () => {
+    const photos = ['1', '2', '3', '4'].map((id, i) => photo(id, at(15, 10, i)))
+    const again = (): (string[] | undefined)[] =>
+      buildTimeline([...photos, photo('5', at(15, 10, 9))], options()).flatMap((i) =>
+        i.type === 'message' ? [i.album?.map((m) => m.id)] : [],
+      )
+    expect(again()).toEqual([['1', '2', '3', '4'], undefined])
+    // Building it leaves nothing behind for the next time.
+    expect(again()).toEqual([['1', '2', '3', '4'], undefined])
+  })
+})
+
 describe('buildTimeline: grouping', () => {
   const same = (id: string, ts: number, sender = 'u1'): ReturnType<typeof message> =>
     message(id, {

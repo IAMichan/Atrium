@@ -14,6 +14,7 @@ import type {
   HistoryImport,
   LoginStep,
   Message,
+  ChangeRefused,
   NewReaction,
   Reminder,
   StreamEvent,
@@ -347,7 +348,6 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
         stream = null
         set({
           coreStatus: 'restarting',
-          coreAttempt: status.attempt,
           coreMessage: status.reason,
           streamOpen: false,
         })
@@ -414,8 +414,10 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       loadsInFlight += 1
       void useCalls.getState().load()
       if (!get().soloKey) {
-        void get().loadAgentRequests()
-        if (!isWebVersion) void useHands.getState().connected()
+        if (!isWebVersion) {
+          void get().loadAgentRequests()
+          void useHands.getState().connected()
+        }
         void get().loadMail()
       }
       try {
@@ -587,6 +589,18 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'message.upserted') announceMessage(event.data as Message)
       if (event.type === 'message.upserted') autoText(event.data as Message)
+      if (event.type === 'change.refused') {
+        const { chat_id, action } = event.data as ChangeRefused
+        // Every window hears it; one that shows a single chat only tells about that one.
+        if (!state.soloKey || conversationKeyOfChat(state, chat_id) === state.soloKey)
+          get().showToast(
+            action === 'edit'
+              ? 'Your change was not sent. The others still see the old text.'
+              : 'The message was not deleted for the others. They can still see it.',
+            { tone: 'error' },
+          )
+        return
+      }
       if (event.type === 'reaction.added') {
         const reaction = event.data as NewReaction
         const { message, name, timestamp } = reaction

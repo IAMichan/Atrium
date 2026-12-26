@@ -40,18 +40,6 @@
   margin-bottom: 10px;
 }
 
-.rail-networks {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 0;
-  padding: 2px 0;
-  scrollbar-width: none;
-}
-
 .rail-btn {
   position: relative;
   display: flex;
@@ -125,7 +113,6 @@
   margin-left: 5px;
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
 }
 
 .icon-btn.small {
@@ -316,7 +303,7 @@
   border-radius: var(--r-xs);
   /* The colour of the account, mixed toward the text so it reads in light and dark alike. */
   background: color-mix(in srgb, var(--account) 16%, transparent);
-  color: color-mix(in oklab, var(--account) 70%, var(--text));
+  color: color-mix(in oklab, var(--account) 50%, var(--text));
   font-size: calc(10.5px * var(--text-scale));
   font-weight: var(--fw-semibold);
   letter-spacing: 0.01em;
@@ -649,7 +636,8 @@
   font-size: var(--fs-sm);
 }
 
-.sample-banner {
+.sample-banner,
+.proxy-banner {
   flex-wrap: wrap;
   padding: 6px 12px;
   color: var(--text);
@@ -971,12 +959,6 @@
   white-space: nowrap;
 }
 
-.menu-sep {
-  height: 1px;
-  margin: 5px 4px;
-  background: var(--border);
-}
-
 .menu-check,
 .menu-more {
   flex-shrink: 0;
@@ -1041,7 +1023,7 @@
 }
 
 .row-draft {
-  color: var(--accent);
+  color: var(--link);
   font-weight: 500;
 }
 

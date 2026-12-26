@@ -95,10 +95,10 @@ chat 28 ms, a keystroke 8 ms, thread scrolling 94 fps.
 
 - **Inbox scrolling** on 5,000 chats with the fixed-height rows: 91 to 126 fps with and without
   reduced motion (120 and 300 px per frame), worst frame 38 ms. The 1 ms transitions were the cause.
-- **Media**: `GET /v1/media/{id}?w=N` sends a cached thumbnail (64, 128, 256 or 512 px wide, JPEG
-  and PNG only, never larger than the original, photos with an EXIF rotation, sources over 24
-  megapixels and anything else fall back to the original). At most two are made at a time, the
-  cache holds 256 MB and removes the oldest. `ETag` and range requests work. The avatar, the files
+- **Media**: `GET /v1/media/{id}?w=N` sends a cached thumbnail (64, 128, 256, 512, 768 or 1024 px
+  wide, JPEG and PNG only, never larger than the original, photos with an EXIF rotation, sources over
+  24 megapixels and anything else fall back to the original). Two to four are made at a time, by the
+  number of processors, the cache holds 512 MB and removes the oldest. `ETag` and range requests work. The avatar, the files
   panel and the contact panel ask for thumbnails through `client.mediaUrl(url, width)`.
 - **Backfill** is written in batches of up to the bridge's batch (one transaction, events for the
   newest 200 messages and one per chat): 50,000 messages in 10.9 s, readers stay at about 1 ms.

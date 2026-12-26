@@ -43,7 +43,7 @@ const (
 
 // settle is how long to wait before sending. What is read on another screen in the meantime needs
 // no notification, and a burst of messages in one chat becomes one.
-var settle = 3 * time.Second
+const settle = 3 * time.Second
 
 // Device is a browser that gets notifications.
 type Device struct {

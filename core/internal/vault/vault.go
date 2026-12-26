@@ -20,6 +20,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/chacha20poly1305"
+
+	"github.com/IAMichan/atrium/core/internal/atrest"
 )
 
 const (
@@ -232,12 +234,7 @@ func write(path string, f file) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".new"
-	_ = os.Remove(tmp) // so the mode below is the mode of a new file
-	if err = os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atrest.Replace(path, raw)
 }
 
 func random(n int) ([]byte, error) {

@@ -461,10 +461,13 @@ var rolesByAttr = map[imap.MailboxAttr]string{
 // For servers that do not say what a folder is for. In the languages people here use.
 var rolesByName = map[string]string{
 	"sent": RoleSent, "sent items": RoleSent, "sent messages": RoleSent, "sent mail": RoleSent, "verzonden": RoleSent, "verzonden items": RoleSent, "gesendet": RoleSent,
-	"drafts": RoleDrafts, "concepten": RoleDrafts, "entwürfe": RoleDrafts,
-	"archive": RoleArchive, "archief": RoleArchive, "archiv": RoleArchive,
+	"gesendete elemente": RoleSent, "gesendete objekte": RoleSent, "envoyés": RoleSent, "messages envoyés": RoleSent, "éléments envoyés": RoleSent, "enviados": RoleSent, "elementos enviados": RoleSent, "mensajes enviados": RoleSent,
+	"drafts": RoleDrafts, "concepten": RoleDrafts, "entwürfe": RoleDrafts, "brouillons": RoleDrafts, "borradores": RoleDrafts,
+	"archive": RoleArchive, "archives": RoleArchive, "archief": RoleArchive, "archiv": RoleArchive, "archivo": RoleArchive,
 	"junk": RoleJunk, "spam": RoleJunk, "junk e-mail": RoleJunk, "junk email": RoleJunk, "ongewenste e-mail": RoleJunk, "bulk mail": RoleJunk,
+	"junk-e-mail": RoleJunk, "spamverdacht": RoleJunk, "courrier indésirable": RoleJunk, "indésirables": RoleJunk, "correo no deseado": RoleJunk,
 	"trash": RoleTrash, "deleted items": RoleTrash, "deleted messages": RoleTrash, "prullenbak": RoleTrash, "verwijderde items": RoleTrash, "papierkorb": RoleTrash,
+	"gelöschte elemente": RoleTrash, "gelöschte objekte": RoleTrash, "corbeille": RoleTrash, "éléments supprimés": RoleTrash, "papelera": RoleTrash, "elementos eliminados": RoleTrash,
 }
 
 // syncFolders brings the list of folders and their counts up to date.
@@ -942,6 +945,8 @@ func addressesOf(list []imap.Address) []Address {
 type textPart struct {
 	at                      []int
 	kind, encoding, charset string
+	version                 bool // one of several versions of the same
+	flowed, delSpace        bool // see unflow
 }
 
 func filesOf(bs imap.BodyStructure) []Attachment {
@@ -950,18 +955,27 @@ func filesOf(bs imap.BodyStructure) []Attachment {
 }
 
 func partsOf(bs imap.BodyStructure) (files []Attachment, texts []textPart) {
+	var choices [][]int
 	bs.Walk(func(at []int, part imap.BodyStructure) bool {
 		p, ok := part.(*imap.BodyStructureSinglePart)
 		if !ok {
+			if strings.EqualFold(part.MediaType(), "multipart/alternative") {
+				choices = append(choices, slices.Clone(at))
+			}
 			return true
 		}
 		kind, disposition := strings.ToLower(p.MediaType()), ""
+		var params map[string]string
 		if d := p.Disposition(); d != nil {
-			disposition = strings.ToLower(d.Value)
+			disposition, params = strings.ToLower(d.Value), d.Params
 		}
-		name := decodeName(p.Filename())
+		name := fileName(params, p.Params)
 		if (&parsed{}).isText(kind, disposition, name) {
-			texts = append(texts, textPart{slices.Clone(at), kind, p.Encoding, p.Params["charset"]})
+			texts = append(texts, textPart{
+				at: slices.Clone(at), kind: kind, encoding: p.Encoding, charset: p.Params["charset"],
+				version: slices.ContainsFunc(choices, func(c []int) bool { return len(c) < len(at) && slices.Equal(c, at[:len(c)]) }),
+				flowed:  kind != "text/html" && strings.EqualFold(p.Params["format"], "flowed"), delSpace: strings.EqualFold(p.Params["delsp"], "yes"),
+			})
 			return false
 		}
 		size := int64(p.Size)
@@ -1094,7 +1108,11 @@ func (w *worker) load(ctx context.Context, m Message) error {
 		if err != nil {
 			return err
 		}
-		p.addText(t.kind, decodeText(raw, t.encoding, t.charset))
+		text := decodeText(raw, t.encoding, t.charset)
+		if t.flowed {
+			text = unflow(text, t.delSpace)
+		}
+		p.addText(t.kind, text, t.version)
 	}
 	return w.s.db.putBodies(ctx, []bodyOf{p.body(m.ID)})
 }

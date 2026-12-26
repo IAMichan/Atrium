@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { getClient } from '@/api/session'
 import type { AgentAccess, AgentLevel, MailLevel } from '@/api/types'
 import { agentSetup, type AgentApp } from '@/lib/agents'
+import { errorMessage } from '../dialogs/kit'
 import { Group, Problem, Row, Segmented, Switch } from './kit'
 
 const APPS: { value: AgentApp; label: string }[] = [
@@ -66,7 +67,7 @@ export function AgentSettings() {
     try {
       setAccess(await getClient().setAgentAccess(next))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That did not work. Try again.')
+      setError(errorMessage(e))
     }
     setBusy(false)
   }

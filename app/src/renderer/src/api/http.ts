@@ -1,4 +1,5 @@
 import type { AiChatParams, CoreConnection, Gif } from '@shared/ipc'
+import { td } from '@/lib/i18n'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
 import { mailClient } from './mail'
 import { openReconnectingStream, type StreamSocket } from './stream'
@@ -132,6 +133,13 @@ export function createHttpClient(
           // Lets a message that was held back still leave while the window closes.
           keepalive: typeof body === 'string' && body.length < 60_000,
           signal: options.signal,
+        }).catch((error: unknown) => {
+          // The browser only says "Failed to fetch". It stays a TypeError: nobody knows whether the
+          // core did it before it went away, and some callers have to know that.
+          if (!(error instanceof TypeError)) throw error
+          throw new TypeError(td('Atrium is starting again. Try once more in a moment.'), {
+            cause: error,
+          })
         })
     if (response.ok) return response
     let code = 'http_error'
@@ -381,7 +389,6 @@ export function createHttpClient(
     sendContacts: (chatId: string, contacts: ContactCard[], txnId: string) =>
       post<Message>(chat(chatId, '/contacts'), { contacts, client_txn_id: txnId }),
     vote: (id: string, answers: string[]) => post<Message>(message(id, '/vote'), { answers }),
-    refreshPoll: (id: string) => post<Message>(message(id, '/refresh')),
     /** Sends your own message again that failed. */
     retry: (id: string) => post<Message>(message(id, '/retry')),
     retryMedia: (id: string, ref: string) => post<Message>(message(id, '/retry-media'), { ref }),
@@ -495,7 +502,7 @@ export function createHttpClient(
       put<Reminder>(`/v1/reminders/${enc(id)}`, body),
     removeReminder: (id: string) => del(`/v1/reminders/${enc(id)}`),
 
-    contacts: (q?: string) => get<Contact[]>('/v1/contacts', { q }),
+    contacts: (q?: string) => get<Contact[]>('/v1/contacts', { q, limit: 1000 }),
     renameContact: (id: string, name: string) =>
       patch<Contact>(`/v1/contacts/${enc(id)}`, { display_name: name }),
     mergeContacts: (contactIds: string[]) =>
@@ -548,7 +555,6 @@ export function createHttpClient(
     /** Replaces the data key and the recovery key; the password proves it is you. */
     syncNewRecoveryKey: (password: string) =>
       post<{ recovery_key: string }>('/v1/sync/recovery-key', { password }),
-    syncRekey: (password: string) => post<{ recovery_key: string }>('/v1/sync/rekey', { password }),
     syncAcceptWarning: () => post<SyncStatus>('/v1/sync/warning/accept'),
     syncConfirmRecoveryKey: () => post<void>('/v1/sync/recovery-key/confirm'),
     syncDeleteAccount: () => del('/v1/sync/account'),

@@ -115,14 +115,15 @@ func TestTheUserSeesTheFileThatAnAgentSends(t *testing.T) {
 	if err := os.WriteFile(file, photo.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	chat, group := aChat(c), aChat(c, "set_avatar")
 	asked := make(chan agent.Request, 1)
 	go func() { asked <- answer(t, ts, "declined") }()
-	c.tool("send_file", map[string]any{"chat_id": aChat(c), "path": file})
+	c.tool("send_file", map[string]any{"chat_id": chat, "path": file})
 	if r := <-asked; r.Act == nil || r.Act.File != "plan.png" || r.Act.Size != int64(photo.Len()) || !strings.HasPrefix(r.Act.Picture, "data:image/jpeg;base64,") {
 		t.Errorf("%+v", r.Act)
 	}
 	go func() { asked <- answer(t, ts, "declined") }()
-	c.tool("set_group_photo", map[string]any{"chat_id": aChat(c, "set_avatar"), "path": file})
+	c.tool("set_group_photo", map[string]any{"chat_id": group, "path": file})
 	if r := <-asked; r.Act == nil || r.Act.Kind != "group_photo" || r.Act.Picture == "" {
 		t.Errorf("%+v", r.Act)
 	}
@@ -131,12 +132,12 @@ func TestTheUserSeesTheFileThatAnAgentSends(t *testing.T) {
 	if _, err := os.Stat(own); err != nil {
 		own = filepath.Join(dir, "agent", "access.json")
 	}
-	link := filepath.Join(t.TempDir(), "notes.txt")
-	if err := os.Symlink(own, link); err != nil {
-		t.Skip(err)
+	paths := []string{own}
+	if link := filepath.Join(t.TempDir(), "notes.txt"); os.Symlink(own, link) == nil { // Windows can refuse a link
+		paths = append(paths, link)
 	}
-	for _, path := range []string{own, link} {
-		if text, failed := c.tool("send_file", map[string]any{"chat_id": aChat(c), "path": path}); !failed || !strings.Contains(text, "belongs to Atrium itself") {
+	for _, path := range paths {
+		if text, failed := c.tool("send_file", map[string]any{"chat_id": chat, "path": path}); !failed || !strings.Contains(text, "belongs to Atrium itself") {
 			t.Errorf("%s: %s", path, text)
 		}
 	}
@@ -242,6 +243,26 @@ func TestAnAgentAsksBeforeItChangesAName(t *testing.T) {
 	}
 	if text, failed := c.tool("update_chats", map[string]any{"chat_ids": []string{id}, "custom_title": ""}); failed || title() != before {
 		t.Errorf("the real name: %s", text)
+	}
+}
+
+// "none" and "forever" mean something for a time only.
+func TestAChatCanHaveTheNameForever(t *testing.T) {
+	t.Parallel()
+	ts, dir := serveAgent(t)
+	allow(t, ts, "full")
+	c := startMCP(t, dir)
+	id := aChat(c)
+	for _, name := range []string{"forever", "none"} {
+		c.must("update_chats", map[string]any{"chat_ids": []string{id}, "custom_title": name, "muted_until": name}, nil)
+		var chat struct {
+			Title      string
+			MutedUntil *int64 `json:"muted_until"`
+		}
+		call(t, ts, "GET", "/v1/chats/"+id, nil, &chat)
+		if muted := chat.MutedUntil != nil; chat.Title != name || muted != (name == "forever") {
+			t.Errorf("%s: %+v", name, chat)
+		}
 	}
 }
 

@@ -89,8 +89,11 @@ export function td(text: string): string {
   if (!dictionary || !text) return text
   const exact = dictionary.get(text)
   if (exact !== undefined) return exact
+  const words = (k: string): number => k.replace(/\{\d\}/g, '').length
   patterns ??= [...dictionary]
-    .filter(([k]) => /\{\d\}/.test(k) && k.replace(/\{\d\}/g, '').length > 12)
+    .filter(([k]) => /\{\d\}/.test(k) && words(k) > 12)
+    // The most precise one first: "{0}" at the end would take the rest of a longer text.
+    .sort(([a], [b]) => words(b) - words(a))
     .map(([k, to]) => ({
       test: new RegExp(
         `^${k

@@ -54,8 +54,12 @@
   outline-offset: -2px;
 }
 
-/* ---- Buttons and fields ---- */
-:root[data-variant='zinc'] .btn {
+/*
+ * ---- Buttons and fields ----
+ * :where() keeps these as light as the rules in base.css. Otherwise they also win from every
+ * button or field with a colour or size of its own, and from the sizes for touch in small.css.
+ */
+:where(:root[data-variant='zinc']) .btn {
   min-height: 32px;
   padding: 0 11px;
   border-radius: var(--r-lg);
@@ -63,15 +67,15 @@
   box-shadow: var(--shadow-xs);
 }
 
-:root[data-variant='zinc'] .btn:hover:not(:disabled) {
+:where(:root[data-variant='zinc']) .btn:hover:not(:disabled) {
   background: var(--field);
 }
 
-:root[data-variant='zinc'] .btn:active:not(:disabled) {
+:where(:root[data-variant='zinc']) .btn:active:not(:disabled) {
   box-shadow: none;
 }
 
-:root[data-variant='zinc'] .btn.primary {
+:where(:root[data-variant='zinc']) .btn.primary {
   border-color: var(--accent);
   background: var(--accent);
   box-shadow:
@@ -79,38 +83,38 @@
     0 1px 2px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-:root[data-variant='zinc'] .btn.primary:hover:not(:disabled) {
+:where(:root[data-variant='zinc']) .btn.primary:hover:not(:disabled) {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 
-:root[data-variant='zinc'] .btn.danger:hover:not(:disabled) {
+:where(:root[data-variant='zinc']) .btn.danger:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--danger) 32%, transparent);
   background: var(--danger-soft);
 }
 
-:root[data-variant='zinc'] .icon-btn {
+:where(:root[data-variant='zinc']) .icon-btn {
   width: 32px;
   height: 32px;
   border-radius: var(--r-lg);
   color: var(--muted);
 }
 
-:root[data-variant='zinc'] .icon-btn.small {
-  width: 28px;
-  height: 28px;
-}
-
-:root[data-variant='zinc'] .input {
+:where(:root[data-variant='zinc']) .input {
   height: 32px;
   border-radius: var(--r-lg);
 }
 
-:root[data-variant='zinc'] textarea.input {
+:where(:root[data-variant='zinc']) textarea.input {
   height: auto;
 }
 
-:root[data-variant='zinc'] .toggle input {
+/* As high as the fields beside them. */
+:where(:root[data-variant='zinc']) :is(.mail-server-fields, .mail-files-bar) .input.select {
+  height: 32px;
+}
+
+:root[data-variant='zinc'] :is(.toggle input, .switch) {
   border-radius: var(--r-pill);
 }
 
@@ -159,7 +163,7 @@
   letter-spacing: 0;
 }
 
-:root[data-variant='zinc'] .inbox-search {
+:where(:root[data-variant='zinc']) .inbox-search {
   height: 32px;
   border-radius: var(--r-md);
   background: none;
@@ -167,7 +171,7 @@
   font-weight: var(--fw-medium);
 }
 
-:root[data-variant='zinc'] .inbox-search:hover {
+:where(:root[data-variant='zinc']) .inbox-search:hover {
   background: var(--hover);
 }
 
@@ -192,6 +196,10 @@
   margin-bottom: 1px;
   padding: 8px 10px;
   border-radius: var(--r-md);
+}
+
+:root[data-variant='zinc'] .row-wrap.compact .row {
+  padding-block: 6px;
 }
 
 :root[data-variant='zinc'] .row:is(:active, .cursor) {
@@ -321,6 +329,10 @@
   box-shadow: var(--shadow-xs);
 }
 
+:root[data-variant='zinc'] .composer-row .tool-btn.round:is(:hover, [aria-expanded='true']) {
+  background: var(--field);
+}
+
 :root[data-variant='zinc'] .composer-context {
   border-radius: var(--r-lg);
 }
@@ -333,7 +345,7 @@
   backdrop-filter: blur(12px);
 }
 
-:root[data-variant='zinc'] .menu-item {
+:where(:root[data-variant='zinc']) .menu-item {
   gap: 8px;
   min-height: 28px;
   padding: 4px 8px;
@@ -364,7 +376,7 @@
   background: var(--raised);
 }
 
-:root[data-variant='zinc'] .palette-row {
+:where(:root[data-variant='zinc']) .palette-row {
   min-height: 34px;
 }
 

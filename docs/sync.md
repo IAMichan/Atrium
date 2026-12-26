@@ -91,6 +91,9 @@ turn on **Also sync mail passwords** (Settings, Account and sync; off by default
 - A mailbox at a server on the computer itself, such as Proton Mail Bridge, always asks
   for its password: on another computer that is another program with another password.
 
+**Microsoft 365 and Outlook.com.** The mailbox appears, and you press **Sign in** once on each
+computer. The key that Microsoft gives stays on that computer, also with the switch on.
+
 **Web mailboxes** (Outlook for work or school, outlook.com, Gmail on the web, an own
 Exchange server). The mailbox appears, but you sign in on each computer, in the page of the
 provider. The cookies of that sign-in never leave the computer where you signed in, because
@@ -488,7 +491,7 @@ What the holder gets: account names, sizes, times, a salted Argon2id derivation 
 a login key (hashed again with the server's own secret, so without `server.key`
 nothing can even be checked), the data key wrapped with the password and wrapped
 with the recovery key, and the sealed records. To read anything they must guess the
-password (the recovery key has 14 random groups and is not guessable). After the
+password (the recovery key has 13 random groups, 256 bits, and is not guessable). After the
 account owner replaces the key, what was copied earlier stays readable by whoever
 could open it: only data written after the re-key is protected from a copy of the
 old state. If you suspect a copy exists, change to a long password and replace the
@@ -500,7 +503,8 @@ Whoever can use the app on an unlocked computer, or read your user's files, has
 everything that computer has. For sync that is the session and the data key: they
 can read all synced data, change it, change the password, make a new recovery
 key, delete the account and approve other computers, because the data key proves
-the account. The app has no extra lock of its own. The same device also holds
+the account. A [passcode](privacy.md#on-your-screen) in the app, off by
+default, only covers the screen: it encrypts nothing. The same device also holds
 the message history in clear and the network sessions (`core/bridges`), which the
 app opens by itself, so the
 networks and the local messages are exposed too, and sync is the smaller part of

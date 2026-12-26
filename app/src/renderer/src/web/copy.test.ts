@@ -19,6 +19,8 @@ vi.mock('./account', () => ({}))
 vi.mock('./runtime', () => ({}))
 vi.mock('./home', () => ({}))
 vi.mock('./tunnel', () => ({}))
+const clearGifPreviews = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/gifPreviews', () => ({ clearGifPreviews }))
 const { keepsCopy, listOf, readCopy, setKeepsCopy, writeCopy } = await import('./copy')
 const { chooseComputer, COPY, forgetEverything, saveSession } = await import('./session')
 
@@ -87,8 +89,10 @@ describe('the copy of the chat list', () => {
     chooseComputer('h2')
     expect(localStorage.getItem(COPY)).toBeNull()
     writeCopy(session, 'h2', list)
+    clearGifPreviews.mockClear()
     forgetEverything()
     expect(localStorage.getItem(COPY)).toBeNull()
+    expect(clearGifPreviews).toHaveBeenCalledTimes(1)
   })
 
   it('has the newest chats with who is in them, and no words that disappear', () => {

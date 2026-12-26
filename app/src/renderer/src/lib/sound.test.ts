@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { renderSound } from './sound'
+import { describe, expect, it, vi } from 'vitest'
+import { playSound, renderSound, type SoundId } from './sound'
 
 describe('renderSound', () => {
   const bytes = renderSound([[440, 0, 0.1]])
@@ -21,5 +21,21 @@ describe('renderSound', () => {
     expect(loudest).toBeGreaterThan(3000)
     expect(loudest).toBeLessThan(4000)
     expect(Math.max(...samples.slice(-20))).toBeLessThan(20)
+  })
+})
+
+describe('playSound', () => {
+  it('plays the default for a sound that this version does not have', () => {
+    const play = vi.fn(() => Promise.resolve())
+    vi.stubGlobal(
+      'Audio',
+      class {
+        currentTime = 0
+        play = play
+      },
+    )
+    playSound('from a newer Atrium' as SoundId)
+    vi.unstubAllGlobals()
+    expect(play).toHaveBeenCalledOnce()
   })
 })

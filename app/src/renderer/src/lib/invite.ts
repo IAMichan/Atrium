@@ -2,7 +2,7 @@ import type { MailAnswer, MailInvite, MailRepeats } from '@/api/mail'
 import type { CalendarEvent } from '@shared/ipc'
 import { formatAddress, personName } from './mail'
 import { joinNames } from './networks'
-import { formatClock } from './time'
+import { addDays, formatClock } from './time'
 
 /** The words of an invitation. Times are those of this computer. */
 
@@ -47,8 +47,8 @@ export function dayLeaf(i: MailInvite): { month: string; day: string } | null {
 }
 
 export function isOver(i: MailInvite, now: number): boolean {
-  if (i.repeats) return !!i.repeats.until && dayOf(i.repeats.until) + 86_400_000 < now
-  const end = i.last_day ? dayOf(i.last_day) + 86_400_000 : (i.end ?? i.start)
+  if (i.repeats) return !!i.repeats.until && addDays(dayOf(i.repeats.until), 1) < now
+  const end = i.last_day ? addDays(dayOf(i.last_day), 1) : (i.end ?? i.start)
   return !!end && end < now
 }
 

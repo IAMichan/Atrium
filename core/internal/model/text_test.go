@@ -32,3 +32,19 @@ func TestCleanFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestReplySubject(t *testing.T) {
+	for in, want := range map[string]string{
+		"Plan":         "Re: Plan",
+		"RE: Plan":     "RE: Plan",
+		"Antw: Plan":   "Antw: Plan",
+		"AW: Plan":     "AW: Plan",
+		"Sv [2]: Plan": "Sv [2]: Plan",
+		"Fwd: Plan":    "Re: Fwd: Plan",
+		"":             "Re:",
+	} {
+		if got := model.ReplySubject(in); got != want {
+			t.Errorf("ReplySubject(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

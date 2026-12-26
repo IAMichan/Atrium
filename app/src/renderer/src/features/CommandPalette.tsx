@@ -8,11 +8,12 @@ import { Avatar } from '@/components/Avatar'
 import { Dialog } from '@/components/Dialog'
 import { NetworkBadge } from '@/components/NetworkBadge'
 import { useActiveConversation, useAllConversations } from '@/hooks/useConversations'
+import { isComposing } from '@/lib/keys'
 import { laterSearch } from '@/lib/laterSearch'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { isStatusChat } from '@/lib/status'
-import { formatRelative, formatWake } from '@/lib/time'
+import { addDays, formatRelative, formatWake } from '@/lib/time'
 import { parseWhen } from '@/lib/when'
 import { wordsOf } from '@/lib/voiceText'
 import { useStore } from '@/store'
@@ -100,7 +101,6 @@ const fold = (v: string): string =>
 function dateValue(input: string): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input
   const now = Date.now()
-  const day = 86_400_000
   const words: Record<string, number> = {
     today: 0,
     yesterday: 1,
@@ -109,8 +109,8 @@ function dateValue(input: string): string | null {
     year: 365,
   }
   const at = words[input.toLowerCase()]
-  if (at !== undefined) return isoDay(now - at * day)
-  const parsed = parseWhen(input, now - 400 * day)
+  if (at !== undefined) return isoDay(addDays(now, -at))
+  const parsed = parseWhen(input, addDays(now, -400))
   return parsed && parsed < now ? isoDay(parsed) : null
 }
 
@@ -336,11 +336,12 @@ export function CommandPalette() {
       })
     }
     const p = fold(partial)
-    const starts = (v: string): boolean =>
-      !p ||
-      fold(v)
-        .split(/[\s.@/_-]+/)
-        .some((w) => w.startsWith(p))
+    const starts = (v: string): boolean => {
+      if (!p) return true
+      const folded = fold(v)
+      // Most names do not have it anywhere, and finding that out is cheaper than taking them apart.
+      return folded.includes(p) && folded.split(/[\s.@/_-]+/).some((w) => w.startsWith(p))
+    }
     if (key === 'from') {
       if (starts('me')) add({ key, value: 'me' }, 'Me')
       const seen = new Set<string>()
@@ -373,7 +374,6 @@ export function CommandPalette() {
     } else if (key === 'has') {
       for (const h of HAS) if (!p || h.startsWith(p)) add({ key, value: h }, h)
     } else {
-      const day = 86_400_000
       const choices: [string, number][] = [
         ['Today', 0],
         ['Yesterday', 1],
@@ -386,7 +386,7 @@ export function CommandPalette() {
       for (const [label, days] of choices) {
         if (rows.length >= MAX_HINTS) break
         if (starts(label))
-          add({ key, value: isoDay(now - days * day) }, label, isoDay(now - days * day))
+          add({ key, value: isoDay(addDays(now, -days)) }, label, isoDay(addDays(now, -days)))
       }
       if (rows.length === 0 || !typed) {
         rows.push({
@@ -630,7 +630,7 @@ export function CommandPalette() {
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposing(event.nativeEvent)) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
@@ -719,10 +719,14 @@ export function CommandPalette() {
           </div>
         ))}
         {rows.length === 0 && (
-          <p className="palette-none">
+          <p className="palette-none" role="presentation">
             {searching ? `Nothing found for “${t || query}”.` : 'Start typing to search.'}
           </p>
         )}
+      </div>
+      {/* The focus stays in the field, so a screen reader would not hear that the list is empty. */}
+      <div className="sr-only" role="status">
+        {rows.length === 0 && searching && `Nothing found for “${t || query}”.`}
       </div>
       <div className="palette-foot" aria-hidden="true">
         <span>

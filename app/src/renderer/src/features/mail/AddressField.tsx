@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { MailAddress } from '@/api/mail'
+import { isComposing } from '@/lib/keys'
 import { addPeople, formatAddress, matchPeople, parseAddresses, personName } from '@/lib/mail'
 import { MailFace } from './MailFace'
 
@@ -36,6 +37,7 @@ export function AddressField({ label, people, text, known, autoFocus, onChange, 
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (isComposing(e.nativeEvent)) return
     if (e.key === 'Backspace' && !text && people.length > 0) {
       e.preventDefault()
       onChange(people.slice(0, -1))

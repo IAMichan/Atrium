@@ -873,8 +873,8 @@ func updateChats(ctx context.Context, c *client, a args) (any, error) {
 	if len(patch) == 0 {
 		return nil, errors.New("say what to change, such as archived or pinned")
 	}
-	for name, v := range patch {
-		switch v {
+	for _, name := range []string{"muted_until", "snoozed_until"} { // a chat can have the name "forever"
+		switch patch[name] {
 		case "none":
 			patch[name] = nil
 		case "forever":

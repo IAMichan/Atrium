@@ -1,15 +1,21 @@
 import type { Label } from '@/api/types'
 
-export const LABEL_COLORS = [
-  '#0EA5E9',
-  '#10B981',
-  '#F59E0B',
-  '#EF4444',
-  '#EC4899',
-  '#4F46E5',
-  '#8B5CF6',
-  '#64748B',
+/** The colours of labels and mailboxes. The name is what a screen reader says. */
+const COLORS = [
+  { hex: '#0EA5E9', label: 'Blue' },
+  { hex: '#10B981', label: 'Green' },
+  { hex: '#F59E0B', label: 'Amber' },
+  { hex: '#EF4444', label: 'Red' },
+  { hex: '#EC4899', label: 'Pink' },
+  { hex: '#4F46E5', label: 'Indigo' },
+  { hex: '#8B5CF6', label: 'Purple' },
+  { hex: '#64748B', label: 'Grey' },
 ]
+
+export const LABEL_COLORS = COLORS.map((c) => c.hex)
+
+export const colorName = (hex: string): string =>
+  COLORS.find((c) => c.hex === hex)?.label ?? 'Your own colour'
 
 const minutes = (clock: string): number => {
   const [h = 0, m = 0] = clock.split(':').map(Number)

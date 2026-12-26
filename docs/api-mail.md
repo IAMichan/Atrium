@@ -1,10 +1,10 @@
 # Mail API
 
-The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address, and the newest lines of their inbox. Those are in the lists, the overview and `mail.new` as messages with `web: true` and an id like `web:<mailbox>:<key>`. In a list they have no text or star. The text of Outlook on the web can be read too, see [Reading web mail](#reading-web-mail). `mark` (only `unread`) and `move` (only to the archive or the trash, at most 25 at a time) do it in the page, so that the app has to be open.
+The mail part of the core API: mailboxes, reading, sending, and the functions around them. The rules for access, errors and the stream are those of [api.md](api.md). Times are Unix milliseconds. Everything here is about Microsoft, Gmail and IMAP mailboxes, unless it says that web mailboxes work too: those run in the page of their provider, and the core only knows their name and address, and the newest lines of their inbox. Those are in the lists, the overview and `mail.new` as messages with `web: true` and an id like `web:<mailbox>:<key>`. In a list they have no text, and a star only for Outlook. The text of Outlook on the web can be read too, see [Reading web mail](#reading-web-mail). `mark` and `move` (at most 25 at a time) do it in the page, so that the app has to be open. In Gmail on the web that is only `unread`, the archive and the trash.
 
 A route that changes something and has nothing to give back answers `204`, or `{"ok": true}` for the routes from [Overview](#overview) on.
 
-[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, and what the app reports about web mailboxes answer `403 only_on_computer` there.
+[Atrium in the browser](web.md) may use the routes for reading, sending and organizing with `web_mail` on (`PUT /v1/sync/options`). Adding, removing and signing in to mailboxes, a password in `PATCH /v1/mail/mailboxes/{id}`, `PUT /v1/mail/index`, and what the app reports about web mailboxes answer `403 only_on_computer` there.
 
 | Error | When |
 | --- | --- |
@@ -36,7 +36,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 | `POST /v1/mail/mailboxes/{id}/folders` | `{name, parent_id?}` | The new folder, inside `parent_id` or at the top. Not for web mailboxes, and not for agents |
 | `GET /v1/mail/guess` | `email` | The provider and servers for an address, and in `app_password` the page about app passwords when the normal password does not work |
 
-- `provider` is `gmail`, `imap`, `outlook`, `outlook-live`, `gmail-web` or `owa`. `kind` is `imap` or `web`.
+- `provider` is `microsoft`, `gmail`, `imap`, `outlook`, `outlook-live`, `gmail-web` or `owa`. `kind` is `web` for the last four and `imap` for the others.
 - `name` is what the person sees. `sender` is the name that others see on a mail, empty for only the address; a web mailbox has none.
 - `logo` in a change is a PNG, JPEG or GIF of at most 5 MB in base64, or empty to take it away. In a `Mailbox` it is a small square PNG as a data address. It is not synced to other computers.
 - A server is `{host, port, security}`, with `tls`, `starttls`, or `none` for a server on this computer.
@@ -71,7 +71,7 @@ A route that changes something and has nothing to give back answers `204`, or `{
 - For the next page give `before` (the `date`) and `before_id` (the `id`) of the last message. The place of that message in the list counts, so keep the order of the answer and do not sort by `date`.
 - `bcc` is only there in your own mail and drafts, when the server knows it.
 - New in a message: `list` (from a mailing list or newsletter), `snoozed_until`, and `returned_at` for mail that came back from a snooze.
-- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, html?, reply_to_id?, forward_id?, files?, remind_days?}`. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
+- `Outgoing` is `{mailbox_id, to, cc, bcc, subject, text, html?, reply_to_id?, forward_id?, draft_id?, files?, remind_days?}`. `draft_id` is the draft that this goes on with: without `reply_to_id` the mail stays in the conversation of that draft. People are `{name?, email}`, files `{name, type, data}` in base64, at most 25 MB together. `remind_days` starts a [reminder](#waiting-for-an-answer) once it is sent; not for web mailboxes.
 - `html` is the mail with formatting. The core cleans it as it does with mail that comes in, and sends pictures in a `data:` address as parts of the mail. `text` is what people see whose program shows no formatting; left out it is made from `html`. From an agent `html` is dropped, because a person approves the text.
 - In the `html` of `/edit` the pictures of the mail are `data:` addresses. A picture on the internet is an empty one with its address in `data-later-src`, so nothing is asked of the sender. Give it back that way: the core puts the address back.
 

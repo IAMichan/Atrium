@@ -144,7 +144,6 @@ export const InboxMailRow = memo(function InboxMailRow({ id, tabbable, onMenu }:
           className="icon-btn small"
           aria-label={`Actions for ${name}`}
           title="More"
-          aria-haspopup="menu"
           tabIndex={-1}
           onClick={(event) => {
             const at = event.currentTarget.getBoundingClientRect()

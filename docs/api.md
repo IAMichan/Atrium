@@ -2,7 +2,7 @@
 
 The Atrium core (`atriumd`) serves a small HTTP and WebSocket API on your own computer. The desktop app is its main client, and your own scripts can be one too. This page lists every route, what it takes and what it returns. The code is in `core/internal/api`, the shapes are in `core/internal/model` and, for TypeScript, in `app/src/renderer/src/api/types.ts`.
 
-Everything on this page was checked against a core started with `atriumd --demo`. The optional sync account has its own routes, described in [sync.md](sync.md). A browser that is signed in to that account may use part of this API; the rest answers it with `403 only_on_computer`. See [web.md](web.md).
+Everything on this page was checked against a core started with `atriumd --demo`. Mail has a page of its own, [api-mail.md](api-mail.md). A test compares the routes on both pages with the code. A browser that is signed in to that account may use part of this API; the rest answers it with `403 only_on_computer`. See [web.md](web.md).
 
 Contents: [Start and connect](#start-and-connect) · [Access rules](#access-rules) · [Conventions](#conventions) · [Routes](#routes) · [Events](#events) · [Examples](#examples)
 
@@ -42,6 +42,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 - JSON in, JSON out, UTF-8. Request bodies are limited to 1 MiB (file uploads to the file limit, see "Media").
 - Times are Unix milliseconds. IDs are opaque strings.
 - `204 No Content` means success without a body.
+- A `limit` over the maximum counts as the maximum, and without one the default is used.
 - Fields that are empty are left out of the JSON (for example `avatar_url`, `muted_until`).
 - `client_txn_id` is an ID you make up for a message you send. The core returns it on the message, so you can match your optimistic copy to the real one, and a retry with the same value is recognised.
 - Media in answers is a relative URL such as `/v1/media/<id>`. Prefix it with the base URL.
@@ -59,7 +60,16 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 | 401 | `unauthorized` | Missing or wrong token. |
 | 403 | `forbidden` | Unexpected `Host` header. |
 | 403 | `forbidden_origin` | The `Origin` is not allowed. |
+| 403 | `only_on_computer` | A browser asked for something that only works in the app. |
+| 403 | `not_allowed` | The level for AI agents is too low for this. |
 | 404 | `not_found` | The thing does not exist (also: unknown media ID). |
+| 409 | `busy`, `conflict`, `finished`, ... | It clashes with something else, such as a message that is being sent right now, a call on another screen or a mailbox that is there already. |
+| 410 | `gone`, `call_over` | It was there, and is over. |
+| 413 | `too_large` | The file is larger than fits or is allowed. |
+| 422 | `sync_...` | The sync server refused it. What comes after `sync_` is the code of that server. |
+| 503 | `offline`, `cancelled` | Something that is needed does not answer (the Atrium whose chats are shown, a mailbox, the sync server), or the request was stopped. Trying again can work. |
+| 504 | `no_window` | No window of the app answered. |
+| 507 | `low_disk`, `no_room` | The disk is too full. |
 | 422 | `failed` | The request was fine but the action failed, for example the network refused it. The message is a sentence for people. |
 
 ## Routes
@@ -70,7 +80,7 @@ Responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-refer
 
 | Route | Answer |
 | --- | --- |
-| `GET /v1/health` | `{version, uptime_ms, demo, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. `always_on` is there when the answers come from an [always-on Atrium](always-on.md); the core then passes requests about chats and networks on to it, and answers `503 offline` when it cannot be reached. |
+| `GET /v1/health` | `{version, uptime_ms, demo, always_on, accounts: {total, healthy}}`. `healthy` counts `connected` and `backfilling`. `always_on` is `true` when the answers come from an [always-on Atrium](always-on.md); the core then passes requests about chats and networks on to it, and answers `503 offline` when it cannot be reached. |
 | `GET /v1/networks` | List of `Network`: `{id, name, letter, color, status: "available" \| "planned", login_flows: [{id, name, description}]}`. Available networks come first. |
 
 ### Accounts and logins
@@ -434,6 +444,66 @@ Only an [always-on Atrium](always-on.md) has these; elsewhere they answer `404`.
 | `GET /v1/statuses/seen` | `{seen: {sender_id: timestamp}}`: the newest update of each person that was looked at, in Atrium or in the app of the network. |
 | `POST /v1/statuses/seen` | Body `{seen}`, the same. `204`. A time only goes forward. No network is told. |
 
+### Account and sync
+
+The optional account of [sync.md](sync.md). The core talks to the sync server, and passwords only travel over this connection: they are never stored. A `SyncStatus` is `{signed_in, state, error?, server?, user?, method?, device_id?, device_name?, last_sync?, pending, waiting, networks, connect_here, ...}`; all fields are in `types.ts`.
+
+| Route | Body or query | Answer |
+| --- | --- | --- |
+| `GET /v1/sync/status` | | The `SyncStatus`. |
+| `POST /v1/sync/now` | | The `SyncStatus`, after a round. When that did not work it says why. |
+| `POST /v1/sync/warning/accept` | | The `SyncStatus`, without the `warning` about the server. |
+| `GET /v1/sync/method` | query `server` | `{method: "password" \| "infaris", server, invite, open, passwords}`: how that server signs people in. |
+| `POST /v1/sync/email/start` | `{server, email}` | `{email, code_length, expires_in}`. Sends a code by mail (method `infaris`). |
+| `POST /v1/sync/email/verify` | `{code}` | `{exists}`: whether there is an account for that address. |
+| `POST /v1/sync/email/create` | `{invite?, device_name?}` | `{recovery_key}`. Makes the account. |
+| `POST /v1/sync/email/unlock` | `{recovery_key, device_name?}` | The `SyncStatus`. Opens the account that is there. |
+| `POST /v1/sync/signup` | `{server, user, password, invite?, device_name?}` | `{recovery_key}` |
+| `POST /v1/sync/signin` | `{server, user, password, device_name?}` | The `SyncStatus`. |
+| `POST /v1/sync/relogin` | `{password}` | The `SyncStatus`, after the server ended the sign-in of this computer. |
+| `POST /v1/sync/signout` | `{remove_local?}` | The `SyncStatus`. With `remove_local` the networks and mailboxes go from this computer too. |
+| `POST /v1/sync/recover` | `{server, user, recovery_key, password, device_name?}` | `{recovery_key}`: a new one. `password` is the new password. |
+| `POST /v1/sync/start-over/request` | `{server, user}` | `{wait_ms}`: how long before the encrypted data on the server can go. |
+| `POST /v1/sync/start-over/confirm` | `{server, user}` | `204` |
+| `POST /v1/sync/password` | `{old_password?, new_password, revoke_others?, rotate?}` | `{recovery_key}`, empty without `rotate`, which replaces the key of the data. |
+| `POST /v1/sync/recovery-key` | `{password}` | `{recovery_key}` |
+| `POST /v1/sync/recovery-key/confirm` | | `204`. The person kept it. |
+| `DELETE /v1/sync/account` | | `204`. Deletes the account and its data on the server. |
+| `GET /v1/sync/devices` | | List of `{id, name, os?, created, last_seen, current}`. |
+| `DELETE /v1/sync/devices/{id}` | | `204`. Signs that computer out. |
+| `POST /v1/sync/devices/{id}/revoke` | `{password}` | `{recovery_key}`. The same, and replaces the key of the data. |
+| `POST /v1/sync/rekey` | `{password}` | `{recovery_key}`. Replaces the key of the data. |
+| `POST /v1/sync/pair` | `{server, user, label}` | `204`. Asks another computer of the account to let this one in. |
+| `GET /v1/sync/pair` | | `{state: "waiting" \| "compare" \| "confirm" \| "denied", code?}` |
+| `POST /v1/sync/pair/confirm` | `{yes}` | `204`. Whether the answer came from the other computer of the person. |
+| `GET /v1/sync/approvals` | query `take` | The computers that ask to come in: `{id, label, ready, elsewhere?}`. `take` is the `id` that this screen deals with. |
+| `POST /v1/sync/approvals/{id}/approve` | `{code}` | `204`. The code that the new computer shows. |
+| `DELETE /v1/sync/approvals/{id}` | | `204`. Refuses it. |
+| `GET /v1/sync/settings` | | The settings of the app, by name. |
+| `PUT /v1/sync/settings` | `{changes, from?}` | `204`. `changes` has the settings that change, and `null` removes one. |
+| `PUT /v1/sync/options` | `{device_settings?, connect_skipped?, mail_passwords?, mail_signed_in?, web_access?, web_mail?}` | The `SyncStatus`. Choices of this computer. `web_mail` needs `web_access`. |
+| `GET /v1/sync/chat-keys` | | `{<chat id>: <key>}`: the names of chats that are the same on every computer. |
+| `GET /v1/sync/cloud` | | `{available, state: "off" \| "on" \| "locked" \| "stopped" \| "deleting", device_id?, paused?, full?}`: Atrium in the [cloud](cloud.md). |
+| `PUT /v1/sync/cloud` | `{on}` or `{locked}` | The same. Off removes the chats there. |
+| `GET /v1/sync/sources` | | The other computers of the account whose chats can be shown here: `{id, name, always_on?}`. |
+| `PUT /v1/sync/source` | `{id}` | The `SyncStatus`. Shows the chats of that one, an empty `id` those of this computer. |
+| `GET /v1/sync/move` | | `{state: "" \| "sending" \| "finishing" \| "waiting", networks, to?, copied, sent, total, placed?, error?, moved, files}`: how moving accounts to an always-on Atrium goes. |
+| `GET /v1/sync/move/choices` | query `to` | `[{network, accounts, reason?}]`. `reason` is `elsewhere` or `taken` when it cannot move. |
+| `POST /v1/sync/move` | `{to, networks}` | The same as `GET`. `to` is the `id` of a source that is always on. `409 move_refused` says why it does not start. |
+| `DELETE /v1/sync/move` | | The same as `GET`. Stops it, as long as nothing is there yet. |
+
+An always-on Atrium takes the accounts with the routes below. Only the core of another computer of the account uses them; elsewhere they answer `404`.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /v1/move` | | `{schema, networks, taken}`: what can come here. |
+| `POST /v1/move` | `{id, schema, networks}` | `204`. Begins a move. The sender makes up the `id`, 32 hexadecimal digits. |
+| `PUT /v1/move/{id}/parts/{n}` | The bytes of that part | `204` |
+| `POST /v1/move/{id}/commit` | `{parts, sha256}` | `{state, error?, percent?}`. Ask again until it is `done` or `failed`. |
+| `DELETE /v1/move/{id}` | | `204`. Forgets what was sent. |
+| `POST /v1/move/files` | A list of media ids | The ones that are not here yet. |
+| `PUT /v1/move/files/{id}` | The bytes of the file | `204` |
+
 ### Backup
 
 | Route | Body | Answer |
@@ -473,6 +543,7 @@ The first frame is always `hello`:
 | `history.updated` | the `HistoryImport` of WhatsApp, at most every two seconds while it runs. |
 | `history.network` | the same for another network. |
 | `message.upserted` | the `Message`. New, changed (edit, reaction, status, vote, deletion). Replace by `id` or `client_txn_id`. |
+| `change.refused` | `{chat_id, message_id, action, reason}`: the network did not take an edit or a delete (`action` is `edit` or `delete`), so the others still see the message as it was. The old text of an edit came back with a `message.upserted` before it; a deleted message stays deleted here. |
 | `reaction.added` | `{message, name, key, timestamp}`: somebody just reacted to a message of the user. A `message.upserted` with the reaction in it comes before it. |
 | `typing` | `{chat_id, sender_name, typing, timeout_ms?}`. Without a repeat it ends after `timeout_ms`. |
 | `receipt` | the `Receipt` |
@@ -495,6 +566,9 @@ The first frame is always `hello`:
 | `handsfree.job` | the work of an agent that was started by voice, on every change |
 | `agent.request` | an agent request, on every change |
 | `agent.app` | `{id, type, data, until}`: an agent asks something of the window. One client answers with `POST /v1/agent-app/{id}`, and does nothing after `until`. |
+| `source.changed` | none: the chats come from another computer now, or from this one again (`PUT /v1/sync/source`). Load everything again. |
+| `sync.status` | the `SyncStatus`, on every change |
+| `sync.settings` | `{changes}`: settings that came in from another computer; `null` is one that was removed. |
 | `sync.settings.here` | `{changes, from}`: another screen on this core changed settings with `PUT /v1/sync/settings`. `from` is the name that screen gave itself there, so it can leave out its own. |
 | `login.updated` | the `LoginStep` of a running login |
 

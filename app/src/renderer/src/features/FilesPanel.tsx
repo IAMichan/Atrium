@@ -7,7 +7,7 @@ import type { Attachment, Message } from '@/api/types'
 import { useStore } from '@/store'
 import type { MediaItem } from '@/store/types'
 import { td } from '@/lib/i18n'
-import { linkify } from '@/lib/links'
+import { linkify, webUrl } from '@/lib/links'
 import type { Conversation } from '@/lib/merge'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { formatFileSize } from '@/lib/time'
@@ -82,6 +82,7 @@ export function itemsOf(messages: Message[]) {
     }
     const seen = new Set<string>()
     for (const p of message.previews ?? []) {
+      if (!webUrl(p.url)) continue
       seen.add(p.url)
       links.push({ url: p.url, title: p.title, site: p.site_name, message })
     }

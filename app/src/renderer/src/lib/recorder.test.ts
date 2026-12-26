@@ -1,5 +1,86 @@
-import { describe, expect, it } from 'vitest'
-import { toWaveform } from './recorder'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { endOf, record, toWaveform } from './recorder'
+
+describe('record', () => {
+  const stop = vi.fn()
+  const close = vi.fn(async () => undefined)
+  const start = vi.fn()
+  let supported = true
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    supported = true
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) },
+    })
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        close = close
+        createAnalyser = (): object => ({ fftSize: 0, getFloatTimeDomainData: () => undefined })
+        createMediaStreamSource = (): object => ({ connect: () => undefined })
+      },
+    )
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        start = start
+        constructor() {
+          if (!supported) throw new DOMException('No WebM here', 'NotSupportedError')
+        }
+      },
+    )
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('lets go of the microphone when the chat was left before it was allowed', async () => {
+    expect(await record(() => false, vi.fn())).toBeNull()
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(start).not.toHaveBeenCalled()
+  })
+
+  it('keeps it while it records', async () => {
+    const onLevel = vi.fn()
+    const session = await record(() => true, onLevel)
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(stop).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(80)
+    expect(onLevel).toHaveBeenCalledWith(80, [0])
+    clearInterval(session?.timer)
+  })
+
+  it('lets go of it when this browser cannot record', async () => {
+    supported = false
+    await expect(record(() => true, vi.fn())).rejects.toThrow('No WebM here')
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('endOf', () => {
+  it('does not wait for a recorder that stopped by itself', async () => {
+    const stop = vi.fn()
+    await endOf({ state: 'inactive', stop } as unknown as MediaRecorder)
+    expect(stop).not.toHaveBeenCalled()
+  })
+
+  it('waits for the last piece of one that runs', async () => {
+    const recorder = { state: 'recording', onstop: null as (() => void) | null, stop: vi.fn() }
+    const done = vi.fn()
+    const ending = endOf(recorder as unknown as MediaRecorder).then(done)
+    await Promise.resolve()
+    expect(recorder.stop).toHaveBeenCalledTimes(1)
+    expect(done).not.toHaveBeenCalled()
+    recorder.onstop?.()
+    await ending
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('toWaveform', () => {
   it('returns nothing for nothing', () => {

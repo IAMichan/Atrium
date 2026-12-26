@@ -10,13 +10,16 @@ import (
 	"image/png"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
 )
 
-func TestThePhotoThatSomebodySent(t *testing.T) {
+func TestThePhotoThatSomebodySent(t *testing.T) { synctest.Test(t, testThePhotoThatSomebodySent) }
+
+func testThePhotoThatSomebodySent(t *testing.T) {
 	w := start(t)
 	var file bytes.Buffer
 	if err := png.Encode(&file, image.NewRGBA(image.Rect(0, 0, 900, 1800))); err != nil {

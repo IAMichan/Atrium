@@ -54,6 +54,7 @@ export function startLock(): void {
   let talked = false
   const apply = (locked: boolean): void => {
     document.documentElement.toggleAttribute('data-locked', locked)
+    window.atrium?.setLocked?.(locked)
     if (locked) {
       ;(document.activeElement as HTMLElement | null)?.blur?.()
       if (!useCalls.getState().mine)

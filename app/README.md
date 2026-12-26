@@ -50,7 +50,7 @@ starts a separate copy.
 ```bash
 make core                       # the core for the machine you build on, in core/bin
 npm run build
-npm run dist:win                # NSIS installer and a portable exe
+npm run dist:win                # NSIS installer, .msi and a portable exe
 npm run dist:mac                # dmg and zip
 npm run dist:linux              # AppImage and deb
 npx electron-builder --win --dir   # only the unpacked app, quick to test
@@ -67,7 +67,7 @@ npx electron-builder --win --dir   # only the unpacked app, quick to test
 | macOS                                                   | Own steps, because the builds are not signed by Apple: download the zip, check it against `SHA256SUMS` and with `codesign --verify`, swap the app and keep the old one until the new one is in place.                                     |
 | .msi, portable, .deb, a Mac app that cannot be replaced | Says that a version is available and opens the download.                                                                                                                                                                                  |
 
-The checks prove that a file is the one on the release and arrived whole, not who made it.
+Every download has to be in `SHA256SUMS`, and that list has to be signed for exactly that version (`SHA256SUMS.sig`). So the checks prove that a file arrived whole and that the makers of Atrium released it, see [docs/releases.md](../docs/releases.md).
 
 Restart to update looks once more first, so a release that came out after the download goes in instead of a second update after the restart. While a download waits, the app looks every 30 minutes instead of every 4 hours.
 
@@ -89,8 +89,8 @@ Signing needs a certificate: set `CSC_LINK` and `CSC_KEY_PASSWORD` (and the Appl
 variables) when you have them. Nothing in the app depends on it.
 
 The packed app has its Electron fuses set (see `electronFuses` in the config): it cannot run as a
-plain Node program (`ELECTRON_RUN_AS_NODE`), ignores `NODE_OPTIONS` and `--inspect`, encrypts its
-cookies and loads code only from its asar. To debug the main process use a dev build
+plain Node program (`ELECTRON_RUN_AS_NODE`), ignores `NODE_OPTIONS` and `--inspect`, and
+loads code only from its asar. Cookies are not encrypted by a fuse; the config says why. To debug the main process use a dev build
 (`npx electron --inspect=9229 .`); a packaged app can still be driven for tests with
 `--remote-debugging-port` and `--atrium-dev`.
 
@@ -128,8 +128,8 @@ touching an Atrium you use, build with another `appId` and `productName`: an ins
 - **The speech model** (`speech/`): downloaded from Hugging Face after a click, at a fixed revision and with a
   fixed SHA-256 for each file (`src/main/speech/model.ts`). It runs in a process of its own
   (`src/main/speech/worker.ts`, onnxruntime on the processor: the native one from
-  `onnxruntime-node`, or WebAssembly where that does not load), which ends after a minute without
-  work because the model takes about 2 GB of memory. The page only decodes the sound.
+  `onnxruntime-node`, or WebAssembly where that does not load), which ends after 15 seconds without
+  work (a minute and a half after hands-free) because the model takes about 2 GB of memory. The page only decodes the sound.
 
 ## Security
 

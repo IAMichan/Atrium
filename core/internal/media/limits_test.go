@@ -106,7 +106,7 @@ func TestDownloadsStopWhenTheDiskIsAlmostFull(t *testing.T) {
 
 func TestTheRealDiskCanBeRead(t *testing.T) {
 	if free, ok := freeSpace(t.TempDir()); !ok || free == 0 {
-		t.Skipf("free space not available here (%d, %v)", free, ok)
+		t.Errorf("free space of the disk: %d, %v", free, ok)
 	}
 }
 

@@ -128,7 +128,7 @@ type ChallengeResponse struct {
 	Challenge []byte `json:"challenge"`
 }
 
-// SetPassword replaces the password wrap. Either the old password (AuthKeyOld)
+// SetPasswordRequest replaces the password wrap. Either the old password (OldAuthKey)
 // or proof of the data key is needed.
 type SetPasswordRequest struct {
 	OldAuthKey   []byte `json:"old_auth_key,omitempty"`
@@ -313,7 +313,7 @@ type RekeyCommitRequest struct {
 	ProofKey     []byte `json:"proof_key"`
 	RecoveryAuth []byte `json:"recovery_auth"`
 	RecoveryBlob []byte `json:"recovery_blob"`
-	// KeepSessions lists the sessions that stay signed in (this one).
+	// RevokeOthers signs out every session but this one.
 	RevokeOthers bool `json:"revoke_others"`
 }
 

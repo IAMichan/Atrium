@@ -4,6 +4,16 @@ export type TextSegment =
 const URL_PATTERN = /\b(?:https?:\/\/|www\.)[^\s<]+/gi
 const TRAILING = /[.,;:!?)\]'"]+$/
 
+/** The address when it is one of a web page. A preview comes from whoever sent it. */
+export const webUrl = (url: string): string | null => {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
 /** Splits plain text into text and http(s) link segments. */
 export function linkify(text: string): TextSegment[] {
   const segments: TextSegment[] = []

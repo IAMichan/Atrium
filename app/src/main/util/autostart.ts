@@ -6,7 +6,7 @@ export function desktopEntry(exec: string, args: string[]): string {
     '[Desktop Entry]',
     'Type=Application',
     'Name=Atrium',
-    'Comment=One calm inbox for all your chats',
+    'Comment=One calm inbox for all your chats and mail',
     `Exec=${[exec, ...args].map(quote).join(' ')}`,
     'Terminal=false',
     'X-GNOME-Autostart-enabled=true',

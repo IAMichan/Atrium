@@ -53,3 +53,13 @@ it('stands still while the window is hidden and is right at once when it is back
   expect(heard).toBeUndefined()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('is right at once for the first that shows a time after a while without', async () => {
+  const { useNow } = await import('./useNow')
+  useNow()
+  subscribe(() => undefined)()
+  vi.advanceTimersByTime(3_600_000)
+  const stop = subscribe(() => undefined)
+  expect(read()).toBe(Date.now())
+  stop()
+})

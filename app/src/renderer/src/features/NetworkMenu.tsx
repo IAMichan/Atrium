@@ -77,8 +77,7 @@ export function NetworkMenu({ title, all, onAll }: Props) {
               key={key}
               type="button"
               className="menu-item"
-              role="menuitemradio"
-              aria-checked={on}
+              aria-pressed={on}
               onClick={() => {
                 close()
                 pick()

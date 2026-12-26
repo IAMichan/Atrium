@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { app, shell } from 'electron'
 import type { CoreConnection, T3Thread } from '../shared/ipc'
 import { checkFiles, saveInto } from './saveMedia'
+import { markFromInternet } from './util/fromInternet'
 import { t3Link } from './util/t3link'
 import { privateTemp } from './util/tempDir'
 
@@ -78,7 +79,9 @@ export async function t3Files(files: unknown, core: CoreConnection | null): Prom
       await rm(join(root, name), { recursive: true, force: true }).catch(() => undefined)
     }
   }
-  return saveInto(await mkdtemp(join(root, 'files-')), list, core)
+  const saved = await saveInto(await mkdtemp(join(root, 'files-')), list, core)
+  await Promise.all(saved.map((path) => markFromInternet(path)))
+  return saved
 }
 
 export async function t3Open(prompt: unknown, thread: unknown): Promise<void> {

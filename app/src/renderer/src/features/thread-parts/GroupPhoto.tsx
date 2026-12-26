@@ -88,10 +88,18 @@ export function GroupPhoto({ chat, hasPhoto }: { chat: Chat; hasPhoto: boolean }
                 className="menu-item danger"
                 onClick={() => {
                   close()
-                  void apply(getClient().removeChatAvatar(chat.id), 'Group photo removed')
+                  useStore.getState().openDialog({
+                    type: 'confirm',
+                    title: 'Remove the group photo?',
+                    text: 'It goes away for everyone in the group.',
+                    action: 'Remove photo',
+                    danger: true,
+                    run: () =>
+                      void apply(getClient().removeChatAvatar(chat.id), 'Group photo removed'),
+                  })
                 }}
               >
-                <Trash2 size={15} aria-hidden="true" /> Remove photo
+                <Trash2 size={15} aria-hidden="true" /> Remove photo…
               </button>
             </>
           )}

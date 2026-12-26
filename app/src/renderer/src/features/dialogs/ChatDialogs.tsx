@@ -9,6 +9,7 @@ import { useAllConversations } from '@/hooks/useConversations'
 import { photoProblem } from '../thread-parts/GroupPhoto'
 import { accountLabel } from '@/lib/accounts'
 import { newTxnId } from '@/lib/id'
+import { isComposing } from '@/lib/keys'
 import { joinNames, networkInfo } from '@/lib/networks'
 import { useStore } from '@/store'
 import { conversationByKey } from '@/store/selectors'
@@ -18,6 +19,7 @@ import {
   useConversationByKey,
   Buttons,
   Empty,
+  ErrorLine,
   Loading,
   Modal,
   clip,
@@ -121,7 +123,7 @@ export function MergeDialog({ chatKey }: { chatKey: string }) {
       </label>
       <div className="dlg-scroll scroll">
         <div className="palette-list">
-          {people.map((c) => (
+          {people.slice(0, 150).map((c) => (
             <button
               key={c.key}
               type="button"
@@ -139,6 +141,9 @@ export function MergeDialog({ chatKey }: { chatKey: string }) {
               </span>
             </button>
           ))}
+          {people.length > 150 && (
+            <p className="dlg-hint">Showing 150 of {people.length}. Type to narrow it down.</p>
+          )}
           {people.length === 0 && <Empty>No one matches.</Empty>}
         </div>
       </div>
@@ -239,11 +244,13 @@ export function NewChatDialog() {
     () => (ready.find((a) => a.id === activeAccount) ?? ready[0])?.id ?? null,
   )
   const [specs, setSpecs] = useState<Record<string, GroupSpec[]> | null>(null)
+  const [unknown, setUnknown] = useState(false)
   const { busy, error, setError, run } = useAction()
 
   useEffect(() => {
-    if (mode !== 'group' || specs) return
+    if (mode !== 'group' || specs || unknown) return
     let live = true
+    let missed = 0
     void Promise.all(
       ready.map(
         async (a) =>
@@ -251,14 +258,22 @@ export function NewChatDialog() {
             a.id,
             await getClient()
               .groupSpecs(a.id)
-              .catch(() => []),
+              .catch(() => {
+                missed += 1
+                return []
+              }),
           ] as const,
       ),
-    ).then((pairs) => live && setSpecs(Object.fromEntries(pairs)))
+    ).then((pairs) => {
+      if (!live) return
+      // Without a single answer it is not known, which is something else than that none can.
+      if (missed > 0 && missed === pairs.length) setUnknown(true)
+      else setSpecs(Object.fromEntries(pairs))
+    })
     return () => {
       live = false
     }
-  }, [mode, specs, ready])
+  }, [mode, specs, ready, unknown])
 
   const groupAccounts = useMemo(
     () => (specs ? ready.filter((a) => (specs[a.id]?.length ?? 0) > 0) : []),
@@ -350,7 +365,17 @@ export function NewChatDialog() {
       }
     >
       {header}
-      {mode === 'group' && !specs && <Loading text="Checking which accounts can make groups…" />}
+      {mode === 'group' && !specs && !unknown && (
+        <Loading text="Checking which accounts can make groups…" />
+      )}
+      {mode === 'group' && unknown && (
+        <div className="dlg-pad">
+          <ErrorLine text="Could not check which accounts can make groups." />
+          <button type="button" className="btn" onClick={() => setUnknown(false)}>
+            Try again
+          </button>
+        </div>
+      )}
       {mode === 'group' && specs && groupAccounts.length === 0 && (
         <Empty>
           None of your accounts can create groups from Atrium.
@@ -486,7 +511,7 @@ function GroupForm({
               placeholder={`What should ${info.name} call it?`}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !isComposing(e.nativeEvent)) {
                   e.preventDefault()
                   create()
                 }
@@ -708,7 +733,7 @@ function RenameCard({
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !isComposing(e.nativeEvent)) {
               e.preventDefault()
               go()
             }
@@ -815,7 +840,15 @@ export function RenameDialog({ chatKey }: { chatKey: string }) {
             <button
               type="button"
               className="link-btn dlg-link"
-              onClick={() => void resetLocal().catch(() => undefined)}
+              onClick={() =>
+                void resetLocal().catch((e: unknown) =>
+                  useStore
+                    .getState()
+                    .showToast(errorMessage(e, 'Could not save the name. Try again.'), {
+                      tone: 'error',
+                    }),
+                )
+              }
             >
               Use the original name again
             </button>
@@ -874,7 +907,7 @@ export function ShareContactDialog({ contact }: { contact: ContactCard }) {
       <b>
         <bdi>{contact.name}</bdi>
       </b>
-      {contact.phones.map((p) => (
+      {contact.phones?.map((p) => (
         <span key={p.number}>
           <bdi>{p.number}</bdi>
         </span>
@@ -1072,7 +1105,9 @@ export function BroadcastDialog() {
     return (
       <Modal
         label="Broadcast finished"
-        title={failed.length === 0 ? 'Sent' : 'Sent, with problems'}
+        title={
+          failed.length === 0 ? 'Sent' : progress.sent === 0 ? 'Not sent' : 'Sent, with problems'
+        }
         sub={`${progress.sent} of ${targets.length} chats got your message.`}
         width={440}
         onClose={closeDialog}

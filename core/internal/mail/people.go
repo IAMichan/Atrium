@@ -131,9 +131,10 @@ func (s *Service) Suggest(ctx context.Context, text string, limit int) ([]Known,
 	if err != nil {
 		return nil, err
 	}
-	if limit <= 0 || limit > 50 {
+	if limit <= 0 {
 		limit = 8
 	}
+	limit = min(limit, 50)
 	words := strings.Fields(strings.ToLower(text))
 	out := []Known{}
 	for _, k := range list {

@@ -240,7 +240,7 @@ export function StickerTab({
       .sort((a, b) => b.at - a.at)
       .slice(0, 60)
   }, [messages, query])
-  const pack = STICKER_PACK.filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
+  const pack = STICKER_PACK.filter((s) => s.label.toLowerCase().includes(query.toLowerCase()))
 
   if (received.length + pack.length === 0)
     return <p className="gif-wall-note">No stickers found.</p>
@@ -272,8 +272,8 @@ export function StickerTab({
               <button
                 type="button"
                 key={s.id}
-                aria-label={s.name}
-                title={s.name}
+                aria-label={s.label}
+                title={s.label}
                 onClick={() => onPack(s)}
               >
                 <img src={stickerSrc(s)} alt="" draggable={false} />

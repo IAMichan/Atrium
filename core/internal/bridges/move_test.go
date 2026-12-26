@@ -5,8 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"maunium.net/go/mautrix/id"
 
 	"github.com/IAMichan/atrium/core/internal/model"
 	"github.com/IAMichan/atrium/core/internal/store"
@@ -120,6 +123,58 @@ func TestHoldAndMoveANetwork(t *testing.T) {
 	_ = db.Close()
 	if err = m.CheckNetwork(ctx, "signal", dir); err == nil || !strings.Contains(err.Error(), "older version") {
 		t.Fatal(err)
+	}
+}
+
+// bridgev2 disconnects a login once. After a reconnect that was used up: the next one connected a
+// client that was connected already, and a held network stayed online.
+func TestAnAccountDisconnectsAfterAReconnect(t *testing.T) {
+	m, _, client, account := startFake(t)
+	eventually(t, "the first connection", func() (bool, bool) { return true, client.open.Load() == 1 })
+	before := client.connects.Load()
+	for i := range int32(3) {
+		if err := m.Reconnect(context.Background(), account); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "a reconnect", func() (bool, bool) { return true, client.connects.Load() == before+i+1 })
+		if n := client.open.Load(); n != 1 {
+			t.Fatalf("%d connections of one client", n)
+		}
+	}
+	m.Hold("signal")
+	if n := client.open.Load(); n > 0 {
+		t.Fatal("a held network is still connected")
+	}
+}
+
+// Two changes of a room at the same moment were stored in any order, so after a restart the room
+// could be without the last one.
+func TestARoomIsStoredAsItIs(t *testing.T) {
+	m, _, client, _ := startFake(t)
+	ctx := context.Background()
+	chat := openChat(t, m.store, client, "bob")
+	mx, roomID := m.nets["signal"].mx, id.RoomID(chat.RoomID)
+	for round := range 50 {
+		var wg sync.WaitGroup
+		for i := range 8 {
+			wg.Go(func() {
+				if err := mx.withRoom(ctx, roomID, func(r *room) { r.Topic = strings.Repeat("x", round*8+i) }); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		mx.mu.Lock()
+		want := mx.rooms[roomID].Topic
+		mx.mu.Unlock()
+		if err := m.store.LoadRoomStates(ctx, func(room string, raw []byte) error {
+			if room == chat.RoomID && !strings.Contains(string(raw), `"`+want+`"`) {
+				t.Errorf("the room was stored as %s", raw)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

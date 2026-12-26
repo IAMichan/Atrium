@@ -40,6 +40,7 @@ var secretPlaces = []string{
 	".mozilla", ".config/google-chrome", ".config/chromium", ".config/BraveSoftware", ".config/microsoft-edge",
 	"Library/Keychains", "Library/Cookies", "Library/Application Support/Google/Chrome", "Library/Application Support/Firefox",
 	"AppData/Roaming/Microsoft/Credentials", "AppData/Local/Microsoft/Credentials", "AppData/Roaming/Microsoft/Protect",
+	"AppData/Roaming/gcloud", "AppData/Roaming/GitHub CLI", ".claude/.credentials.json", ".codex/auth.json",
 	"AppData/Local/Google/Chrome/User Data", "AppData/Local/Microsoft/Edge/User Data", "AppData/Roaming/Mozilla/Firefox",
 }
 
@@ -58,13 +59,20 @@ func within(file, folder string) bool {
 
 // isSecret says whether a file belongs to Atrium itself or holds keys. file has no links in it.
 func isSecret(file, dir string) bool {
+	home, err := os.UserHomeDir()
+	if real, e := filepath.EvalSymlinks(home); e == nil {
+		home = real // it is compared with folders without links
+	}
 	if filepath.Base(dir) == "agent" {
-		dir = filepath.Dir(dir) // it is in the folder with everything of Atrium
+		dir = filepath.Dir(dir) // it is in the folder with everything of the core
+	}
+	// The desktop app has that one in its own folder, beside its keys and the sign-ins of web mailboxes.
+	if app := filepath.Dir(dir); filepath.Base(dir) == "core" && err == nil && !within(home, app) {
+		dir = app
 	}
 	if within(file, dir) || within(file, "/proc") || within(file, "/sys") {
 		return true
 	}
-	home, err := os.UserHomeDir()
 	return err == nil && slices.ContainsFunc(secretPlaces, func(p string) bool { return within(file, filepath.Join(home, filepath.FromSlash(p))) })
 }
 

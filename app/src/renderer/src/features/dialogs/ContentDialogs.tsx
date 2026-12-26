@@ -2,6 +2,7 @@ import { LocateFixed, MapPin, Plus, Settings, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeoLocation, Outgoing } from '@/api/types'
 import { summarize } from '@/lib/ai'
+import { isComposing } from '@/lib/keys'
 import { mapUrl, parseLocation } from '@/lib/location'
 import { mergeTimeline } from '@/store/selectors'
 import { useStore } from '@/store'
@@ -51,7 +52,7 @@ export function PollDialog({ chatId, out }: { chatId: string; out: Partial<Outgo
   }
 
   const onOptionKey = (e: React.KeyboardEvent, i: number): void => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    if (e.key !== 'Enter' || isComposing(e.nativeEvent)) return
     if (e.ctrlKey || e.metaKey) return // submits the form
     e.preventDefault()
     if (i < options.length - 1) fields.current[i + 1]?.focus()
@@ -88,7 +89,7 @@ export function PollDialog({ chatId, out }: { chatId: string; out: Partial<Outgo
           placeholder="What do you want to ask?"
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && !valid) {
+            if (e.key === 'Enter' && !isComposing(e.nativeEvent) && !valid) {
               e.preventDefault()
               fields.current[0]?.focus()
             }

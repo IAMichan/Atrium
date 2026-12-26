@@ -35,7 +35,7 @@ type Store struct {
 	path string
 	v    *atrest.Vault // nil: the database is stored as it is
 
-	// tsIndex is set once messages_ts exists (see buildIndexes); searches
+	// tsIndex is set once messages_ts exists (see startBackground); searches
 	// that walk messages newest first need it.
 	tsIndex atomic.Bool
 	// sharedIndex is set once messages_files and messages_links both exist; see Shared.
@@ -432,8 +432,6 @@ func b2i(b bool) int {
 	}
 	return 0
 }
-
-func nullStr(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
 func nullInt(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: v != 0} }
 

@@ -10,6 +10,7 @@ import { accountLevel, accountStatusText } from '@/lib/health'
 import { movedTo } from '@/lib/moved'
 import { isWebVersion } from '@/lib/web'
 import { useStore } from '@/store'
+import { errorMessage } from '../dialogs/kit'
 import { hasSpaces } from '../dialogs/SpacesDialog'
 import { MailSettings } from '../mail/MailSettings'
 import { showPlace, useOtherComputer } from '../sync/elsewhere'
@@ -103,7 +104,7 @@ function AccountRow({ account }: { account: Account }) {
       useStore.setState((s) => ({ accounts: { ...s.accounts, [next.id]: next } }))
       setRenaming(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the name. Try again.')
+      setError(errorMessage(e, 'Could not save the name. Try again.'))
     }
     setBusy(false)
   }
@@ -114,7 +115,7 @@ function AccountRow({ account }: { account: Account }) {
     try {
       await useStore.getState().reconnectAccount(account.id)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reconnect. Try again.')
+      setError(errorMessage(e, 'Could not reconnect. Try again.'))
     }
     setBusy(false)
   }

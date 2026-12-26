@@ -156,6 +156,11 @@ func TestQueryPlans(t *testing.T) {
 			s.nameSenders(ctx, chats[0], []model.NameCount{{Name: "p0"}})
 			return nil
 		}, "messages_chat_ts (chat_id=?)"},
+		{"open a thread", func() error { _, e := s.Thread(ctx, "m00007"); return e }, "SEARCH m USING INDEX messages_thread (thread_root=?)"},
+		{"try a chat rule", func() error {
+			_, e := s.TryChatRule(ctx, model.ChatRule{Name: "Coffee", When: model.ChatRuleWhen{Text: []string{"nothing"}}, Then: model.ChatRuleThen{Archive: true}})
+			return e
+		}, "SCAN m USING INDEX messages_ts"},
 		{"contacts", func() error { _, e := s.ListContacts(ctx, "Per", 50); return e }, ""},
 		{"failed files", func() error { _, e := s.RetryFailedMedia(ctx, "whatsapp"); return e }, ""},
 		{"photos of all chats", func() error { _, _, e := s.Shared(ctx, SharedQuery{Kind: SharedMedia}); return e }, ""},

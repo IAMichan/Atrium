@@ -140,6 +140,6 @@ See [privacy.md](privacy.md) for the full list. In short: the core keeps its dat
 - **Isolated logins.** Sign-in pages open in a separate window with a throw away session that is dropped afterwards. Only the values the connector asked for go to the core.
 - **No telemetry.** No analytics and no crash upload.
 - **Untrusted content.** Messages come from strangers. Rich text is reduced to a small safe set before it is shown, links open in your normal browser, and media is served with a locked down policy.
-- **Releases.** Built in CI from a tag, published as a draft with checksums.
+- **Releases.** Built in CI from a commit on `main`, with a signed list of checksums. The app installs an update only when that signature and the checksum are right. See [releases.md](releases.md).
 
 Report a problem privately, as described in [SECURITY.md](../SECURITY.md).

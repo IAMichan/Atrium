@@ -261,6 +261,9 @@ func (s *Store) Put(r io.Reader) (id string, size int64, err error) {
 	id = hex.EncodeToString(h.Sum(nil))
 	dst, _ := s.Path(id)
 	if _, statErr := os.Stat(dst); statErr == nil {
+		// It is new again, so nobody who cleans up takes it away before its message is stored.
+		now := time.Now()
+		_ = os.Chtimes(dst, now, now)
 		return id, size, nil
 	}
 	if err = os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
@@ -272,7 +275,7 @@ func (s *Store) Put(r io.Reader) (id string, size int64, err error) {
 	return id, size, nil
 }
 
-// OlderThan tells whether a stored file was written at least d ago.
+// OlderThan tells whether a stored file was last put here at least d ago.
 func (s *Store) OlderThan(id string, d time.Duration) bool {
 	p, err := s.Path(id)
 	if err != nil {

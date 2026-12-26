@@ -19,7 +19,6 @@ export const useStore = create<AppState>()((set, get) => {
     ...emptyData,
     coreStatus: 'connecting',
     coreMessage: '',
-    coreAttempt: 0,
     streamOpen: false,
     loaded: false,
     copied: null,

@@ -3,6 +3,7 @@ package handsfree
 import (
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -67,11 +68,28 @@ const (
 	soft  = `(?:\s+(?:even|maar|nu|dan|eens|gewoon|direct|meteen|door|terug|on|over|back|just))*`
 )
 
-func re(s string) *regexp.Regexp { return regexp.MustCompile(`(?is)^` + s + `[.,!?\s]*$`) }
+// phrase is a whole command. It is made when something is said for the first time: there are more than
+// a hundred, every start of the core would wait for them, and most people never talk to Atrium.
+type phrase struct {
+	text string
+	once sync.Once
+	made *regexp.Regexp
+}
+
+func re(s string) *phrase { return &phrase{text: `(?is)^` + s + `[.,!?\s]*$`} }
+
+func (p *phrase) regexp() *regexp.Regexp {
+	p.once.Do(func() { p.made = regexp.MustCompile(p.text) })
+	return p.made
+}
+
+func (p *phrase) MatchString(s string) bool            { return p.regexp().MatchString(s) }
+func (p *phrase) FindStringSubmatch(s string) []string { return p.regexp().FindStringSubmatch(s) }
+func (p *phrase) SubexpNames() []string                { return p.regexp().SubexpNames() }
 
 type rule struct {
 	kind Kind
-	re   *regexp.Regexp
+	re   *phrase
 }
 
 // closed are commands without words of the person in them. They match without punctuation.

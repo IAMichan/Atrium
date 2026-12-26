@@ -87,6 +87,12 @@ describe('the same steps as the core', () => {
   })
 })
 
+it('gets every byte back from base64', () => {
+  const all = Uint8Array.from({ length: 256 }, (_, i) => i)
+  expect(fromBase64(toBase64(all))).toEqual(all)
+  expect(fromBase64('')).toEqual(new Uint8Array(0))
+})
+
 it('reads a recovery key the way people type it', () => {
   const key = str('recovery_key')
   expect(formatRecoveryKey(` ${key.toLowerCase().replaceAll('-', ' ')}\n`)).toBe(key)

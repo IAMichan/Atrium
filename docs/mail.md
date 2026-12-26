@@ -8,7 +8,7 @@ Atrium shows your mail next to your chats. There are two kinds of mailbox, and y
 | Sign in | Microsoft: in your own browser. Others: app password or password | On the page of the provider, as in a browser |
 | Where you read | In Atrium | Outlook: in Atrium, or in its web page inside Atrium. Gmail on the web: in its page |
 | In the one inbox, Today and search | All mail that is on this computer | The newest mail of its inbox. The archive of Outlook is in search too |
-| Search over all mailboxes, offline | Yes | No |
+| Search over all mailboxes, offline | Yes | Outlook: who, what and the first words, not the whole text. Gmail on the web: only its newest mail |
 
 ## Microsoft 365 and Outlook.com
 
@@ -101,7 +101,7 @@ G and then a letter goes to a page: T today, I inbox, S snoozed, O outbox, W wai
 - On Windows and macOS a file that you save is marked as coming from the internet, so the computer warns you before a program in it starts.
 - When the DNS names a mail server of another domain than your address, Atrium says so before you type your password.
 - Passwords are in the keychain of your system. On Linux that is the Secret Service (GNOME Keyring, KWallet, KeePassXC). Without one, the password is in a file that only your user can read, and Atrium says so.
-- A SOCKS proxy from the settings also works for Gmail and IMAP. An HTTP proxy only works for web mailboxes: with one, Gmail and IMAP connect directly.
+- A SOCKS proxy from the settings also works for Microsoft, Gmail and IMAP. An HTTP proxy only works for web mailboxes: with one, the others get their mail directly.
 - After your computer slept, mailboxes connect again by themselves.
 
 What is stored where is in [privacy.md](privacy.md), what agents may do in [ai-agents.md](ai-agents.md).

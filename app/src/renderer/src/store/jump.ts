@@ -6,6 +6,7 @@
 import { ApiError } from '@/api/client'
 import { getClient } from '@/api/session'
 import type { Message } from '@/api/types'
+import { addDays } from '@/lib/time'
 import { upsertMessages, type PastWindow } from './reducers'
 import { conversationByKey, mergeTimeline } from './selectors'
 import type { Get, Set } from './slice'
@@ -103,8 +104,6 @@ async function pageBack(
   }
   return { messages, has_more }
 }
-
-const DAY = 86_400_000
 
 /**
  * The message a day starts with in a window around its first moment: the first one from then on,
@@ -274,7 +273,7 @@ export function createJumpActions(set: Set, get: Get): JumpActions {
           return
         }
         // 1 stands for "The first message", which is no day that could be empty.
-        if (day !== 1 && target.timestamp >= day + DAY)
+        if (day !== 1 && target.timestamp >= addDays(day, 1))
           get().showToast('Nothing on that day. This is what came after it.')
         else if (target.timestamp < day)
           get().showToast('Nothing since that day. This is the last message.')

@@ -7,6 +7,7 @@ const base: DesktopSettings = {
   openAtLogin: false,
   globalHotkey: '',
   proxy: '',
+  proxyLocked: false,
   autoUpdate: true,
   betaUpdates: false,
   hideFromCapture: false,
@@ -30,6 +31,13 @@ describe('confirmationFor', () => {
       },
     ])
     expect(confirmationFor(base, { proxy: '' })).toBeNull()
+  })
+  it('asks before Atrium goes on without a proxy that is locked', () => {
+    const current = { ...base, proxyLocked: true }
+    expect(confirmationFor(current, { proxy: '' })?.lines).toEqual([
+      { text: 'Send all Atrium traffic directly, without your proxy.', value: '' },
+    ])
+    expect(confirmationFor(current, { tray: true })).toBeNull()
   })
   it('does not ask for harmless settings', () => {
     const patch = { globalHotkey: 'Ctrl+Shift+A', openAtLogin: true, tray: true }

@@ -77,6 +77,20 @@ func TestPagingNeverSkipsEqualTimestamps(t *testing.T) {
 	}
 }
 
+func TestALimitOverTheMaximumIsTheMaximum(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	for i := range 210 {
+		add(t, s, NewMessage{ID: fmt.Sprintf("m%03d", i), ChatID: c.ID, SenderID: "bob", Timestamp: int64(1000 + i), Text: "x"})
+	}
+	for limit, want := range map[int]int{0: 50, 7: 7, 1000: 200} {
+		page, more, err := s.ListMessages(ctx, []string{c.ID}, 0, limit)
+		if err != nil || len(page) != want || !more {
+			t.Errorf("a limit of %d gives %d messages, want %d (%v)", limit, len(page), want, err)
+		}
+	}
+}
+
 func TestInsertIsIdempotent(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")

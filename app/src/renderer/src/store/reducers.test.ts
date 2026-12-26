@@ -155,7 +155,7 @@ describe('upsertMessages, removeMessage, markFailed, omit, indexById', () => {
   it('markFailed marks only the message with that transaction', () => {
     const state = {
       c1: [
-        message('1', { client_txn_id: 't1', status: 'pending' }),
+        message('pending:t1', { client_txn_id: 't1', status: 'pending' }),
         message('2', { client_txn_id: 't2' }),
       ],
     }
@@ -163,6 +163,8 @@ describe('upsertMessages, removeMessage, markFailed, omit, indexById', () => {
     expect(out.c1?.[0]).toMatchObject({ status: 'failed', error: 'No network' })
     expect(out.c1?.[1]?.status).toBe('delivered')
     expect(markFailed(state, 'nope', 't1', 'x')).toBe(state)
+    // The core has this one already, so trying it again would send it twice.
+    expect(markFailed(state, 'c1', 't2', 'x').c1?.[1]?.status).toBe('delivered')
   })
 
   it('omit returns the same object for a missing key', () => {

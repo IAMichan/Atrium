@@ -57,6 +57,8 @@ describe('a signature with formatting', () => {
       ['p', { onclick: 'x()' }],
       ['a', { href: 'javascript:x()' }],
       ['p', { style: 'background:url(https://example.com)' }],
+      ['p', { style: 'background:u\\72l(https://example.com)' }],
+      ['p', { style: 'background:image-set("https://example.com" 1x)' }],
       ['p'],
       { p: 1 },
     ])

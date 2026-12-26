@@ -39,7 +39,7 @@ export function displayName(name: string): string {
   return stripBidi(name)
 }
 
-/** The same list as in main/office/page.ts. */
+/** The same list as in shared/office/page.ts. */
 const READABLE =
   /\.(docx|docm|dotx|xlsx|xlsm|csv|tsv|txt|md|log|json|xml|ya?ml|ini|sql|js|ts|tsx|css|py|go|sh|ps1|srt|vtt)$/i
 

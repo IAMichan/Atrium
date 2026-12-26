@@ -3,9 +3,14 @@ package push
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 )
 
 func TestReadingTakesTheNotificationAway(t *testing.T) {
+	synctest.Test(t, testReadingTakesTheNotificationAway)
+}
+
+func testReadingTakesTheNotificationAway(t *testing.T) {
 	w, ctx := start(t), context.Background()
 	w.Store.OnRead = w.Read
 	d := w.phone.device("phone", true)

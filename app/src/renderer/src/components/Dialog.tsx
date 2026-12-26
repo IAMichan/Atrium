@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { tabStops, trapTab } from '@/lib/focusTrap'
 
 interface Props {
   label: string
@@ -6,15 +7,6 @@ interface Props {
   onClose: () => void
   children: ReactNode
 }
-
-const FOCUSABLE = [
-  'a[href]',
-  'button:not(:disabled)',
-  'input:not(:disabled):not([type="hidden"])',
-  'textarea:not(:disabled)',
-  'select:not(:disabled)',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
 
 /** Modal layer: traps Tab, closes on Escape or a click outside, gives focus back afterwards. */
 export function Dialog({ label, width, onClose, children }: Props) {
@@ -24,10 +16,8 @@ export function Dialog({ label, width, onClose, children }: Props) {
     const before = document.activeElement as HTMLElement | null
     const el = ref.current
     if (el && !el.contains(document.activeElement)) {
-      ;(
-        el.querySelector<HTMLElement>('[data-autofocus]') ??
-        el.querySelector<HTMLElement>(FOCUSABLE)
-      )?.focus()
+      // With nothing to focus the dialog itself takes it, or Escape and Tab would go to the page behind it.
+      ;(el.querySelector<HTMLElement>('[data-autofocus]') ?? tabStops(el)[0] ?? el).focus()
     }
     return () => {
       // The opener may be gone (a menu that closed); then the page keeps focus.
@@ -41,22 +31,7 @@ export function Dialog({ label, width, onClose, children }: Props) {
       onClose()
       return
     }
-    if (event.key !== 'Tab') return
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (!first || !last) {
-      event.preventDefault()
-      return
-    }
-    const active = document.activeElement
-    if (event.shiftKey && (active === first || !ref.current?.contains(active))) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && (active === last || !ref.current?.contains(active))) {
-      event.preventDefault()
-      first.focus()
-    }
+    trapTab(event, ref.current)
   }
 
   return (
@@ -67,6 +42,7 @@ export function Dialog({ label, width, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        tabIndex={-1}
         style={{ maxWidth: width }}
         onKeyDown={onKeyDown}
       >

@@ -242,6 +242,8 @@ type Outgoing struct {
 	ReplyTo string       `json:"reply_to_id"` // the message this answers
 	Forward string       `json:"forward_id"`  // the message whose files go along
 	Files   []OutputFile `json:"files"`
+	// DraftID is the draft that this goes on with, so that it stays in the same conversation.
+	DraftID string `json:"draft_id,omitempty"`
 	// RemindDays asks for a reminder when nobody answers in so many days. 0 is none.
 	RemindDays int `json:"remind_days,omitempty"`
 

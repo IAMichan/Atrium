@@ -25,12 +25,16 @@ const icon = (size: number) =>
   )
 const touchIcon = icon(180)
 const icons = [192, 512].map((size) => ({ size, ...icon(size) }))
+const ABOUT = 'One calm inbox for all your chats and mail.'
 /** Makes Atrium an app of its own on the home screen of a phone. */
 const manifestOf = (colour: string) =>
   JSON.stringify({
     id: '/',
     name: 'Atrium',
     short_name: 'Atrium',
+    description: ABOUT,
+    lang: 'en',
+    categories: ['social', 'productivity'],
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -164,7 +168,11 @@ let look: ReturnType<typeof named>
 let kept: ReturnType<typeof named>
 
 const HEAD = [
+  // The server says so too, for everything it has (syncserver/server.go).
   '<meta name="robots" content="noindex" />',
+  // Also under a link to this page in a chat. No Open Graph picture or canonical address: those need
+  // the full address of the server, which a build does not know.
+  `<meta name="description" content="${ABOUT} Sign in to open yours in this browser." />`,
   '<meta name="theme-color" content="#ffffff" />',
   '<meta name="mobile-web-app-capable" content="yes" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
@@ -172,8 +180,12 @@ const HEAD = [
   '<link rel="icon" type="image/svg+xml" href="/src/components/atrium.svg" />',
 ]
 
+/** Without scripts the logo would stay for ever. */
+const NO_SCRIPT =
+  '<noscript><p>Atrium needs JavaScript. Turn it on for this page and open it again.</p></noscript>'
+
 /** What the page shows until the scripts are there. React puts the app in its place. */
-const START = `<div class="page-start"><div class="stage">${renderToStaticMarkup(createElement(LogoLoading))}</div></div>`
+const START = `<div class="page-start"><div class="stage">${renderToStaticMarkup(createElement(LogoLoading))}${NO_SCRIPT}</div></div>`
 
 /**
  * Atrium in the browser: the renderer, started by src/web instead of by the desktop app. The
@@ -263,6 +275,16 @@ export default defineConfig({
                 attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
               })),
             { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `/${touchIcon.fileName}` } },
+            // For the tab in a Safari that does not take the drawing above.
+            ...icons.slice(0, 1).map(({ size, fileName }) => ({
+              tag: 'link',
+              attrs: {
+                rel: 'icon',
+                type: 'image/png',
+                sizes: `${size}x${size}`,
+                href: `/${fileName}`,
+              },
+            })),
           ]
           // After the styles: with few connections the scripts would hold those up, and the logo too.
           return [
@@ -296,6 +318,8 @@ export default defineConfig({
     },
   ],
   define: { 'import.meta.env.VITE_ATRIUM_WEB': 'true' },
+  // Read as JSON: much faster than as a script, and every other language than English waits for it.
+  json: { namedExports: false, stringify: true },
   resolve: { alias },
   build: {
     outDir: resolve(__dirname, 'out-web'),

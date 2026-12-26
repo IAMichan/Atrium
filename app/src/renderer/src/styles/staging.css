@@ -365,6 +365,13 @@
   opacity: 0;
 }
 
+/* Small to see, large enough to hit. */
+.strip-remove::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+
 .strip-file:hover .strip-remove,
 .strip-remove:focus-visible {
   opacity: 1;

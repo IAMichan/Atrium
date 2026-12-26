@@ -102,6 +102,20 @@ func (s *fakeSide) PhoneSendSignalingData(_ context.Context, r *tg.PhoneSendSign
 	return true, nil
 }
 
+// An account gets a new client after a sign in or a reconnect. What worked for the old one ended only
+// with the program.
+func TestTheCallerOfAnOldTelegramClientStops(t *testing.T) {
+	_, ann, _ := twoOnTelegram(t)
+	ann.t.m.callers.Store("telegram:1", caller(ann.t))
+	ann.t.m.endCalls("telegram:1")
+	for range cap(ann.t.jobs) * 2 { // news that still comes in does not wait for anybody
+		ann.t.do(func() {})
+	}
+	if _, err := ann.t.request(t.Context(), 2, 0, model.Call{}); err == nil {
+		t.Error("a call was placed for an account that is gone")
+	}
+}
+
 func twoOnTelegram(t *testing.T) (srv *fakeTelegram, ann, bob *fakeSide) {
 	t.Helper()
 	srv = &fakeTelegram{}

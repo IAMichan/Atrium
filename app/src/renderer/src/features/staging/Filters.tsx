@@ -42,15 +42,15 @@ export function Filters(props: {
   const now = filterOf(edits)
   return (
     <div className="stage-filters" role="group" aria-label="Filters">
-      {[{ id: null, name: 'None' }, ...FILTERS].map(({ id, name }) => (
+      {[{ id: null, label: 'None' }, ...FILTERS].map(({ id, label }) => (
         <button
-          key={name}
+          key={label}
           type="button"
           aria-pressed={now === id}
           onClick={() => now !== id && onChange(withFilter(edits, id))}
         >
           <Sample photo={photo} filter={id} />
-          {name}
+          {label}
         </button>
       ))}
     </div>

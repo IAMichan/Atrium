@@ -4,7 +4,7 @@ import { mailBack, onInboxMailKey, onMailKey } from '@/features/mail/keys'
 import { askRow, pointedRow } from '@/features/messageActions'
 import { comboOf, findHotkey } from '@/lib/hotkeys'
 import { NARROW_QUERY } from '@/hooks/useNarrow'
-import { hasMod, isMac, isTypingTarget } from '@/lib/keys'
+import { hasMod, isComposing, isMac, isTypingTarget } from '@/lib/keys'
 import { mailOfRow } from '@/lib/mixed'
 import { isText, isWritingIn, markWriting } from '@/lib/writing'
 import { visibleConversations } from '@/store/selectors'
@@ -29,7 +29,7 @@ const textIn = (target: EventTarget | null): string =>
   target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement ? target.value : ''
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing) return
+  if (event.defaultPrevented || isComposing(event)) return
   const s = useStore.getState()
   const writing = isWritingIn(s.activeKey) && s.view === 'inbox' && s.selected.length === 0
   if (s.coreStatus !== 'ready') return

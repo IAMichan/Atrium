@@ -58,7 +58,7 @@
 - **Made for the keyboard.** Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to search or run a command.
 - **Open.** The whole stack is AGPL, and a [documented local API](docs/api.md) lets you script your own inbox.
 
-You also get snooze, reminders, labels, rules, words that always notify, one page with the files of all chats, notifications on your phone, scheduled send, undo send, voice notes, voice messages as text, polls, reactions, edit and delete, chat export and encrypted backups. What works differs per network; Atrium greys out what a network does not support.
+You also get snooze, reminders, labels, rules, words that always notify, one page with the files of all chats, saved messages, WhatsApp communities, quiet hours, a passcode, notifications on your phone, scheduled send, undo send, voice notes, voice messages as text, polls, reactions, edit and delete, chat export and encrypted backups. What works differs per network; Atrium greys out what a network does not support.
 
 <details>
 <summary><strong>Optional extras, all off until you set them up</strong></summary>
@@ -96,8 +96,9 @@ All of these are in the installers. A core you build yourself needs [an extra st
 | --- | --- |
 | **Gmail** | With an app password, in one inbox with your other mail. Or Gmail on the web. |
 | **IMAP** | Any provider that lets mail programs in: iCloud, Fastmail, your own domain. |
-| **Outlook** for work or school | Outlook on the web in a page of its own per mailbox. You sign in at Microsoft as in a browser, so your organisation does not have to register an app. |
-| **outlook.com**, **own Exchange** | The web mail, in the same way. |
+| **Microsoft 365**, **Outlook.com** | You sign in with your own browser, and the mail is in the same inbox. |
+| **Outlook on the web** | For when your organisation does not allow that. Every mailbox is a web page of its own. You sign in at Microsoft as in a browser, so your organisation does not have to register an app. |
+| **Own Exchange** | The web mail, in the same way. |
 
 Ten mailboxes with ten different sign-ins are fine: only the pages you use stay in memory. More in [docs/mail.md](docs/mail.md).
 

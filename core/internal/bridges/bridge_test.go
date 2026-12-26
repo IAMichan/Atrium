@@ -103,14 +103,18 @@ type fakeClient struct {
 	phone *historyPhone
 	// onCaps runs when somebody asks what a chat can do.
 	onCaps func()
+	// open is how often it was told to connect, less how often to disconnect; connects counts the first.
+	open, connects atomic.Int32
 }
 
 var _ bridgev2.IdentifierResolvingNetworkAPI = (*fakeClient)(nil)
 
 func (c *fakeClient) Connect(context.Context) {
+	c.open.Add(1)
+	c.connects.Add(1)
 	c.login.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
 }
-func (c *fakeClient) Disconnect()                  {}
+func (c *fakeClient) Disconnect()                  { c.open.Add(-1) }
 func (c *fakeClient) IsLoggedIn() bool             { return true }
 func (c *fakeClient) LogoutRemote(context.Context) {}
 func (c *fakeClient) IsThisUser(_ context.Context, id networkid.UserID) bool {
@@ -229,11 +233,15 @@ func startFake(t *testing.T) (*Manager, *store.Store, *fakeClient, string) {
 	return startConnector(t, Connector{Network: "signal", New: func() (bridgev2.NetworkConnector, error) { return net, nil }}, net)
 }
 
+// testHub gets what the core of the last startConnector announces.
+var testHub *events.Hub
+
 func startConnector(t *testing.T, c Connector, net *fakeNetwork) (*Manager, *store.Store, *fakeClient, string) {
 	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
-	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), events.NewHub())
+	testHub = events.NewHub()
+	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), testHub)
 	if err != nil {
 		t.Fatal(err)
 	}

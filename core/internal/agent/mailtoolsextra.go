@@ -351,7 +351,7 @@ var mailToolsExtra = []tool{
 			return c.call(ctx, "POST", "/mail/templates/"+id+"/fill", mail.Fill{MailboxID: in.MailboxID, To: to, Lang: in.Language})
 		}),
 	extraTool("save_mail_template", "Save a template",
-		"Makes or changes a template. Fields: {first name}, {last name}, {name}, {email}, {date}, {day}, {time}, {my name}, {my email}. With remove it goes away.",
+		"Makes a template, or replaces the one with template_id as a whole: give its name, subject and text then too. Fields: {first name}, {last name}, {name}, {email}, {date}, {day}, {time}, {my name}, {my email}. With remove it goes away.",
 		object(nil, props{
 			"template_id": typed("string", "Only to change or remove one."), "name": typed("string", "A short name."), "subject": typed("string", "The subject."), "text": typed("string", "Plain text."),
 			"action": choice("Default save.", "save", "remove"),

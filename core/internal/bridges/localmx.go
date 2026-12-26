@@ -55,6 +55,8 @@ type localMX struct {
 	// sparing has the rooms that are being imported, whose large files stay where they are, see sparing.go.
 	sparing sync.Map
 
+	// saving keeps changes of rooms in the same order on disk as in memory. It comes before mu.
+	saving sync.Mutex
 	mu     sync.Mutex
 	rooms  map[id.RoomID]*room
 	ghosts map[networkid.UserID]*intent
@@ -197,8 +199,6 @@ func EventIDFromMessage(msgID string) id.EventID {
 	}
 	return id.EventID("$" + strings.TrimPrefix(msgID, "m"))
 }
-
-func (mx *localMX) ghostPrefix() string { return "@" + mx.network + "_" }
 
 func (mx *localMX) ParseGhostMXID(userID id.UserID) (networkid.UserID, bool) {
 	localpart, server, err := userID.Parse()
@@ -403,6 +403,7 @@ func (mx *localMX) SendMessageStatus(ctx context.Context, st *bridgev2.MessageSt
 	case event.MessageStatusPending:
 	case event.MessageStatusSuccess:
 		mx.m.finish(info.SourceEventID, nil)
+		mx.m.changes.Delete(info.SourceEventID)
 	default:
 		mx.m.finish(info.SourceEventID, errors.New(reason))
 	}
@@ -434,6 +435,8 @@ func (mx *localMX) getRoom(roomID id.RoomID) *room {
 
 // withRoom runs fn on the room under the lock and persists it afterwards.
 func (mx *localMX) withRoom(ctx context.Context, roomID id.RoomID, fn func(r *room)) error {
+	mx.saving.Lock()
+	defer mx.saving.Unlock()
 	mx.mu.Lock()
 	r, ok := mx.rooms[roomID]
 	if !ok {
@@ -572,21 +575,10 @@ func (mx *localMX) createRoom(ctx context.Context, req *mautrix.ReqCreateRoom) (
 	for _, u := range append(append([]id.UserID{}, req.Invite...), req.BeeperInitialMembers...) {
 		r.Members[u] = &event.MemberEventContent{Membership: event.MembershipJoin}
 	}
-	mx.mu.Lock()
-	if existing, ok := mx.rooms[roomID]; ok {
-		mx.mu.Unlock()
-		return existing.ID, nil
+	if added, err := mx.addRoom(ctx, r); err != nil || !added {
+		return roomID, err
 	}
-	mx.rooms[roomID] = r
-	raw, err := json.Marshal(r)
-	mx.mu.Unlock()
-	if err != nil {
-		return "", err
-	}
-	if err = mx.m.store.SaveRoomState(ctx, string(roomID), raw); err != nil {
-		return "", err
-	}
-	if _, err = mx.m.store.EnsureChat(ctx, string(roomID)); err != nil {
+	if _, err := mx.m.store.EnsureChat(ctx, string(roomID)); err != nil {
 		return "", err
 	}
 	if r.Name != "" || r.Avatar != "" {
@@ -600,15 +592,36 @@ func (mx *localMX) createRoom(ctx context.Context, req *mautrix.ReqCreateRoom) (
 	return roomID, nil
 }
 
+// addRoom keeps a new room. It says false when there is one with that name already.
+func (mx *localMX) addRoom(ctx context.Context, r *room) (bool, error) {
+	mx.saving.Lock()
+	defer mx.saving.Unlock()
+	mx.mu.Lock()
+	if mx.rooms[r.ID] != nil {
+		mx.mu.Unlock()
+		return false, nil
+	}
+	mx.rooms[r.ID] = r
+	raw, err := json.Marshal(r)
+	mx.mu.Unlock()
+	if err != nil {
+		return false, err
+	}
+	return true, mx.m.store.SaveRoomState(ctx, string(r.ID), raw)
+}
+
 func (mx *localMX) deleteRoom(ctx context.Context, roomID id.RoomID) error {
+	mx.saving.Lock()
 	mx.mu.Lock()
 	delete(mx.rooms, roomID)
 	mx.mu.Unlock()
+	err := mx.m.store.DeleteRoomState(ctx, string(roomID))
+	mx.saving.Unlock()
 	mx.resolvedMu.Lock()
 	delete(mx.resolved, roomID)
 	mx.resolvedMu.Unlock()
 	defer mx.m.finishRoom(roomID)
-	if err := mx.m.store.DeleteRoomState(ctx, string(roomID)); err != nil {
+	if err != nil {
 		return err
 	}
 	return mx.m.store.DeleteChatByRoom(ctx, string(roomID))

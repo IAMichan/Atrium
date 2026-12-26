@@ -72,7 +72,8 @@ func ParseWhen(s string, now time.Time) (time.Time, bool) {
 	}
 
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	hour, minute, late, named := -1, 0, false, false
+	today := day
+	hour, minute, part, named, am := -1, 0, 0, false, false
 	if m := dayWord.FindStringSubmatch(s); m != nil {
 		named = true
 		switch d := m[1]; d {
@@ -91,7 +92,7 @@ func ParseWhen(s string, now time.Time) (time.Time, bool) {
 		}
 		for _, p := range []string{m[1], m[2]} {
 			if h, ok := parts[p]; ok && !(p == "morgen" && p == m[1]) {
-				hour, late = h, h >= 14
+				hour, part = h, h
 			}
 		}
 		s = strings.TrimSpace(s[len(m[0]):])
@@ -129,21 +130,27 @@ func ParseWhen(s string, now time.Time) (time.Time, bool) {
 		if minute > 59 {
 			return now, false
 		}
-		if hour < 12 && (m[4] == "pm" || late) {
+		am = m[4] == "am"
+		switch pm := m[4] == "pm"; {
+		case part >= 19 && hour%12 == 0 && !pm: // twelve in the evening is the end of that day
+			hour = 24
+		case part >= 21 && hour < 6 && !pm: // two at night is after midnight, which can be now
+			if at := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, now.Location()); !day.Equal(today) || !at.After(now) {
+				day = day.AddDate(0, 0, 1)
+			}
+		case hour == 12 && am:
+			hour = 0
+		case hour < 12 && (pm || part >= 14):
 			hour += 12
 		}
 	}
 	if hour < 0 {
 		return now, false
 	}
-	at := day.Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
-	at = time.Date(at.Year(), at.Month(), at.Day(), hour%24, minute, 0, 0, now.Location())
-	if hour == 24 {
-		at = at.AddDate(0, 0, 1)
-	}
+	at := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, now.Location())
 	if !at.After(now) {
 		// "om vijf uur" in the afternoon is not five in the morning.
-		if hour < 12 && at.Add(12*time.Hour).After(now) && !named {
+		if hour < 12 && at.Add(12*time.Hour).After(now) && !named && !am {
 			return at.Add(12 * time.Hour), true
 		}
 		if named {

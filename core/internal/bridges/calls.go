@@ -62,7 +62,15 @@ func (m *Manager) canCall(ul *bridgev2.UserLogin, portal *bridgev2.Portal) bool 
 
 func (m *Manager) endCalls(accountID string) {
 	m.book.EndAccount(accountID)
-	m.callers.Delete(accountID)
+	old, _ := m.callers.LoadAndDelete(accountID)
+	stopCaller(old)
+}
+
+// stopCaller ends the work of a caller that is no longer used. Only the one of Telegram has any.
+func stopCaller(by any) {
+	if t, ok := by.(*tgCaller); ok {
+		t.stop()
+	}
 }
 
 // whoCalls finds the chat and the name of somebody who calls. The connector makes a chat for a new

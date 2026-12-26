@@ -99,8 +99,6 @@ export function useAiUrl(): string {
 
 export const hasSecret = hasKey
 
-export const canSearchGifs = (): boolean => isWebVersion || !!window.atrium
-
 export async function searchGifs(query: string): Promise<Gif[]> {
   if (await inCloud('giphy')) return getClient().gifs(query)
   if (window.atrium) return window.atrium.searchGifs(query)

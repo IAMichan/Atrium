@@ -198,9 +198,10 @@ func (s *Store) emitMessage(ctx context.Context, id string) (*model.Message, err
 // precision, so a page is always extended with every message that shares the
 // timestamp of its oldest one: paging on "before" can then never skip any.
 func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64, limit int) ([]*model.Message, bool, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
+	limit = min(limit, 200)
 	if len(chatIDs) == 0 {
 		return []*model.Message{}, false, nil
 	}
@@ -232,9 +233,10 @@ func (s *Store) ListMessages(ctx context.Context, chatIDs []string, before int64
 // back, it is extended with every message that shares the timestamp of its
 // newest one, so paging on "after" never skips any.
 func (s *Store) ListMessagesAfter(ctx context.Context, chatIDs []string, after int64, limit int) ([]*model.Message, bool, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
+	limit = min(limit, 200)
 	if len(chatIDs) == 0 {
 		return []*model.Message{}, false, nil
 	}
@@ -267,9 +269,10 @@ type MessageWindow struct {
 func (s *Store) PageMessages(ctx context.Context, chatIDs []string, before, after, around int64, limit int) (w MessageWindow, err error) {
 	switch {
 	case around > 0:
-		if limit <= 0 || limit > 200 {
+		if limit <= 0 {
 			limit = 100
 		}
+		limit = min(limit, 200)
 		half := max(1, limit/2)
 		var older, newer []*model.Message
 		if older, w.HasMore, err = s.ListMessages(ctx, chatIDs, around, half); err != nil {
@@ -519,6 +522,52 @@ func (s *Store) EditMessage(ctx context.Context, id, text, html string, ts int64
 		_, _ = s.emitChat(ctx, m.ChatID)
 	}
 	return m, err
+}
+
+// MessageText is the text of a message as it is stored.
+type MessageText struct {
+	Text, HTML string
+	EditedAt   int64
+}
+
+// MessageText returns what an edit replaces, for UndoEdit.
+func (s *Store) MessageText(ctx context.Context, id string) (*MessageText, error) {
+	var t MessageText
+	err := s.w.QueryRowContext(ctx, `SELECT text, html, edited_at FROM messages WHERE id = ?`, id).Scan(&t.Text, &t.HTML, &t.EditedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &t, err
+}
+
+// UndoEdit puts back what a message was before an edit that the network refused, unless it was
+// changed or deleted since.
+func (s *Store) UndoEdit(ctx context.Context, id, refused string, was MessageText) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE messages SET text = ?, html = ?, edited_at = ? WHERE id = ? AND text = ? AND deleted = 0`,
+		was.Text, was.HTML, was.EditedAt, id, refused)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM message_edits WHERE rowid = (
+		SELECT rowid FROM message_edits WHERE message_id = ? AND text = ? ORDER BY replaced_at DESC, rowid DESC LIMIT 1)`, id, was.Text); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	m, err := s.emitMessage(ctx, id)
+	if err == nil {
+		_, _ = s.emitChat(ctx, m.ChatID)
+	}
+	return err
 }
 
 // SetMessageStatus updates the delivery state of an outgoing message. What arrived does not go back

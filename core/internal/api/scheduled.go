@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -106,5 +107,6 @@ func (s *Server) sendScheduled(_ http.ResponseWriter, r *http.Request) (any, err
 	if err != nil {
 		return nil, err
 	}
-	return s.Scheduler.SendNow(r.Context(), m)
+	// Without the cancel of the request: a window that closes now does not stop it halfway.
+	return s.Scheduler.SendNow(context.WithoutCancel(r.Context()), m)
 }

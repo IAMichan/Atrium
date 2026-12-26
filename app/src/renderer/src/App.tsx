@@ -1,5 +1,6 @@
 import { td, uiLanguage } from '@/lib/i18n'
 import { useEffect } from 'react'
+import { Closed, ErrorBoundary, OverlayBoundary } from '@/components/ErrorBoundary'
 import { Logo } from '@/components/Logo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
@@ -9,25 +10,29 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { useViewing } from '@/hooks/useViewing'
 import { inUse } from '@/lib/appLock'
 import { unreadBadgeTotal } from '@/lib/chats'
-import { watchPrefs, type TextSize } from '@/lib/prefs'
+import { flushDrafts, watchPrefs, type TextSize } from '@/lib/prefs'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { useStore } from '@/store'
 import { useCalls } from '@/calls'
 import { later } from '@/lib/later'
 import { AgentRequests } from './features/AgentRequests'
-import { Conversation } from './features/Conversation'
 import { Handsfree } from './features/Handsfree'
 import { MailBridge } from './features/mail/MailBridge'
 import { SharedIn } from './features/SharedIn'
-import { MailDialogs } from './features/mail/MailDialogs'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
 import { SyncBridge } from './features/sync/SyncBridge'
-import { Shell, TitleBar } from './features/Shell'
+import { ChatPane, Shell, TitleBar } from './features/Shell'
 import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
 
 const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
+
+const closeDialog = (): void => useStore.setState({ dialog: null })
+const MailDialogs = later(
+  () => import('./features/mail/MailDialogs').then((m) => m.MailDialogs),
+  () => <Closed close={closeDialog} />,
+)
 
 const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
@@ -36,6 +41,7 @@ export function App() {
   const status = useStore((s) => s.coreStatus)
   const loaded = useStore((s) => s.loaded)
   const solo = useStore((s) => s.soloKey !== null)
+  const mailDialog = useStore((s) => !!s.dialog?.type.startsWith('mail-'))
   const calls = useCalls(
     (s) => !!s.mine || !!s.starting || !!s.over || Object.keys(s.calls).length > 0,
   )
@@ -48,22 +54,49 @@ export function App() {
         <Starting />
       ) : solo ? (
         <div className="shell solo">
-          <Conversation />
+          <ChatPane />
         </div>
       ) : (
         <Shell />
       )}
-      {!solo && <UpdateNotice />}
-      {!solo && <AgentRequests />}
-      {!solo && <ApprovalRequests />}
-      {!solo && <Handsfree />}
-      {!solo && <MailDialogs />}
+      {!solo && (
+        <>
+          <ErrorBoundary>
+            <UpdateNotice />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <AgentRequests />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <ApprovalRequests />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <Handsfree />
+          </ErrorBoundary>
+        </>
+      )}
+      {!solo && mailDialog && (
+        <OverlayBoundary close={closeDialog}>
+          <MailDialogs />
+        </OverlayBoundary>
+      )}
       <Overlays />
+      {/* Not in a boundary of its own: a call that goes on without its window cannot be ended. */}
       {calls && <Calls />}
-      <SyncBridge />
+      <ErrorBoundary>
+        <SyncBridge />
+      </ErrorBoundary>
       <SystemHooks />
-      {!solo && <MailBridge />}
-      {!solo && <SharedIn />}
+      {!solo && (
+        <>
+          <ErrorBoundary>
+            <MailBridge />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <SharedIn />
+          </ErrorBoundary>
+        </>
+      )}
     </div>
   )
 }
@@ -123,7 +156,10 @@ function SystemHooks(): null {
 
   // A held message goes out when the app closes, not into the void.
   useEffect(() => {
-    const flush = (): void => useStore.getState().flushHeld()
+    const flush = (): void => {
+      useStore.getState().flushHeld()
+      flushDrafts()
+    }
     window.addEventListener('beforeunload', flush)
     return () => window.removeEventListener('beforeunload', flush)
   }, [])
