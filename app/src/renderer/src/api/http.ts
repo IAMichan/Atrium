@@ -1,4 +1,5 @@
 import type { AiChatParams, CoreConnection, Gif } from '@shared/ipc'
+import { td } from '@/lib/i18n'
 import { ApiError, type StreamHandle, type StreamHandlers } from './client'
 import { mailClient } from './mail'
 import { openReconnectingStream, type StreamSocket } from './stream'
@@ -132,6 +133,13 @@ export function createHttpClient(
           // Lets a message that was held back still leave while the window closes.
           keepalive: typeof body === 'string' && body.length < 60_000,
           signal: options.signal,
+        }).catch((error: unknown) => {
+          // The browser only says "Failed to fetch". It stays a TypeError: nobody knows whether the
+          // core did it before it went away, and some callers have to know that.
+          if (!(error instanceof TypeError)) throw error
+          throw new TypeError(td('Atrium is starting again. Try once more in a moment.'), {
+            cause: error,
+          })
         })
     if (response.ok) return response
     let code = 'http_error'
