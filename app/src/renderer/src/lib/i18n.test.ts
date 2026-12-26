@@ -55,4 +55,17 @@ describe('texts from the core', () => {
       'Noor deelde 12 eerdere berichten met Kai, vanaf 3 May.',
     )
   })
+
+  it('takes the translation that fits the whole text', async () => {
+    const { td } = await start({ uiLanguage: 'nl' })
+    expect(td('Something went wrong with Signal.')).toBe('Er ging iets mis met Signal.')
+    expect(
+      td('Something went wrong with Signal. Open Signal itself, then press Reconnect here.'),
+    ).toBe(
+      'Er ging iets mis met Signal. Open Signal zelf en druk daarna hier op Opnieuw verbinden.',
+    )
+    expect(td('There is no folder “x” in Gmail. Nothing was moved.')).toBe(
+      'Er is geen map “x” in Gmail. Er is niets verplaatst.',
+    )
+  })
 })

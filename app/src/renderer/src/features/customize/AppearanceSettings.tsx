@@ -253,32 +253,32 @@ function Preview() {
   const avatar = compact ? 28 : 40
   const rows = [
     {
-      name: 'Sanne V.',
+      title: 'Sanne V.',
       text: 'I booked the table for seven',
       nets: ['whatsapp', 'telegram'],
       unread: 2,
       active: true,
     },
     {
-      name: 'Design team',
+      title: 'Design team',
       text: 'Final files are in the folder',
       nets: ['slack'],
       unread: 0,
       active: false,
     },
-    { name: 'Mum', text: 'Call me when you are home', nets: ['signal'], unread: 0, active: false },
+    { title: 'Mum', text: 'Call me when you are home', nets: ['signal'], unread: 0, active: false },
   ]
   return (
     <div className="ap-preview-wrap">
       <div className="ap-preview" aria-hidden="true" inert>
         <div className="ap-list">
           {rows.map((r) => (
-            <div key={r.name} className={`row-wrap ${compact ? 'compact' : ''}`}>
+            <div key={r.title} className={`row-wrap ${compact ? 'compact' : ''}`}>
               <div className={`row ${r.active ? 'active' : ''} ${r.unread ? 'unread' : ''}`}>
-                <Avatar name={r.name} size={avatar} networks={compact ? undefined : r.nets} />
+                <Avatar name={r.title} size={avatar} networks={compact ? undefined : r.nets} />
                 <span className="row-text">
                   <span className="row-line">
-                    <span className="row-name truncate">{r.name}</span>
+                    <span className="row-name truncate">{r.title}</span>
                     {compact && <span className="row-preview truncate">{r.text}</span>}
                     <span className="row-time">{time}</span>
                   </span>

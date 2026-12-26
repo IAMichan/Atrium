@@ -99,6 +99,20 @@ describe('the dictionaries', () => {
 })
 
 describe('the sources', () => {
+  it.each([
+    ['thread-parts/stickerPack.ts', 'Laughing'],
+    ['staging/edits.ts', 'Film'],
+    ['staging/Stage.tsx', 'Yellow'],
+    ['customize/AppearanceSettings.tsx', 'Mum'],
+  ])('%s translates the names people see', (file, name) => {
+    const known = new Set(Object.keys(dictionaries.nl ?? {}))
+    const code = readFileSync(
+      new URL(`../src/renderer/src/features/${file}`, import.meta.url),
+      'utf8',
+    )
+    expect(transform(code, file, (k) => known.has(k)).code).toContain(`: __t("${name}")`)
+  })
+
   // Reads every source file, which takes longer than the default 5 seconds on a busy computer.
   it('every file can still be read after the step', { timeout: 30_000 }, () => {
     const known = new Set(Object.values(dictionaries).flatMap((d) => Object.keys(d)))

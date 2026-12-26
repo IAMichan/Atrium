@@ -13,12 +13,12 @@ export interface Box extends Point, Size {}
 
 export type Filter = 'pop' | 'mono' | 'cool' | 'warm' | 'film'
 
-export const FILTERS: { id: Filter; name: string }[] = [
-  { id: 'pop', name: 'Pop' },
-  { id: 'mono', name: 'B&W' },
-  { id: 'cool', name: 'Cool' },
-  { id: 'warm', name: 'Warm' },
-  { id: 'film', name: 'Film' },
+export const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'pop', label: 'Pop' },
+  { id: 'mono', label: 'B&W' },
+  { id: 'cool', label: 'Cool' },
+  { id: 'warm', label: 'Warm' },
+  { id: 'film', label: 'Film' },
 ]
 
 /** Places and sizes are in pixels of the photo as it was at that moment. */
