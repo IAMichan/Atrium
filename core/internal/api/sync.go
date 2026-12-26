@@ -438,6 +438,8 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 		MailSignedIn string `json:"mail_signed_in"`
 		WebAccess    *bool  `json:"web_access"`
 		WebMail      *bool  `json:"web_mail"`
+		// WebMailDeny is a no to a browser that asked for web_mail.
+		WebMailDeny bool `json:"web_mail_deny"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
@@ -489,6 +491,9 @@ func (s *Server) syncOptions(w http.ResponseWriter, r *http.Request) (any, error
 				return nil, err
 			}
 		}
+	}
+	if in.WebMailDeny {
+		s.Sync.DenyWebMail()
 	}
 	return s.Sync.Status(r.Context()), nil
 }

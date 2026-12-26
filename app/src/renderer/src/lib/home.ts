@@ -16,14 +16,20 @@ export type MailState =
   | 'away'
   | 'looking'
 
+/** How it goes with asking the computer for mail in the browser. */
+export type MailAsk = 'none' | 'waiting' | 'denied'
+
 interface Home {
   mail: MailState
+  /** Null when that computer cannot be asked: its Atrium is from before this was possible. */
+  ask: MailAsk | null
   /** The computer whose window can do things for this page. */
   window: string | null
 }
 
 export const useHome = create<Home>(() => ({
   mail: isWebVersion ? 'looking' : 'here',
+  ask: null,
   window: null,
 }))
 

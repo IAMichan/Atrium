@@ -38,10 +38,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A phone gives a small tick when you swipe, hold a chat or message, send, react, vote, turn a switch, choose a tab or pick up a call, and two on Android when something did not work. An iPhone with iOS 26.5 or newer only does so when you tap. Turn it off under Settings, Actions and shortcuts, **Haptic feedback** ([docs/web.md](docs/web.md#on-a-phone)).
-- Sign in to Atrium in the browser with a passkey: Face ID, a fingerprint or Windows Hello instead of a password, a code or another computer, also from the home screen of your phone. Atrium asks right after you sign in. You see and remove your passkeys in Settings, Account and sync ([docs/web.md](docs/web.md#signing-in)).
+- Turn on mail in the browser from your phone: **Ask on your computer** on the Mail page shows a question in Atrium on your computer, and after **Allow** there your mail opens in the browser. A browser still cannot turn it on itself ([docs/web.md](docs/web.md#mail)).
 - Work through the chats in **Today** without answering: a check mark says that you are done with a chat. It is then read and gone from **Waiting for your answer** and from the unanswered chats, on all your devices, until they write again. It is in the menu of a chat too. Where somebody mentioned you there is a button to mark the chat as read.
 - On a phone you can make the GIFs and stickers larger: pull up the bar on top of them, or tap it. Pull it down to make them smaller, and again to close them ([docs/web.md](docs/web.md#on-a-phone)).
 - Atrium in the browser has a front page: whoever is not signed in walks through the arches of the logo to an inbox to try out, and sees what Atrium does, that there is an app for Mac, Windows and Linux, and that it is open source, with the way to GitHub. **Sign in** stays at the top ([docs/web.md](docs/web.md#the-page-before-you-sign-in)).
+- Sign in to Atrium in the browser with a passkey: Face ID, a fingerprint or Windows Hello instead of a password, a code or another computer, also from the home screen of your phone. Atrium asks right after you sign in. You see and remove your passkeys in Settings, Account and sync ([docs/web.md](docs/web.md#signing-in)).
 - **Shared** in a chat goes further back than what is on your computer: at the end of the photos, links and files it gets older messages from the network by itself, until the start of the chat. **Files** has a button to the import of everything.
 - AI agents can go all the way back: `load_history` goes on until a date or the start of a chat, `set_history_import` gets everything of a network, and `list_files` and `fetch_files` find and get the photos and files ([docs/ai-agents.md](docs/ai-agents.md#older-messages-photos-and-files)).
 - See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).
@@ -221,10 +222,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Chats with their own notifications are easier to find and change in the settings: they are together by what they do, with one line each, and you can search them. Click or tap a chat to choose when it notifies you and with which sound, or to set it back to default.
 - GIFs and stickers load much faster, in the app and in the browser. Trending and the other groups of GIFs show at once with the pictures of the last time, while new ones come for the next time. New GIFs come twice as many at a time, the ones on top first, and stickers that you have seen stay in memory.
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
 - Atrium loads less before the first chat list, and languages other than English load a little faster. In the browser, the chat list of last time shows sooner.
 - In a browser tab, New chat and New mail are now Ctrl+Shift+O (⌘⇧O on a Mac), because the browser keeps Ctrl+N.
+- The page that asks for your passcode looks like signing in, with the arches of the logo. On a phone it has its own number keys with Face ID or your fingerprint beside them, so the keyboard no longer covers it. Setting or changing a passcode has the same page and goes one step at a time.
 - Removing a group photo asks first, and a removed snippet can be brought back with Undo.
 - The merge window shows the first 150 people. Type to find the others.
 - On Linux you also find Atrium in the menu when you type chat, mail or inbox.

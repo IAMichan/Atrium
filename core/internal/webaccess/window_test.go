@@ -98,6 +98,71 @@ func TestMailNeedsItsOwnSwitch(t *testing.T) {
 	}
 }
 
+// A browser can ask for mail, but only this computer says yes.
+func TestABrowserAsksForMail(t *testing.T) {
+	t.Parallel()
+	eng, _, srv := realAPI(t)
+	h := srv.Remote()
+	state := func(method, path string) string {
+		t.Helper()
+		code, out := ask(h, method, path, "")
+		var in struct {
+			Ask string `json:"mail_ask"`
+		}
+		if err := json.Unmarshal([]byte(out), &in); code != 200 || err != nil {
+			t.Fatalf("%d %s %v", code, out, err)
+		}
+		return in.Ask
+	}
+	expect := func(got, want string) {
+		t.Helper()
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	here := func(body string) {
+		t.Helper()
+		r := httptest.NewRequest("PUT", "/v1/sync/options", bytes.NewReader([]byte(body)))
+		r.Host = "127.0.0.1"
+		r.Header.Set("Authorization", "Bearer a token of the test")
+		w := httptest.NewRecorder()
+		if srv.Handler().ServeHTTP(w, r); w.Code >= 300 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	if err := eng.SetWebAccess(true); err != nil {
+		t.Fatal(err)
+	}
+	expect(state("GET", "/v1/web"), sync.AskNone)
+	expect(state("POST", "/v1/web/mail/ask"), sync.AskWaiting)
+	expect(state("GET", "/v1/web"), sync.AskWaiting)
+	if eng.WebMail() {
+		t.Fatal("asking turned mail on")
+	}
+	for _, body := range []string{`{"web_mail":true}`, `{"web_mail_deny":true}`} {
+		if code, _ := ask(h, "PUT", "/v1/sync/options", body); code != 403 {
+			t.Fatalf("a browser answered itself: %d", code)
+		}
+	}
+	here(`{"web_mail_deny":true}`)
+	expect(state("POST", "/v1/web/mail/ask"), sync.AskDenied) // no second question right after a no
+	if eng.WebMail() {
+		t.Fatal("a no turned mail on")
+	}
+	// Who turns the access off and on begins again.
+	for _, on := range []bool{false, true} {
+		if err := eng.SetWebAccess(on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect(state("POST", "/v1/web/mail/ask"), sync.AskWaiting)
+	here(`{"web_mail":true}`)
+	expect(state("GET", "/v1/web"), sync.AskNone)
+	if code, _ := ask(h, "GET", "/v1/mail/mailboxes", ""); code != 200 {
+		t.Errorf("mail is closed after a yes: %d", code)
+	}
+}
+
 func TestTheWindowWorksForTheBrowser(t *testing.T) {
 	t.Parallel()
 	_, hub, srv := realAPI(t)

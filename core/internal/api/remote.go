@@ -174,6 +174,7 @@ var moveInRoutes = map[string]bool{
 var webRoutes = map[string]bool{
 	"GET /v1/web":                true,
 	"POST /v1/web/window/{call}": true,
+	"POST /v1/web/mail/ask":      true, // only asks: the yes is in PUT /v1/sync/options, which stays closed
 }
 
 // mailRoutes are open as well once the person allowed mail in the browser on this computer. Closed
@@ -258,9 +259,22 @@ func isRemote(r *http.Request) bool { return r.Context().Value(remoteKey{}) != n
 
 func (s *Server) webMail() bool { return s.Mail != nil && s.Sync != nil && s.Sync.WebMail() }
 
+// canAskForMail: there is mail here, and an app where the person can answer.
+func (s *Server) canAskForMail() bool { return s.Mail != nil && s.Sync != nil && !s.AlwaysOn }
+
 func (s *Server) webRoutes(route func(string, handlerFunc)) {
 	route("GET /v1/web", func(http.ResponseWriter, *http.Request) (any, error) {
-		return map[string]bool{"window": !s.AlwaysOn, "has_mail": s.Mail != nil, "mail": s.webMail()}, nil
+		out := map[string]any{"window": !s.AlwaysOn, "has_mail": s.Mail != nil, "mail": s.webMail()}
+		if s.canAskForMail() {
+			out["mail_ask"] = s.Sync.WebMailAsk()
+		}
+		return out, nil
+	})
+	route("POST /v1/web/mail/ask", func(http.ResponseWriter, *http.Request) (any, error) {
+		if !s.canAskForMail() {
+			return nil, &apiError{http.StatusNotFound, "not_found", "This Atrium cannot do that"}
+		}
+		return map[string]string{"mail_ask": s.Sync.AskWebMail()}, nil
 	})
 	route("POST /v1/web/window/{call}", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		wait, ok := webWindow[r.PathValue("call")]

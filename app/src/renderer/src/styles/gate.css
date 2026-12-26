@@ -1,5 +1,6 @@
 /*
- * Atrium in the browser: what comes before the app. After the looks, because the fields and
+ * What comes before the app: signing in to Atrium in the browser, and in both versions the passcode
+ * (what only that has is in lock.css). After the looks, because the fields and
  * buttons are larger here in each of them. Fields are 16px, or an iPhone zooms in on them.
  */
 .web-gate {

@@ -942,6 +942,8 @@ export interface SyncStatus {
   web_access?: boolean
   /** The mailboxes on it too. */
   web_mail?: boolean
+  /** A browser asks for that, until this time (Unix ms). */
+  web_mail_ask?: number
   web_state?: 'connecting' | 'online' | 'unsupported'
   /** How many browsers are connected right now. */
   web_clients?: number

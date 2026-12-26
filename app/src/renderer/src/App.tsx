@@ -21,6 +21,7 @@ import { MailBridge } from './features/mail/MailBridge'
 import { SharedIn } from './features/SharedIn'
 import { Overlays } from './features/Overlays'
 import { ApprovalRequests } from './features/sync/ApprovalRequests'
+import { WebMailRequest } from './features/sync/WebMailRequest'
 import { SyncBridge } from './features/sync/SyncBridge'
 import { ChatPane, Shell, TitleBar } from './features/Shell'
 import { UpdateNotice } from './features/UpdateNotice'
@@ -69,6 +70,9 @@ export function App() {
           </ErrorBoundary>
           <ErrorBoundary>
             <ApprovalRequests />
+          </ErrorBoundary>
+          <ErrorBoundary>
+            <WebMailRequest />
           </ErrorBoundary>
           <ErrorBoundary>
             <Handsfree />
