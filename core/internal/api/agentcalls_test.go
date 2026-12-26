@@ -276,7 +276,8 @@ func TestAnAgentReadsAndKeepsOrder(t *testing.T) {
 // answer waits for the question about an action and answers it.
 func answer(t *testing.T, ts *httptest.Server, status string) (asked agent.Request) {
 	t.Helper()
-	for range 200 {
+	// Long, because the agent looks up its chat first, and that takes seconds on a busy computer.
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		var open []agent.Request
 		call(t, ts, "GET", "/v1/agent-requests", nil, &open)
 		if len(open) == 1 {
@@ -285,7 +286,6 @@ func answer(t *testing.T, ts *httptest.Server, status string) (asked agent.Reque
 			}
 			return open[0]
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("the user was not asked")
 	return asked

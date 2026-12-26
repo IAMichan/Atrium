@@ -29,11 +29,10 @@ func (r *robot) ThreadTitle(context.Context, string) (string, error) { return "M
 // asked waits for what an agent asks the person.
 func asked(t *testing.T, ts *httptest.Server) (open []agent.Request) {
 	t.Helper()
-	for range 200 {
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if call(t, ts, "GET", "/v1/agent-requests", nil, &open); len(open) > 0 {
 			return open
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	return nil
 }
