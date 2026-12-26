@@ -14,6 +14,7 @@ import type {
   HistoryImport,
   LoginStep,
   Message,
+  ChangeRefused,
   NewReaction,
   Reminder,
   StreamEvent,
@@ -589,6 +590,18 @@ export function createConnectionActions(set: Set, get: Get): ConnectionActions {
       }
       if (event.type === 'message.upserted') announceMessage(event.data as Message)
       if (event.type === 'message.upserted') autoText(event.data as Message)
+      if (event.type === 'change.refused') {
+        const { chat_id, action } = event.data as ChangeRefused
+        // Every window hears it; one that shows a single chat only tells about that one.
+        if (!state.soloKey || conversationKeyOfChat(state, chat_id) === state.soloKey)
+          get().showToast(
+            action === 'edit'
+              ? 'Your change was not sent. The others still see the old text.'
+              : 'The message was not deleted for the others. They can still see it.',
+            { tone: 'error' },
+          )
+        return
+      }
       if (event.type === 'reaction.added') {
         const reaction = event.data as NewReaction
         const { message, name, timestamp } = reaction

@@ -383,10 +383,15 @@ export function createSendingActions(set: Set, get: Get): SendingActions {
 
     async editMessage(message, text) {
       set({ editing: null })
+      const { activeKey } = get()
       try {
         put(await getClient().editMessage(message.id, text))
       } catch (error) {
         get().showToast(errorText(error), { tone: 'error' })
+        // Back in the field, or the new text is gone. Not over something else that is written now.
+        const now = get()
+        if (now.activeKey === activeKey && !now.editing && !now.replyTo)
+          set({ editing: { ...message, draft: text } })
       }
     },
 

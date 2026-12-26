@@ -628,6 +628,21 @@ describe('edit, delete, react, bookmark, typing', () => {
     expect(toasts()).toEqual(['Too old to edit'])
   })
 
+  it('a failed edit gives the new text back', async () => {
+    client.editMessage?.mockRejectedValue(new Error('offline'))
+    await actions.editMessage(message('m1', { text: 'typo' }), 'fixed')
+    expect(state.editing).toMatchObject({ id: 'm1', text: 'typo', draft: 'fixed' })
+  })
+
+  it('a failed edit does not get in the way of another', async () => {
+    client.editMessage?.mockImplementation(async () => {
+      state.editing = message('m2')
+      throw new Error('offline')
+    })
+    await actions.editMessage(message('m1'), 'fixed')
+    expect(state.editing?.id).toBe('m2')
+  })
+
   it('delete empties the message locally after the core agreed, and tells when it fails', async () => {
     const m = message('m1', { reactions: [{ key: '👍', count: 1, me: false, senders: [] }] })
     state.messages = { c1: [m] }

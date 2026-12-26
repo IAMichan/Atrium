@@ -357,7 +357,9 @@ function Writer({ conversation, chat, messages, canSwitch, onSwitch, stage }: Pr
   const [editingId, setEditingId] = useState<string | null>(null)
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null)
-    setText(editing ? editing.text : (useStore.getState().drafts[key]?.text ?? ''))
+    setText(
+      editing ? (editing.draft ?? editing.text) : (useStore.getState().drafts[key]?.text ?? ''),
+    )
   }
 
   // A message taken back with Undo puts its text in the draft.

@@ -261,7 +261,8 @@ export interface UiState {
   selection: string[] | null
   /** Deleted messages of the open chat that show what they said. */
   shownDeleted: ShownDeleted
-  editing: Message | null
+  /** The message that is being edited. `draft` is the new text when saving it did not work. */
+  editing: (Message & { draft?: string }) | null
   timelines: Record<string, TimelineMeta>
   /** Chats of which the network has nothing older than what is here. */
   historyEnd: Record<string, true>
