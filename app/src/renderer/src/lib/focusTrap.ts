@@ -35,9 +35,8 @@ export function trapTab(
   root: HTMLElement | null,
 ): void {
   if (event.key !== 'Tab' || !root) return
-  // React also brings the keys of a panel that was opened from this one; that one keeps its own.
-  const from = event.target as HTMLElement
-  if (!root.contains(from) && from.closest('[aria-modal="true"]')) return
+  // React also brings the keys of a panel or menu that was opened from this one; that keeps its own.
+  if (!root.contains(event.target as Node)) return
   const active = document.activeElement as HTMLElement | null
   const target = tabTarget(tabStops(root), root, active, root.contains(active), event.shiftKey)
   if (!target) return

@@ -1,6 +1,6 @@
 import { td, uiLanguage } from '@/lib/i18n'
 import { useEffect } from 'react'
-import { ErrorBoundary, OverlayBoundary } from '@/components/ErrorBoundary'
+import { Closed, ErrorBoundary, OverlayBoundary } from '@/components/ErrorBoundary'
 import { Logo } from '@/components/Logo'
 import { LogoLoading } from '@/components/LogoLoading'
 import { useActiveConversation } from '@/hooks/useConversations'
@@ -27,11 +27,14 @@ import { UpdateNotice } from './features/UpdateNotice'
 import { isWebVersion } from '@/lib/web'
 
 const Calls = later(() => import('./features/Calls').then((m) => m.Calls))
-const MailDialogs = later(() => import('./features/mail/MailDialogs').then((m) => m.MailDialogs))
-
-const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
 const closeDialog = (): void => useStore.setState({ dialog: null })
+const MailDialogs = later(
+  () => import('./features/mail/MailDialogs').then((m) => m.MailDialogs),
+  () => <Closed close={closeDialog} />,
+)
+
+const ZOOM: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.12, huge: 1.25 }
 
 export function App() {
   useShortcuts()

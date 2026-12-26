@@ -1,19 +1,29 @@
 import { useEffect, useState } from 'react'
-import { OverlayBoundary } from '@/components/ErrorBoundary'
+import { Closed, OverlayBoundary } from '@/components/ErrorBoundary'
 import { later } from '@/lib/later'
 import { useStore } from '@/store'
-
-// In the order in which people are likely to want them.
-const CommandPalette = later(() => import('./CommandPalette').then((m) => m.CommandPalette))
-const Viewer = later(() => import('./Viewer').then((m) => m.Viewer))
-const Dialogs = later(() => import('./Dialogs').then((m) => m.Dialogs))
 
 const closeDialog = (): void => useStore.setState({ dialog: null })
 const closePalette = (): void => useStore.setState({ paletteOpen: false })
 const closeViewer = (): void => useStore.setState({ lightbox: null })
 
+// In the order in which people are likely to want them.
+const CommandPalette = later(
+  () => import('./CommandPalette').then((m) => m.CommandPalette),
+  () => <Closed close={closePalette} />,
+)
+const Viewer = later(
+  () => import('./Viewer').then((m) => m.Viewer),
+  () => <Closed close={closeViewer} />,
+)
+const Dialogs = later(
+  () => import('./Dialogs').then((m) => m.Dialogs),
+  () => <Closed close={closeDialog} />,
+)
+
 export function Overlays() {
-  const dialog = useStore((s) => s.dialog !== null)
+  // Those of mail have a place of their own, in App.
+  const dialog = useStore((s) => s.dialog !== null && !s.dialog.type.startsWith('mail-'))
   const palette = useStore((s) => s.paletteOpen)
   const viewer = useStore((s) => s.lightbox !== null)
   return (

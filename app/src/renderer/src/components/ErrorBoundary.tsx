@@ -63,7 +63,8 @@ export function OverlayBoundary({ children, close }: { children: ReactNode; clos
   return <ErrorBoundary fallback={() => <Closed close={close} />}>{children}</ErrorBoundary>
 }
 
-function Closed({ close }: { close: () => void }): null {
+/** In the place of something that broke, or whose code did not come: the next time it tries again. */
+export function Closed({ close }: { close: () => void }): null {
   useEffect(() => {
     close()
     useStore.getState().showToast('This could not be shown', { tone: 'error' })

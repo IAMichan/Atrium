@@ -70,6 +70,7 @@ export function Shell() {
   // On a phone the list waits behind the chat, so there is nothing to hide.
   const wide = useStore((s) => s.inboxHidden && s.activeKey !== null) && !phone
   const mailOpen = useStore(mailBeside)
+  const mailShown = useStore((s) => s.mail.composing ?? s.mail.openId)
   const chatOpen = useStore((s) => s.view === 'inbox' && !!s.activeKey) || mailOpen
   const firstRun = useStore((s) => s.loaded && Object.keys(s.accounts).length === 0)
   const classes = [
@@ -123,7 +124,7 @@ export function Shell() {
             <>
               {!wide && <Inbox />}
               {mailOpen ? (
-                <PageBoundary>
+                <PageBoundary resetKey={mailShown}>
                   <InboxMail />
                 </PageBoundary>
               ) : (

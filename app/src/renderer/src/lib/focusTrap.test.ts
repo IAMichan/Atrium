@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { tabTarget } from './focusTrap'
+import { describe, expect, it, vi } from 'vitest'
+import { tabTarget, trapTab } from './focusTrap'
 
 const stops = ['first', 'middle', 'last']
 const go = (active: string | null, back = false, inside = true, list = stops): string | null =>
@@ -28,5 +28,27 @@ describe('tabTarget', () => {
 
   it('stays on a panel with nothing to focus', () => {
     expect(go('panel', false, true, [])).toBe('panel')
+  })
+})
+
+describe('trapTab', () => {
+  it('leaves Tab alone in a menu that a panel opened outside of itself', () => {
+    const inMenu = {}
+    vi.stubGlobal('document', { activeElement: inMenu })
+    const button = { tabIndex: 0, getClientRects: () => [{}], focus: vi.fn() }
+    const panel = { contains: () => false, querySelectorAll: () => [button] }
+    const preventDefault = vi.fn()
+    trapTab(
+      {
+        key: 'Tab',
+        shiftKey: false,
+        target: Object.assign(inMenu, { closest: () => null }) as unknown as EventTarget,
+        preventDefault,
+      },
+      panel as unknown as HTMLElement,
+    )
+    vi.unstubAllGlobals()
+    expect(button.focus).not.toHaveBeenCalled()
+    expect(preventDefault).not.toHaveBeenCalled()
   })
 })

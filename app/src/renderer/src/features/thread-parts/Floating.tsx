@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { BottomSheet } from '@/components/BottomSheet'
 import { usePhone } from '@/hooks/useNarrow'
+import { trapTab } from '@/lib/focusTrap'
 import { safeArea } from '@/lib/safeArea'
 import { isTouch } from '@/lib/screen'
 import { clamp } from './format'
@@ -135,6 +136,8 @@ function FloatingPanel({
   }, [place])
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
+    // It is the last thing in the page: Tab would leave it for the browser, and it would stay open.
+    trapTab(event, panel.current)
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     const active = document.activeElement
     if (active instanceof HTMLInputElement) return
