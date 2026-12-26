@@ -37,9 +37,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A phone gives a small tick when you swipe, hold a chat or message, send, react, vote, turn a switch, choose a tab or pick up a call, and two on Android when something did not work. An iPhone with iOS 26.5 or newer only does so when you tap. Turn it off under Settings, Actions and shortcuts, **Haptic feedback** ([docs/web.md](docs/web.md#on-a-phone)).
 - Work through the chats in **Today** without answering: a check mark says that you are done with a chat. It is then read and gone from **Waiting for your answer** and from the unanswered chats, on all your devices, until they write again. It is in the menu of a chat too. Where somebody mentioned you there is a button to mark the chat as read.
 - On a phone you can make the GIFs and stickers larger: pull up the bar on top of them, or tap it. Pull it down to make them smaller, and again to close them ([docs/web.md](docs/web.md#on-a-phone)).
-- Atrium in the browser has a front page: whoever is not signed in walks through the arches of the logo to an inbox to try out, and sees what Atrium does. **Sign in** stays at the top ([docs/web.md](docs/web.md#the-page-before-you-sign-in)).
+- Atrium in the browser has a front page: whoever is not signed in walks through the arches of the logo to an inbox to try out, and sees what Atrium does, that there is an app for Mac, Windows and Linux, and that it is open source, with the way to GitHub. **Sign in** stays at the top ([docs/web.md](docs/web.md#the-page-before-you-sign-in)).
 - **Shared** in a chat goes further back than what is on your computer: at the end of the photos, links and files it gets older messages from the network by itself, until the start of the chat. **Files** has a button to the import of everything.
 - AI agents can go all the way back: `load_history` goes on until a date or the start of a chat, `set_history_import` gets everything of a network, and `list_files` and `fetch_files` find and get the photos and files ([docs/ai-agents.md](docs/ai-agents.md#older-messages-photos-and-files)).
 - See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).
@@ -306,6 +307,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The pages that you choose for the bar at the bottom of a phone stay, also when a computer of yours still has an older Atrium that does not know that setting. A choice that such a computer removed comes back. With your chats in the cloud, only the cloud needs this version.
 - In a browser, a dialog that cannot be loaded closes with a message, and signing out no longer leaves the last words of a draft behind.
 - With a 12-hour clock, the time beside a message you point at stays on one line.
 - An error in one page no longer leaves an empty window, in the app and in the browser: that page says so and the rest goes on.
@@ -402,6 +404,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The last mail that you moved or deleted in Outlook or Gmail on the web stayed in All inboxes, for up to days. An inbox that is empty there is now empty in Atrium too, and a mailbox whose page is at another folder, or at one part of the inbox, is still looked at for what came in and what went.
 - The letters of a sender with a company in the name: “Noor Visser | Halden” is NV, not NH.
 - No empty strip between the message field and the keyboard when you open Atrium from the home screen of an iPhone.
+- The bar of iOS with the arrows and the check mark sometimes lay over the message field, when you open Atrium from the home screen of an iPhone. Not yet tested on a real iPhone.
 - After you moved your accounts to Atrium in the cloud, a browser that still showed your computer said that every network was signed out. It now opens the cloud by itself. Where you do see the old chats, Atrium says where the accounts work now, with a button to go there instead of Sign in.
 - Files in the More menu and Add snippet in Settings work again when Atrium is not in English; pressing them did nothing. The tip of Reply in Mail shows its shortcut in every language too.
 - Mail from a mailbox without a name of its own went out with only the address. With the update it gets the name that you used before in that mailbox, when Atrium has your sent mail; you can change it in Edit mailbox.

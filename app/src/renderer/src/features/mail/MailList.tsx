@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import {
   Archive,
   Check,
@@ -138,6 +139,7 @@ export function MailList() {
                 onClick={() => setMailFilter(f.id)}
               >
                 {f.label}
+                <Tick />
               </button>
             ))}
           </div>
@@ -601,6 +603,7 @@ function RowTools({ m }: { m: MailMessage }) {
         onClick={() => void useStore.getState().markMail([m.id], { starred: !m.starred })}
       >
         <Star size={15} aria-hidden="true" />
+        <Tick />
       </button>
     </>
   )

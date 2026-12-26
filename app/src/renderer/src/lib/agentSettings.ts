@@ -276,6 +276,7 @@ const APP: Record<AppName, Setting<any>> = {
   rowDoubleClick: oneOf('What a double click on a chat does.', ...CHAT_GESTURES),
   rowSwipeLeft: oneOf('What swiping a chat to the left does.', ...CHAT_GESTURES),
   rowSwipeRight: oneOf('What swiping a chat to the right does.', ...CHAT_GESTURES),
+  haptics: onOff('Let a phone tick when the user swipes, holds or taps a button.'),
   enterSends: oneOf('Send with Enter, or with Ctrl or Cmd and Enter.', 'enter', 'mod'),
   formatBar: onOff('Show buttons for bold and the like on selected text.'),
   spellcheck: onOff('Check spelling in the message box.'),

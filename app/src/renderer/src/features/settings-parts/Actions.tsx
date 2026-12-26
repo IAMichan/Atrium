@@ -1,6 +1,8 @@
+import { Tick } from '@/components/Tick'
 import { MoreHorizontal, Plus, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { EmojiGrid } from '@/components/EmojiGrid'
+import { hapticsBy } from '@/lib/haptics'
 import { defaultPrefs, favourites, type Prefs } from '@/lib/prefs'
 import {
   CHAT_ACTIONS,
@@ -66,6 +68,7 @@ const KEYS = [
   'rowDoubleClick',
   'rowSwipeLeft',
   'rowSwipeRight',
+  'haptics',
   'playNextVoice',
   'readOnArchive',
 ] as const satisfies readonly (keyof Prefs)[]
@@ -131,6 +134,7 @@ export function ActionSettings() {
                   onClick={() => setPref('hoverButtons', toggled(buttons, a, MESSAGE_ACTIONS))}
                 >
                   <Icon size={14} aria-hidden="true" /> {label}
+                  <Tick />
                 </button>
               )
             })}
@@ -192,6 +196,7 @@ export function ActionSettings() {
                   onClick={() => setPref('rowActions', toggled(tools, a, CHAT_ACTIONS))}
                 >
                   {CHAT_NAMES[a]}
+                  <Tick />
                 </button>
               )
             })}
@@ -231,6 +236,22 @@ export function ActionSettings() {
           onChange={(v) => setPref('rowSwipeRight', v)}
         />
       </Group>
+
+      {hapticsBy() && (
+        <Group title="On this phone">
+          <Switch
+            id="haptics"
+            title="Haptic feedback"
+            hint={
+              hapticsBy() === 'switch'
+                ? 'A small tick when you tap a button such as Send. Newer versions of iOS do not allow it for swipes.'
+                : 'A small tick when you swipe, hold a chat or message, or tap a button such as Send.'
+            }
+            checked={prefs.haptics}
+            onChange={(v) => setPref('haptics', v)}
+          />
+        </Group>
+      )}
 
       <Group title="By itself">
         <Switch

@@ -404,6 +404,9 @@ func (s *Server) syncPutSettings(w http.ResponseWriter, r *http.Request) (any, e
 	if err := decode(w, r, &in); err != nil {
 		return nil, err
 	}
+	if in.From == "" {
+		sync.DropOldRemovals(in.Changes)
+	}
 	if err := s.Sync.PutSettings(in.Changes); err != nil {
 		return nil, syncErr(err)
 	}

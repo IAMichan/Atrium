@@ -1,3 +1,4 @@
+import { Tick } from '@/components/Tick'
 import type { LucideIcon } from 'lucide-react'
 import {
   useCallback,
@@ -180,6 +181,7 @@ export function useSwipeActions(sides: () => SwipeSides | null): Swipeable {
               <action.icon size={20} aria-hidden="true" />
               {action.label}
             </span>
+            <Tick />
           </button>
         ))}
       </div>

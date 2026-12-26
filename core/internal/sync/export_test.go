@@ -43,7 +43,7 @@ func (e *Engine) Records(typ string) map[string]map[string]json.RawMessage {
 	defer e.mu.Unlock()
 	out := map[string]map[string]json.RawMessage{}
 	for _, r := range e.recs {
-		if live, ok := r.wire().Live(); r.Type == typ && ok && len(live) > 0 {
+		if live, ok := r.live(); r.Type == typ && ok && len(live) > 0 {
 			out[r.Key] = live
 		}
 	}
@@ -66,6 +66,21 @@ func (e *Engine) Unlearn(typ, key, name string) {
 	f := r.Fields[name]
 	f.A = nil
 	r.Fields[name] = f
+	_ = e.st.saveRecs([]*rec{r})
+}
+
+// ForgeOldRemoval deletes a record as an Atrium up to 0.3.0-beta.131 does with a setting that it does
+// not know: the value stays in the record.
+func (e *Engine) ForgeOldRemoval(typ, key string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r := e.recs[typ+"|"+key]
+	s := e.stamp()
+	r.Del, r.Present = &s, false
+	for n, f := range r.Fields {
+		f.A = nil
+		r.Fields[n] = f
+	}
 	_ = e.st.saveRecs([]*rec{r})
 }
 

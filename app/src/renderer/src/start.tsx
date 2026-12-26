@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { startAppearance } from '@/features/customize/live'
 import { startLock } from '@/features/lock/follow'
 import { watchArrowKeys } from '@/lib/arrowKeys'
+import { allowHaptics, watchTicks } from '@/lib/haptics'
 import { watchLongPress } from '@/lib/longPress'
 import { startPrivacyScreen } from '@/lib/privacyScreen'
 import { wantsToConnect } from '@/lib/sample'
@@ -18,6 +19,9 @@ startAppearance()
 startLock()
 startPrivacyScreen()
 watchLongPress()
+allowHaptics(useStore.getState().prefs.haptics)
+useStore.subscribe((s) => allowHaptics(s.prefs.haptics))
+watchTicks()
 watchArrowKeys()
 watchSpeech()
 if (window.atrium) document.documentElement.dataset.chrome = 'desktop'

@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { haptic } from '@/lib/haptics'
 import { placeAfterPull } from '@/lib/panelPull'
 
 /** A finger that moves less than this taps. */
@@ -84,6 +85,7 @@ export function usePullDown(
         down: event.clientY - from.y,
         ms: event.timeStamp - from.at,
       })
+      if (place === 'closed' || (size && size.high !== (place === 'high'))) haptic()
       if (place === 'closed') onClose()
       else settle(place === 'high')
     },

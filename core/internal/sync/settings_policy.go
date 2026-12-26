@@ -41,7 +41,32 @@ var prefKinds = map[string]int{
 	"enterSends": kindString, "formatBar": kindBool, "spellcheck": kindBool, "smileys": kindBool,
 	"bigEmoji": kindBool, "linkPreviews": kindBool, "accountPhotos": kindBool,
 	"notifyReactions": kindBool, "copyCodes": kindBool, "playNextVoice": kindBool, "readOnArchive": kindBool,
-	"channelsInInbox": kindBool, "mailInInbox": kindBool, "phoneTabs": kindStringList,
+	"channelsInInbox": kindBool, "mailInInbox": kindBool,
+}
+
+// laterPrefKinds are the settings that came after version 0.3.0-beta.128. Every new setting goes
+// here. Versions up to 0.3.0-beta.131 remove a setting that they do not know from the whole
+// account, so for these a removal only counts when it says that it was meant (see removalCounts).
+var laterPrefKinds = map[string]int{
+	"phoneTabs": kindStringList, "haptics": kindBool,
+}
+
+// laterSetting says whether an older Atrium can remove this key without anybody asking for it.
+// That includes a setting that is newer than this version.
+func laterSetting(key string) bool {
+	name, ok := strings.CutPrefix(key, "pref:")
+	_, old := prefKinds[name]
+	return ok && !old
+}
+
+// DropOldRemovals takes out the removals that a screen of an older Atrium sends for settings it does
+// not know. Only call it for a screen that does not say who it is: those are the older ones.
+func DropOldRemovals(changes map[string]json.RawMessage) {
+	for k, v := range changes {
+		if laterSetting(k) && (len(v) == 0 || string(v) == "null") {
+			delete(changes, k)
+		}
+	}
 }
 
 var (
@@ -70,6 +95,9 @@ func settingAllowed(key string, v json.RawMessage) bool {
 	switch kind {
 	case "pref":
 		want, known := prefKinds[rest]
+		if !known {
+			want, known = laterPrefKinds[rest]
+		}
 		if !known {
 			return false
 		}
