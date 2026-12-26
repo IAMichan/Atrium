@@ -79,9 +79,9 @@ export function playSound(id: SoundId): void {
   lastPlayed = now
   let player = players.get(id)
   if (!player) {
-    player = new Audio(
-      URL.createObjectURL(new Blob([renderSound(NOTES[id])], { type: 'audio/wav' })),
-    )
+    // Another computer with a newer Atrium can have chosen a sound that is not here yet.
+    const notes = Object.hasOwn(NOTES, id) ? NOTES[id] : NOTES.soft
+    player = new Audio(URL.createObjectURL(new Blob([renderSound(notes)], { type: 'audio/wav' })))
     players.set(id, player)
   }
   player.currentTime = 0
