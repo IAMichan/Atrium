@@ -4290,7 +4290,6 @@
   "Or press {0}.": "O pulsa {0}.",
   "The two passcodes are not the same.": "Los dos códigos no son iguales.",
   "That is not your passcode.": "Ese no es tu código.",
-  "The same again": "Lo mismo otra vez",
   "Your recovery code": "Tu código de recuperación",
   "Keep this code": "Guarda este código",
   "With it you get back in when you forget your passcode. Atrium shows it only now. Keep it somewhere else than on this device, such as in your password manager.": "Con él vuelves a entrar si olvidas tu código. Atrium solo lo muestra ahora. Guárdalo en un lugar que no sea este dispositivo, por ejemplo en tu gestor de contraseñas.",
@@ -4490,5 +4489,9 @@
   "Scroll to walk in": "Desplázate para entrar",
   "One inbox for all of it.": "Una bandeja para todo.",
   "Every chat in one list. You answer here, and it arrives where they are.": "Todos los chats en una lista. Respondes aquí y llega adonde están ellos.",
-  "What is Atrium?": "¿Qué es Atrium?"
+  "What is Atrium?": "¿Qué es Atrium?",
+  "Erase the last digit": "Borrar el último dígito",
+  "First type the passcode you have now.": "Escribe primero tu código actual.",
+  "Type it once more": "Escríbelo otra vez",
+  "So that you are sure of what you chose.": "Así sabes con seguridad cuál has elegido."
 }

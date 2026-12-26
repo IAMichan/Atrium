@@ -219,6 +219,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The page that asks for your passcode looks like signing in, with the arches of the logo. On a phone it has its own number keys with Face ID or your fingerprint beside them, so the keyboard no longer covers it. Setting or changing a passcode has the same page and goes one step at a time.
 - GIFs and stickers load much faster, in the app and in the browser. Trending and the other groups of GIFs show at once with the pictures of the last time, while new ones come for the next time. New GIFs come twice as many at a time, the ones on top first, and stickers that you have seen stay in memory.
 - Atrium stays fast with many chats, people and mail: opening a thread, the mail inbox, unread and starred mail, exporting a chat, typing in search fields and long chats take much less work.
 - Atrium loads less before the first chat list, and languages other than English load a little faster. In the browser, the chat list of last time shows sooner.

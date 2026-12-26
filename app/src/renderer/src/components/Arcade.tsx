@@ -13,8 +13,11 @@ const opening = (scale: number, inset = 1): string => {
 const arches = Array.from({ length: DEPTH }, (_, i) => 0.74 ** i)
 const last = 0.74 ** (DEPTH - 1)
 
-/** The arch of the logo, again and again, with light at the end: what you see next to signing in. */
-export function Arcade() {
+/**
+ * The arch of the logo, again and again, with light at the end: what you see next to signing in, and
+ * with the passcode. `note` is the small line below the text.
+ */
+export function Arcade({ note }: { note?: string }) {
   return (
     <aside className="web-arcade">
       <svg viewBox="0 0 900 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -48,7 +51,7 @@ export function Arcade() {
       </svg>
       <div className="web-arcade-text">
         <p>One calm inbox for all your chats.</p>
-        <small>Encrypted all the way. The server in between cannot read along.</small>
+        {note && <small>{note}</small>}
       </div>
     </aside>
   )

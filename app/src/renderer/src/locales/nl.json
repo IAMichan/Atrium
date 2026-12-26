@@ -4290,7 +4290,6 @@
   "Or press {0}.": "Of druk op {0}.",
   "The two passcodes are not the same.": "De twee toegangscodes zijn niet gelijk.",
   "That is not your passcode.": "Dat is niet je toegangscode.",
-  "The same again": "Nog een keer hetzelfde",
   "Your recovery code": "Je herstelcode",
   "Keep this code": "Bewaar deze code",
   "With it you get back in when you forget your passcode. Atrium shows it only now. Keep it somewhere else than on this device, such as in your password manager.": "Hiermee kom je er weer in als je je toegangscode vergeet. Atrium toont hem alleen nu. Bewaar hem ergens anders dan op dit apparaat, bijvoorbeeld in je wachtwoordmanager.",
@@ -4490,5 +4489,9 @@
   "Scroll to walk in": "Scroll om binnen te lopen",
   "One inbox for all of it.": "Eén inbox voor alles.",
   "Every chat in one list. You answer here, and it arrives where they are.": "Elke chat in één lijst. Jij antwoordt hier, en het komt aan waar zij zijn.",
-  "What is Atrium?": "Wat is Atrium?"
+  "What is Atrium?": "Wat is Atrium?",
+  "Erase the last digit": "Laatste cijfer wissen",
+  "First type the passcode you have now.": "Typ eerst je huidige toegangscode.",
+  "Type it once more": "Typ hem nog een keer",
+  "So that you are sure of what you chose.": "Dan weet je zeker wat je hebt gekozen."
 }
