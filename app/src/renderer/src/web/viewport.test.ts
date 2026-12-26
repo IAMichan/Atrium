@@ -119,6 +119,7 @@ describe('followKeyboard on the home screen of an iPhone', () => {
   let stop: () => void
   let win: ReturnType<typeof screenOf>
   let doc: ReturnType<typeof pageWith>
+  const stored = new Map<string, string>()
   // The page itself gets smaller too.
   const shrink = (height: number): void => {
     win.innerHeight = height
@@ -131,6 +132,11 @@ describe('followKeyboard on the home screen of an iPhone', () => {
     vi.stubGlobal('navigator', { userAgent: 'iPhone' })
     vi.stubGlobal('document', doc)
     vi.stubGlobal('window', win)
+    stored.clear()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    })
     show(852)
     stop = followKeyboard()
   })
@@ -156,6 +162,49 @@ describe('followKeyboard on the home screen of an iPhone', () => {
     shrink(852)
     expect(values.get('--app-height')).toBeUndefined()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps the field above the bar of iOS when iOS leaves that bar out', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(400)
+    show(852)
+    show(523)
+    expect(values.get('--app-height')).toBe('456px')
+    expect(values.get('--keyboard-height')).toBe('396px')
+    // Also after the app was closed.
+    stop()
+    show(852)
+    stop = followKeyboard()
+    show(523)
+    expect(values.get('--app-height')).toBe('456px')
+  })
+
+  it('does not remember a height that the keyboard only passed', () => {
+    doc.activeElement = field
+    show(456)
+    show(523)
+    vi.advanceTimersByTime(400)
+    expect(values.get('--app-height')).toBe('523px')
+  })
+
+  it('leaves a keyboard without the row with suggestions as it is', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(400)
+    show(504)
+    expect(values.get('--app-height')).toBe('504px')
+  })
+
+  it('forgets a keyboard that was not seen for a week', () => {
+    doc.activeElement = field
+    show(456)
+    vi.advanceTimersByTime(400)
+    show(852)
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000)
+    show(523)
+    vi.advanceTimersByTime(400)
+    expect(values.get('--app-height')).toBe('523px')
   })
 
   it('does not take the old height along when the phone turns', () => {

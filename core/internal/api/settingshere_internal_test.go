@@ -40,3 +40,29 @@ func TestChangedSettingsReachOtherScreens(t *testing.T) {
 		t.Errorf("got %s %s", e.Type, raw)
 	}
 }
+
+// An older app that shows this Atrium removes settings that it does not know, and does not say who
+// it is. What it does know it can still put back to the default.
+func TestAnOlderScreenCannotRemoveANewerSetting(t *testing.T) {
+	t.Parallel()
+	eng, err := sync.New(sync.Options{Log: zerolog.Nop(), Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = eng.Close() }()
+	s := &Server{Options: Options{Sync: eng}}
+	put := func(body, want string) {
+		t.Helper()
+		if _, err := s.syncPutSettings(httptest.NewRecorder(), httptest.NewRequest("PUT", "/", strings.NewReader(body))); err != nil {
+			t.Fatal(err)
+		}
+		doc, _ := eng.Settings()
+		if raw, _ := json.Marshal(doc); string(raw) != want {
+			t.Fatalf("got %s, want %s", raw, want)
+		}
+	}
+	bar := `{"pref:phoneTabs":["chats","calls"]}`
+	put(`{"changes":{"pref:phoneTabs":["chats","calls"],"pref:theme":"dark"},"from":"a"}`, `{"pref:phoneTabs":["chats","calls"],"pref:theme":"dark"}`)
+	put(`{"changes":{"pref:phoneTabs":null,"pref:theme":null}}`, bar)
+	put(`{"changes":{"pref:phoneTabs":null},"from":"a"}`, "{}")
+}

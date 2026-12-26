@@ -654,3 +654,46 @@ func TestARefusedSettingIsNotRemovedElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// An Atrium up to 0.3.0-beta.131 removes a setting that it does not know. The others keep it, without
+// writing it back: that would go on without end. Somebody who does ask for the default gets it.
+func TestAnOlderAtriumCannotRemoveASettingItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	const key, bar = "pref:phoneTabs", `["chats","calls"]`
+	e := newServer(t, nil)
+	a, b, old := newDevice(t, "alpha", "bob"), newDevice(t, "beta", "bob"), newDevice(t, "gamma", "bob")
+	pairUp(t, e, a, b)
+	signIn(t, e, old, pass1)
+	put := func(d *device, v string) {
+		t.Helper()
+		if err := d.eng.PutSettings(map[string]json.RawMessage{key: json.RawMessage(v)}); err != nil {
+			t.Fatal(err)
+		}
+		d.sync()
+	}
+	want := func(d *device, v string) {
+		t.Helper()
+		d.sync()
+		if doc, err := d.eng.Settings(); err != nil || string(doc[key]) != v {
+			t.Fatalf("got %s, want %q (%v)", doc[key], v, err)
+		}
+		if d.eng.Unsent() != 0 {
+			t.Fatal("nothing must be written back")
+		}
+	}
+	put(a, bar)
+	old.sync()
+	old.eng.ForgeOldRemoval("set", key)
+	if err := old.eng.PushForged(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		want(a, bar)
+		want(b, bar) // it never had the setting before the removal
+	}
+	put(b, "null")
+	want(a, "")
+	want(b, "")
+	put(a, bar)
+	want(b, bar)
+}
