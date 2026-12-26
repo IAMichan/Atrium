@@ -195,12 +195,43 @@ func (s *Store) Bookmarks(ctx context.Context) ([]*model.Message, error) {
 
 // Thread returns a thread: its first message and all answers.
 func (s *Store) Thread(ctx context.Context, rootID string) ([]*model.Message, error) {
-	return s.queryMessages(ctx, msgSelect+` WHERE m.id = ? OR m.thread_root = ? ORDER BY m.ts, m.rowid LIMIT 2000`, rootID, rootID)
+	return s.queryMessages(ctx, msgSelect+` WHERE m.id = ? OR (m.thread_root = ? AND m.thread_root <> '') ORDER BY m.ts, m.rowid LIMIT 2000`, rootID, rootID)
 }
 
-// MessagesFrom pages through a chat from its first message on.
-func (s *Store) MessagesFrom(ctx context.Context, chatID string, offset, limit int) ([]*model.Message, error) {
-	return s.queryMessages(ctx, msgSelect+` WHERE m.chat_id = ? ORDER BY m.ts, m.rowid LIMIT ? OFFSET ?`, chatID, limit, offset)
+// EachMessage reads a chat from its first message on and gives fn a number of messages at a time.
+// Which messages there are is read once, so older history that comes in or a message that goes
+// away in the meantime never makes it skip or repeat another one.
+func (s *Store) EachMessage(ctx context.Context, chatID string, fn func([]*model.Message) error) error {
+	rows, err := s.r.QueryContext(ctx, `SELECT rowid FROM messages WHERE chat_id = ? ORDER BY ts, rowid`, chatID)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for page := range slices.Chunk(ids, 500) {
+		list, err := json.Marshal(page)
+		if err != nil {
+			return err
+		}
+		msgs, err := s.queryMessages(ctx, msgSelect+` WHERE m.rowid IN (SELECT value FROM json_each(?)) AND m.chat_id = ? ORDER BY m.ts, m.rowid`, string(list), chatID)
+		if err != nil {
+			return err
+		}
+		if err = fn(msgs); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RoomsToResolve lists an account's chats to bring up to date when it connects: those stored while it was

@@ -58,21 +58,16 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 func eachMessage(r *http.Request, st *store.Store, chatID string, fn func(m *model.Message, first bool) error) error {
-	const page = 500
-	for offset := 0; ; offset += page {
-		msgs, err := st.MessagesFrom(r.Context(), chatID, offset, page)
-		if err != nil {
-			return err
-		}
-		for i, m := range msgs {
-			if err = fn(m, offset+i == 0); err != nil {
+	first := true
+	return st.EachMessage(r.Context(), chatID, func(msgs []*model.Message) error {
+		for _, m := range msgs {
+			if err := fn(m, first); err != nil {
 				return err
 			}
+			first = false
 		}
-		if len(msgs) < page {
-			return nil
-		}
-	}
+		return nil
+	})
 }
 
 func textLine(m *model.Message) string {
