@@ -832,13 +832,15 @@
 }
 
 .land-doors ul {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 52px 20px;
   margin-top: 64px;
 }
 
 .land-doors li {
+  width: calc((100% - 140px) / 8);
   color: var(--soft);
   font-size: 15px;
   font-weight: 500;
@@ -1556,9 +1558,6 @@
   }
 
   .land-doors ul {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
     gap: 32px 14px;
     margin-top: 40px;
   }
