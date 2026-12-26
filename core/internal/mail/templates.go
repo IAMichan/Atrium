@@ -225,7 +225,11 @@ func dayIn(t time.Time, lang string) string {
 
 func dateIn(t time.Time, lang string) string {
 	if c, ok := calendars[lang]; ok {
-		return fmt.Sprintf(c.date, t.Day(), c.months[t.Month()-1], t.Year())
+		date := fmt.Sprintf(c.date, t.Day(), c.months[t.Month()-1], t.Year())
+		if lang == "fr" && t.Day() == 1 {
+			return "1er" + date[1:] // the only day of a month that French writes as "first"
+		}
+		return date
 	}
 	return t.Format("2 January 2006")
 }
