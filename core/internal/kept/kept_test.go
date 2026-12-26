@@ -126,3 +126,40 @@ func TestFilesOfDeletedMessages(t *testing.T) {
 	}
 	eventually("the files of the account are gone", func() bool { return !md.Has(last) })
 }
+
+// The same photo comes in again just after it was dropped. Its new message is not there yet.
+func TestAFileThatComesInAgainStays(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	st, err := store.Open(ctx, filepath.Join(dir, "atrium.db"), events.NewHub())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	md, err := media.New(filepath.Join(dir, "media"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := func(text string) string {
+		t.Helper()
+		id, size, err := md.Put(strings.NewReader(text))
+		if err == nil {
+			err = st.PutMediaMeta(ctx, store.MediaMeta{ID: id, Mime: "image/png", Size: size})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	gone, again := put("gone"), put("again")
+	k := &Keeper{Store: st, Media: md, wake: make(chan struct{}, 1), dropped: map[string]time.Time{}}
+	time.Sleep(50 * time.Millisecond)
+	k.drop([]string{gone, again})
+	time.Sleep(50 * time.Millisecond)
+	put("again")
+	if err = k.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if md.Has(gone) || !md.Plain(again) {
+		t.Errorf("the dropped file is there: %v, the one that came again: %v", md.Has(gone), md.Plain(again))
+	}
+}
