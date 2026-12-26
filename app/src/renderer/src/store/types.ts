@@ -410,6 +410,8 @@ export interface Actions {
   snooze(until: number, key?: string): void
   unsnooze(key?: string): void
   markUnread(key?: string): void
+  /** Says that a chat needs no answer, until somebody writes again. */
+  markDone(key?: string): void
   toggleMute(key?: string): void
   toggleLowPriority(key?: string): void
   archiveRead(): void

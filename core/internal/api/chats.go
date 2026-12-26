@@ -155,6 +155,9 @@ func parseChatPatch(raw map[string]json.RawMessage) (store.ChatPatch, error) {
 		case "snoozed_until":
 			p.SnoozedUntil = new(int64)
 			err = json.Unmarshal(val, p.SnoozedUntil)
+		case "done_at":
+			p.DoneAt = new(int64)
+			err = json.Unmarshal(val, p.DoneAt)
 		case "agents":
 			p.Agents = new(bool)
 			err = json.Unmarshal(val, p.Agents)

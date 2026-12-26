@@ -26,7 +26,7 @@ const chatCols = `
 SELECT c.id, c.room_id, c.account_id, c.network, c.kind, c.title, c.avatar, c.other_remote_id,
 	COALESCE(i.contact_id, ''), COALESCE(i.name, ''), COALESCE(i.avatar, ''),
 	c.unread_count, c.mentions, c.last_activity_at, c.archived, c.pinned, c.low_priority,
-	COALESCE(c.muted_until, 0), COALESCE(c.snoozed_until, 0),
+	COALESCE(c.muted_until, 0), COALESCE(c.snoozed_until, 0), c.done_at,
 	c.caps, c.custom_title, c.mentions_only, c.request, c.blocked, c.disappearing, c.read_only, c.agents, c.community,
 	c.community_id, COALESCE(co.avatar, ''),
 	(SELECT COALESCE(group_concat(label_id), '') FROM chat_labels WHERE chat_id = c.id),
@@ -60,7 +60,7 @@ func scanChat(sc interface{ Scan(...any) error }) (*model.Chat, error) {
 	err := sc.Scan(&c.ID, &c.RoomID, &c.AccountID, &c.Network, &c.Kind, &c.Title, &avatar, &c.OtherRemoteID,
 		&c.ContactID, &contactName, &contactAvatar,
 		&c.UnreadCount, &c.Mentions, &c.LastActivityAt, &archived, &pinned, &low,
-		&c.MutedUntil, &c.SnoozedUntil,
+		&c.MutedUntil, &c.SnoozedUntil, &c.DoneAt,
 		&caps, &c.CustomTitle, &mentionsOnly, &request, &blocked, &c.Disappearing, &readOnly, &agents, &c.Community,
 		&communityID, &communityAvatar, &labels,
 		&lmSender, &lmMe, &lmText, &lmTS, &lmKind, &lmAtt, &lmDeleted, &lmStatus,
@@ -381,6 +381,7 @@ type ChatPatch struct {
 	LowPriority  *bool
 	MutedUntil   *int64
 	SnoozedUntil *int64
+	DoneAt       *int64
 	CustomTitle  *string
 	MentionsOnly *bool
 	Agents       *bool
@@ -413,6 +414,10 @@ func (p ChatPatch) sql() (sets []string, args []any) {
 		if *p.SnoozedUntil != 0 {
 			sets = append(sets, "archived = 0")
 		}
+	}
+	if p.DoneAt != nil {
+		sets = append(sets, "done_at = ?")
+		args = append(args, *p.DoneAt)
 	}
 	if p.CustomTitle != nil {
 		sets = append(sets, "custom_title = ?")

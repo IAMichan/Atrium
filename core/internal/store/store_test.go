@@ -313,6 +313,16 @@ func TestScheduled(t *testing.T) {
 	}
 }
 
+func TestDoneAt(t *testing.T) {
+	s, ctx := open(t), context.Background()
+	c := dm(t, s, "whatsapp", "bob", "Bob")
+	for _, at := range []int64{1234, 0} {
+		if got := must[*model.Chat](t)(s.PatchChat(ctx, c.ID, ChatPatch{DoneAt: &at})); got.DoneAt != at {
+			t.Errorf("done at %d, want %d", got.DoneAt, at)
+		}
+	}
+}
+
 func TestSnoozeExpires(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	c := dm(t, s, "whatsapp", "bob", "Bob")

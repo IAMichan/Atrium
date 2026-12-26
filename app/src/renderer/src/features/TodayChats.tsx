@@ -1,5 +1,6 @@
 import {
   Archive,
+  Check,
   CheckCheck,
   Clock,
   MessageSquareReply,
@@ -111,7 +112,7 @@ function AccountLine({ id, text }: { id: string; text: string }) {
 export function TodayChatSections({ today: t }: { today: Today }) {
   const now = useNow()
   const ai = useAiReady()
-  const { setTab, setView, openDialog, markConversationRead } = useStore.getState()
+  const { setTab, setView, openDialog, markConversationRead, markDone } = useStore.getState()
   return (
     <>
       <ChatLines
@@ -123,6 +124,7 @@ export function TodayChatSections({ today: t }: { today: Today }) {
         reply
         tools={(c) => (
           <>
+            <LineTool icon={Check} label="Done" onClick={() => markDone(c.key)} />
             <LineTool
               icon={Clock}
               label="Remind me later"
@@ -154,6 +156,13 @@ export function TodayChatSections({ today: t }: { today: Today }) {
         list={t.mentioned}
         time={(c) => formatRelative(c.lastActivityAt, now)}
         reply
+        tools={(c) => (
+          <LineTool
+            icon={CheckCheck}
+            label="Mark as read"
+            onClick={() => markConversationRead(c.key)}
+          />
+        )}
       />
       <ChatLines
         id="today-groups"

@@ -13,7 +13,7 @@ type SyncChat struct {
 	ID, RoomID, AccountID, Network, Kind, OtherRemoteID string
 	CustomTitle                                         string
 	Archived, Pinned, LowPriority, MentionsOnly, Agents bool
-	MutedUntil, SnoozedUntil                            int64
+	MutedUntil, SnoozedUntil, DoneAt                    int64
 	Labels                                              []string
 }
 
@@ -37,7 +37,7 @@ func (s *Store) SyncChats(ctx context.Context) ([]SyncChat, error) {
 	}
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT id, room_id, account_id, network, kind, other_remote_id, custom_title,
-			archived, pinned, low_priority, mentions_only, agents, COALESCE(muted_until, 0), COALESCE(snoozed_until, 0)
+			archived, pinned, low_priority, mentions_only, agents, COALESCE(muted_until, 0), COALESCE(snoozed_until, 0), done_at
 		FROM chats WHERE hidden = 0 AND account_id <> ''`)
 	if err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func (s *Store) SyncChats(ctx context.Context) ([]SyncChat, error) {
 		var c SyncChat
 		var a, p, l, m, g int
 		if err = rows.Scan(&c.ID, &c.RoomID, &c.AccountID, &c.Network, &c.Kind, &c.OtherRemoteID, &c.CustomTitle,
-			&a, &p, &l, &m, &g, &c.MutedUntil, &c.SnoozedUntil); err != nil {
+			&a, &p, &l, &m, &g, &c.MutedUntil, &c.SnoozedUntil, &c.DoneAt); err != nil {
 			return nil, err
 		}
 		c.Archived, c.Pinned, c.LowPriority, c.MentionsOnly, c.Agents = a == 1, p == 1, l == 1, m == 1, g == 1

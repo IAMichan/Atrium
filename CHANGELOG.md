@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Work through the chats in **Today** without answering: a check mark says that you are done with a chat. It is then read and gone from **Waiting for your answer** and from the unanswered chats, on all your devices, until they write again. It is in the menu of a chat too. Where somebody mentioned you there is a button to mark the chat as read.
 - **Shared** in a chat goes further back than what is on your computer: at the end of the photos, links and files it gets older messages from the network by itself, until the start of the chat. **Files** has a button to the import of everything.
 - AI agents can go all the way back: `load_history` goes on until a date or the start of a chat, `set_history_import` gets everything of a network, and `list_files` and `fetch_files` find and get the photos and files ([docs/ai-agents.md](docs/ai-agents.md#older-messages-photos-and-files)).
 - See a photo or sticker that somebody sends in the notification: hold it or pull it open on your phone, without opening Atrium. In the browser on Android and in Chrome and Edge, and in the app on Windows and macOS. An iPhone cannot show photos there. Your sync server and the Atrium that sends the notifications both need this version ([docs/web.md](docs/web.md#notifications)).

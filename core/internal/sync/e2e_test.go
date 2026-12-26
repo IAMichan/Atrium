@@ -184,7 +184,7 @@ func TestTwoDevicesConverge(t *testing.T) {
 	if _, err = a.st.SetChatLabels(ctx, a.chats["bob"], []string{lab.ID}); err != nil {
 		t.Fatal(err)
 	}
-	a.patch("bob", store.ChatPatch{Pinned: ptr(true), CustomTitle: ptr("Bobby")})
+	a.patch("bob", store.ChatPatch{Pinned: ptr(true), CustomTitle: ptr("Bobby"), DoneAt: ptr(int64(1234))})
 	a.patch("carol", store.ChatPatch{Archived: ptr(true), MutedUntil: ptr(int64(4102444800000))})
 	b.patch("dave", store.ChatPatch{LowPriority: ptr(true)})
 
@@ -195,7 +195,7 @@ func TestTwoDevicesConverge(t *testing.T) {
 
 	for _, d := range []*device{a, b} {
 		bob, carol := d.chat("bob"), d.chat("carol")
-		if !bob.Pinned || bob.CustomTitle != "Bobby" || len(bob.Labels) != 1 || bob.Labels[0] != "work" {
+		if !bob.Pinned || bob.CustomTitle != "Bobby" || bob.DoneAt != 1234 || len(bob.Labels) != 1 || bob.Labels[0] != "work" {
 			t.Errorf("%s: bob wrong: %+v", d.name, bob)
 		}
 		if !carol.Archived || carol.MutedUntil == 0 {

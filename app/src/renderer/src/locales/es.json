@@ -2163,6 +2163,7 @@
   "yesterday": "ayer",
   "yourself": "ti",
   "{0} does not answer. Atrium tries again by itself.": "{0} no responde. Atrium lo intenta de nuevo por sí solo.",
+  "{0} is done": "{0}: listo",
   "{0} is not connected. Atrium goes on when it is.": "{0} no está conectado. Atrium continúa cuando lo esté.",
   "{0} may have older messages than the ones in your chats.": "Puede que {0} tenga mensajes más antiguos que los de tus chats.",
   "{0} networks and mailboxes are not connected here": "{0} redes y buzones no están conectados aquí",

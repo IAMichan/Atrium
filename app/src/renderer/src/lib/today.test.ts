@@ -49,6 +49,16 @@ describe('todayOf', () => {
     expect(ids(todayOf({ shown, scheduled: [], sent }, now).waiting)).toEqual(['again'])
   })
 
+  it('lets go of somebody who is done, until they write again', () => {
+    const shown = list(
+      from('done', false, HOUR, { done_at: now - HOUR }),
+      from('again', false, HOUR, { done_at: now - DAY }),
+      from('here', false, HOUR, { contact_id: 'p1', done_at: now - HOUR }),
+      from('there', false, DAY, { contact_id: 'p1', done_at: now - HOUR }),
+    )
+    expect(ids(todayOf({ shown, scheduled: [] }, now).waiting)).toEqual(['again'])
+  })
+
   it('lists the questions of before today that nobody answered', () => {
     const asked = (id: string, text: string, ago: number) =>
       from(id, true, ago, {

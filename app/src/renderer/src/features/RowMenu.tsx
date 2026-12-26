@@ -45,7 +45,7 @@ import { T3Icon } from '@/components/T3Icon'
 import { useDismiss } from '@/hooks/useDismiss'
 import { usePhone } from '@/hooks/useNarrow'
 import { keysOf, showCombo, type HotkeyId } from '@/lib/hotkeys'
-import type { Conversation } from '@/lib/merge'
+import { waitsForAnswer, type Conversation } from '@/lib/merge'
 import { privacyOf } from '@/lib/prefs'
 import { snoozePresets } from '@/lib/time'
 import { safeArea } from '@/lib/safeArea'
@@ -301,6 +301,9 @@ export function ChatMenu({
         hotkey="unread"
         onClick={done(() => toggleRead(c))}
       />
+      {waitsForAnswer(c) && (
+        <Item icon={Check} label="Done" onClick={done(() => s.markDone(c.key))} />
+      )}
       <Item
         icon={incognito ? EyeOff : Eye}
         label="Read privately"
