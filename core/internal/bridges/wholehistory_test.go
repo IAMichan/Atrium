@@ -21,6 +21,7 @@ import (
 	"maunium.net/go/mautrix/event"
 
 	"github.com/IAMichan/atrium/core/internal/model"
+	"github.com/IAMichan/atrium/core/internal/store"
 )
 
 func startPhone(t *testing.T) (*Manager, *fakeClient, *model.Chat, func() int) {
@@ -192,6 +193,11 @@ func startDisk(t *testing.T, chats ...string) (*Manager, *diskNet) {
 		client.receive(chat, "bob", "new-"+chat, "Hello")
 	}
 	historyIs(t, m, "the chats", func(st model.HistoryImport) bool { return st.Messages == len(chats)+1 })
+	all, _, err := m.store.ListChats(context.Background(), store.ChatFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridgeKnows(t, m.store, client, all...)
 	return m, net
 }
 
@@ -268,7 +274,7 @@ func TestAChatThatFailsHoldsUpNothing(t *testing.T) {
 func TestAChatWithNothingToAskForDoesNotKeepItGoing(t *testing.T) {
 	m, client, _, _ := startPhone(t)
 	client.receive("team", "bob", "g-1", "Morning") // began after linking: the network has no history of it
-	historyIs(t, m, "the group", func(st model.HistoryImport) bool { return st.Chats == 2 })
+	historyIs(t, m, "the group", func(st model.HistoryImport) bool { return st.Chats == 2 && st.Messages == 2 })
 	client.mu.Lock()
 	client.older = 3
 	client.mu.Unlock()
