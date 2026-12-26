@@ -65,12 +65,6 @@
     padding-left: 52px;
   }
 
-  /* Two lists need the whole line. */
-  .srow.account > .avatar ~ .srow-actions:has(> .select) {
-    flex-wrap: nowrap;
-    padding-left: 0;
-  }
-
   /* The pencil in the corner; a line of its own is only for the other buttons. */
   .srow.account > :is(.avatar, .box-mark) ~ .srow-actions > .icon-btn {
     position: absolute;
@@ -80,11 +74,6 @@
 
   .srow.account > :is(.avatar, .box-mark) ~ .srow-actions:not(:has(> :not(.icon-btn))) {
     display: contents;
-  }
-
-  .srow.account > .avatar ~ .srow-actions > .select {
-    flex: 1 1 0;
-    min-width: 0;
   }
 
   /* A button without a border lines up with the name, not with where its border would be. */
@@ -1246,6 +1235,10 @@
 
   .bottom-sheet .menu-title {
     padding: 8px 14px 4px;
+  }
+
+  .bottom-sheet :is(.chat-notice-head, .chat-notice-sound) {
+    padding-inline: 14px;
   }
 
   /* One thing scrolls: the panel. */
