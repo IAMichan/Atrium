@@ -2170,6 +2170,7 @@
   "yesterday": "gisteren",
   "yourself": "jezelf",
   "{0} does not answer. Atrium tries again by itself.": "{0} geeft geen antwoord. Atrium probeert het vanzelf opnieuw.",
+  "{0} is done": "{0} is afgehandeld",
   "{0} is not connected. Atrium goes on when it is.": "{0} is niet verbonden. Zodra dat wel zo is, gaat Atrium verder.",
   "{0} may have older messages than the ones in your chats.": "{0} heeft misschien nog oudere berichten dan die in je chats staan.",
   "{0} networks and mailboxes are not connected here": "{0} netwerken en mailboxen zijn hier niet verbonden",

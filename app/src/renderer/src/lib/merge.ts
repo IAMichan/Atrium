@@ -84,12 +84,13 @@ export interface InboxFilter {
 export type SentLast = Readonly<Record<string, number>>
 
 /**
- * Somebody wrote last and the user did not answer. An answer counts from the moment it is sent
+ * Somebody wrote last and the user did not answer or say that it is done. An answer counts from the moment it is sent
  * here: the core only hears of it after the time to take it back.
  */
 export function waitsForAnswer(c: Conversation, sent: SentLast = {}): boolean {
   const last = c.lastMessage
   if (c.kind !== 'dm' || !last || last.is_me) return false
+  if (c.chats.some((chat) => (chat.done_at ?? 0) >= last.timestamp)) return false
   return !c.chatIds.some((id) => (sent[id] ?? 0) > last.timestamp)
 }
 

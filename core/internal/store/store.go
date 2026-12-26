@@ -679,6 +679,10 @@ ALTER TABLE chats ADD COLUMN community TEXT NOT NULL DEFAULT '';
 	`
 ALTER TABLE chats ADD COLUMN community_id TEXT NOT NULL DEFAULT '';
 `,
+	// The time of the last message that the user is done with, without an answer.
+	`
+ALTER TABLE chats ADD COLUMN done_at INTEGER NOT NULL DEFAULT 0;
+`,
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {

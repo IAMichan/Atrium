@@ -192,7 +192,9 @@ type Chat struct {
 	LowPriority    bool             `json:"low_priority"`
 	MutedUntil     int64            `json:"muted_until,omitempty"`
 	SnoozedUntil   int64            `json:"snoozed_until,omitempty"`
-	Capabilities   ChatCapabilities `json:"capabilities"`
+	// DoneAt is the time of the last message that needs no answer, because the user said so.
+	DoneAt       int64            `json:"done_at,omitempty"`
+	Capabilities ChatCapabilities `json:"capabilities"`
 
 	// Community is the name of the community a group is in, on a network that has those. Empty for
 	// the group that has the name of the community itself, such as its announcements.

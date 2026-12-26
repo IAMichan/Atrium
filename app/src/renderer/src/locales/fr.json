@@ -2167,6 +2167,7 @@
   "yesterday": "hier",
   "yourself": "vous-même",
   "{0} does not answer. Atrium tries again by itself.": "{0} ne répond pas. Atrium réessaie de lui-même.",
+  "{0} is done": "{0} : c’est réglé",
   "{0} is not connected. Atrium goes on when it is.": "{0} n’est pas connecté. Atrium continuera quand il le sera.",
   "{0} may have older messages than the ones in your chats.": "{0} a peut-être des messages plus anciens que ceux de vos discussions.",
   "{0} networks and mailboxes are not connected here": "{0} réseaux et boîtes mail ne sont pas connectés ici",

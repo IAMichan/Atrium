@@ -34,6 +34,22 @@ beforeEach(() => {
   actions = createConversationActions(set, get)
 })
 
+describe('markDone', () => {
+  it('marks the chat as read and done up to its last message, and can be undone', () => {
+    const markRead = vi.fn(async () => undefined)
+    setClient({ ...client, markRead } as unknown as AtriumClient)
+    const last_message = { sender_name: 'X', is_me: false, text: 'hi', timestamp: 5 }
+    const chats = { c0: chat('c0', { unread_count: 2, last_message }) }
+    state = { ...state, ...actions, chats }
+    actions.markDone('chat:c0')
+    expect(state.chats.c0).toMatchObject({ done_at: 5, unread_count: 0 })
+    expect(markRead).toHaveBeenCalledTimes(1)
+    const [, options] = vi.mocked(state.showToast).mock.calls[0] ?? []
+    options?.undo?.()
+    expect(state.chats.c0?.done_at).toBeNull()
+  })
+})
+
 describe('patchChats', () => {
   it('sends many chats in one request and rolls back only the ones that failed', async () => {
     const ids = ['c0', 'c1', 'c2', 'c3', 'c4']

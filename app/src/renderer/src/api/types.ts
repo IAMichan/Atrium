@@ -203,6 +203,8 @@ export interface Chat {
   /** -1 means muted forever. */
   muted_until?: number | null
   snoozed_until?: number | null
+  /** The time of the last message that needs no answer, because the user said so. */
+  done_at?: number | null
   capabilities: ChatCapabilities
   low_priority: boolean
   /** The community this group is in, when its name does not say so already. */
@@ -850,6 +852,7 @@ export interface ChatPatch {
   pinned?: boolean
   muted_until?: number | null
   snoozed_until?: number | null
+  done_at?: number | null
   low_priority?: boolean
   mentions_only?: boolean
   agents?: boolean

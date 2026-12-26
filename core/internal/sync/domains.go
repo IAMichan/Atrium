@@ -192,6 +192,9 @@ func (d *chatDomain) scan(context.Context) (map[string]map[string]json.RawMessag
 		if c.SnoozedUntil != 0 {
 			f["snoozed"] = jb(c.SnoozedUntil)
 		}
+		if c.DoneAt != 0 {
+			f["done"] = jb(c.DoneAt)
+		}
 		if c.CustomTitle != "" {
 			f["title"] = jb(c.CustomTitle)
 		}
@@ -243,6 +246,9 @@ func (d *chatDomain) apply(ctx context.Context, items []item) (map[string][]stri
 			case n == "snoozed":
 				x := num(v)
 				p.SnoozedUntil = &x
+			case n == "done":
+				x := num(v)
+				p.DoneAt = &x
 			case n == "title":
 				x := str(v)
 				p.CustomTitle = &x
@@ -275,7 +281,7 @@ func (d *chatDomain) apply(ctx context.Context, items []item) (map[string][]stri
 			p.SnoozedUntil = nil
 		}
 		if p.Archived != nil || p.Pinned != nil || p.LowPriority != nil || p.MentionsOnly != nil || p.Agents != nil || p.MutedUntil != nil ||
-			p.SnoozedUntil != nil || p.CustomTitle != nil {
+			p.SnoozedUntil != nil || p.DoneAt != nil || p.CustomTitle != nil {
 			if _, err := d.e.Store.PatchChat(ctx, id, p); err != nil {
 				return nil, err
 			}

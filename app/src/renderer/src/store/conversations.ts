@@ -40,6 +40,7 @@ type ConversationActions = Pick<
   | 'snooze'
   | 'unsnooze'
   | 'markUnread'
+  | 'markDone'
   | 'toggleMute'
   | 'toggleLowPriority'
   | 'archiveRead'
@@ -480,6 +481,19 @@ export function createConversationActions(
       void getClient()
         .markUnread(chat.id, get().prefs.mirror)
         .catch(() => undefined)
+    },
+
+    markDone(key) {
+      const conversation = target(key)
+      const last = conversation?.lastMessage
+      if (!conversation || !last) return
+      const { chatIds, title } = conversation
+      markRead([conversation])
+      // Up to this message, so that the next one asks for an answer again.
+      void get().patchChats(chatIds, { done_at: last.timestamp })
+      get().showToast(`${title} is done`, {
+        undo: () => void get().patchChats(chatIds, { done_at: null }),
+      })
     },
 
     toggleMute(key) {
