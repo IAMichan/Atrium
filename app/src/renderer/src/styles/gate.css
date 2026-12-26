@@ -352,3 +352,25 @@
   font-size: var(--fs-md);
   text-wrap: pretty;
 }
+
+.web-passkey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.web-passkey > p:last-child {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  color: var(--muted);
+}
+
+.web-passkey > p:last-child::before,
+.web-passkey > p:last-child::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: '';
+}

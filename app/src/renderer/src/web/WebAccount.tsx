@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import type { SyncCloud } from '@/api/types'
 import { Group, Row, Switch } from '@/features/settings-parts/kit'
 import { CloudSettings } from '@/features/sync/Cloud'
+import { Passkeys } from '@/features/sync/Passkeys'
 import { cloudStatus, computers, lockCloud, setCloud, unlockCloud, type Computer } from './account'
 import { keepsCopy, setKeepsCopy } from './copy'
+import { passkeys, removePasskey } from './passkey'
 import { signOutOfBrowser } from './runtime'
 import {
   askForComputer,
@@ -18,25 +20,30 @@ export default function WebAccount() {
   const [session] = useState(loadSession)
   const [busy, setBusy] = useState(false)
   return (
-    <Group title="Account">
-      <Row
-        id="sync"
-        title={session?.name ?? 'Signed in'}
-        hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
-      >
-        <button
-          className="btn"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            void signOutOfBrowser()
-          }}
+    <>
+      <Group title="Account">
+        <Row
+          id="sync"
+          title={session?.name ?? 'Signed in'}
+          hint="Passwords, recovery keys and signed-in devices are managed in the Atrium app on your computer."
         >
-          Sign out
-        </button>
-      </Row>
-    </Group>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void signOutOfBrowser()
+            }}
+          >
+            Sign out
+          </button>
+        </Row>
+      </Group>
+      {session && (
+        <Passkeys load={() => passkeys(session)} remove={(id) => removePasskey(session, id)} />
+      )}
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import { ChevronRight, Laptop, Server } from 'lucide-react'
+import { ChevronRight, KeyRound, Laptop, Server } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { App } from '@/App'
 import { createHttpClient, type AtriumClient } from '@/api/http'
@@ -23,10 +23,12 @@ import {
   type AuthInfo,
   type Computer,
 } from './account'
+import { biometricsName, hasBiometrics } from '@/lib/biometrics'
 import { followAhead } from './ahead'
 import { followCopy, startFromCopy } from './copy'
 import { Home } from './home'
 import { Arcade } from './Arcade'
+import { addPasskey, canUsePasskeys, withPasskey } from './passkey'
 import { leaveDoor, useDoor } from './door'
 import type { Line } from './line'
 import { MEDIA_BASE, serveMedia } from './media'
@@ -139,7 +141,10 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
   const [notice] = useState(takeNotice)
   const [info, setInfo] = useState<AuthInfo | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const [password, setPassword] = useState(false)
+  /** Null when the person did not choose: then the server decides. */
+  const [email, setEmail] = useState<boolean | null>(null)
+  /** Signed in, and still to hear whether a passkey does it the next time. */
+  const [offer, setOffer] = useState<WebSession | null>(null)
   // An icon on the home screen is there to stay; without this, closing it would sign you out.
   const [stay, setStay] = useState(isInstalled)
   const keep = useRef(stay)
@@ -151,7 +156,7 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
     () =>
       new SignIn((session) => {
         saveSession(session, keep.current)
-        onSession(session)
+        void canUsePasskeys().then((can) => (can ? setOffer(session) : onSession(session)))
       }),
     [onSession],
   )
@@ -170,6 +175,7 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
     authInfo().then(setInfo, (e: unknown) => setProblem(syncError(e)))
   }, [signIn])
 
+  if (offer) return <OfferPasskey session={offer} onDone={() => onSession(offer)} />
   if (problem)
     return (
       <AuthCard title="Atrium">
@@ -197,7 +203,17 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
       </span>
     </label>
   )
-  const byEmail = info.method === 'infaris' && !password
+  // Where no account has a password there is nothing to type one for.
+  const byEmail = info.method === 'infaris' && (email ?? !info.passwords)
+  const passkey = (
+    <PasskeyButton
+      onPasskey={async () => {
+        const session = await withPasskey()
+        saveSession(session, keep.current)
+        onSession(session)
+      }}
+    />
+  )
   return (
     <>
       {notice && <Problem text={notice} />}
@@ -206,13 +222,15 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
           server={location.origin}
           browser
           stay={staying}
-          onPassword={info.passwords ? () => setPassword(true) : undefined}
+          instead={passkey}
+          onPassword={info.passwords ? () => setEmail(false) : undefined}
         />
       ) : (
         <PasswordForm
           signIn={signIn}
           stay={staying}
-          onBack={info.method === 'infaris' ? () => setPassword(false) : undefined}
+          instead={passkey}
+          onEmail={info.method === 'infaris' ? () => setEmail(true) : undefined}
         />
       )}
     </>
@@ -222,21 +240,21 @@ function Gate({ onSession }: { onSession: (session: WebSession) => void }) {
 function PasswordForm({
   signIn,
   stay,
-  onBack,
+  instead,
+  onEmail,
 }: {
   signIn: SignIn
   stay: React.ReactNode
-  onBack?: () => void
+  instead: React.ReactNode
+  /** For an account without a password, which was made with a code by email. */
+  onEmail?: () => void
 }) {
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
   const { busy, error, run } = useSubmit()
   return (
-    <AuthCard
-      title="Sign in to Atrium"
-      sub="Your chats, through your own computer."
-      onBack={onBack}
-    >
+    <AuthCard title="Sign in to Atrium" sub="Your chats, through your own computer.">
+      {instead}
       <form
         className="sync-form"
         noValidate
@@ -269,7 +287,68 @@ function PasswordForm({
         <button className="btn primary" type="submit" disabled={busy || !user.trim() || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {onEmail && (
+          <div className="auth-links">
+            <button type="button" onClick={onEmail}>
+              My account has no password
+            </button>
+          </div>
+        )}
       </form>
+    </AuthCard>
+  )
+}
+
+/** The quickest way in, for who made a passkey before. Not there when the browser cannot do it. */
+function PasskeyButton({ onPasskey }: { onPasskey: () => Promise<void> }) {
+  const [can, setCan] = useState(false)
+  const { busy, error, run } = useSubmit()
+  useEffect(() => void canUsePasskeys().then(setCan), [])
+  if (!can) return null
+  return (
+    <div className="web-passkey">
+      <button className="btn" type="button" disabled={busy} onClick={() => void run(onPasskey)}>
+        <KeyRound size={16} aria-hidden="true" />
+        {busy ? 'Waiting for your device…' : 'Sign in with a passkey'}
+      </button>
+      {error && <Problem text={error} />}
+      <p>or</p>
+    </div>
+  )
+}
+
+/** Right after signing in is the only moment for this: later the server refuses it (docs/sync.md). */
+function OfferPasskey({ session, onDone }: { session: WebSession; onDone: () => void }) {
+  const { busy, error, run } = useSubmit()
+  const [bio, setBio] = useState(false)
+  useEffect(() => void hasBiometrics().then(setBio), [])
+  return (
+    <AuthCard
+      title="Sign in with a passkey next time?"
+      sub="Then you need no password, code or other computer."
+    >
+      {bio && <p>{`Your device asks for ${biometricsName()}.`}</p>}
+      <p>
+        The passkey also opens your encrypted data, so only make one on a device that is yours. You
+        can remove it in Settings, Account and sync.
+      </p>
+      {error && <Problem text={error} />}
+      <button
+        className="btn primary"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            await addPasskey(session)
+            onDone()
+          })
+        }
+      >
+        {busy ? 'Waiting for your device…' : 'Make a passkey'}
+      </button>
+      <button className="btn" type="button" disabled={busy} onClick={onDone}>
+        Not now
+      </button>
     </AuthCard>
   )
 }

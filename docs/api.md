@@ -472,6 +472,8 @@ The optional account of [sync.md](sync.md). The core talks to the sync server, a
 | `GET /v1/sync/devices` | | List of `{id, name, os?, created, last_seen, current}`. |
 | `DELETE /v1/sync/devices/{id}` | | `204`. Signs that computer out. |
 | `POST /v1/sync/devices/{id}/revoke` | `{password}` | `{recovery_key}`. The same, and replaces the key of the data. |
+| `GET /v1/sync/passkeys` | | List of `{id, label, created, used}`: the passkeys that open the account in a browser. |
+| `DELETE /v1/sync/passkeys/{id}` | | `204`. That passkey no longer works. |
 | `POST /v1/sync/rekey` | `{password}` | `{recovery_key}`. Replaces the key of the data. |
 | `POST /v1/sync/pair` | `{server, user, label}` | `204`. Asks another computer of the account to let this one in. |
 | `GET /v1/sync/pair` | | `{state: "waiting" \| "compare" \| "confirm" \| "denied", code?}` |

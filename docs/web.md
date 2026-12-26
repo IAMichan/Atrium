@@ -22,6 +22,34 @@ is in the list of your computers in the app, where you can sign it out. That als
 connection. A closed tab stays in that list until you sign it out, there or in the browser.
 Turning the switch off ends every connection at once.
 
+### Signing in
+
+There are two ways:
+
+- **With a passkey**: Face ID, a fingerprint, Windows Hello or a security key. No password, code or
+  other computer is needed. It also works from the home screen of a phone.
+- **With your account name and password**. An account that was made with a code by email has no
+  password: choose **My account has no password**, and unlock with another computer or your recovery
+  key. A server where no account has a password shows that form right away.
+
+You make a passkey right after signing in, when the page asks for it. That is the only moment, so that
+somebody who finds your browser open cannot leave a passkey of their own behind. Are you signed in
+already? Sign out and in again. Your phone may sync the passkey to your other devices, such as with
+iCloud Keychain, and it works there too.
+
+The device has to give a passkey that can open encrypted data (the PRF extension of WebAuthn), which
+takes a recent system: iOS 18 or macOS 15 and later, and a recent Chrome or Edge. The page says so when it cannot.
+
+Remove a passkey in Settings, Account and sync, here or in the app. It then opens nothing any more; you
+can delete what is left of it in the settings of your device. Signing a browser out from another
+computer also removes the passkey it last used, and a new recovery key removes all of them
+([docs/sync.md](sync.md#how-it-is-protected)).
+
+The desktop app has no passkeys to sign in with: they belong to a web address, and the app has none.
+It does show them, and you can remove them there.
+
+### While it is open
+
 The page fetches the newest messages of the 20 chats at the top of your list while it is open, so they
 open at once. They are only in the memory of the page, and nobody sees that you read them until you
 open the chat.

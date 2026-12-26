@@ -80,12 +80,36 @@ export const sealCopy = (dataKey: Uint8Array, host: string, plain: Uint8Array): 
 export const openCopy = (dataKey: Uint8Array, host: string, blob: Uint8Array): Bytes =>
   open(derive(dataKey, 'browser-copy'), blob, `browser-copy|${host}`)
 
+/** What a proof covers of a request: every part with its length in front, as proto/bind.go does. */
+export const proofBind = (...parts: Uint8Array[]): Bytes =>
+  concat(
+    ...parts.flatMap((p) => {
+      const size = new Uint8Array(4)
+      new DataView(size.buffer).setUint32(0, p.length)
+      return [size, p]
+    }),
+  )
+
 /** Shows the server that this browser has the data key: a signature over its challenge, for one action. */
-export function proofSign(dataKey: Uint8Array, challenge: Uint8Array, action: string): Bytes {
-  const nothing = sha256(new Uint8Array(0)) // the action has no data of its own
-  const message = concat(utf8(`atrium-proof|${action}|`), challenge, utf8('|'), nothing)
+export function proofSign(
+  dataKey: Uint8Array,
+  challenge: Uint8Array,
+  action: string,
+  bind: Uint8Array = new Uint8Array(0),
+): Bytes {
+  const message = concat(utf8(`atrium-proof|${action}|`), challenge, utf8('|'), sha256(bind))
   return new Uint8Array(ed25519.sign(message, derive(dataKey, 'proof-ed25519')))
 }
+
+/** The key with which the server checks what `proofSign` made. */
+export const proofKey = (secret: Uint8Array): Bytes =>
+  new Uint8Array(ed25519.getPublicKey(derive(secret, 'proof-ed25519')))
+
+/** What the server keeps for a passkey, which only the secret of that passkey opens. */
+export const sealForPasskey = (secret: Uint8Array, id: string, plain: Uint8Array): Bytes =>
+  seal(derive(secret, 'passkey-seal'), plain, `passkey|${id}`)
+export const openForPasskey = (secret: Uint8Array, id: string, blob: Uint8Array): Bytes =>
+  open(derive(secret, 'passkey-seal'), blob, `passkey|${id}`)
 
 /** Opens what the Atrium in the cloud keeps, and nothing else of the account. */
 export const cloudKey = (dataKey: Uint8Array): Uint8Array => derive(dataKey, 'cloud-vault')

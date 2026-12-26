@@ -277,6 +277,10 @@ func (s *Server) rekeyCommit(u *user, w http.ResponseWriter, r *http.Request) (a
 	if _, err = tx.Exec(`UPDATE sessions SET epoch = (SELECT key_epoch FROM users WHERE id = ?) WHERE id = ?`, u.ID, u.SessionID); err != nil {
 		return nil, err
 	}
+	// They open the old key.
+	if _, err = tx.Exec(`DELETE FROM passkeys WHERE user_id = ?`, u.ID); err != nil {
+		return nil, err
+	}
 	if in.RevokeOthers {
 		if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = ? AND id <> ?`, u.ID, u.SessionID); err != nil {
 			return nil, err
